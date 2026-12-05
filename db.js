@@ -7,8 +7,8 @@
  * ================================================================
  */
 
-// رابط CDN المعتمد لتحميل Dexie عند الحاجة في المتصفح
-const DEXIE_CDN_URL = 'https://cdn.jsdelivr.net/npm/dexie@4.0.11/dist/dexie.min.js';
+// المسار المحلي المعتمد لتحميل Dexie بدون الاعتماد على CDN خارجي (Offline-First)
+const DEXIE_LOCAL_URL = './libs/dexie.min.js';
 
 /**
  * دالة التأكد من توفر مكتبة Dexie.js في البيئة الحالية (Browser أو Node)
@@ -18,36 +18,36 @@ async function loadDexie() {
     return window.Dexie;
   }
 
-  // محاولة استيراد ديناميكي للمكتبة إذا كنا في بيئة تدعم ESM
+  // في بيئة المتصفح نحمّل الحزمة المحلية مباشرة بدون استدعاء مسار bare-specifier 'dexie' غير صالح في ESM
+  if (typeof document !== 'undefined') {
+    return new Promise((resolve, reject) => {
+      const existingScript = document.querySelector(`script[src*="dexie.min.js"]`);
+      if (existingScript) {
+        if (window.Dexie) return resolve(window.Dexie);
+        existingScript.addEventListener('load', () => resolve(window.Dexie));
+        existingScript.addEventListener('error', () => reject(new Error('Failed to load bundled Dexie.js')));
+        return;
+      }
+
+      const script = document.createElement('script');
+      script.src = DEXIE_LOCAL_URL;
+      script.async = true;
+      script.onload = () => {
+        if (window.Dexie) {
+          resolve(window.Dexie);
+        } else {
+          reject(new Error('Dexie script loaded but window.Dexie is unavailable'));
+        }
+      };
+      script.onerror = () => reject(new Error('Failed to load bundled Dexie.js'));
+      document.head.appendChild(script);
+    });
+  }
+
   try {
     const module = await import('dexie');
     return module.default || module.Dexie || module;
   } catch (e) {
-    // بيئة المتصفح: تحميل السكربت عبر عنصر script إن لم يكن متاحاً
-    if (typeof document !== 'undefined') {
-      return new Promise((resolve, reject) => {
-        const existingScript = document.querySelector(`script[src="${DEXIE_CDN_URL}"]`);
-        if (existingScript) {
-          existingScript.addEventListener('load', () => resolve(window.Dexie));
-          existingScript.addEventListener('error', reject);
-          if (window.Dexie) return resolve(window.Dexie);
-          return;
-        }
-
-        const script = document.createElement('script');
-        script.src = DEXIE_CDN_URL;
-        script.async = true;
-        script.onload = () => {
-          if (window.Dexie) {
-            resolve(window.Dexie);
-          } else {
-            reject(new Error('Dexie script loaded but window.Dexie is unavailable'));
-          }
-        };
-        script.onerror = () => reject(new Error('Failed to load Dexie.js from CDN'));
-        document.head.appendChild(script);
-      });
-    }
     throw new Error('Dexie is not available in current environment');
   }
 }
