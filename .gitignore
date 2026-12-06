@@ -10,3 +10,7 @@ coverage/
 .samx-local-sync.json
 backups/
 *.bak*
+bun.lock
+bun.lockb
+.wrangler/
+
