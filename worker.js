@@ -99,10 +99,13 @@ async function loadStateFromD1(db) {
   let row = null;
   try {
     row = await db.prepare('SELECT payload, revision, updated_at FROM samx_cloud_state WHERE id = ?').bind('latest').first();
-  } catch {
+  } catch (errWithRev) {
+    console.warn('[SAMX D1] samx_cloud_state query with revision failed, retrying legacy columns:', errWithRev?.message || errWithRev);
     try {
       row = await db.prepare('SELECT payload, updated_at FROM samx_cloud_state WHERE id = ?').bind('latest').first();
-    } catch {}
+    } catch (errLegacy) {
+      console.error('[SAMX D1] samx_cloud_state read failed:', errLegacy?.message || errLegacy);
+    }
   }
 
   if (row && row.payload) {
@@ -113,26 +116,40 @@ async function loadStateFromD1(db) {
         state.revision = Number(row.revision ?? parsed.revision ?? 1);
         state.updated_at = Number(row.updated_at ?? parsed.updated_at ?? Date.now());
       }
-    } catch {}
+    } catch (parseErr) {
+      console.error('[SAMX D1] Failed to parse samx_cloud_state payload JSON:', parseErr?.message || parseErr);
+    }
   }
 
-  // Merge normalized users table if populated
+  // Merge normalized users table if populated (parse each row independently so one bad row cannot drop all users)
   try {
     const usersRes = await db.prepare('SELECT * FROM samx_users ORDER BY created_at ASC').all();
     if (usersRes?.results?.length > 0) {
-      state.users = usersRes.results.map(r => ({
-        id: r.id,
-        username: r.username,
-        fullName: r.full_name,
-        role: r.role,
-        branchId: r.branch_id || '',
-        permissions: JSON.parse(r.permissions_json || '{}'),
-        passwordHash: r.password_hash,
-        salt: r.salt || '',
-        hashAlg: r.hash_alg || 'pbkdf2',
-        mustChangePassword: Boolean(r.must_change_password),
-        updatedAt: Number(r.updated_at || Date.now()),
-      }));
+      state.users = usersRes.results
+        .filter(r => r && r.id && r.username)
+        .map(r => {
+          let parsedPerms = {};
+          try {
+            parsedPerms = JSON.parse(r.permissions_json || '{}');
+          } catch (permErr) {
+            console.warn(`[SAMX D1] Invalid permissions_json for user @${r.username}; falling back to role defaults:`, permErr?.message || permErr);
+            parsedPerms = {};
+          }
+          const role = ROLE_PERMISSIONS[r.role] ? r.role : 'viewer';
+          return {
+            id: r.id,
+            username: r.username,
+            fullName: r.full_name || r.username,
+            role,
+            branchId: r.branch_id || '',
+            permissions: normalizePermissions(role, parsedPerms),
+            passwordHash: r.password_hash || '',
+            salt: r.salt || '',
+            hashAlg: r.hash_alg || 'pbkdf2',
+            mustChangePassword: Boolean(r.must_change_password),
+            updatedAt: Number(r.updated_at || Date.now()),
+          };
+        });
     } else if (Array.isArray(state.users) && state.users.length > 0) {
       // Backfill legacy blob users into normalized D1 table seamlessly without losing accounts
       const now = Date.now();
@@ -144,7 +161,9 @@ async function loadStateFromD1(db) {
         await upsertUserInD1(db, u, now);
       }
     }
-  } catch {}
+  } catch (usersErr) {
+    console.error('[SAMX D1] samx_users read failed:', usersErr?.message || usersErr);
+  }
 
   try {
     const delRes = await db.prepare('SELECT id, username, deleted_by, deleted_at FROM samx_deleted_users ORDER BY deleted_at DESC LIMIT 500').all();
@@ -156,7 +175,9 @@ async function loadStateFromD1(db) {
         deletedAt: Number(d.deleted_at),
       }));
     }
-  } catch {}
+  } catch (delErr) {
+    console.warn('[SAMX D1] samx_deleted_users read warning:', delErr?.message || delErr);
+  }
 
   return state;
 }
