@@ -4,7 +4,7 @@
 //  © 2026 SAMX - جميع الحقوق محفوظة
 // ================================================================
 
-const APP_VERSION = '26.0.0';
+const APP_VERSION = '26.0.1';
 const APP_NAME = 'SAMX';
 const OWNER_NAME = 'SAMX';
 const DEV_NAME = 'SAMX Team';
@@ -3258,6 +3258,9 @@ const appInstance = createApp({
       return count === 1 ? '1 staff' : `${count} staff`;
     },
     userCountLabel() {
+      if (this.mustChangePassword || this.currentUser?.mustChangePassword) {
+        return this.currentLang === 'ar' ? 'يلزم تغيير كلمة المرور' : 'Password update required';
+      }
       const count = Array.isArray(this.users) ? this.users.length : 0;
       if (this.currentLang === 'ar') {
         return `${count} مستخدم`;
@@ -6157,9 +6160,7 @@ this.settings = {
         }
         if (res.status === 403) {
           const errData = await res.json().catch(() => ({}));
-          if (errData.status === 'password_upgrade_required') {
-            this.mustChangePassword = true;
-          }
+          this.applyPasswordUpgradeSignal(errData);
           this.cloudSyncStatus = 'error';
           this.cloudSyncError = errData.error || this.t('sync.forbidden');
           this.showToast(errData.error || this.t('sync.forbidden'), 'error');
@@ -6369,9 +6370,7 @@ this.settings = {
         }
         if (res.status === 403) {
           const errData = await res.json().catch(() => ({}));
-          if (errData.status === 'password_upgrade_required') {
-            this.mustChangePassword = true;
-          }
+          this.applyPasswordUpgradeSignal(errData);
           this.cloudSyncStatus = 'error';
           return;
         }
@@ -6453,6 +6452,7 @@ this.settings = {
           this.cloudRevision = Number(data.revision) || 0;
         }
         if (data.authenticated && data.user) {
+          const mustChangePassword = Boolean(data.mustChangePassword || data.user.mustChangePassword);
           this.currentUser = {
             id: data.user.id,
             username: data.user.username,
@@ -6460,8 +6460,9 @@ this.settings = {
             role: data.user.role,
             branchId: data.user.branchId || '',
             permissions: { ...(data.user.permissions || ROLE_PERMISSIONS[data.user.role] || DEFAULT_PERMISSIONS) },
+            mustChangePassword,
           };
-          this.mustChangePassword = Boolean(data.mustChangePassword);
+          this.mustChangePassword = mustChangePassword;
           try { sessionStorage.setItem('samx_session', JSON.stringify(this.currentUser)); } catch (e) {}
           return data;
         } else {
@@ -6478,6 +6479,21 @@ this.settings = {
         // Offline / server unreachable -> fall back to cached session if any
         return null;
       }
+    },
+    applyPasswordUpgradeSignal(data) {
+      const required = Boolean(
+        data?.mustChangePassword ||
+        data?.user?.mustChangePassword ||
+        data?.status === 'password_upgrade_required' ||
+        data?.error === 'Password upgrade required'
+      );
+      if (required) {
+        this.mustChangePassword = true;
+        if (this.currentUser) {
+          this.currentUser = { ...this.currentUser, mustChangePassword: true };
+        }
+      }
+      return required;
     },
 
     async submitOwnerSetup() {
@@ -6563,10 +6579,18 @@ this.settings = {
           return;
         }
         this.mustChangePassword = false;
-        if (data.user) this.currentUser = data.user;
+        this.currentUser = {
+          ...(data.user || this.currentUser || {}),
+          mustChangePassword: false,
+        };
+        try {
+          const sessionStore = localStorage.getItem('samx_session') ? localStorage : sessionStorage;
+          sessionStore.setItem('samx_session', JSON.stringify(this.currentUser));
+        } catch (e) {}
         this.passwordRotateForm = { currentPassword: '', newPassword: '', confirmNewPassword: '', error: '', saving: false };
         this.showToast(this.t('auth.rotate.success'), 'success');
-        await this.syncFromCloud(false);
+        // Fetch the user list without pulling or pushing queued business data.
+        await this.initUsers();
       } catch (e) {
         this.passwordRotateForm.error = e.message || 'Error';
       } finally {
@@ -6575,6 +6599,11 @@ this.settings = {
     },
 
     async initUsers() {
+      if (this.currentUser && (this.mustChangePassword || this.currentUser.mustChangePassword)) {
+        this.applyPasswordUpgradeSignal({ mustChangePassword: true });
+        this.users = [];
+        return;
+      }
       if (this.currentUser && this.currentUser.role === 'admin' && !this.mustChangePassword) {
         try {
           const res = await fetch(`/api/auth/users?t=${Date.now()}`, { credentials: 'same-origin', cache: 'no-store' });
@@ -6584,6 +6613,12 @@ this.settings = {
               this.users = data.users;
               if (Array.isArray(data.deletedUsers)) this.deletedUsers = data.deletedUsers;
               try { localStorage.setItem('samx_users', JSON.stringify(this.users)); } catch (e) {}
+              return;
+            }
+          } else if (res.status === 403) {
+            const data = await res.json().catch(() => ({}));
+            if (this.applyPasswordUpgradeSignal(data)) {
+              this.users = [];
               return;
             }
           }
@@ -6650,8 +6685,8 @@ this.settings = {
             });
             const data = await res.json().catch(() => ({}));
             if (res.ok && data.success && data.user) {
-              this.currentUser = data.user;
-              this.mustChangePassword = Boolean(data.mustChangePassword);
+              this.mustChangePassword = Boolean(data.mustChangePassword || data.user.mustChangePassword);
+              this.currentUser = { ...data.user, mustChangePassword: this.mustChangePassword };
               const storage = this.rememberMe ? localStorage : sessionStorage;
               try { storage.setItem('samx_session', JSON.stringify(this.currentUser)); } catch (e) {}
               this.loginForm = { username: '', password: '' };
@@ -10688,8 +10723,8 @@ this.settings = {
           throw new Error(verifyData.error || 'Server rejected passkey assertion');
         }
 
-        this.currentUser = verifyData.user;
-        this.mustChangePassword = Boolean(verifyData.mustChangePassword);
+        this.mustChangePassword = Boolean(verifyData.mustChangePassword || verifyData.user.mustChangePassword);
+        this.currentUser = { ...verifyData.user, mustChangePassword: this.mustChangePassword };
         const storage = this.rememberMe ? localStorage : sessionStorage;
         try { storage.setItem('samx_session', JSON.stringify(this.currentUser)); } catch (e) {}
 
