@@ -191,7 +191,7 @@ export async function saveBranchesBatch(branchesList) {
   if (!Array.isArray(branchesList) || branchesList.length === 0) return 0;
   const db = await samxDbInstance.getDb();
   const rawList = toRawClone(branchesList);
-  const sanitized = rawList.map(b => ({
+  const sanitized = rawList.filter(b => b && b.id).map(b => ({
     ...b,
     id: String(b.id),
     code: String(b.code || '').trim(),
@@ -199,6 +199,23 @@ export async function saveBranchesBatch(branchesList) {
     updatedAt: Date.now(),
   }));
   await db.branches.bulkPut(sanitized);
+  return sanitized.length;
+}
+
+export async function replaceBranchesBatch(branchesList) {
+  const db = await samxDbInstance.getDb();
+  const rawList = Array.isArray(branchesList) ? toRawClone(branchesList) : [];
+  const sanitized = rawList.filter(b => b && b.id).map(b => ({
+    ...b,
+    id: String(b.id),
+    code: String(b.code || '').trim(),
+    name: String(b.name || '').trim(),
+    updatedAt: Date.now(),
+  }));
+  await db.transaction('rw', db.branches, async () => {
+    await db.branches.clear();
+    if (sanitized.length > 0) await db.branches.bulkPut(sanitized);
+  });
   return sanitized.length;
 }
 
@@ -248,7 +265,7 @@ export async function saveStaffBatch(staffList) {
   if (!Array.isArray(staffList) || staffList.length === 0) return 0;
   const db = await samxDbInstance.getDb();
   const rawList = toRawClone(staffList);
-  const sanitized = rawList.map(s => ({
+  const sanitized = rawList.filter(s => s && s.id).map(s => ({
     ...s,
     id: String(s.id),
     branchId: String(s.branchId || ''),
@@ -258,6 +275,25 @@ export async function saveStaffBatch(staffList) {
     updatedAt: Date.now(),
   }));
   await db.staff.bulkPut(sanitized);
+  return sanitized.length;
+}
+
+export async function replaceStaffBatch(staffList) {
+  const db = await samxDbInstance.getDb();
+  const rawList = Array.isArray(staffList) ? toRawClone(staffList) : [];
+  const sanitized = rawList.filter(s => s && s.id).map(s => ({
+    ...s,
+    id: String(s.id),
+    branchId: String(s.branchId || ''),
+    code: String(s.code || '').trim(),
+    name: String(s.name || '').trim(),
+    jobTitle: s.jobTitle || 'بائع',
+    updatedAt: Date.now(),
+  }));
+  await db.transaction('rw', db.staff, async () => {
+    await db.staff.clear();
+    if (sanitized.length > 0) await db.staff.bulkPut(sanitized);
+  });
   return sanitized.length;
 }
 
@@ -389,6 +425,40 @@ export async function deleteDayRecord(date, branchId) {
   return true;
 }
 
+export async function replaceDailyBatch(dailyMap = {}) {
+  const db = await samxDbInstance.getDb();
+  const rawMap = dailyMap && typeof dailyMap === 'object' ? toRawClone(dailyMap) : {};
+  const records = [];
+  for (const [key, data] of Object.entries(rawMap)) {
+    if (!data || typeof data !== 'object') continue;
+    const parts = String(key).split('|');
+    if (parts.length < 2) continue;
+    const date = String(parts[0]).trim();
+    const branchId = parts.slice(1).join('|').trim();
+    if (!date || !branchId) continue;
+    records.push({
+      ...data,
+      key: makeDayKey(date, branchId),
+      date,
+      branchId,
+      baseTarget: Number(data.baseTarget ?? 0),
+      heroesTarget: Number(data.heroesTarget ?? 0),
+      manualExtra: Number(data.manualExtra ?? 0),
+      mtdSales: Number(data.mtdSales ?? 0),
+      invoices: Number(data.invoices ?? 0),
+      pieces: Number(data.pieces ?? 0),
+      staffData: data.staffData || {},
+      isClosed: Boolean(data.isClosed),
+      updatedAt: Number(data.updatedAt || Date.now()),
+    });
+  }
+  await db.transaction('rw', db.daily, async () => {
+    await db.daily.clear();
+    if (records.length > 0) await db.daily.bulkPut(records);
+  });
+  return records.length;
+}
+
 // ================================================================
 //  دوال مساعدة لجدول التارجت الشهري (Monthly Targets)
 //  المفتاح الأساسي: key صيغته "month|branchId" (مثال: "2026-10|BR01")
@@ -436,6 +506,34 @@ export async function getAllMonthlyTargets(month = null) {
   return await db.monthlyTargets.toArray();
 }
 
+export async function replaceMonthlyTargetsBatch(monthlyTargets = {}, monthlyHeroesTargets = {}) {
+  const db = await samxDbInstance.getDb();
+  const rawMT = monthlyTargets && typeof monthlyTargets === 'object' ? toRawClone(monthlyTargets) : {};
+  const rawMHT = monthlyHeroesTargets && typeof monthlyHeroesTargets === 'object' ? toRawClone(monthlyHeroesTargets) : {};
+  const allKeys = new Set([...Object.keys(rawMT), ...Object.keys(rawMHT)]);
+  const records = [];
+  for (const mk of allKeys) {
+    const parts = String(mk).split('|');
+    if (parts.length < 2) continue;
+    const month = String(parts[0]).trim();
+    const branchId = parts.slice(1).join('|').trim();
+    if (!month || !branchId) continue;
+    records.push({
+      key: makeMonthKey(month, branchId),
+      month,
+      branchId,
+      baseTarget: Number(rawMT[mk] ?? 0),
+      heroesTarget: Number(rawMHT[mk] ?? 0),
+      updatedAt: Date.now(),
+    });
+  }
+  await db.transaction('rw', db.monthlyTargets, async () => {
+    await db.monthlyTargets.clear();
+    if (records.length > 0) await db.monthlyTargets.bulkPut(records);
+  });
+  return records.length;
+}
+
 // ================================================================
 //  دوال مساعدة لجدول المستخدمين (Users)
 // ================================================================
@@ -474,6 +572,24 @@ export async function deleteUser(id) {
   const db = await samxDbInstance.getDb();
   await db.users.delete(String(id));
   return true;
+}
+
+export async function replaceUsersBatch(usersList = []) {
+  const db = await samxDbInstance.getDb();
+  const rawList = Array.isArray(usersList) ? toRawClone(usersList) : [];
+  const sanitized = rawList.filter(u => u && u.id && u.username).map(u => ({
+    ...u,
+    id: String(u.id),
+    username: String(u.username || '').trim().toLowerCase(),
+    role: u.role || 'manager',
+    branchId: String(u.branchId || ''),
+    updatedAt: Number(u.updatedAt || Date.now()),
+  }));
+  await db.transaction('rw', db.users, async () => {
+    await db.users.clear();
+    if (sanitized.length > 0) await db.users.bulkPut(sanitized);
+  });
+  return sanitized.length;
 }
 
 // ================================================================
@@ -546,6 +662,7 @@ if (typeof window !== 'undefined') {
     getBranchByCode,
     saveBranch,
     saveBranchesBatch,
+    replaceBranchesBatch,
     deleteBranch,
     // Staff
     getAllStaff,
@@ -553,6 +670,7 @@ if (typeof window !== 'undefined') {
     getStaffById,
     saveStaffMember,
     saveStaffBatch,
+    replaceStaffBatch,
     deleteStaffMember,
     // Daily Records
     makeDayKey,
@@ -563,16 +681,19 @@ if (typeof window !== 'undefined') {
     closeDayRecord,
     reopenDayRecord,
     deleteDayRecord,
+    replaceDailyBatch,
     // Monthly Targets
     makeMonthKey,
     getMonthlyTarget,
     saveMonthlyTarget,
     getAllMonthlyTargets,
+    replaceMonthlyTargetsBatch,
     // Users
     getAllUsers,
     getUserById,
     getUserByUsername,
     saveUser,
+    replaceUsersBatch,
     deleteUser,
     // Settings
     getSettings,

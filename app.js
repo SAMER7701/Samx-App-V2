@@ -1022,13 +1022,17 @@ const appInstance = createApp({
       staffError: '',
       searchStaff: '',
 
-      // ============ User Form ============
+      // ============ User Form & Directory State ============
       userForm: {
         fullName: '', username: '', password: '', role: 'manager',
         branchId: '', permissions: { ...DEFAULT_PERMISSIONS },
       },
       editingUser: null,
       userError: '',
+      usersLoading: false,
+      usersFetchError: '',
+      usersLoadedOnce: false,
+      serverUsersCount: null,
 
       // ============ UI ============
       darkMode: true,
@@ -1195,11 +1199,19 @@ const appInstance = createApp({
       cloudSyncError: '',
       cloudRevision: (() => { try { return Number(localStorage.getItem('samx_cloud_revision') || 0) || 0; } catch { return 0; } })(),
       syncPendingCount: (() => { try { const q = JSON.parse(localStorage.getItem('samx_offline_queue') || '[]'); return Array.isArray(q) ? q.length : 0; } catch { return 0; } })(),
+      syncRetryCount: 0,
+      syncNextRetryAt: 0,
+      _syncRetryTimer: null,
       syncConflict: null,
       showSyncConflictModal: false,
       _cloudSyncDebounce: null,
       _cloudPulledOnce: false,
       _isHydrating: false,
+      _idbHydrationPromise: null,
+      _idbHydrated: false,
+      _idbWriteChain: Promise.resolve(),
+      _initUsersPromise: null,
+      _syncFromCloudPromise: null,
       _lastSyncedDigest: (() => { try { return localStorage.getItem('samx_last_synced_digest') || ''; } catch { return ''; } })(),
       _lastPersistedDigest: '',
       loginSyncMsg: '',
@@ -3261,11 +3273,105 @@ const appInstance = createApp({
       return count === 1 ? '1 staff' : `${count} staff`;
     },
     userCountLabel() {
-      const count = Array.isArray(this.users) ? this.users.length : 0;
+      const loadedLen = Array.isArray(this.users) ? this.users.length : 0;
+      if (this.usersLoading && !this.usersLoadedOnce && loadedLen === 0 && typeof this.serverUsersCount !== 'number') {
+        return this.currentLang === 'ar' ? 'جاري التحميل...' : 'Loading...';
+      }
+      if (this.usersFetchError && !this.usersLoadedOnce && loadedLen === 0 && typeof this.serverUsersCount !== 'number') {
+        return this.currentLang === 'ar' ? 'تعذر الجلب' : 'Unavailable';
+      }
+      const count = (this.usersLoadedOnce || loadedLen > 0)
+        ? loadedLen
+        : (typeof this.serverUsersCount === 'number' && this.serverUsersCount >= 0 ? this.serverUsersCount : loadedLen);
       if (this.currentLang === 'ar') {
         return `${count} مستخدم`;
       }
       return count === 1 ? '1 user' : `${count} users`;
+    },
+    syncHeaderBadge() {
+      const pending = Number(this.syncPendingCount || 0);
+      const isAr = this.currentLang === 'ar';
+      if (this.cloudSyncStatus === 'conflict' && this.syncConflict) {
+        return {
+          mode: 'conflict',
+          icon: '⚠️',
+          label: this.t('sync.badge.conflict', isAr ? 'تعارض' : 'Conflict'),
+          count: pending,
+          tooltip: this.t('sync.badge.conflictTooltip', isAr ? 'تعارض بيانات — اضغط للمراجعة وحل التعارض' : 'Sync conflict — click to review and resolve'),
+          aria: this.t('sync.conflictTitle'),
+          clickable: true,
+        };
+      }
+      if (!this.onlineStatus || this.cloudSyncStatus === 'offline') {
+        return {
+          mode: 'offline',
+          icon: '📡',
+          label: this.t('sync.badge.offline', isAr ? 'غير متصل' : 'Offline'),
+          count: pending,
+          tooltip: pending > 0
+            ? this.t('sync.badge.offlinePendingTooltip', isAr ? `غير متصل — ${pending} تعديلات محفوظة محلياً` : `Offline — ${pending} changes saved locally`, { count: pending })
+            : this.t('header.tooltips.offline'),
+          aria: this.t('sync.badge.offline', isAr ? 'غير متصل بالإنترنت' : 'Offline'),
+          clickable: true,
+        };
+      }
+      if (this.cloudSyncStatus === 'syncing') {
+        return {
+          mode: 'syncing',
+          icon: '🔄',
+          label: this.t('sync.badge.syncing', isAr ? 'مزامنة...' : 'Syncing...'),
+          count: pending,
+          tooltip: this.t('sync.badge.syncingTooltip', isAr ? 'جاري مزامنة البيانات مع السحابة...' : 'Synchronizing data with cloud...'),
+          aria: this.t('sync.badge.syncing', isAr ? 'جاري المزامنة' : 'Syncing'),
+          clickable: false,
+        };
+      }
+      if (this.cloudSyncStatus === 'error') {
+        return {
+          mode: 'error',
+          icon: '↻',
+          label: this.t('sync.badge.retry', isAr ? 'إعادة' : 'Retry'),
+          count: pending,
+          tooltip: this.cloudSyncError
+            ? `${this.cloudSyncError} — ${this.t('sync.badge.clickRetry', isAr ? 'اضغط لإعادة المحاولة' : 'Click to retry')}`
+            : this.t('sync.badge.errorTooltip', isAr ? 'تعذرت المزامنة — اضغط لإعادة المحاولة' : 'Sync failed — click to retry'),
+          aria: this.t('sync.badge.errorAria', isAr ? 'تعذرت المزامنة — اضغط لإعادة المحاولة' : 'Sync error — retry sync'),
+          clickable: true,
+        };
+      }
+      if (this.cloudSyncStatus === 'unconfigured') {
+        return {
+          mode: 'unconfigured',
+          icon: '⚙️',
+          label: this.t('sync.badge.local', isAr ? 'محلي' : 'Local DB'),
+          count: pending,
+          tooltip: this.t('sync.badge.localTooltip', isAr ? 'التطبيق يعمل محلياً بانتظار ربط قاعدة D1' : 'Running locally pending D1 database binding'),
+          aria: this.t('sync.badge.local', isAr ? 'وضع التخزين المحلي' : 'Local database mode'),
+          clickable: true,
+        };
+      }
+      if (pending > 0) {
+        return {
+          mode: 'pending',
+          icon: '⏳',
+          label: this.t('sync.badge.pending', isAr ? 'معلق' : 'Pending'),
+          count: pending,
+          tooltip: this.t('sync.pendingQueue', '', { count: pending }),
+          aria: this.t('sync.pendingQueue', '', { count: pending }),
+          clickable: true,
+        };
+      }
+      return {
+        mode: 'synced',
+        icon: '✓',
+        label: this.t('sync.badge.synced', isAr ? 'متزامن' : 'Synced'),
+        count: 0,
+        tooltip: this.lastCloudSyncTime
+          ? this.t('sync.badge.syncedAtTooltip', isAr ? `متزامن (${this.lastCloudSyncTime}) — اضغط للتحديث` : `Synced (${this.lastCloudSyncTime}) — click to refresh`, { time: this.lastCloudSyncTime })
+          : this.t('sync.badge.syncedTooltip', isAr ? 'متزامن مع السحابة — اضغط للتحديث' : 'Synced with cloud — click to refresh'),
+        aria: this.t('sync.badge.synced', isAr ? 'متزامن مع السحابة' : 'Synced with cloud'),
+        clickable: true,
+      };
     },
     canExport() {
       if (!this.currentUser) return false;
@@ -5931,7 +6037,15 @@ this.settings = {
       });
       console.log('[load] ✅ Data loaded:', this.branches.length, 'branches,', this.staff.length, 'staff');
 
-      this.hydrateFromIndexedDB();
+      this._idbHydrationPromise = this.hydrateFromIndexedDB();
+    },
+
+    async ensureLocalHydrated() {
+      if (this._idbHydrationPromise) {
+        try {
+          await this._idbHydrationPromise;
+        } catch (e) {}
+      }
     },
 
     // ================================================================
@@ -5964,57 +6078,70 @@ this.settings = {
       return typeof window !== 'undefined' ? window.SamxDB : null;
     },
 
-    async persistToIndexedDB() {
-      try {
-        const sdb = await this.getDB();
-        if (!sdb) return;
+    persistToIndexedDB() {
+      const run = async () => {
+        try {
+          const sdb = await this.getDB();
+          if (!sdb) return;
 
-        // تحويل ونزع تفاعلية Vue 3 (Unwrap Reactive Proxies) لتجنب DataCloneError
-        const rawBranches = JSON.parse(JSON.stringify(this.branches || []));
-        const rawStaff = JSON.parse(JSON.stringify(this.staff || []));
-        const rawSettings = JSON.parse(JSON.stringify(this.settings || {}));
-
-        // 1. حفظ الفروع والموظفين في IndexedDB
-        if (rawBranches.length > 0 && sdb.saveBranchesBatch) {
-          await sdb.saveBranchesBatch(rawBranches);
-        }
-        if (rawStaff.length > 0 && sdb.saveStaffBatch) {
-          await sdb.saveStaffBatch(rawStaff);
-        }
-
-        // 2. حفظ سجل اليوم المحدد وسجلات المبيعات
-        if (this.selectedDate && this.selectedBranchId && sdb.saveDayRecord) {
-          const key = `${this.selectedDate}|${this.selectedBranchId}`;
-          const currentDayRec = this.daily[key];
-          if (currentDayRec) {
-            const rawDayRec = JSON.parse(JSON.stringify(currentDayRec));
-            await sdb.saveDayRecord(this.selectedDate, this.selectedBranchId, rawDayRec);
-          }
-        }
-
-        // 3. حفظ التارجت الشهري
-        if (this.monthlyTargets && typeof this.monthlyTargets === 'object' && sdb.saveMonthlyTarget) {
+          // تحويل ونزع تفاعلية Vue 3 (Unwrap Reactive Proxies) لتجنب DataCloneError
+          const rawBranches = JSON.parse(JSON.stringify(this.branches || []));
+          const rawStaff = JSON.parse(JSON.stringify(this.staff || []));
+          const rawDaily = JSON.parse(JSON.stringify(this.daily || {}));
           const rawMonthly = JSON.parse(JSON.stringify(this.monthlyTargets || {}));
           const rawHeroes = JSON.parse(JSON.stringify(this.monthlyHeroesTargets || {}));
-          const mKeys = Object.keys(rawMonthly);
-          for (const mk of mKeys) {
-            const parts = mk.split('|');
-            if (parts.length >= 2) {
-              await sdb.saveMonthlyTarget(parts[0], parts.slice(1).join('|'), {
-                baseTarget: Number(rawMonthly[mk]) || 0,
-                heroesTarget: Number(rawHeroes?.[mk]) || 0,
-              });
+          const rawSettings = JSON.parse(JSON.stringify(this.settings || {}));
+
+          // 1. استبدال ذري للفروع والموظفين (يحذف السجلات المزالة لمنع تضارب العداد)
+          if (sdb.replaceBranchesBatch) {
+            await sdb.replaceBranchesBatch(rawBranches);
+          } else if (rawBranches.length > 0 && sdb.saveBranchesBatch) {
+            await sdb.saveBranchesBatch(rawBranches);
+          }
+          if (sdb.replaceStaffBatch) {
+            await sdb.replaceStaffBatch(rawStaff);
+          } else if (rawStaff.length > 0 && sdb.saveStaffBatch) {
+            await sdb.saveStaffBatch(rawStaff);
+          }
+
+          // 2. حفظ كامل سجلات اليوميات ذرياً
+          if (sdb.replaceDailyBatch) {
+            await sdb.replaceDailyBatch(rawDaily);
+          } else if (this.selectedDate && this.selectedBranchId && sdb.saveDayRecord) {
+            const key = `${this.selectedDate}|${this.selectedBranchId}`;
+            const currentDayRec = rawDaily[key];
+            if (currentDayRec) {
+              await sdb.saveDayRecord(this.selectedDate, this.selectedBranchId, currentDayRec);
             }
           }
-        }
 
-        // 4. حفظ الإعدادات
-        if (rawSettings && sdb.saveSettings) {
-          await sdb.saveSettings(rawSettings);
+          // 3. حفظ التارجت الشهري ذرياً
+          if (sdb.replaceMonthlyTargetsBatch) {
+            await sdb.replaceMonthlyTargetsBatch(rawMonthly, rawHeroes);
+          } else if (rawMonthly && typeof rawMonthly === 'object' && sdb.saveMonthlyTarget) {
+            const mKeys = Object.keys(rawMonthly);
+            for (const mk of mKeys) {
+              const parts = mk.split('|');
+              if (parts.length >= 2) {
+                await sdb.saveMonthlyTarget(parts[0], parts.slice(1).join('|'), {
+                  baseTarget: Number(rawMonthly[mk]) || 0,
+                  heroesTarget: Number(rawHeroes?.[mk]) || 0,
+                });
+              }
+            }
+          }
+
+          // 4. حفظ الإعدادات
+          if (rawSettings && sdb.saveSettings) {
+            await sdb.saveSettings(rawSettings);
+          }
+        } catch (err) {
+          console.warn('[SamxDB] Async persistToIndexedDB error (non-fatal):', err);
         }
-      } catch (err) {
-        console.warn('[SamxDB] Async persistToIndexedDB error (non-fatal):', err);
-      }
+      };
+
+      this._idbWriteChain = (this._idbWriteChain || Promise.resolve()).then(run, run);
+      return this._idbWriteChain;
     },
 
     async hydrateFromIndexedDB() {
@@ -6025,6 +6152,11 @@ this.settings = {
 
         await sdb.initDatabase();
 
+        // لا تستبدل البيانات السحابية الأحدث إذا اكتمل السحب السحابي مسبقاً
+        if (this._cloudPulledOnce) {
+          return;
+        }
+
         const rawDb = sdb.samxDbInstance ? await sdb.samxDbInstance.getDb() : null;
         const [idbBranches, idbStaff, idbDaily, idbMonthlyTargets, idbSettings] = await Promise.all([
           sdb.getAllBranches ? sdb.getAllBranches().catch(() => []) : Promise.resolve([]),
@@ -6033,6 +6165,10 @@ this.settings = {
           sdb.getAllMonthlyTargets ? sdb.getAllMonthlyTargets().catch(() => []) : Promise.resolve([]),
           sdb.getSettings ? sdb.getSettings().catch(() => null) : Promise.resolve(null),
         ]);
+
+        if (this._cloudPulledOnce) {
+          return;
+        }
 
         const hasIdbData = (idbBranches && idbBranches.length > 0) || (idbStaff && idbStaff.length > 0);
 
@@ -6075,6 +6211,7 @@ this.settings = {
       } catch (err) {
         console.warn('[SamxDB] Hydration from IndexedDB failed, running on localStorage fallback:', err);
       } finally {
+        this._idbHydrated = true;
         nextTick(() => {
           clearTimeout(this._saveDebounce);
           this._isHydrating = false;
@@ -6136,11 +6273,51 @@ this.settings = {
     // ================================================================
     //  ⭐ v26.0.0: Hardened Cookie-Authenticated Sync & Offline Queue
     // ================================================================
-    enqueueOfflineSync() {
+    clearSyncRetry() {
+      if (this._syncRetryTimer) {
+        clearTimeout(this._syncRetryTimer);
+        this._syncRetryTimer = null;
+      }
+      this.syncRetryCount = 0;
+      this.syncNextRetryAt = 0;
+    },
+    scheduleSyncRetry() {
+      if (this._syncRetryTimer) {
+        clearTimeout(this._syncRetryTimer);
+        this._syncRetryTimer = null;
+      }
+      if (!this.currentUser || this.mustChangePassword) return;
+      if (this.cloudSyncStatus === 'conflict') return;
+      if (typeof navigator !== 'undefined' && !navigator.onLine) return;
+
+      this.syncRetryCount = Math.min((this.syncRetryCount || 0) + 1, 6);
+      const delayMs = Math.min(60000, 3000 * Math.pow(2, this.syncRetryCount - 1));
+      this.syncNextRetryAt = Date.now() + delayMs;
+      this._syncRetryTimer = setTimeout(() => {
+        this._syncRetryTimer = null;
+        if (!this.currentUser || this.mustChangePassword) return;
+        if (typeof navigator !== 'undefined' && !navigator.onLine) {
+          this.cloudSyncStatus = 'offline';
+          return;
+        }
+        if (this.syncPendingCount > 0) {
+          this.syncToCloud(false);
+        } else {
+          this.syncFromCloud(false);
+        }
+      }, delayMs);
+    },
+    enqueueOfflineSync(reason = 'local_edit') {
       try {
         const q = JSON.parse(localStorage.getItem('samx_offline_queue') || '[]');
         const list = Array.isArray(q) ? q : [];
-        list.push({ ts: Date.now() });
+        const now = Date.now();
+        const last = list[list.length - 1];
+        if (last && (now - Number(last.ts || 0)) < 1200 && last.reason === reason) {
+          last.ts = now;
+        } else {
+          list.push({ ts: now, reason });
+        }
         if (list.length > 50) list.splice(0, list.length - 50);
         localStorage.setItem('samx_offline_queue', JSON.stringify(list));
         this.syncPendingCount = list.length;
@@ -6211,11 +6388,13 @@ this.settings = {
         });
 
         if (res.status === 401) {
+          this.clearSyncRetry();
           this.cloudSyncStatus = 'error';
           this.cloudSyncError = this.t('sync.authRequired');
           return;
         }
         if (res.status === 403) {
+          this.clearSyncRetry();
           const errData = await res.json().catch(() => ({}));
           if (errData.status === 'password_upgrade_required') {
             this.mustChangePassword = true;
@@ -6226,6 +6405,7 @@ this.settings = {
           return;
         }
         if (res.status === 409) {
+          this.clearSyncRetry();
           const errData = await res.json().catch(() => ({}));
           this.cloudSyncStatus = 'conflict';
           this.cloudSyncError = errData.error || this.t('sync.conflictTitle');
@@ -6245,17 +6425,22 @@ this.settings = {
 
         const data = await res.json();
         if (data.bindingConfigured === false) {
+          this.clearSyncRetry();
           this.cloudSyncStatus = 'unconfigured';
           return;
         }
 
         if (data.success) {
+          this.clearSyncRetry();
           this.cloudSyncStatus = 'synced';
           this.cloudSyncError = '';
           this._cloudPulledOnce = true;
           if (data.revision !== undefined) {
             this.cloudRevision = Number(data.revision) || this.cloudRevision;
             try { localStorage.setItem('samx_cloud_revision', String(this.cloudRevision)); } catch (e) {}
+          }
+          if (data.data && typeof data.data === 'object') {
+            this.mergeCloudUsersOnly(data.data);
           }
           const syncedDigest = this.computeSyncOperationalDigest(payload);
           this._lastSyncedDigest = syncedDigest;
@@ -6268,11 +6453,16 @@ this.settings = {
         } else {
           this.cloudSyncStatus = 'error';
           this.cloudSyncError = data.error || 'Failed';
+          this.scheduleSyncRetry();
         }
       } catch (err) {
         console.warn('[CloudSync] Background sync postponed:', err.message);
-        this.cloudSyncStatus = (typeof navigator !== 'undefined' && !navigator.onLine) ? 'offline' : 'error';
+        const isOffline = typeof navigator !== 'undefined' && !navigator.onLine;
+        this.cloudSyncStatus = isOffline ? 'offline' : 'error';
         this.cloudSyncError = err.message || 'Sync error';
+        if (!isOffline) {
+          this.scheduleSyncRetry();
+        }
       }
     },
 
@@ -6294,9 +6484,12 @@ this.settings = {
           role: cu.role || 'manager',
           permissions: cu.permissions || { ...(ROLE_PERMISSIONS[cu.role] || DEFAULT_PERMISSIONS) },
         }));
+        this.serverUsersCount = cleanedUsers.length;
         if (cleanedUsers.length > 0 || (this.users || []).length === 0) {
           this.users = cleanedUsers;
-          try { localStorage.setItem('samx_users', JSON.stringify(this.users)); } catch (e) {}
+          this.usersLoadedOnce = true;
+          this.usersFetchError = '';
+          this.persistUsers();
         }
       }
     },
@@ -6402,9 +6595,11 @@ this.settings = {
         this.cloudRevision = Number(this.syncConflict.serverRevision) || this.cloudRevision;
         try { localStorage.setItem('samx_cloud_revision', String(this.cloudRevision)); } catch (e) {}
         this.clearOfflineQueue();
+        this.clearSyncRetry();
         this.showSyncConflictModal = false;
         this.syncConflict = null;
         this.cloudSyncStatus = 'synced';
+        this.cloudSyncError = '';
         this.showToast(this.t('sync.resolveSuccess'), 'success');
       } else if (strategy === 'overwrite-mine') {
         this.cloudRevision = Number(this.syncConflict.serverRevision) || this.cloudRevision;
@@ -6430,124 +6625,181 @@ this.settings = {
         return;
       }
 
-      try {
-        this.cloudSyncStatus = 'syncing';
-        const res = await fetch(`/api/sync?t=${Date.now()}`, {
-          method: 'GET',
-          cache: 'no-store',
-          credentials: 'same-origin',
-          headers: {
-            'Cache-Control': 'no-cache, no-store, must-revalidate',
-          },
-        });
+      if (this._syncFromCloudPromise && !isManual) {
+        return this._syncFromCloudPromise;
+      }
 
-        if (res.status === 401) {
-          this.cloudSyncStatus = 'error';
-          this.cloudSyncError = this.t('sync.authRequired');
-          return;
-        }
-        if (res.status === 403) {
-          const errData = await res.json().catch(() => ({}));
-          if (errData.status === 'password_upgrade_required') {
-            this.mustChangePassword = true;
+      const executePull = async () => {
+        try {
+          await this.ensureLocalHydrated();
+          this.cloudSyncStatus = 'syncing';
+          const prevLocalRev = Number(this.cloudRevision || 0);
+          const res = await fetch(`/api/sync?t=${Date.now()}`, {
+            method: 'GET',
+            cache: 'no-store',
+            credentials: 'same-origin',
+            headers: {
+              'Cache-Control': 'no-cache, no-store, must-revalidate',
+            },
+          });
+
+          if (res.status === 401) {
+            this.clearSyncRetry();
+            this.cloudSyncStatus = 'error';
+            this.cloudSyncError = this.t('sync.authRequired');
+            return;
           }
-          this.cloudSyncStatus = 'error';
-          return;
-        }
-        if (!res.ok) {
-          throw new Error(`HTTP ${res.status}`);
-        }
+          if (res.status === 403) {
+            this.clearSyncRetry();
+            const errData = await res.json().catch(() => ({}));
+            if (errData.status === 'password_upgrade_required') {
+              this.mustChangePassword = true;
+            }
+            this.cloudSyncStatus = 'error';
+            this.cloudSyncError = errData.error || this.t('sync.forbidden');
+            return;
+          }
+          if (!res.ok) {
+            const errData = await res.json().catch(() => ({}));
+            throw new Error(errData.error || `HTTP ${res.status}`);
+          }
 
-        const resJson = await res.json();
-        if (resJson.bindingConfigured === false) {
-          this.cloudSyncStatus = 'unconfigured';
-          return;
-        }
-        if (resJson.success === false && resJson.error) {
-          throw new Error(resJson.error);
-        }
+          const resJson = await res.json();
+          if (resJson.bindingConfigured === false) {
+            this.clearSyncRetry();
+            this.cloudSyncStatus = 'unconfigured';
+            return;
+          }
+          if (resJson.success === false && resJson.error) {
+            throw new Error(resJson.error);
+          }
 
-        if (resJson.revision !== undefined) {
-          this.cloudRevision = Number(resJson.revision) || 0;
-          try { localStorage.setItem('samx_cloud_revision', String(this.cloudRevision)); } catch (e) {}
-        }
+          const serverRev = Number(resJson.revision || 0);
+          if (resJson.revision !== undefined) {
+            this.cloudRevision = serverRev;
+            try { localStorage.setItem('samx_cloud_revision', String(this.cloudRevision)); } catch (e) {}
+          }
 
-        if (!resJson.data || resJson.status === 'empty') {
-          this._cloudPulledOnce = true;
-          if (this.hasOperationalDataSnapshot()) {
+          if (!resJson.data || resJson.status === 'empty') {
+            this._cloudPulledOnce = true;
+            if (this.hasOperationalDataSnapshot()) {
+              await this.syncToCloud(false);
+            } else {
+              this.clearOfflineQueue();
+              this.clearSyncRetry();
+              this.cloudSyncStatus = 'synced';
+              this.cloudSyncError = '';
+              const emptyDigest = this.computeSyncOperationalDigest();
+              this._lastSyncedDigest = emptyDigest;
+              this._lastPersistedDigest = emptyDigest;
+              try { localStorage.setItem('samx_last_synced_digest', emptyDigest); } catch (e) {}
+            }
+            if (isManual && this.cloudSyncStatus === 'synced') {
+              this.showToast(this.currentLang === 'ar' ? 'تمت المزامنة السحابية ✅' : 'Cloud synced ✅', 'success');
+            }
+            return;
+          }
+
+          const cloud = resJson.data;
+          const cloudUpdatedAt = resJson.updated_at || cloud.updated_at || Date.now();
+          const cloudHasOperational = this.hasOperationalDataSnapshot(cloud);
+          const localHasOperational = this.hasOperationalDataSnapshot();
+
+          // 🛡️ حماية البيانات المحلية غير المرفوعة إذا كانت السحابة تحتوي على المستخدمين فقط بدون بيانات تشغيلية
+          if (!cloudHasOperational && localHasOperational) {
+            this.mergeCloudUsersOnly(cloud);
+            this._cloudPulledOnce = true;
             await this.syncToCloud(false);
-          } else {
-            this.clearOfflineQueue();
-            this.cloudSyncStatus = 'synced';
-            const emptyDigest = this.computeSyncOperationalDigest();
-            this._lastSyncedDigest = emptyDigest;
-            this._lastPersistedDigest = emptyDigest;
-            try { localStorage.setItem('samx_last_synced_digest', emptyDigest); } catch (e) {}
+            if (isManual && this.cloudSyncStatus === 'synced') {
+              this.showToast(this.currentLang === 'ar' ? 'تم رفع بياناتك المحلية إلى السحابة ☁️' : 'Local data uploaded to cloud ☁️', 'success');
+            }
+            return;
+          }
+
+          const cloudDigest = this.computeSyncOperationalDigest(cloud);
+          const localDigest = this.computeSyncOperationalDigest();
+
+          // 🛡️ التعامل الآمن مع الطابور المعلق دون فقدان التعديلات المحلية أو افتعال تعارضات وهمية
+          if (this.syncPendingCount > 0 && localHasOperational && cloudHasOperational && cloudDigest !== localDigest) {
+            this.mergeCloudUsersOnly(cloud);
+            this._cloudPulledOnce = true;
+
+            // إذا لم تتغير المراجعة السحابية منذ آخر مزامنة لهذا المتصفح، ارفع التعديلات المحلية مباشرة بأمان
+            if (prevLocalRev > 0 && prevLocalRev === serverRev) {
+              await this.syncToCloud(false);
+              if (isManual && this.cloudSyncStatus === 'synced') {
+                this.showToast(this.currentLang === 'ar' ? 'تمت مزامنة تعديلاتك المحلية بنجاح ☁️' : 'Local changes synced to cloud ☁️', 'success');
+              }
+              return;
+            }
+
+            this.clearSyncRetry();
+            this.cloudSyncStatus = 'conflict';
+            this.cloudSyncError = this.t('sync.conflictTitle');
+            this.syncConflict = {
+              serverRevision: Number(resJson.revision || this.cloudRevision || 0),
+              serverData: cloud,
+              timestamp: Date.now(),
+            };
+            this.showSyncConflictModal = true;
+            return;
+          }
+
+          this.applyCloudStateSnapshot(cloud, cloudUpdatedAt);
+          this.clearOfflineQueue();
+          this.clearSyncRetry();
+
+          this._cloudPulledOnce = true;
+          this.cloudSyncStatus = 'synced';
+          this.cloudSyncError = '';
+          const locale = this.t ? this.t('locale.time') : 'ar-SA';
+          this.lastCloudSyncTime = new Date().toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
+          try { localStorage.setItem('samx_last_cloud_sync', Date.now().toString()); } catch (e) {}
+
+          if (isManual) {
+            this.showToast(this.currentLang === 'ar' ? 'تمت مزامنة السحابة بنجاح ☁️' : 'Data synchronized from cloud ☁️', 'success');
+          }
+        } catch (err) {
+          console.warn('[CloudSync] Sync from cloud error:', err);
+          const isOffline = typeof navigator !== 'undefined' && !navigator.onLine;
+          this.cloudSyncStatus = isOffline ? 'offline' : 'error';
+          this.cloudSyncError = err.message || '';
+          if (!isOffline && this.syncPendingCount > 0) {
+            this.scheduleSyncRetry();
           }
           if (isManual) {
-            this.showToast(this.currentLang === 'ar' ? 'تمت المزامنة السحابية ✅' : 'Cloud synced ✅', 'success');
+            this.showToast((this.currentLang === 'ar' ? 'تعذر الاتصال بالسحابة: ' : 'Sync failed: ') + (err.message || ''), 'error');
           }
-          return;
         }
+      };
 
-        const cloud = resJson.data;
-        const cloudUpdatedAt = resJson.updated_at || cloud.updated_at || Date.now();
-        const cloudHasOperational = this.hasOperationalDataSnapshot(cloud);
-        const localHasOperational = this.hasOperationalDataSnapshot();
-
-        // 🛡️ حماية البيانات المحلية غير المرفوعة إذا كانت السحابة تحتوي على المستخدمين فقط بدون بيانات تشغيلية
-        if (!cloudHasOperational && localHasOperational) {
-          this.mergeCloudUsersOnly(cloud);
-          this._cloudPulledOnce = true;
-          await this.syncToCloud(false);
-          if (isManual && this.cloudSyncStatus === 'synced') {
-            this.showToast(this.currentLang === 'ar' ? 'تم رفع بياناتك المحلية إلى السحابة ☁️' : 'Local data uploaded to cloud ☁️', 'success');
-          }
-          return;
+      const p = executePull().finally(() => {
+        if (this._syncFromCloudPromise === p) {
+          this._syncFromCloudPromise = null;
         }
+      });
+      this._syncFromCloudPromise = p;
+      return p;
+    },
 
-        const cloudDigest = this.computeSyncOperationalDigest(cloud);
-        const localDigest = this.computeSyncOperationalDigest();
-
-        // 🛡️ إذا كان لدى المتصفح تعديلات محلية معلقة تختلف عن السحابة، اعرض شاشة حل التعارض بدلاً من الكتابة فوقها
-        if (this.syncPendingCount > 0 && localHasOperational && cloudHasOperational && cloudDigest !== localDigest) {
-          this.mergeCloudUsersOnly(cloud);
-          this._cloudPulledOnce = true;
-          this.cloudSyncStatus = 'conflict';
-          this.cloudSyncError = this.t('sync.conflictTitle');
-          this.syncConflict = {
-            serverRevision: Number(resJson.revision || this.cloudRevision || 0),
-            serverData: cloud,
-            timestamp: Date.now(),
-          };
-          this.showSyncConflictModal = true;
-          return;
-        }
-
-        this.applyCloudStateSnapshot(cloud, cloudUpdatedAt);
-        this.clearOfflineQueue();
-
-        this._cloudPulledOnce = true;
-        this.cloudSyncStatus = 'synced';
-        this.cloudSyncError = '';
-        const locale = this.t ? this.t('locale.time') : 'ar-SA';
-        this.lastCloudSyncTime = new Date().toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
-        try { localStorage.setItem('samx_last_cloud_sync', Date.now().toString()); } catch (e) {}
-
-        if (isManual) {
-          this.showToast(this.currentLang === 'ar' ? 'تمت مزامنة السحابة بنجاح ☁️' : 'Data synchronized from cloud ☁️', 'success');
-        }
-      } catch (err) {
-        console.warn('[CloudSync] Sync from cloud error:', err);
-        this.cloudSyncStatus = (typeof navigator !== 'undefined' && !navigator.onLine) ? 'offline' : 'error';
-        this.cloudSyncError = err.message || '';
-        if (isManual) {
-          this.showToast((this.currentLang === 'ar' ? 'تعذر الاتصال بالسحابة: ' : 'Sync failed: ') + (err.message || ''), 'error');
-        }
+    handleSyncBadgeClick() {
+      if (this.cloudSyncStatus === 'conflict' && this.syncConflict) {
+        this.showSyncConflictModal = true;
+        return;
       }
+      if (!this.onlineStatus || (typeof navigator !== 'undefined' && !navigator.onLine)) {
+        this.showToast(this.t('toast.offline') || 'لا يوجد اتصال بالإنترنت — تم حفظ التعديلات محلياً', 'warning');
+        return;
+      }
+      this.syncNow();
     },
 
     syncNow() {
+      this.clearSyncRetry();
+      if (this.cloudSyncStatus === 'conflict' && this.syncConflict) {
+        this.showSyncConflictModal = true;
+        return;
+      }
       this.syncFromCloud(true);
     },
 
@@ -6566,6 +6818,10 @@ this.settings = {
         this.needsSetup = Boolean(data.needsSetup);
         if (data.revision !== undefined) {
           this.cloudRevision = Number(data.revision) || 0;
+          try { localStorage.setItem('samx_cloud_revision', String(this.cloudRevision)); } catch (e) {}
+        }
+        if (typeof data.usersCount === 'number') {
+          this.serverUsersCount = data.usersCount;
         }
         if (data.authenticated && data.user) {
           this.currentUser = {
@@ -6583,6 +6839,7 @@ this.settings = {
           // Server says no authenticated cookie session
           this.currentUser = null;
           this.mustChangePassword = false;
+          this.serverUsersCount = null;
           try {
             sessionStorage.removeItem('samx_session');
             localStorage.removeItem('samx_session');
@@ -6632,6 +6889,13 @@ this.settings = {
         this.needsSetup = false;
         this.mustChangePassword = false;
         this.currentUser = data.user;
+        if (data.revision !== undefined) {
+          this.cloudRevision = Number(data.revision) || this.cloudRevision;
+          try { localStorage.setItem('samx_cloud_revision', String(this.cloudRevision)); } catch (e) {}
+        }
+        if (typeof data.usersCount === 'number') {
+          this.serverUsersCount = data.usersCount;
+        }
         this.setupOwnerForm = { fullName: '', username: '', password: '', confirmPassword: '' };
         try { sessionStorage.setItem('samx_session', JSON.stringify(this.currentUser)); } catch (e) {}
         this.load();
@@ -6680,6 +6944,13 @@ this.settings = {
         }
         this.mustChangePassword = false;
         if (data.user) this.currentUser = data.user;
+        if (data.revision !== undefined) {
+          this.cloudRevision = Number(data.revision) || this.cloudRevision;
+          try { localStorage.setItem('samx_cloud_revision', String(this.cloudRevision)); } catch (e) {}
+        }
+        if (typeof data.usersCount === 'number') {
+          this.serverUsersCount = data.usersCount;
+        }
         this.passwordRotateForm = { currentPassword: '', newPassword: '', confirmNewPassword: '', error: '', saving: false };
         this.showToast(this.t('auth.rotate.success'), 'success');
         await this.syncFromCloud(false);
@@ -6691,66 +6962,110 @@ this.settings = {
       }
     },
 
-    async initUsers() {
-      if (this.currentUser && this.currentUser.role === 'admin' && !this.mustChangePassword) {
+    async initUsers(forceRefresh = false) {
+      if (this._initUsersPromise && !forceRefresh) {
+        return this._initUsersPromise;
+      }
+
+      const executeFetch = async () => {
+        this.usersLoading = true;
+        let onlineAttemptFailed = false;
         try {
-          const res = await fetch(`/api/auth/users?t=${Date.now()}`, { credentials: 'same-origin', cache: 'no-store' });
-          if (res.ok) {
-            const data = await res.json();
-            if (Array.isArray(data.users)) {
-              this.users = data.users;
-              this.userError = '';
-              if (Array.isArray(data.deletedUsers)) {
-                this.deletedUsers = data.deletedUsers;
-                try { localStorage.setItem('samx_deleted_users', JSON.stringify(this.deletedUsers)); } catch (e) {}
+          if (this.currentUser && this.currentUser.role === 'admin' && !this.mustChangePassword) {
+            try {
+              const res = await fetch(`/api/auth/users?t=${Date.now()}`, { credentials: 'same-origin', cache: 'no-store' });
+              if (res.ok) {
+                const data = await res.json();
+                if (Array.isArray(data.users)) {
+                  this.users = data.users;
+                  this.serverUsersCount = data.users.length;
+                  this.usersLoadedOnce = true;
+                  this.usersFetchError = '';
+                  this.userError = '';
+                  if (data.revision !== undefined && Number(data.revision) > this.cloudRevision) {
+                    this.cloudRevision = Number(data.revision);
+                    try { localStorage.setItem('samx_cloud_revision', String(this.cloudRevision)); } catch (e) {}
+                  }
+                  if (Array.isArray(data.deletedUsers)) {
+                    this.deletedUsers = data.deletedUsers;
+                    try { localStorage.setItem('samx_deleted_users', JSON.stringify(this.deletedUsers)); } catch (e) {}
+                  }
+                  this.persistUsers();
+                  return;
+                }
+              } else {
+                onlineAttemptFailed = true;
+                const errData = await res.json().catch(() => ({}));
+                if (errData.status === 'password_upgrade_required') {
+                  this.mustChangePassword = true;
+                }
+                const errMsg = errData.error || `HTTP ${res.status}`;
+                this.userError = errMsg;
+                this.usersFetchError = errMsg;
+                console.warn('[Users] /api/auth/users failed:', res.status, errData);
               }
-              try { localStorage.setItem('samx_users', JSON.stringify(this.users)); } catch (e) {}
-              return;
+            } catch (e) {
+              onlineAttemptFailed = true;
+              const errMsg = e?.message || 'Failed to fetch users';
+              this.userError = errMsg;
+              this.usersFetchError = errMsg;
+              console.warn('[Users] /api/auth/users request failed:', errMsg);
             }
-          } else {
-            const errData = await res.json().catch(() => ({}));
-            if (errData.status === 'password_upgrade_required') {
-              this.mustChangePassword = true;
-            }
-            this.userError = errData.error || `HTTP ${res.status}`;
-            console.warn('[Users] /api/auth/users failed:', res.status, errData);
           }
-        } catch (e) {
-          console.warn('[Users] /api/auth/users request failed:', e?.message || e);
-        }
-      }
 
-      try {
-        const sdb = await this.getDB();
-        if (sdb && sdb.getAllUsers) {
-          const idbUsers = await sdb.getAllUsers();
-          if (Array.isArray(idbUsers) && idbUsers.length > 0) {
-            this.users = idbUsers;
-            try { localStorage.setItem('samx_users', JSON.stringify(this.users)); } catch (e) {}
+          // إذا كان هناك مستخدمون محملون مسبقاً في الذاكرة وفشل الجلب العابر، احتفظ بهم ولا تستبدلهم
+          if (Array.isArray(this.users) && this.users.length > 0 && onlineAttemptFailed) {
             return;
           }
-        }
-      } catch (e) {}
 
-      try {
-        const stored = localStorage.getItem('samx_users');
-        if (stored) {
-          const parsed = JSON.parse(stored);
-          if (Array.isArray(parsed) && parsed.length > 0) {
-            this.users = parsed;
-            return;
+          try {
+            const sdb = await this.getDB();
+            if (sdb && sdb.getAllUsers) {
+              const idbUsers = await sdb.getAllUsers();
+              if (Array.isArray(idbUsers) && idbUsers.length > 0) {
+                this.users = idbUsers;
+                try { localStorage.setItem('samx_users', JSON.stringify(this.users)); } catch (e) {}
+                return;
+              }
+            }
+          } catch (e) {}
+
+          try {
+            const stored = localStorage.getItem('samx_users');
+            if (stored) {
+              const parsed = JSON.parse(stored);
+              if (Array.isArray(parsed) && parsed.length > 0) {
+                this.users = parsed;
+                return;
+              }
+            }
+          } catch (e) {}
+          if (!Array.isArray(this.users)) {
+            this.users = [];
           }
+        } finally {
+          this.usersLoading = false;
         }
-      } catch (e) {}
-      if (!Array.isArray(this.users)) {
-        this.users = [];
-      }
+      };
+
+      const p = executeFetch().finally(() => {
+        if (this._initUsersPromise === p) {
+          this._initUsersPromise = null;
+        }
+      });
+      this._initUsersPromise = p;
+      return p;
     },
     persistUsers() {
-      try { localStorage.setItem('samx_users', JSON.stringify(this.users || [])); } catch (e) {}
+      const list = Array.isArray(this.users) ? this.users : [];
+      try { localStorage.setItem('samx_users', JSON.stringify(list)); } catch (e) {}
       this.getDB().then(sdb => {
-        if (sdb && sdb.saveUser && Array.isArray(this.users)) {
-          const rawUsers = JSON.parse(JSON.stringify(this.users || []));
+        if (!sdb) return;
+        const rawUsers = JSON.parse(JSON.stringify(list));
+        if (sdb.replaceUsersBatch) {
+          return sdb.replaceUsersBatch(rawUsers);
+        }
+        if (sdb.saveUser) {
           for (const u of rawUsers) {
             if (u && u.id) sdb.saveUser(u);
           }
@@ -6784,6 +7099,13 @@ this.settings = {
             if (res.ok && data.success && data.user) {
               this.currentUser = data.user;
               this.mustChangePassword = Boolean(data.mustChangePassword);
+              if (data.revision !== undefined) {
+                this.cloudRevision = Number(data.revision) || this.cloudRevision;
+                try { localStorage.setItem('samx_cloud_revision', String(this.cloudRevision)); } catch (e) {}
+              }
+              if (typeof data.usersCount === 'number') {
+                this.serverUsersCount = data.usersCount;
+              }
               const storage = this.rememberMe ? localStorage : sessionStorage;
               try { storage.setItem('samx_session', JSON.stringify(this.currentUser)); } catch (e) {}
               this.loginForm = { username: '', password: '' };
@@ -6870,11 +7192,19 @@ this.settings = {
       if (this.currentUser && !this.mustChangePassword) {
         this.persistNow();
       }
+      this.clearSyncRetry();
       try {
         await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' });
       } catch (e) {}
       this.currentUser = null;
       this.mustChangePassword = false;
+      this.users = [];
+      this.serverUsersCount = null;
+      this.usersLoadedOnce = false;
+      this.usersFetchError = '';
+      this._cloudPulledOnce = false;
+      this.cloudSyncStatus = 'idle';
+      this.cloudSyncError = '';
       try {
         sessionStorage.removeItem('samx_session');
         localStorage.removeItem('samx_session');
@@ -6910,6 +7240,7 @@ this.settings = {
             delete parsed.passwordHash;
             this.currentUser = parsed;
             this.load();
+            await this.ensureLocalHydrated();
             if (this.currentUser.role === 'admin' && !this.mustChangePassword) {
               await this.initUsers();
             }
@@ -6945,7 +7276,16 @@ this.settings = {
             this.userError = data.error || 'Failed to update user';
             return;
           }
-          this.users = data.users || this.users;
+          if (Array.isArray(data.users)) {
+            this.users = data.users;
+            this.serverUsersCount = data.users.length;
+            this.usersLoadedOnce = true;
+            this.usersFetchError = '';
+          }
+          if (data.revision !== undefined) {
+            this.cloudRevision = Number(data.revision) || this.cloudRevision;
+            try { localStorage.setItem('samx_cloud_revision', String(this.cloudRevision)); } catch (e) {}
+          }
           this.editingUser = null;
           this.showToast(this.t('users.toast.edited'), 'success');
           this.logActivity(this.t('log.user.edit'), cleanUsername);
@@ -6966,7 +7306,16 @@ this.settings = {
             this.userError = data.error || 'Failed to create user';
             return;
           }
-          this.users = data.users || this.users;
+          if (Array.isArray(data.users)) {
+            this.users = data.users;
+            this.serverUsersCount = data.users.length;
+            this.usersLoadedOnce = true;
+            this.usersFetchError = '';
+          }
+          if (data.revision !== undefined) {
+            this.cloudRevision = Number(data.revision) || this.cloudRevision;
+            try { localStorage.setItem('samx_cloud_revision', String(this.cloudRevision)); } catch (e) {}
+          }
           this.showToast(this.t('users.toast.added'), 'success');
           this.logActivity(this.t('log.user.add'), `${cleanUsername} (${this.roleLabel(role)})`);
         }
@@ -7014,13 +7363,17 @@ this.settings = {
           this.showToast(data.error || 'Failed to delete user', 'error');
           return;
         }
-        this.users = data.users || this.users.filter(x => x.id !== id);
+        this.users = Array.isArray(data.users) ? data.users : this.users.filter(x => x.id !== id);
+        this.serverUsersCount = this.users.length;
+        this.usersLoadedOnce = true;
+        this.usersFetchError = '';
+        if (data.revision !== undefined) {
+          this.cloudRevision = Number(data.revision) || this.cloudRevision;
+          try { localStorage.setItem('samx_cloud_revision', String(this.cloudRevision)); } catch (e) {}
+        }
         this.deletedUsers = data.deletedUsers || this.deletedUsers;
         try { localStorage.setItem('samx_deleted_users', JSON.stringify(this.deletedUsers)); } catch (e) {}
         this.persistUsers();
-        this.getDB().then(sdb => {
-          if (sdb && sdb.deleteUser) sdb.deleteUser(id);
-        }).catch(() => {});
         this.showToast(this.t('users.toast.deleted'), 'success');
         this.logActivity(this.t('log.user.delete'), u.username);
       } catch (e) {
@@ -10825,6 +11178,13 @@ this.settings = {
 
         this.currentUser = verifyData.user;
         this.mustChangePassword = Boolean(verifyData.mustChangePassword);
+        if (verifyData.revision !== undefined) {
+          this.cloudRevision = Number(verifyData.revision) || this.cloudRevision;
+          try { localStorage.setItem('samx_cloud_revision', String(this.cloudRevision)); } catch (e) {}
+        }
+        if (typeof verifyData.usersCount === 'number') {
+          this.serverUsersCount = verifyData.usersCount;
+        }
         const storage = this.rememberMe ? localStorage : sessionStorage;
         try { storage.setItem('samx_session', JSON.stringify(this.currentUser)); } catch (e) {}
 

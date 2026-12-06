@@ -103,6 +103,7 @@ export function createSamxApp(options = {}) {
       monthlyTargets: {},
       monthlyHeroesTargets: {},
       attendance: {},
+      closedDays: {},
       activityLog: [],
       branding: null,
       users: [],
@@ -420,6 +421,7 @@ export function createSamxApp(options = {}) {
         needsSetup: false,
         mustChangePassword: Boolean(auth.user.mustChangePassword),
         user: safeUser,
+        usersCount: auth.user.role === 'admin' ? (auth.store.payload.users || []).length : undefined,
         bindingConfigured: true,
         revision: auth.store.revision,
       });
@@ -481,6 +483,7 @@ export function createSamxApp(options = {}) {
       return res.status(201).json({
         success: true,
         user: sanitizeUserForClient(owner, 'admin', owner.id),
+        usersCount: (saved.payload.users || []).length,
         mustChangePassword: false,
         revision: saved.revision,
       });
@@ -535,6 +538,7 @@ export function createSamxApp(options = {}) {
       return res.json({
         success: true,
         user: sanitizeUserForClient(user, user.role, user.id),
+        usersCount: user.role === 'admin' ? (saved.payload.users || []).length : undefined,
         mustChangePassword: Boolean(user.mustChangePassword || check.needsUpgrade),
         revision: saved.revision,
       });
@@ -598,6 +602,7 @@ export function createSamxApp(options = {}) {
       return res.json({
         success: true,
         user: sanitizeUserForClient(user, user.role, user.id),
+        usersCount: user.role === 'admin' ? (saved.payload.users || []).length : undefined,
         mustChangePassword: false,
         revision: saved.revision,
       });
@@ -641,9 +646,11 @@ export function createSamxApp(options = {}) {
     if (auth.user.mustChangePassword) return res.status(403).json({ success: false, error: 'Password upgrade required' });
     if (auth.user.role !== 'admin') return res.status(403).json({ success: false, error: 'Admin role required' });
 
+    const safeUsers = sanitizeUsersForClient(auth.store.payload.users || [], 'admin', auth.user.id);
     return res.json({
       success: true,
-      users: sanitizeUsersForClient(auth.store.payload.users || [], 'admin', auth.user.id),
+      users: safeUsers,
+      totalCount: safeUsers.length,
       deletedUsers: auth.store.payload.deletedUsers || [],
       revision: auth.store.revision,
     });
@@ -1039,6 +1046,7 @@ export function createSamxApp(options = {}) {
       return res.json({
         success: true,
         user: sanitizeUserForClient(user, user.role, user.id),
+        usersCount: user.role === 'admin' ? (saved.payload.users || []).length : undefined,
         mustChangePassword: Boolean(user.mustChangePassword),
         revision: saved.revision,
       });
@@ -1086,7 +1094,7 @@ export function createSamxApp(options = {}) {
     try {
       const store = auth.store;
       const scoped = scopeDataForUser(store.payload, auth.user);
-      const hasData = scoped.branches.length > 0 || scoped.staff.length > 0 || scoped.users.length > 0 || Object.keys(scoped.daily).length > 0;
+      const hasData = scoped.branches.length > 0 || scoped.staff.length > 0 || scoped.users.length > 0 || Object.keys(scoped.daily).length > 0 || Object.keys(scoped.closedDays || {}).length > 0;
 
       return res.json({
         success: true,

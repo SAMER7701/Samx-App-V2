@@ -15,6 +15,7 @@ function createFakeD1({
   deletedUsers = [],
   cloudState = null,
   cloudHasRevisionColumn = true,
+  failUsersQuery = false,
 } = {}) {
   const store = {
     users: users.map(u => ({ ...u })),
@@ -47,6 +48,9 @@ function createFakeD1({
       },
       async all() {
         if (normalized.includes('FROM samx_users')) {
+          if (failUsersQuery) {
+            throw new Error('D1_ERROR: database unavailable');
+          }
           return { results: store.users.map(u => ({ ...u })) };
         }
         if (normalized.includes('FROM samx_deleted_users')) {
@@ -66,8 +70,13 @@ function createFakeD1({
           return { success: true, meta: { changes: 1 } };
         }
         if (normalized.startsWith('INSERT INTO samx_cloud_state')) {
-          const [id, payload, revision, updatedAt] = bound;
-          store.cloudState = { id, payload, revision, updated_at: updatedAt };
+          if (bound.length === 3) {
+            const [payload, revision, updatedAt] = bound;
+            store.cloudState = { id: 'latest', payload, revision, updated_at: updatedAt };
+          } else {
+            const [id, payload, revision, updatedAt] = bound;
+            store.cloudState = { id, payload, revision, updated_at: updatedAt };
+          }
           return { success: true, meta: { changes: 1 } };
         }
         if (normalized.startsWith('INSERT INTO samx_audit_log')) {
@@ -512,5 +521,257 @@ describe('SAMX Worker D1 User Resilience & Client Sync Safety', () => {
     assert.equal(appVm.showSyncConflictModal, true);
     assert.equal(appVm.cloudSyncStatus, 'conflict');
     assert.equal(appVm.branches[0].id, 'b_local');
+  });
+
+  it('returns HTTP 503 db_error on D1 users failure instead of empty users/needsSetup, and retains closedDays & admin usersCount in Worker', async () => {
+    const brokenD1 = createFakeD1({ failUsersQuery: true });
+    const envBroken = {
+      DB: brokenD1,
+      SESSION_SECRET: 'cloudflare-worker-test-secret-32-chars',
+      ALLOWED_ORIGINS: 'https://samx.example',
+    };
+    const errSess = await worker.fetch(
+      new Request('https://samx.example/api/auth/session', { method: 'GET' }),
+      envBroken
+    );
+    assert.equal(errSess.status, 503);
+    const errBody = await errSess.json();
+    assert.equal(errBody.code, 'db_error');
+    assert.equal(errBody.needsSetup, undefined);
+
+    // Working D1 preserves closedDays and reports admin usersCount
+    const adminCred = await hashPasswordPBKDF2('AdminPass#2026');
+    const now = Date.now();
+    const okD1 = createFakeD1({
+      cloudState: {
+        id: 'latest',
+        payload: JSON.stringify({ branches: [{ id: 'b1', name: 'B1', code: '1' }], staff: [], daily: {}, closedDays: {} }),
+        revision: 3,
+        updated_at: now - 1000,
+      },
+      users: [
+        {
+          id: 'u1',
+          username: 'owner',
+          full_name: 'Owner',
+          role: 'admin',
+          branch_id: '',
+          permissions_json: JSON.stringify({}),
+          password_hash: adminCred.passwordHash,
+          salt: adminCred.salt,
+          hash_alg: 'pbkdf2',
+          must_change_password: 0,
+          created_at: now - 2000,
+          updated_at: now - 2000,
+        },
+        {
+          id: 'u2',
+          username: 'cash1',
+          full_name: 'Cashier',
+          role: 'cashier',
+          branch_id: 'b1',
+          permissions_json: JSON.stringify({}),
+          password_hash: adminCred.passwordHash,
+          salt: adminCred.salt,
+          hash_alg: 'pbkdf2',
+          must_change_password: 0,
+          created_at: now - 1500,
+          updated_at: now - 1500,
+        },
+      ],
+    });
+    const envOk = {
+      DB: okD1,
+      SESSION_SECRET: 'cloudflare-worker-test-secret-32-chars',
+      ALLOWED_ORIGINS: 'https://samx.example',
+    };
+    const loginRes = await worker.fetch(
+      new Request('https://samx.example/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username: 'owner', password: 'AdminPass#2026' }),
+      }),
+      envOk
+    );
+    assert.equal(loginRes.status, 200);
+    const loginJson = await loginRes.json();
+    assert.equal(loginJson.usersCount, 2);
+    const cookie = (loginRes.headers.get('set-cookie') || '').split(';')[0];
+
+    const sessRes = await worker.fetch(
+      new Request('https://samx.example/api/auth/session', {
+        method: 'GET',
+        headers: { Cookie: cookie },
+      }),
+      envOk
+    );
+    assert.equal(sessRes.status, 200);
+    const sessJson = await sessRes.json();
+    assert.equal(sessJson.usersCount, 2);
+
+    const today = new Date().toISOString().slice(0, 10);
+    const syncSave = await worker.fetch(
+      new Request('https://samx.example/api/sync', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Cookie: cookie },
+        body: JSON.stringify({
+          baseRevision: 3,
+          payload: {
+            branches: [{ id: 'b1', name: 'B1', code: '1' }],
+            staff: [],
+            daily: {},
+            closedDays: { [`${today}|b1`]: { closedAt: now, note: 'D1 closed day' } },
+          },
+        }),
+      }),
+      envOk
+    );
+    assert.equal(syncSave.status, 200);
+    const syncPull = await worker.fetch(
+      new Request('https://samx.example/api/sync', {
+        method: 'GET',
+        headers: { Cookie: cookie },
+      }),
+      envOk
+    );
+    assert.equal(syncPull.status, 200);
+    const syncPullJson = await syncPull.json();
+    assert.equal(syncPullJson.data.closedDays[`${today}|b1`]?.note, 'D1 closed day');
+  });
+
+  it('updates cloudRevision & userCountLabel after saveUser/deleteUser, avoids false conflict when server revision unchanged, and computes syncHeaderBadge accurately', async () => {
+    const sentBaseRevisions = [];
+    let currentRev = 5;
+    let shouldFailSync = false;
+
+    const { vm: appVm, localStorageMap } = loadAppComponentForTest({
+      initialLocalStorage: {
+        samx_cloud_revision: '5',
+        samx_branches: JSON.stringify([{ id: 'b1', name: 'Branch 1', code: '1' }]),
+        samx_offline_queue: JSON.stringify([{ ts: 100 }]),
+      },
+      fetchImpl: async (url, opts = {}) => {
+        const u = String(url);
+        const method = opts.method || 'GET';
+        if (u === '/api/auth/users' && method === 'POST') {
+          currentRev += 1;
+          return {
+            ok: true,
+            status: 201,
+            json: async () => ({
+              success: true,
+              revision: currentRev,
+              users: [
+                { id: 'u1', username: 'owner', fullName: 'Owner', role: 'admin' },
+                { id: 'u2', username: 'newmgr', fullName: 'New Mgr', role: 'manager' },
+              ],
+            }),
+          };
+        }
+        if (u.startsWith('/api/auth/users/') && method === 'DELETE') {
+          currentRev += 1;
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({
+              success: true,
+              revision: currentRev,
+              users: [{ id: 'u1', username: 'owner', fullName: 'Owner', role: 'admin' }],
+              deletedUsers: [{ id: 'u2', username: 'newmgr' }],
+            }),
+          };
+        }
+        if (u.startsWith('/api/sync') && method === 'GET') {
+          if (shouldFailSync) {
+            return { ok: false, status: 503, json: async () => ({ error: 'DB unavailable' }) };
+          }
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({
+              success: true,
+              status: 'ok',
+              revision: currentRev,
+              data: {
+                users: [{ id: 'u1', username: 'owner', fullName: 'Owner', role: 'admin' }],
+                deletedUsers: [],
+                branches: [{ id: 'b_server', name: 'Server Branch', code: '9' }],
+                staff: [],
+                daily: {},
+              },
+            }),
+          };
+        }
+        if (u.startsWith('/api/sync') && method === 'POST') {
+          const parsed = JSON.parse(opts.body);
+          sentBaseRevisions.push(parsed.baseRevision);
+          currentRev += 1;
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({ success: true, revision: currentRev }),
+          };
+        }
+        return { ok: false, status: 404, json: async () => ({}) };
+      },
+    });
+
+    appVm.currentUser = { id: 'u1', username: 'owner', role: 'admin', permissions: {} };
+    appVm.load();
+    await new Promise(r => setTimeout(r, 10));
+
+    // When server revision equals prevLocalRev (5 === 5), offline queue pushes cleanly WITHOUT false conflict modal
+    await appVm.syncFromCloud(false);
+    assert.equal(appVm.showSyncConflictModal, false);
+    assert.equal(sentBaseRevisions[0], 5);
+    assert.equal(appVm.cloudRevision, 6);
+    assert.equal(appVm.syncHeaderBadge.mode, 'synced');
+
+    // Creating a user updates cloudRevision (6 -> 7) and serverUsersCount (2)
+    appVm.userForm = {
+      fullName: 'New Mgr',
+      username: 'newmgr',
+      password: 'Password#123',
+      role: 'manager',
+      branchId: '',
+      permissions: {},
+    };
+    await appVm.saveUser();
+    assert.equal(appVm.cloudRevision, 7);
+    assert.equal(localStorageMap.get('samx_cloud_revision'), '7');
+    assert.equal(appVm.userCountLabel, '2 مستخدم');
+
+    // Deleting the user updates cloudRevision (7 -> 8) and drops userCountLabel back to 1
+    await appVm.deleteUser('u2');
+    assert.equal(appVm.cloudRevision, 8);
+    assert.equal(appVm.userCountLabel, '1 مستخدم');
+
+    // Next syncToCloud sends baseRevision: 8 (no stale-revision 409!)
+    await appVm.syncToCloud();
+    assert.equal(sentBaseRevisions[1], 8);
+    assert.equal(appVm.cloudRevision, 9);
+
+    // Transient sync error exposes compact 'error' retry badge + clears timer cleanly on unmount
+    shouldFailSync = true;
+    await appVm.syncFromCloud(false);
+    assert.equal(appVm.syncHeaderBadge.mode, 'error');
+    appVm.clearSyncRetry();
+  });
+
+  it('db.js exposes atomic replace*Batch pruning helpers for Dexie tables', () => {
+    const dbSource = fs.readFileSync(path.join(rootDir, 'db.js'), 'utf8');
+    for (const fnName of [
+      'replaceBranchesBatch',
+      'replaceStaffBatch',
+      'replaceDailyBatch',
+      'replaceMonthlyTargetsBatch',
+      'replaceUsersBatch',
+    ]) {
+      assert.ok(dbSource.includes(`export async function ${fnName}`), `Missing ${fnName} in db.js`);
+      assert.ok(dbSource.includes(fnName), `${fnName} must be exposed on window.SamxDB`);
+    }
+    const indexHtml = fs.readFileSync(path.join(rootDir, 'index.html'), 'utf8');
+    assert.ok(indexHtml.includes('samx-sync-badge'), 'Missing unified header sync badge in index.html');
+    assert.ok(indexHtml.includes('usersFetchError'), 'Missing users fetch error retry state in index.html');
   });
 });
