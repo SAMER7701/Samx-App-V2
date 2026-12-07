@@ -4,7 +4,7 @@
 //  © 2026 SAMX - جميع الحقوق محفوظة
 // ================================================================
 
-const APP_VERSION = '26.0.0';
+const APP_VERSION = '26.0.1';
 const APP_NAME = 'SAMX';
 const OWNER_NAME = 'SAMX';
 const DEV_NAME = 'SAMX Team';
@@ -1199,9 +1199,6 @@ const appInstance = createApp({
       showSyncConflictModal: false,
       _cloudSyncDebounce: null,
       _cloudPulledOnce: false,
-      _isHydrating: false,
-      _lastSyncedDigest: (() => { try { return localStorage.getItem('samx_last_synced_digest') || ''; } catch { return ''; } })(),
-      _lastPersistedDigest: '',
       loginSyncMsg: '',
       loginSyncMsgType: 'info',
       isUpdatingApp: false,
@@ -3261,6 +3258,9 @@ const appInstance = createApp({
       return count === 1 ? '1 staff' : `${count} staff`;
     },
     userCountLabel() {
+      if (this.mustChangePassword || this.currentUser?.mustChangePassword) {
+        return this.currentLang === 'ar' ? 'يلزم تغيير كلمة المرور' : 'Password update required';
+      }
       const count = Array.isArray(this.users) ? this.users.length : 0;
       if (this.currentLang === 'ar') {
         return `${count} مستخدم`;
@@ -4238,9 +4238,6 @@ const appInstance = createApp({
       if (viewName !== 'yoy') this.safeDestroyChart('yoyChartInstance');
       window.scrollTo({ top: 0, behavior: 'smooth' });
       try { history.replaceState(null, '', '#' + viewName); } catch (e) {}
-      if (viewName === 'users' && this.currentUser && this.currentUser.role === 'admin' && !this.mustChangePassword) {
-        this.initUsers();
-      }
       nextTick(() => {
         setTimeout(() => {
           if (viewName === 'dashboard' || viewName === 'kpi') this.renderStaffChart();
@@ -5803,7 +5800,6 @@ this.settings = {
     //  Persist / Load
     // ================================================================
     schedulePersist() {
-      if (this._isHydrating) return;
       clearTimeout(this._saveDebounce);
       this._saveDebounce = setTimeout(() => {
         this.persist();
@@ -5811,41 +5807,9 @@ this.settings = {
         this.lastSaveTime = new Date().toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
       }, 300);
     },
-    _stableSerialize(value) {
-      if (value === null || typeof value !== 'object') return JSON.stringify(value);
-      if (Array.isArray(value)) return '[' + value.map(item => this._stableSerialize(item)).join(',') + ']';
-      const keys = Object.keys(value).sort();
-      return '{' + keys.map(k => JSON.stringify(k) + ':' + this._stableSerialize(value[k])).join(',') + '}';
-    },
-    computeSyncOperationalDigest(snapshot = null) {
-      const src = snapshot || this;
-      const normalized = {
-        branches: Array.isArray(src.branches) ? src.branches : [],
-        staff: Array.isArray(src.staff) ? src.staff : [],
-        daily: (src.daily && typeof src.daily === 'object') ? src.daily : {},
-        monthlyTargets: (src.monthlyTargets && typeof src.monthlyTargets === 'object') ? src.monthlyTargets : {},
-        monthlyHeroesTargets: (src.monthlyHeroesTargets && typeof src.monthlyHeroesTargets === 'object') ? src.monthlyHeroesTargets : {},
-        attendance: (src.attendance && typeof src.attendance === 'object') ? src.attendance : {},
-        closedDays: (src.closedDays && typeof src.closedDays === 'object') ? src.closedDays : {},
-      };
-      return this._stableSerialize(normalized);
-    },
-    hasOperationalDataSnapshot(snapshot = null) {
-      const src = snapshot || this;
-      return Boolean(
-        (Array.isArray(src.branches) && src.branches.length > 0) ||
-        (Array.isArray(src.staff) && src.staff.length > 0) ||
-        (src.daily && typeof src.daily === 'object' && Object.keys(src.daily).length > 0) ||
-        (src.monthlyTargets && typeof src.monthlyTargets === 'object' && Object.keys(src.monthlyTargets).length > 0) ||
-        (src.monthlyHeroesTargets && typeof src.monthlyHeroesTargets === 'object' && Object.keys(src.monthlyHeroesTargets).length > 0) ||
-        (src.attendance && typeof src.attendance === 'object' && Object.keys(src.attendance).length > 0) ||
-        (src.closedDays && typeof src.closedDays === 'object' && Object.keys(src.closedDays).length > 0)
-      );
-    },
     persist() {
       // ⭐ v23.9-SHIELD: 3 طبقات حماية
       try {
-        if (this._isHydrating) return;
         // 🛡️ الطبقة 1: لا تُخزِّن قبل تحميل البيانات
         if (!this._dataLoaded) {
           console.warn('[persist] ⏸️ Blocked — data not loaded yet');
@@ -5879,27 +5843,18 @@ this.settings = {
         try { localStorage.setItem('samx_staff_chart_type', this.staffChartType); } catch(e) {}
         this.persistToIndexedDB();
 
-        // ⭐ v26.0.1: تسجيل التعديل في طابور المزامنة فقط عند تغير البيانات التشغيلية فعلياً
-        const currentDigest = this.computeSyncOperationalDigest();
-        const hasRealOperationalDelta = Boolean(
-          currentDigest !== this._lastPersistedDigest &&
-          currentDigest !== this._lastSyncedDigest &&
-          (this._lastSyncedDigest !== '' || this.hasOperationalDataSnapshot())
-        );
-        this._lastPersistedDigest = currentDigest;
-        if (hasRealOperationalDelta && this.currentUser && !this.mustChangePassword) {
+        // ⭐ v26.0.0: تسجيل التعديل في طابور المزامنة وتشغيل المزامنة إذا كان المستخدم مصادقاً
+        if (this.currentUser && !this.mustChangePassword) {
           this.enqueueOfflineSync();
           this.triggerCloudSyncDebounced();
         }
       } catch (e) { console.warn('persist error', e); }
     },
     persistNow() {
-      if (this._isHydrating) return;
       clearTimeout(this._saveDebounce);
       this.persist();
     },
     load() {
-      this._isHydrating = true;
       try {
         this.branches = JSON.parse(localStorage.getItem('samx_branches')) || [];
         this.staff = JSON.parse(localStorage.getItem('samx_staff')) || [];
@@ -5924,11 +5879,6 @@ this.settings = {
       } catch (e) {}
       this.applyTheme();
       this._dataLoaded = true;
-      this._lastPersistedDigest = this.computeSyncOperationalDigest();
-      nextTick(() => {
-        clearTimeout(this._saveDebounce);
-        this._isHydrating = false;
-      });
       console.log('[load] ✅ Data loaded:', this.branches.length, 'branches,', this.staff.length, 'staff');
 
       this.hydrateFromIndexedDB();
@@ -6018,7 +5968,6 @@ this.settings = {
     },
 
     async hydrateFromIndexedDB() {
-      this._isHydrating = true;
       try {
         const sdb = await this.getDB();
         if (!sdb || !sdb.initDatabase) return;
@@ -6065,7 +6014,6 @@ this.settings = {
             this.applyAllSettings();
           }
           this.normalizeAllDailyRecords();
-          this._lastPersistedDigest = this.computeSyncOperationalDigest();
           console.log('[SamxDB] ✅ Loaded data from IndexedDB (SamxDatabaseV24):', this.branches.length, 'branches,', this.staff.length, 'staff');
         } else {
           // هجرة أولية سلسة من localStorage إلى IndexedDB
@@ -6074,11 +6022,6 @@ this.settings = {
         }
       } catch (err) {
         console.warn('[SamxDB] Hydration from IndexedDB failed, running on localStorage fallback:', err);
-      } finally {
-        nextTick(() => {
-          clearTimeout(this._saveDebounce);
-          this._isHydrating = false;
-        });
       }
     },
 
@@ -6217,9 +6160,7 @@ this.settings = {
         }
         if (res.status === 403) {
           const errData = await res.json().catch(() => ({}));
-          if (errData.status === 'password_upgrade_required') {
-            this.mustChangePassword = true;
-          }
+          this.applyPasswordUpgradeSignal(errData);
           this.cloudSyncStatus = 'error';
           this.cloudSyncError = errData.error || this.t('sync.forbidden');
           this.showToast(errData.error || this.t('sync.forbidden'), 'error');
@@ -6257,10 +6198,6 @@ this.settings = {
             this.cloudRevision = Number(data.revision) || this.cloudRevision;
             try { localStorage.setItem('samx_cloud_revision', String(this.cloudRevision)); } catch (e) {}
           }
-          const syncedDigest = this.computeSyncOperationalDigest(payload);
-          this._lastSyncedDigest = syncedDigest;
-          this._lastPersistedDigest = syncedDigest;
-          try { localStorage.setItem('samx_last_synced_digest', syncedDigest); } catch (e) {}
           this.clearOfflineQueue();
           const locale = this.t ? this.t('locale.time') : 'ar-SA';
           this.lastCloudSyncTime = new Date().toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
@@ -6276,13 +6213,18 @@ this.settings = {
       }
     },
 
-    mergeCloudUsersOnly(cloud) {
+    applyCloudStateSnapshot(cloud, cloudUpdatedAt = Date.now()) {
       if (!cloud || typeof cloud !== 'object') return;
       if (Array.isArray(cloud.deletedUsers)) {
-        this.deletedUsers = cloud.deletedUsers.filter(d => d && (d.id || d.username));
+        const tMap = new Map();
+        [...(this.deletedUsers || []), ...cloud.deletedUsers].forEach(d => {
+          if (d && (d.id || d.username)) tMap.set(d.id || String(d.username).toLowerCase(), d);
+        });
+        this.deletedUsers = Array.from(tMap.values());
         try { localStorage.setItem('samx_deleted_users', JSON.stringify(this.deletedUsers)); } catch (e) {}
       }
-      if (Array.isArray(cloud.users) && (!this.currentUser || this.currentUser.role === 'admin')) {
+
+      if (Array.isArray(cloud.users)) {
         const deletedIds = new Set((this.deletedUsers || []).map(d => d.id).filter(Boolean));
         const deletedNames = new Set((this.deletedUsers || []).map(d => String(d.username || '').toLowerCase()).filter(Boolean));
         const cleanedUsers = cloud.users.filter(cu => {
@@ -6294,98 +6236,78 @@ this.settings = {
           role: cu.role || 'manager',
           permissions: cu.permissions || { ...(ROLE_PERMISSIONS[cu.role] || DEFAULT_PERMISSIONS) },
         }));
-        if (cleanedUsers.length > 0 || (this.users || []).length === 0) {
-          this.users = cleanedUsers;
-          try { localStorage.setItem('samx_users', JSON.stringify(this.users)); } catch (e) {}
-        }
+        this.users = cleanedUsers;
+        try { localStorage.setItem('samx_users', JSON.stringify(this.users)); } catch (e) {}
       }
-    },
 
-    applyCloudStateSnapshot(cloud, cloudUpdatedAt = Date.now()) {
-      if (!cloud || typeof cloud !== 'object') return;
-      this._isHydrating = true;
-      try {
-        this.mergeCloudUsersOnly(cloud);
+      if (Array.isArray(cloud.branches)) {
+        this.branches = cloud.branches;
+      }
+      if (Array.isArray(cloud.staff)) {
+        this.staff = cloud.staff;
+      }
 
-        if (Array.isArray(cloud.branches)) {
-          this.branches = cloud.branches;
-        }
-        if (Array.isArray(cloud.staff)) {
-          this.staff = cloud.staff;
-        }
-
-        if (cloud.daily && typeof cloud.daily === 'object') {
-          const nextDaily = {};
-          Object.entries(cloud.daily).forEach(([k, cRec]) => {
-            if (!cRec) return;
-            const parts = k.split('|');
-            const rawDate = parts[0];
-            const branchId = parts.slice(1).join('|');
-            const normDate = normalizeDateStr(rawDate) || rawDate;
-            nextDaily[`${normDate}|${branchId}`] = JSON.parse(JSON.stringify(cRec));
-          });
-          this.daily = nextDaily;
-          this.normalizeAllDailyRecords();
-        }
-
-        if (cloud.monthlyTargets && typeof cloud.monthlyTargets === 'object') {
-          this.monthlyTargets = Object.assign({}, cloud.monthlyTargets);
-        }
-        if (cloud.monthlyHeroesTargets && typeof cloud.monthlyHeroesTargets === 'object') {
-          this.monthlyHeroesTargets = Object.assign({}, cloud.monthlyHeroesTargets);
-        }
-        if (cloud.attendance && typeof cloud.attendance === 'object') {
-          this.attendance = Object.assign({}, cloud.attendance);
-        }
-        if (cloud.closedDays && typeof cloud.closedDays === 'object') {
-          this.closedDays = Object.assign({}, cloud.closedDays);
-        }
-        if (cloud.branding && typeof cloud.branding === 'object') {
-          this.branding = { ...this.branding, ...cloud.branding };
-        }
-
-        if (Array.isArray(cloud.activityLog)) {
-          const logMap = new Map();
-          [...(this.activityLog || []), ...cloud.activityLog].forEach(entry => {
-            if (!entry) return;
-            const key = entry.id || `${entry.timestamp}_${entry.action}`;
-            if (!logMap.has(key)) logMap.set(key, entry);
-          });
-          this.activityLog = Array.from(logMap.values())
-            .sort((a, b) => (Number(b.timestamp) || 0) - (Number(a.timestamp) || 0))
-            .slice(0, 500);
-          try { localStorage.setItem('samx_activity_log', JSON.stringify(this.activityLog)); } catch (e) {}
-        }
-
-        try {
-          localStorage.setItem('samx_branches', JSON.stringify(this.branches || []));
-          localStorage.setItem('samx_staff', JSON.stringify(this.staff || []));
-          localStorage.setItem('samx_daily', JSON.stringify(this.daily || {}));
-          localStorage.setItem('samx_monthlyTargets', JSON.stringify(this.monthlyTargets || {}));
-          localStorage.setItem('samx_monthlyHeroesTargets', JSON.stringify(this.monthlyHeroesTargets || {}));
-          localStorage.setItem('samx_attendance', JSON.stringify(this.attendance || {}));
-          localStorage.setItem('samx_closed_days', JSON.stringify(this.closedDays || {}));
-          localStorage.setItem('samx_users', JSON.stringify(this.users || []));
-          if (this.branding) localStorage.setItem('samx_branding', JSON.stringify(this.branding));
-          localStorage.setItem('samx_last_cloud_sync', String(cloudUpdatedAt || Date.now()));
-        } catch (e) {}
-
-        this.setDefaultSelections();
-        if (this.selectedDate && this.selectedBranchId) {
-          this.autoDistributeCurrentDay();
-        }
-        const syncedDigest = this.computeSyncOperationalDigest();
-        this._lastSyncedDigest = syncedDigest;
-        this._lastPersistedDigest = syncedDigest;
-        try { localStorage.setItem('samx_last_synced_digest', syncedDigest); } catch (e) {}
-        this.persistToIndexedDB();
-        this.refreshCharts();
-      } finally {
-        nextTick(() => {
-          clearTimeout(this._saveDebounce);
-          this._isHydrating = false;
+      if (cloud.daily && typeof cloud.daily === 'object') {
+        const nextDaily = {};
+        Object.entries(cloud.daily).forEach(([k, cRec]) => {
+          if (!cRec) return;
+          const parts = k.split('|');
+          const rawDate = parts[0];
+          const branchId = parts.slice(1).join('|');
+          const normDate = normalizeDateStr(rawDate) || rawDate;
+          nextDaily[`${normDate}|${branchId}`] = JSON.parse(JSON.stringify(cRec));
         });
+        this.daily = nextDaily;
+        this.normalizeAllDailyRecords();
       }
+
+      if (cloud.monthlyTargets && typeof cloud.monthlyTargets === 'object') {
+        this.monthlyTargets = Object.assign({}, cloud.monthlyTargets);
+      }
+      if (cloud.monthlyHeroesTargets && typeof cloud.monthlyHeroesTargets === 'object') {
+        this.monthlyHeroesTargets = Object.assign({}, cloud.monthlyHeroesTargets);
+      }
+      if (cloud.attendance && typeof cloud.attendance === 'object') {
+        this.attendance = Object.assign({}, cloud.attendance);
+      }
+      if (cloud.closedDays && typeof cloud.closedDays === 'object') {
+        this.closedDays = Object.assign({}, cloud.closedDays);
+      }
+      if (cloud.branding && typeof cloud.branding === 'object') {
+        this.branding = { ...this.branding, ...cloud.branding };
+      }
+
+      if (Array.isArray(cloud.activityLog)) {
+        const logMap = new Map();
+        [...(this.activityLog || []), ...cloud.activityLog].forEach(entry => {
+          if (!entry) return;
+          const key = entry.id || `${entry.timestamp}_${entry.action}`;
+          if (!logMap.has(key)) logMap.set(key, entry);
+        });
+        this.activityLog = Array.from(logMap.values())
+          .sort((a, b) => (Number(b.timestamp) || 0) - (Number(a.timestamp) || 0))
+          .slice(0, 500);
+        try { localStorage.setItem('samx_activity_log', JSON.stringify(this.activityLog)); } catch (e) {}
+      }
+
+      try {
+        localStorage.setItem('samx_branches', JSON.stringify(this.branches || []));
+        localStorage.setItem('samx_staff', JSON.stringify(this.staff || []));
+        localStorage.setItem('samx_daily', JSON.stringify(this.daily || {}));
+        localStorage.setItem('samx_monthlyTargets', JSON.stringify(this.monthlyTargets || {}));
+        localStorage.setItem('samx_monthlyHeroesTargets', JSON.stringify(this.monthlyHeroesTargets || {}));
+        localStorage.setItem('samx_attendance', JSON.stringify(this.attendance || {}));
+        localStorage.setItem('samx_closed_days', JSON.stringify(this.closedDays || {}));
+        localStorage.setItem('samx_users', JSON.stringify(this.users || []));
+        if (this.branding) localStorage.setItem('samx_branding', JSON.stringify(this.branding));
+        localStorage.setItem('samx_last_cloud_sync', String(cloudUpdatedAt || Date.now()));
+      } catch (e) {}
+
+      this.setDefaultSelections();
+      if (this.selectedDate && this.selectedBranchId) {
+        this.autoDistributeCurrentDay();
+      }
+      this.refreshCharts();
     },
 
     async resolveSyncConflict(strategy) {
@@ -6448,9 +6370,7 @@ this.settings = {
         }
         if (res.status === 403) {
           const errData = await res.json().catch(() => ({}));
-          if (errData.status === 'password_upgrade_required') {
-            this.mustChangePassword = true;
-          }
+          this.applyPasswordUpgradeSignal(errData);
           this.cloudSyncStatus = 'error';
           return;
         }
@@ -6474,15 +6394,9 @@ this.settings = {
 
         if (!resJson.data || resJson.status === 'empty') {
           this._cloudPulledOnce = true;
-          if (this.hasOperationalDataSnapshot()) {
+          this.cloudSyncStatus = 'synced';
+          if (this.syncPendingCount > 0 || (this.branches && this.branches.length > 0)) {
             await this.syncToCloud(false);
-          } else {
-            this.clearOfflineQueue();
-            this.cloudSyncStatus = 'synced';
-            const emptyDigest = this.computeSyncOperationalDigest();
-            this._lastSyncedDigest = emptyDigest;
-            this._lastPersistedDigest = emptyDigest;
-            try { localStorage.setItem('samx_last_synced_digest', emptyDigest); } catch (e) {}
           }
           if (isManual) {
             this.showToast(this.currentLang === 'ar' ? 'تمت المزامنة السحابية ✅' : 'Cloud synced ✅', 'success');
@@ -6492,40 +6406,7 @@ this.settings = {
 
         const cloud = resJson.data;
         const cloudUpdatedAt = resJson.updated_at || cloud.updated_at || Date.now();
-        const cloudHasOperational = this.hasOperationalDataSnapshot(cloud);
-        const localHasOperational = this.hasOperationalDataSnapshot();
-
-        // 🛡️ حماية البيانات المحلية غير المرفوعة إذا كانت السحابة تحتوي على المستخدمين فقط بدون بيانات تشغيلية
-        if (!cloudHasOperational && localHasOperational) {
-          this.mergeCloudUsersOnly(cloud);
-          this._cloudPulledOnce = true;
-          await this.syncToCloud(false);
-          if (isManual && this.cloudSyncStatus === 'synced') {
-            this.showToast(this.currentLang === 'ar' ? 'تم رفع بياناتك المحلية إلى السحابة ☁️' : 'Local data uploaded to cloud ☁️', 'success');
-          }
-          return;
-        }
-
-        const cloudDigest = this.computeSyncOperationalDigest(cloud);
-        const localDigest = this.computeSyncOperationalDigest();
-
-        // 🛡️ إذا كان لدى المتصفح تعديلات محلية معلقة تختلف عن السحابة، اعرض شاشة حل التعارض بدلاً من الكتابة فوقها
-        if (this.syncPendingCount > 0 && localHasOperational && cloudHasOperational && cloudDigest !== localDigest) {
-          this.mergeCloudUsersOnly(cloud);
-          this._cloudPulledOnce = true;
-          this.cloudSyncStatus = 'conflict';
-          this.cloudSyncError = this.t('sync.conflictTitle');
-          this.syncConflict = {
-            serverRevision: Number(resJson.revision || this.cloudRevision || 0),
-            serverData: cloud,
-            timestamp: Date.now(),
-          };
-          this.showSyncConflictModal = true;
-          return;
-        }
-
         this.applyCloudStateSnapshot(cloud, cloudUpdatedAt);
-        this.clearOfflineQueue();
 
         this._cloudPulledOnce = true;
         this.cloudSyncStatus = 'synced';
@@ -6536,6 +6417,9 @@ this.settings = {
 
         if (isManual) {
           this.showToast(this.currentLang === 'ar' ? 'تمت مزامنة السحابة بنجاح ☁️' : 'Data synchronized from cloud ☁️', 'success');
+        }
+        if (this.syncPendingCount > 0) {
+          await this.flushOfflineQueue();
         }
       } catch (err) {
         console.warn('[CloudSync] Sync from cloud error:', err);
@@ -6568,6 +6452,7 @@ this.settings = {
           this.cloudRevision = Number(data.revision) || 0;
         }
         if (data.authenticated && data.user) {
+          const mustChangePassword = Boolean(data.mustChangePassword || data.user.mustChangePassword);
           this.currentUser = {
             id: data.user.id,
             username: data.user.username,
@@ -6575,8 +6460,9 @@ this.settings = {
             role: data.user.role,
             branchId: data.user.branchId || '',
             permissions: { ...(data.user.permissions || ROLE_PERMISSIONS[data.user.role] || DEFAULT_PERMISSIONS) },
+            mustChangePassword,
           };
-          this.mustChangePassword = Boolean(data.mustChangePassword);
+          this.mustChangePassword = mustChangePassword;
           try { sessionStorage.setItem('samx_session', JSON.stringify(this.currentUser)); } catch (e) {}
           return data;
         } else {
@@ -6593,6 +6479,21 @@ this.settings = {
         // Offline / server unreachable -> fall back to cached session if any
         return null;
       }
+    },
+    applyPasswordUpgradeSignal(data) {
+      const required = Boolean(
+        data?.mustChangePassword ||
+        data?.user?.mustChangePassword ||
+        data?.status === 'password_upgrade_required' ||
+        data?.error === 'Password upgrade required'
+      );
+      if (required) {
+        this.mustChangePassword = true;
+        if (this.currentUser) {
+          this.currentUser = { ...this.currentUser, mustChangePassword: true };
+        }
+      }
+      return required;
     },
 
     async submitOwnerSetup() {
@@ -6636,7 +6537,6 @@ this.settings = {
         try { sessionStorage.setItem('samx_session', JSON.stringify(this.currentUser)); } catch (e) {}
         this.load();
         await this.syncFromCloud(false);
-        if (this.currentUser && this.currentUser.role === 'admin') await this.initUsers();
         this.setDefaultSelections();
         this.currentView = 'welcome';
         this.showToast(this.t('auth.setup.success'), 'success');
@@ -6679,11 +6579,18 @@ this.settings = {
           return;
         }
         this.mustChangePassword = false;
-        if (data.user) this.currentUser = data.user;
+        this.currentUser = {
+          ...(data.user || this.currentUser || {}),
+          mustChangePassword: false,
+        };
+        try {
+          const sessionStore = localStorage.getItem('samx_session') ? localStorage : sessionStorage;
+          sessionStore.setItem('samx_session', JSON.stringify(this.currentUser));
+        } catch (e) {}
         this.passwordRotateForm = { currentPassword: '', newPassword: '', confirmNewPassword: '', error: '', saving: false };
         this.showToast(this.t('auth.rotate.success'), 'success');
-        await this.syncFromCloud(false);
-        if (this.currentUser && this.currentUser.role === 'admin') await this.initUsers();
+        // Fetch the user list without pulling or pushing queued business data.
+        await this.initUsers();
       } catch (e) {
         this.passwordRotateForm.error = e.message || 'Error';
       } finally {
@@ -6692,6 +6599,11 @@ this.settings = {
     },
 
     async initUsers() {
+      if (this.currentUser && (this.mustChangePassword || this.currentUser.mustChangePassword)) {
+        this.applyPasswordUpgradeSignal({ mustChangePassword: true });
+        this.users = [];
+        return;
+      }
       if (this.currentUser && this.currentUser.role === 'admin' && !this.mustChangePassword) {
         try {
           const res = await fetch(`/api/auth/users?t=${Date.now()}`, { credentials: 'same-origin', cache: 'no-store' });
@@ -6699,25 +6611,18 @@ this.settings = {
             const data = await res.json();
             if (Array.isArray(data.users)) {
               this.users = data.users;
-              this.userError = '';
-              if (Array.isArray(data.deletedUsers)) {
-                this.deletedUsers = data.deletedUsers;
-                try { localStorage.setItem('samx_deleted_users', JSON.stringify(this.deletedUsers)); } catch (e) {}
-              }
+              if (Array.isArray(data.deletedUsers)) this.deletedUsers = data.deletedUsers;
               try { localStorage.setItem('samx_users', JSON.stringify(this.users)); } catch (e) {}
               return;
             }
-          } else {
-            const errData = await res.json().catch(() => ({}));
-            if (errData.status === 'password_upgrade_required') {
-              this.mustChangePassword = true;
+          } else if (res.status === 403) {
+            const data = await res.json().catch(() => ({}));
+            if (this.applyPasswordUpgradeSignal(data)) {
+              this.users = [];
+              return;
             }
-            this.userError = errData.error || `HTTP ${res.status}`;
-            console.warn('[Users] /api/auth/users failed:', res.status, errData);
           }
-        } catch (e) {
-          console.warn('[Users] /api/auth/users request failed:', e?.message || e);
-        }
+        } catch (e) {}
       }
 
       try {
@@ -6736,15 +6641,13 @@ this.settings = {
         const stored = localStorage.getItem('samx_users');
         if (stored) {
           const parsed = JSON.parse(stored);
-          if (Array.isArray(parsed) && parsed.length > 0) {
+          if (Array.isArray(parsed)) {
             this.users = parsed;
             return;
           }
         }
       } catch (e) {}
-      if (!Array.isArray(this.users)) {
-        this.users = [];
-      }
+      this.users = [];
     },
     persistUsers() {
       try { localStorage.setItem('samx_users', JSON.stringify(this.users || [])); } catch (e) {}
@@ -6782,8 +6685,8 @@ this.settings = {
             });
             const data = await res.json().catch(() => ({}));
             if (res.ok && data.success && data.user) {
-              this.currentUser = data.user;
-              this.mustChangePassword = Boolean(data.mustChangePassword);
+              this.mustChangePassword = Boolean(data.mustChangePassword || data.user.mustChangePassword);
+              this.currentUser = { ...data.user, mustChangePassword: this.mustChangePassword };
               const storage = this.rememberMe ? localStorage : sessionStorage;
               try { storage.setItem('samx_session', JSON.stringify(this.currentUser)); } catch (e) {}
               this.loginForm = { username: '', password: '' };
@@ -6910,9 +6813,6 @@ this.settings = {
             delete parsed.passwordHash;
             this.currentUser = parsed;
             this.load();
-            if (this.currentUser.role === 'admin' && !this.mustChangePassword) {
-              await this.initUsers();
-            }
             this.setDefaultSelections();
             this.currentView = 'welcome';
           }
@@ -10823,8 +10723,8 @@ this.settings = {
           throw new Error(verifyData.error || 'Server rejected passkey assertion');
         }
 
-        this.currentUser = verifyData.user;
-        this.mustChangePassword = Boolean(verifyData.mustChangePassword);
+        this.mustChangePassword = Boolean(verifyData.mustChangePassword || verifyData.user.mustChangePassword);
+        this.currentUser = { ...verifyData.user, mustChangePassword: this.mustChangePassword };
         const storage = this.rememberMe ? localStorage : sessionStorage;
         try { storage.setItem('samx_session', JSON.stringify(this.currentUser)); } catch (e) {}
 
@@ -11014,9 +10914,6 @@ this.settings = {
         if (this.currentUser && !this.mustChangePassword) {
           await this.syncFromCloud(false);
           await this.flushOfflineQueue();
-          if (this.currentUser.role === 'admin') {
-            await this.initUsers();
-          }
         }
       });
       window.addEventListener('offline', () => {
