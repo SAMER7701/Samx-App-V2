@@ -44,7 +44,7 @@
 <link rel="stylesheet" href="libs/saudi-riyal-font.css">
 
 <!-- ⭐ v26.0.0: أنماط التطبيق المحدثة -->
-<link href="styles.css?v=26.0.1" rel="stylesheet">
+<link href="styles.css?v=26.0.0" rel="stylesheet">
 <!-- Vue 3 -->
 <script src="libs/vue.global.prod.js"></script>
 <!-- Chart.js -->
@@ -2534,7 +2534,7 @@
           <button @click="closeView" class="back-btn"><span>→</span><span>{{ t('common.back') }}</span></button>
           <div class="page-header-title">
             <h2>{{ t('users.title') }}</h2>
-            <p>{{ userCountLabel }}</p>
+            <p>{{ t('users.subtitle', '', { count: users.length }) }}</p>
           </div>
         </div>
 
@@ -2830,7 +2830,7 @@
             <button v-if="currentUser && currentUser.role === 'admin'" @click="openView('users')" class="mobile-more-item" :class="{ active: currentView === 'users' }">
               <span class="mobile-more-icon">🔐</span>
               <span class="mobile-more-title">{{ t('service.users.title').replace('🔐 ', '') }}</span>
-              <span class="mobile-more-sub">{{ userCountLabel }}</span>
+              <span class="mobile-more-sub">{{ t('service.users.sub', '', { count: users.length }) }}</span>
             </button>
 
             <!-- Backup -->
@@ -4941,7 +4941,7 @@
        ============================================================ -->
   <transition name="fade">
     <div
-      v-if="currentUser && (mustChangePassword || currentUser.mustChangePassword)"
+      v-if="currentUser && mustChangePassword"
       class="bottom-sheet-overlay"
       role="dialog"
       aria-modal="true"
@@ -5045,7 +5045,7 @@
   </transition>
 </div>
 
-<script src="app.js?v=26.0.1"></script>
+<script src="app.js?v=26.0.0"></script>
 <script>
 // v19: تحديث شاشة التحميل بالهوية المخصصة
 (function() {
