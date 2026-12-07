@@ -239,7 +239,7 @@ function loadAppComponentForTest({ fetchImpl, initialLocalStorage = {}, navigato
     Object.defineProperty(vmInstance, k, Object.getOwnPropertyDescriptor(computed, k));
   }
 
-  return { vm: vmInstance, localStorageMap: lsMap, ctx };
+  return { vm: vmInstance, localStorageMap: lsMap };
 }
 
 describe('SAMX Worker D1 User Resilience & Client Sync Safety', () => {
@@ -773,74 +773,5 @@ describe('SAMX Worker D1 User Resilience & Client Sync Safety', () => {
     const indexHtml = fs.readFileSync(path.join(rootDir, 'index.html'), 'utf8');
     assert.ok(indexHtml.includes('samx-sync-badge'), 'Missing unified header sync badge in index.html');
     assert.ok(indexHtml.includes('usersFetchError'), 'Missing users fetch error retry state in index.html');
-  });
-
-  it('handles clean-default SAMX_SEED without warning while still refusing genuinely empty non-clean seeds, and preserves cached users on logout/503 restoreSession', async () => {
-    const warnings = [];
-    const origWarn = console.warn;
-    console.warn = (...args) => warnings.push(args.join(' '));
-    try {
-      const seedCode = fs.readFileSync(path.join(rootDir, 'seed-data.js'), 'utf8');
-      const cachedUsers = [
-        { id: 'u1', username: 'owner', fullName: 'Owner', role: 'admin' },
-        { id: 'u2', username: 'mgr1', fullName: 'Manager 1', role: 'manager' },
-      ];
-      const { vm: appVm, localStorageMap, ctx } = loadAppComponentForTest({
-        initialLocalStorage: {
-          samx_session: JSON.stringify({ id: 'u1', username: 'owner', fullName: 'Owner', role: 'admin' }),
-          samx_users: JSON.stringify(cachedUsers),
-          samx_branches: JSON.stringify([{ id: 'b1', name: 'Branch 1', code: '1' }]),
-        },
-        fetchImpl: async (url) => {
-          const u = String(url);
-          if (u.startsWith('/api/auth/session')) {
-            return { ok: false, status: 503, json: async () => ({ error: 'D1 temporary error' }) };
-          }
-          if (u.startsWith('/api/sync')) {
-            return { ok: false, status: 503, json: async () => ({ error: 'D1 temporary error' }) };
-          }
-          if (u.startsWith('/api/auth/users')) {
-            return { ok: false, status: 503, json: async () => ({ error: 'D1 temporary error' }) };
-          }
-          return { ok: false, status: 404, json: async () => ({}) };
-        },
-      });
-
-      // Evaluate real seed-data.js into the test window context
-      vm.runInNewContext(seedCode, ctx, { filename: 'seed-data.js' });
-      appVm.checkAndApplySeed();
-      assert.equal(
-        warnings.some(w => w.includes('Refusing empty/invalid seed')),
-        false,
-        'Clean default seed-data.js must NOT emit Refusing empty/invalid seed warning'
-      );
-
-      // Non-clean empty seed MUST still be refused with warning
-      ctx.SAMX_SEED = { version: '99.0.0', isCleanDefault: false, data: { branches: [], users: [] } };
-      appVm.checkAndApplySeed();
-      assert.equal(
-        warnings.some(w => w.includes('Refusing empty/invalid seed')),
-        true,
-        'Broken/empty non-clean seed must still be refused'
-      );
-
-      // On HTTP 503 from /api/auth/session, restoreSession falls back to cached session, keeps cached users, and marks sync error for retry
-      await appVm.restoreSession();
-      assert.equal(appVm.users.length, 2);
-      assert.equal(appVm.userCountLabel, '2 مستخدم');
-      assert.equal(appVm.cloudSyncStatus, 'error');
-      assert.equal(appVm.syncHeaderBadge.mode, 'error');
-
-      // persistUsers must NOT wipe samx_users when logged out with empty memory array
-      appVm.currentUser = null;
-      appVm.users = [];
-      appVm.usersLoadedOnce = false;
-      appVm.persistUsers();
-      assert.equal(JSON.parse(localStorageMap.get('samx_users')).length, 2);
-
-      appVm.clearSyncRetry();
-    } finally {
-      console.warn = origWarn;
-    }
   });
 });

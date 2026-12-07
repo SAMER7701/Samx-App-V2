@@ -3510,13 +3510,7 @@ const appInstance = createApp({
     staff: { handler() { this.schedulePersist(); }, deep: true },
     monthlyTargets: { handler() { this.schedulePersist(); }, deep: true },
     monthlyHeroesTargets: { handler() { this.schedulePersist(); }, deep: true },
-    users: {
-      handler() {
-        if (this._isHydrating || !this.currentUser) return;
-        this.persistUsers();
-      },
-      deep: true,
-    },
+    users: { handler() { this.persistUsers(); }, deep: true },
     selectedDate(val) {
       const norm = this.normalizeDateStr(val);
       if (norm && norm !== val) {
@@ -4431,10 +4425,15 @@ const appInstance = createApp({
     // ═══════════════════════════════════════════════════════
 
     // فحص وتطبيق Seed عند بدء التطبيق
-    checkAndApplySeed() {
+            checkAndApplySeed() {
       const seed = window.SAMX_SEED;
       if (!seed || !seed.version || !seed.data) {
         console.log('[Seed] No seed data found');
+        return;
+      }
+      // ⭐ v23.9-SHIELD: تأكد من صلاحية seed
+      if (!Array.isArray(seed.data.branches) || seed.data.branches.length === 0) {
+        console.warn('[Seed] ⛔ Refusing empty/invalid seed');
         return;
       }
 
@@ -4445,40 +4444,11 @@ const appInstance = createApp({
       } catch (e) {
         savedBranches = [];
       }
-      const hasLocalBranches = Array.isArray(savedBranches) && savedBranches.length > 0;
-      const hasRuntimeBranches = Array.isArray(this.branches) && this.branches.length > 0;
-      const hasActiveState = hasLocalBranches || hasRuntimeBranches || Boolean(this._cloudPulledOnce) || Boolean(this.currentUser);
-
-      // clean default payload (isCleanDefault: true) يبدأ النظام نظيفاً عبر معالج الإعداد دون تحذير خطأ
-      if (seed.isCleanDefault === true) {
-        if (!hasActiveState) {
-          const defaultBranding = seed.branding || seed.data.branding;
-          if (defaultBranding && !localStorage.getItem('samx_branding')) {
-            this.branding = { ...this.branding, ...defaultBranding };
-            try { localStorage.setItem('samx_branding', JSON.stringify(this.branding)); } catch (e) {}
-          }
-          if (storedVersion !== seed.version) {
-            try { localStorage.setItem('samx_seed_version', seed.version); } catch (e) {}
-          }
-        }
-        return;
-      }
-
-      const hasSeedBranches = Array.isArray(seed.data.branches) && seed.data.branches.length > 0;
-      const hasSeedUsers = Array.isArray(seed.data.users) && seed.data.users.length > 0;
-      // ⭐ v23.9-SHIELD: تأكد من صلاحية seed المخصص قبل أي تطبيق
-      if (!hasSeedBranches && !hasSeedUsers) {
-        console.warn('[Seed] ⛔ Refusing empty/invalid seed');
-        return;
-      }
-
+      const hasLocalData = Array.isArray(savedBranches) && savedBranches.length > 0;
       const dismissedVersion = localStorage.getItem('samx_seed_dismissed');
 
-      // ⭐ v23.9-SHIELD-CRITICAL: إذا كانت هناك بيانات محفوظة أو جلسة سحابية نشطة، لا تُطبِّق Seed إلا بتأكيد صريح
-      if (hasActiveState) {
-        if (this._cloudPulledOnce || this.currentUser) {
-          return;
-        }
+      // ⭐ v23.9-SHIELD-CRITICAL: إذا كانت هناك بيانات محفوظة، لا تُطبِّق Seed إلا بتأكيد صريح
+      if (hasLocalData) {
         // الحالة 2: نفس الإصدار — لا شيء
         if (seed.version === storedVersion) {
           console.log('[Seed] Up to date:', seed.version);
@@ -4499,35 +4469,32 @@ const appInstance = createApp({
 
       // الحالة 1: لا بيانات محلية — أول زيارة (آمن)
       console.log('[Seed] First visit — applying seed:', seed.version);
-      this.applySeedData(seed.data, seed);
-      try { localStorage.setItem('samx_seed_version', seed.version); } catch (e) {}
+      this.applySeedData(seed.data);
+      localStorage.setItem('samx_seed_version', seed.version);
     },
 
-    // تطبيق بيانات Seed (مع حماية من الكتابة الفارغة)
-    applySeedData(seedData, topSeed = null) {
-      if (!seedData || typeof seedData !== 'object') return;
-      if (Array.isArray(seedData.branches) && seedData.branches.length > 0) this.branches = seedData.branches;
-      if (Array.isArray(seedData.staff) && seedData.staff.length > 0) this.staff = seedData.staff;
-      if (seedData.monthlyTargets && typeof seedData.monthlyTargets === 'object') this.monthlyTargets = seedData.monthlyTargets;
-      if (seedData.monthlyHeroesTargets && typeof seedData.monthlyHeroesTargets === 'object') this.monthlyHeroesTargets = seedData.monthlyHeroesTargets;
-      const seedBranding = seedData.branding || topSeed?.branding;
-      if (seedBranding && typeof seedBranding === 'object') {
-        this.branding = { ...this.branding, ...seedBranding };
+    // تطبيق بيانات Seed (بدون الحفاظ على البيانات القديمة)
+    applySeedData(seedData) {
+      if (seedData.branches) this.branches = seedData.branches;
+      if (seedData.staff) this.staff = seedData.staff;
+      if (seedData.monthlyTargets) this.monthlyTargets = seedData.monthlyTargets;
+      if (seedData.monthlyHeroesTargets) this.monthlyHeroesTargets = seedData.monthlyHeroesTargets;
+      if (seedData.branding) {
+        this.branding = { ...this.branding, ...seedData.branding };
       }
       // ⭐ v23.8: تطبيق المستخدمين إذا وُجدوا في Seed
       if (Array.isArray(seedData.users) && seedData.users.length > 0) {
         this.users = seedData.users;
-        this.serverUsersCount = seedData.users.length;
         this.persistUsers();
         console.log('[Seed] ✅ Applied', seedData.users.length, 'users');
       }
-      // ⭐ v23.12-FIX: اكتب مباشرة لـ localStorage (persist() محجوبة قبل load)
+            // ⭐ v23.12-FIX: اكتب مباشرة لـ localStorage (persist() محجوبة قبل load)
       try {
         localStorage.setItem('samx_branches', JSON.stringify(this.branches || []));
         localStorage.setItem('samx_staff', JSON.stringify(this.staff || []));
         localStorage.setItem('samx_monthlyTargets', JSON.stringify(this.monthlyTargets || {}));
         localStorage.setItem('samx_monthlyHeroesTargets', JSON.stringify(this.monthlyHeroesTargets || {}));
-        if (seedBranding) {
+        if (seedData.branding) {
           localStorage.setItem('samx_branding', JSON.stringify(this.branding));
         }
         console.log('[Seed] ✅ Data persisted directly to localStorage');
@@ -6064,9 +6031,12 @@ this.settings = {
       this.applyTheme();
       this._dataLoaded = true;
       this._lastPersistedDigest = this.computeSyncOperationalDigest();
+      nextTick(() => {
+        clearTimeout(this._saveDebounce);
+        this._isHydrating = false;
+      });
       console.log('[load] ✅ Data loaded:', this.branches.length, 'branches,', this.staff.length, 'staff');
 
-      // أبقِ _isHydrating مفعلاً حتى يكتمل تحميل IndexedDB لتفادي إطلاق watch أثناء الإقلاع
       this._idbHydrationPromise = this.hydrateFromIndexedDB();
     },
 
@@ -6242,7 +6212,6 @@ this.settings = {
         console.warn('[SamxDB] Hydration from IndexedDB failed, running on localStorage fallback:', err);
       } finally {
         this._idbHydrated = true;
-        this._lastPersistedDigest = this.computeSyncOperationalDigest();
         nextTick(() => {
           clearTimeout(this._saveDebounce);
           this._isHydrating = false;
@@ -6844,7 +6813,7 @@ this.settings = {
           cache: 'no-store',
           credentials: 'same-origin',
         });
-        if (!res.ok) return { httpError: res.status };
+        if (!res.ok) return null;
         const data = await res.json();
         this.needsSetup = Boolean(data.needsSetup);
         if (data.revision !== undefined) {
@@ -7009,7 +6978,7 @@ this.settings = {
                 const data = await res.json();
                 if (Array.isArray(data.users)) {
                   this.users = data.users;
-                  this.serverUsersCount = typeof data.totalCount === 'number' ? data.totalCount : data.users.length;
+                  this.serverUsersCount = data.users.length;
                   this.usersLoadedOnce = true;
                   this.usersFetchError = '';
                   this.userError = '';
@@ -7055,7 +7024,6 @@ this.settings = {
               const idbUsers = await sdb.getAllUsers();
               if (Array.isArray(idbUsers) && idbUsers.length > 0) {
                 this.users = idbUsers;
-                if (this.serverUsersCount === null) this.serverUsersCount = idbUsers.length;
                 try { localStorage.setItem('samx_users', JSON.stringify(this.users)); } catch (e) {}
                 return;
               }
@@ -7068,7 +7036,6 @@ this.settings = {
               const parsed = JSON.parse(stored);
               if (Array.isArray(parsed) && parsed.length > 0) {
                 this.users = parsed;
-                if (this.serverUsersCount === null) this.serverUsersCount = parsed.length;
                 return;
               }
             }
@@ -7091,9 +7058,6 @@ this.settings = {
     },
     persistUsers() {
       const list = Array.isArray(this.users) ? this.users : [];
-      if (list.length === 0 && (!this.currentUser || !this.usersLoadedOnce)) {
-        return;
-      }
       try { localStorage.setItem('samx_users', JSON.stringify(list)); } catch (e) {}
       this.getDB().then(sdb => {
         if (!sdb) return;
@@ -7254,7 +7218,7 @@ this.settings = {
     },
     async restoreSession() {
       const serverSession = await this.fetchServerSession();
-      if (serverSession && !serverSession.httpError) {
+      if (serverSession) {
         if (serverSession.authenticated && this.currentUser) {
           this.load();
           if (!this.mustChangePassword) {
@@ -7267,7 +7231,7 @@ this.settings = {
         return;
       }
 
-      // Offline or transient 5xx fallback using cached session
+      // Offline fallback when server is unreachable
       try {
         const s = sessionStorage.getItem('samx_session') || localStorage.getItem('samx_session');
         if (s) {
@@ -7277,13 +7241,6 @@ this.settings = {
             this.currentUser = parsed;
             this.load();
             await this.ensureLocalHydrated();
-            if (serverSession?.httpError) {
-              this.cloudSyncStatus = 'error';
-              this.cloudSyncError = `HTTP ${serverSession.httpError}`;
-              if (!this.mustChangePassword) {
-                await this.syncFromCloud(false);
-              }
-            }
             if (this.currentUser.role === 'admin' && !this.mustChangePassword) {
               await this.initUsers();
             }
