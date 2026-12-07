@@ -45,7 +45,6 @@ function getEmptyState() {
     monthlyTargets: {},
     monthlyHeroesTargets: {},
     attendance: {},
-    closedDays: {},
     activityLog: [],
     branding: null,
     users: [],
@@ -106,10 +105,6 @@ async function loadStateFromD1(db) {
       row = await db.prepare('SELECT payload, updated_at FROM samx_cloud_state WHERE id = ?').bind('latest').first();
     } catch (errLegacy) {
       console.error('[SAMX D1] samx_cloud_state read failed:', errLegacy?.message || errLegacy);
-      const dbErr = new Error('Database read failed (samx_cloud_state): ' + (errLegacy?.message || 'unknown error'));
-      dbErr.statusCode = 503;
-      dbErr.code = 'db_error';
-      throw dbErr;
     }
   }
 
@@ -143,7 +138,7 @@ async function loadStateFromD1(db) {
           const role = ROLE_PERMISSIONS[r.role] ? r.role : 'viewer';
           return {
             id: r.id,
-            username: String(r.username || '').trim().toLowerCase(),
+            username: r.username,
             fullName: r.full_name || r.username,
             role,
             branchId: r.branch_id || '',
@@ -168,10 +163,6 @@ async function loadStateFromD1(db) {
     }
   } catch (usersErr) {
     console.error('[SAMX D1] samx_users read failed:', usersErr?.message || usersErr);
-    const dbErr = new Error('Database read failed (samx_users): ' + (usersErr?.message || 'unknown error'));
-    dbErr.statusCode = 503;
-    dbErr.code = 'db_error';
-    throw dbErr;
   }
 
   try {
@@ -233,7 +224,6 @@ async function saveStateToD1(db, state) {
     monthlyTargets: state.monthlyTargets || {},
     monthlyHeroesTargets: state.monthlyHeroesTargets || {},
     attendance: state.attendance || {},
-    closedDays: state.closedDays || {},
     activityLog: (state.activityLog || []).slice(0, 1000),
     branding: state.branding || null,
     revision,
@@ -445,7 +435,6 @@ async function handleApi(request, url, env) {
         needsSetup: false,
         mustChangePassword: Boolean(auth.user.mustChangePassword),
         user: sanitizeUserForClient(auth.user, auth.user.role, auth.user.id),
-        usersCount: auth.user.role === 'admin' ? (auth.state.users || []).length : undefined,
         bindingConfigured: true,
         revision: auth.state.revision,
       }, 200, corsHeaders);
@@ -503,7 +492,6 @@ async function handleApi(request, url, env) {
       return jsonResp({
         success: true,
         user: sanitizeUserForClient(owner, 'admin', owner.id),
-        usersCount: (state.users || []).length,
         mustChangePassword: false,
         revision: saved.revision,
       }, 201, { ...corsHeaders, 'Set-Cookie': cookie });
@@ -547,7 +535,6 @@ async function handleApi(request, url, env) {
       return jsonResp({
         success: true,
         user: sanitizeUserForClient(user, user.role, user.id),
-        usersCount: user.role === 'admin' ? (state.users || []).length : undefined,
         mustChangePassword: Boolean(user.mustChangePassword || check.needsUpgrade),
         revision: saved.revision,
       }, 200, { ...corsHeaders, 'Set-Cookie': cookie });
@@ -591,7 +578,6 @@ async function handleApi(request, url, env) {
       return jsonResp({
         success: true,
         user: sanitizeUserForClient(auth.user, auth.user.role, auth.user.id),
-        usersCount: auth.user.role === 'admin' ? (auth.state.users || []).length : undefined,
         mustChangePassword: false,
         revision: saved.revision,
       }, 200, corsHeaders);
@@ -624,11 +610,9 @@ async function handleApi(request, url, env) {
       if (auth.user.mustChangePassword) return jsonResp({ success: false, error: 'Password upgrade required' }, 403, corsHeaders);
       if (auth.user.role !== 'admin') return jsonResp({ success: false, error: 'Admin role required' }, 403, corsHeaders);
 
-      const safeUsers = sanitizeUsersForClient(auth.state.users || [], 'admin', auth.user.id);
       return jsonResp({
         success: true,
-        users: safeUsers,
-        totalCount: safeUsers.length,
+        users: sanitizeUsersForClient(auth.state.users || [], 'admin', auth.user.id),
         deletedUsers: auth.state.deletedUsers || [],
         revision: auth.state.revision,
       }, 200, corsHeaders);
@@ -949,7 +933,6 @@ async function handleApi(request, url, env) {
       return jsonResp({
         success: true,
         user: sanitizeUserForClient(user, user.role, user.id),
-        usersCount: user.role === 'admin' ? (state.users || []).length : undefined,
         mustChangePassword: Boolean(user.mustChangePassword),
         revision: saved.revision,
       }, 200, { ...corsHeaders, 'Set-Cookie': cookie });
@@ -980,7 +963,7 @@ async function handleApi(request, url, env) {
 
       if (request.method === 'GET') {
         const scoped = scopeDataForUser(auth.state, auth.user);
-        const hasData = scoped.branches.length > 0 || scoped.staff.length > 0 || scoped.users.length > 0 || Object.keys(scoped.daily).length > 0 || Object.keys(scoped.closedDays || {}).length > 0;
+        const hasData = scoped.branches.length > 0 || scoped.staff.length > 0 || scoped.users.length > 0 || Object.keys(scoped.daily).length > 0;
         return jsonResp({
           success: true,
           status: hasData ? 'ok' : 'empty',
@@ -1041,13 +1024,11 @@ async function handleApi(request, url, env) {
     return jsonResp({ success: false, error: 'Endpoint not found' }, 404, corsHeaders);
   } catch (err) {
     console.error('[SAMX Worker Error]:', err);
-    const statusCode = Number(err?.statusCode) || 500;
     return jsonResp({
       success: false,
-      status: err?.code || 'error',
-      code: err?.code || undefined,
+      status: 'error',
       error: err?.message || 'Internal server error',
       version: WORKER_VERSION,
-    }, statusCode, corsHeaders);
+    }, 500, corsHeaders);
   }
 }

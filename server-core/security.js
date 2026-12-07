@@ -208,12 +208,9 @@ export function validateSyncPayload(payload) {
     return { ok: false, error: 'staff limit exceeded' };
   }
 
-  const checkObj = (val) => val === undefined || (val && typeof val === 'object' && !Array.isArray(val));
-  if (!checkObj(payload.daily) || !checkObj(payload.monthlyTargets) || !checkObj(payload.monthlyHeroesTargets) || !checkObj(payload.attendance) || !checkObj(payload.closedDays)) {
+  const checkObj = (val, name) => val === undefined || (val && typeof val === 'object' && !Array.isArray(val));
+  if (!checkObj(payload.daily) || !checkObj(payload.monthlyTargets) || !checkObj(payload.monthlyHeroesTargets) || !checkObj(payload.attendance)) {
     return { ok: false, error: 'Invalid map structure in sync payload' };
-  }
-  if (payload.closedDays && Object.keys(payload.closedDays).length > 20000) {
-    return { ok: false, error: 'closedDays limit exceeded' };
   }
 
   if (payload.daily) {
@@ -300,7 +297,6 @@ export function scopeDataForUser(state, actorUser) {
     monthlyTargets: state.monthlyTargets && typeof state.monthlyTargets === 'object' ? state.monthlyTargets : {},
     monthlyHeroesTargets: state.monthlyHeroesTargets && typeof state.monthlyHeroesTargets === 'object' ? state.monthlyHeroesTargets : {},
     attendance: state.attendance && typeof state.attendance === 'object' ? state.attendance : {},
-    closedDays: state.closedDays && typeof state.closedDays === 'object' ? state.closedDays : {},
     activityLog: Array.isArray(state.activityLog) ? state.activityLog : [],
     branding: state.branding || null,
     deletedUsers: Array.isArray(state.deletedUsers) ? state.deletedUsers : [],
@@ -318,9 +314,7 @@ export function scopeDataForUser(state, actorUser) {
     const out = {};
     for (const [k, v] of Object.entries(obj)) {
       const parts = k.split('|');
-      if (parts[1] === allowedBranchId || k.startsWith(`${allowedBranchId}_`) || k.endsWith(`_${allowedBranchId}`)) {
-        out[k] = v;
-      }
+      if (parts[1] === allowedBranchId) out[k] = v;
     }
     return out;
   };
@@ -342,7 +336,6 @@ export function scopeDataForUser(state, actorUser) {
     monthlyTargets: filterBranchMap(safeState.monthlyTargets),
     monthlyHeroesTargets: filterBranchMap(safeState.monthlyHeroesTargets),
     attendance: filterAttendance(safeState.attendance),
-    closedDays: filterBranchMap(safeState.closedDays),
     activityLog: safeState.activityLog.filter(l => !l.branchId || String(l.branchId) === allowedBranchId),
   };
 }
@@ -604,79 +597,6 @@ export function enforceSyncAndMerge({
     }
   }
 
-  // Preserve & RBAC-enforce closedDays alongside daily shift seals
-  const existingClosedDays = existingState.closedDays && typeof existingState.closedDays === 'object' ? existingState.closedDays : {};
-  const mergedClosedDays = { ...existingClosedDays };
-  const canCloseShift = isAdmin || ['manager', 'branch_manager'].includes(actorUser.role) || perms.enterDailySales;
-
-  // Keep closedDays aligned with any daily record transitions processed above
-  for (const [key, rec] of Object.entries(mergedDaily)) {
-    if (rec && rec.isClosed) {
-      mergedClosedDays[key] = {
-        ...(mergedClosedDays[key] || {}),
-        closedAt: rec.closedAt || mergedClosedDays[key]?.closedAt || new Date().toISOString(),
-        closedBy: rec.closedBy || mergedClosedDays[key]?.closedBy || actorUser.fullName || actorUser.username,
-        closedRole: rec.closedRole || mergedClosedDays[key]?.closedRole || actorUser.role,
-        note: cleanSafeText(rec.closeNote ?? mergedClosedDays[key]?.note ?? '', 240),
-      };
-    } else if (existingDaily[key]?.isClosed && !rec?.isClosed) {
-      delete mergedClosedDays[key];
-    }
-  }
-
-  if (incomingPayload.closedDays && typeof incomingPayload.closedDays === 'object') {
-    for (const [k, rawMeta] of Object.entries(incomingPayload.closedDays)) {
-      const parts = String(k).split('|');
-      const keyBranchId = parts.length >= 2 ? parts.slice(1).join('|') : '';
-      if (scopedBranchId && keyBranchId && keyBranchId !== scopedBranchId) continue;
-      if (rawMeta === false || rawMeta === null) {
-        if (existingClosedDays[k]) {
-          if (!isAdmin) {
-            return { status: 403, code: 'forbidden', error: 'Forbidden: only Admin can reopen a closed day' };
-          }
-          delete mergedClosedDays[k];
-        }
-        continue;
-      }
-      if (rawMeta && typeof rawMeta === 'object') {
-        if (!existingClosedDays[k] && !canCloseShift) {
-          return { status: 403, code: 'forbidden', error: 'Forbidden: insufficient permission to close day' };
-        }
-        if (existingClosedDays[k]) {
-          // Existing closed shift seal remains immutable unless Admin
-          if (isAdmin) {
-            mergedClosedDays[k] = {
-              closedAt: cleanSafeText(rawMeta.closedAt || existingClosedDays[k].closedAt || new Date().toISOString(), 64),
-              closedBy: cleanSafeText(rawMeta.closedBy || existingClosedDays[k].closedBy || actorUser.fullName || actorUser.username, 100),
-              closedRole: cleanSafeText(rawMeta.closedRole || existingClosedDays[k].closedRole || actorUser.role, 40),
-              note: cleanSafeText(rawMeta.note ?? existingClosedDays[k].note ?? '', 240),
-            };
-          }
-        } else {
-          mergedClosedDays[k] = {
-            closedAt: cleanSafeText(rawMeta.closedAt || new Date().toISOString(), 64),
-            closedBy: cleanSafeText(rawMeta.closedBy || actorUser.fullName || actorUser.username, 100),
-            closedRole: cleanSafeText(rawMeta.closedRole || actorUser.role, 40),
-            note: cleanSafeText(rawMeta.note || '', 240),
-          };
-        }
-      }
-    }
-
-    // Handle explicit removal from incoming closedDays when Admin reopened a shift
-    for (const existingKey of Object.keys(existingClosedDays)) {
-      if (incomingPayload.closedDays[existingKey] !== undefined) continue;
-      const parts = String(existingKey).split('|');
-      const keyBranchId = parts.length >= 2 ? parts.slice(1).join('|') : '';
-      if (scopedBranchId && keyBranchId && keyBranchId !== scopedBranchId) continue;
-      if (mergedDaily[existingKey]?.isClosed) continue;
-      if (!isAdmin) {
-        return { status: 403, code: 'forbidden', error: 'Forbidden: only Admin can reopen a closed day' };
-      }
-      delete mergedClosedDays[existingKey];
-    }
-  }
-
   // Users & tombstones: authoritative server store; `/api/auth/users` manages credentials cleanly
   // Never allow `/api/sync` to resurrect tombstoned users or overwrite password hashes directly
   const existingUsers = Array.isArray(existingState.users) ? existingState.users : [];
@@ -721,7 +641,6 @@ export function enforceSyncAndMerge({
     monthlyTargets: mergedMT,
     monthlyHeroesTargets: mergedMHT,
     attendance: mergedAtt,
-    closedDays: mergedClosedDays,
     activityLog: mergedAudit,
     branding: mergedBranding,
     users: existingUsers,

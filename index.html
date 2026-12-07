@@ -43,8 +43,8 @@
 <!-- ⭐ v23.13: خط رمز الريال السعودي مضمّن كـ base64 — يعمل بدون إنترنت وعلى كافة الهواتف (iOS / Android) -->
 <link rel="stylesheet" href="libs/saudi-riyal-font.css">
 
-<!-- ⭐ v26.0.2: أنماط التطبيق المحدثة -->
-<link href="styles.css?v=26.0.2" rel="stylesheet">
+<!-- ⭐ v26.0.0: أنماط التطبيق المحدثة -->
+<link href="styles.css?v=26.0.1" rel="stylesheet">
 <!-- Vue 3 -->
 <script src="libs/vue.global.prod.js"></script>
 <!-- Chart.js -->
@@ -419,21 +419,15 @@
             </button>
           </div>
 
-          <!-- Unified Compact Header Sync Status & Retry Badge -->
-          <div class="tooltip-container" :data-tooltip="syncHeaderBadge.tooltip">
-            <button
-              type="button"
-              @click="handleSyncBadgeClick"
-              :disabled="!syncHeaderBadge.clickable"
-              class="samx-sync-badge"
-              :class="'samx-sync-badge--' + syncHeaderBadge.mode"
-              :aria-label="syncHeaderBadge.aria"
-              aria-live="polite"
-            >
-              <span class="samx-sync-badge__icon" aria-hidden="true">{{ syncHeaderBadge.icon }}</span>
-              <span class="samx-sync-badge__label">{{ syncHeaderBadge.label }}</span>
-              <span v-if="syncHeaderBadge.count > 0" class="samx-sync-badge__count">{{ syncHeaderBadge.count }}</span>
+          <!-- Offline & Pending Sync Queue Indicators -->
+          <div v-if="syncPendingCount > 0" class="tooltip-container" :data-tooltip="t('sync.pendingQueue', '', { count: syncPendingCount })">
+            <button type="button" @click="syncNow" class="sync-pending-pill" :aria-label="t('sync.pendingQueue', '', { count: syncPendingCount })">
+              <span>⏳</span>
+              <span>{{ syncPendingCount }}</span>
             </button>
+          </div>
+          <div v-if="!onlineStatus" class="tooltip-container" :data-tooltip="t('header.tooltips.offline')">
+            <span style="font-size:11px;color:#fcd34d;background:none;border:none;padding:4px;" aria-label="Offline">🔴</span>
           </div>
 
           <!-- Fullscreen Toggle -->
@@ -2647,43 +2641,12 @@
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap;gap:8px;">
               <h3 style="font-size:14px;font-weight:bold;color:#e6c074;margin:0;display:flex;align-items:center;gap:6px;">
                 <span>👥</span>
-                <span>{{ currentLang === 'ar' ? 'المستخدمون' : 'Users' }} ({{ userCountLabel }})</span>
+                <span>{{ currentLang === 'ar' ? 'المستخدمون' : 'Users' }} ({{ safeUsersList.length }})</span>
               </h3>
-              <button
-                type="button"
-                @click="initUsers(true)"
-                :disabled="usersLoading"
-                class="btn-ghost btn-sm"
-                style="min-height:36px;padding:4px 12px;font-size:12px;font-weight:700;display:inline-flex;align-items:center;gap:6px;"
-              >
-                <span>{{ usersLoading ? (currentLang === 'ar' ? '⏳ جاري التحديث...' : '⏳ Refreshing...') : t('users.refreshBtn') }}</span>
-              </button>
-            </div>
-
-            <div v-if="usersLoading && safeUsersList.length === 0" style="padding:18px;text-align:center;font-size:13px;color:#94a3b8;background:rgba(15,23,42,0.45);border:1px dashed rgba(212,168,75,0.28);border-radius:12px;margin-bottom:10px;">
-              {{ t('users.loading') }}
-            </div>
-
-            <div v-else-if="usersFetchError && safeUsersList.length === 0" style="padding:16px;text-align:center;font-size:13px;color:#fda4af;background:rgba(244,63,94,0.08);border:1px solid rgba(244,63,94,0.3);border-radius:12px;margin-bottom:10px;display:flex;flex-direction:column;align-items:center;gap:10px;">
-              <span>{{ t('users.loadError') }} ({{ usersFetchError }})</span>
-              <button type="button" @click="initUsers(true)" class="btn-gold btn-sm" style="min-height:38px;padding:6px 14px;font-weight:700;">
-                {{ t('users.retryBtn') }}
-              </button>
-            </div>
-
-            <div v-else-if="usersFetchError && safeUsersList.length > 0" style="padding:10px 12px;font-size:12px;color:#fcd34d;background:rgba(245,158,11,0.1);border:1px solid rgba(245,158,11,0.3);border-radius:10px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
-              <span>{{ t('users.loadError') }}</span>
-              <button type="button" @click="initUsers(true)" class="btn-ghost btn-sm" style="min-height:34px;padding:4px 10px;font-weight:700;">
-                {{ t('users.retryBtn') }}
-              </button>
-            </div>
-
-            <div v-else-if="!usersLoading && safeUsersList.length === 0" style="padding:18px;text-align:center;font-size:13px;color:#94a3b8;background:rgba(15,23,42,0.45);border:1px dashed rgba(148,163,184,0.25);border-radius:12px;margin-bottom:10px;">
-              {{ t('users.emptyState') }}
             </div>
 
             <!-- قائمة المستخدمين كبطاقات مدمجة أنيقة (Compact User Cards) 100% بدون أي سحب أفقي -->
-            <div v-if="safeUsersList.length > 0" class="users-compact-list" style="display:flex;flex-direction:column;gap:10px;width:100%;">
+            <div class="users-compact-list" style="display:flex;flex-direction:column;gap:10px;width:100%;">
               <div
                 v-for="u in safeUsersList"
                 :key="u.id"
@@ -3733,30 +3696,27 @@
               {{ t('modal.backup.info') }}
             </div>
 
-            <!-- ⭐ v26.0.2: Cloudflare D1 Cloud Sync -->
+            <!-- ⭐ v23.18: Cloudflare D1 Cloud Sync -->
             <div style="background:linear-gradient(135deg, rgba(245,158,11,0.08), rgba(59,130,246,0.08));border:1px solid rgba(245,158,11,0.25);border-radius:10px;padding:12px;margin-bottom:12px;">
-              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:8px;flex-wrap:wrap;">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
                 <span style="font-size:12px;font-weight:700;color:#fcd34d;display:flex;align-items:center;gap:6px;">
                   <span>☁️</span>
-                  <span>{{ currentLang === 'ar' ? 'مزامنة Cloudflare D1 (samx-db)' : 'Cloudflare D1 Sync (samx-db)' }}</span>
+                  <span>مزامنة Cloudflare D1 (samx-db)</span>
                 </span>
-                <span style="font-size:11px;padding:2px 8px;border-radius:8px;font-weight:700;"
+                <span style="font-size:10px;padding:2px 8px;border-radius:12px;font-weight:600;"
                   :style="{
                     background: cloudSyncStatus === 'synced' ? 'rgba(16,185,129,.2)' : cloudSyncStatus === 'syncing' ? 'rgba(59,130,246,.2)' : cloudSyncStatus === 'offline' ? 'rgba(148,163,184,.2)' : cloudSyncStatus === 'unconfigured' ? 'rgba(234,179,8,.2)' : 'rgba(239,68,68,.2)',
                     color: cloudSyncStatus === 'synced' ? '#6ee7b7' : cloudSyncStatus === 'syncing' ? '#93c5fd' : cloudSyncStatus === 'offline' ? '#94a3b8' : cloudSyncStatus === 'unconfigured' ? '#fde047' : '#fca5a5'
                   }">
-                  {{ syncHeaderBadge.icon }} {{ syncHeaderBadge.label }}<template v-if="syncPendingCount > 0"> ({{ syncPendingCount }})</template>
+                  {{ cloudSyncStatus === 'synced' ? '✅ متزامن' : cloudSyncStatus === 'syncing' ? '⏳ جاري المزامنة...' : cloudSyncStatus === 'offline' ? '📴 محلي (Offline)' : cloudSyncStatus === 'unconfigured' ? '⚙️ بانتظار ربط DB' : '⚠️ تنبيه' }}
                 </span>
               </div>
-              <div v-if="lastCloudSyncTime" style="font-size:11px;color:#94a3b8;margin-bottom:6px;">
-                {{ currentLang === 'ar' ? 'آخر مزامنة سحابية:' : 'Last cloud sync:' }} {{ lastCloudSyncTime }}
+              <div v-if="lastCloudSyncTime" style="font-size:11px;color:#94a3b8;margin-bottom:8px;">
+                آخر مزامنة سحابية: {{ lastCloudSyncTime }}
               </div>
-              <div v-if="cloudSyncError && cloudSyncStatus === 'error'" style="font-size:11px;color:#fca5a5;margin-bottom:8px;">
-                {{ cloudSyncError }}
-              </div>
-              <button @click="handleSyncBadgeClick" :disabled="cloudSyncStatus === 'syncing'" class="btn-ghost btn-sm" style="width:100%;min-height:40px;color:#fcd34d;border-color:rgba(245,158,11,.3);font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:6px;">
-                <span>{{ cloudSyncStatus === 'conflict' ? '⚠️' : '🔄' }}</span>
-                <span>{{ cloudSyncStatus === 'conflict' ? (currentLang === 'ar' ? 'مراجعة وحل تعارض المزامنة' : 'Review & Resolve Sync Conflict') : cloudSyncStatus === 'syncing' ? (currentLang === 'ar' ? 'جاري الاتصال بالسحابة...' : 'Connecting to cloud...') : (currentLang === 'ar' ? 'مزامنة فورية الآن مع D1' : 'Sync Now with D1') }}</span>
+              <button @click="syncNow" :disabled="cloudSyncStatus === 'syncing'" class="btn-ghost btn-sm" style="width:100%;color:#fcd34d;border-color:rgba(245,158,11,.3);font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:6px;">
+                <span>🔄</span>
+                <span>{{ cloudSyncStatus === 'syncing' ? 'جاري الاتصال بالسحابة...' : 'مزامنة فورية الآن مع D1' }}</span>
               </button>
             </div>
 
@@ -5085,7 +5045,7 @@
   </transition>
 </div>
 
-<script src="app.js?v=26.0.2"></script>
+<script src="app.js?v=26.0.1"></script>
 <script>
 // v19: تحديث شاشة التحميل بالهوية المخصصة
 (function() {
