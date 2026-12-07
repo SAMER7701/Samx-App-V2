@@ -1432,46 +1432,5 @@
     'seed.reload.confirm': 'سيتم إعادة تحميل بيانات Seed. مبيعاتك اليومية ستبقى محفوظة. متابعة؟',
     'seed.export.includeUsersPrompt': 'هل تريد تضمين المستخدمين في Seed؟\n\n⚠️ تنبيه: سيتم تضمين كلمات المرور (مشفرة) في الملف.\nاحفظ الملف في مكان آمن.',
     'settings.data.saveNow': 'حفظ الآن (Force Save)',
-
-    // ═══════════════════════════════════════════════════════
-    //  Batch 8.0 — Security, Auth Setup, Sync Conflicts & Offline Queue
-    // ═══════════════════════════════════════════════════════
-    'auth.setup.title': '👑 إعداد حساب المالك الأول',
-    'auth.setup.subtitle': 'هذا التثبيت نظيف وجاهز للتهيئة. أنشئ حساب المدير العام الأول للبدء بأمان.',
-    'auth.setup.fullName': 'الاسم الكامل للمالك',
-    'auth.setup.username': 'اسم المستخدم (مثال: admin)',
-    'auth.setup.password': 'كلمة المرور القوية',
-    'auth.setup.confirmPassword': 'تأكيد كلمة المرور',
-    'auth.setup.passwordHint': '8 أحرف على الأقل وتتضمن حروفاً وأرقاماً.',
-    'auth.setup.submitBtn': 'إنشاء حساب المالك والدخول',
-    'auth.setup.creatingBtn': 'جارٍ تهيئة الحساب...',
-    'auth.setup.success': '✅ تم إنشاء حساب المالك بنجاح',
-    'auth.setup.errMismatch': 'كلمتا المرور غير متطابقتين',
-    'auth.setup.errWeak': 'يجب أن تكون كلمة المرور 8 أحرف على الأقل وتحتوي على حروف وأرقام',
-    'auth.setup.errFailed': 'تعذر إكمال إعداد المالك',
-
-    'auth.rotate.title': '🔐 ترقية كلمة المرور مطلوبة',
-    'auth.rotate.subtitle': 'لأمان حسابك، يرجى تعيين كلمة مرور حديثة وقوية قبل المتابعة.',
-    'auth.rotate.newPassword': 'كلمة المرور الجديدة',
-    'auth.rotate.confirmNewPassword': 'تأكيد كلمة المرور الجديدة',
-    'auth.rotate.submitBtn': 'حفظ كلمة المرور والمتابعة',
-    'auth.rotate.updatingBtn': 'جارٍ التحديث...',
-    'auth.rotate.success': '✅ تم تحديث كلمة المرور بنجاح',
-    'auth.rotate.errMismatch': 'كلمتا المرور الجديدتان غير متطابقتين',
-    'auth.rotate.errWeak': 'كلمة المرور يجب أن لا تقل عن 8 أحرف وتجمع بين الحروف والأرقام',
-
-    'sync.pendingQueue': '⏳ {count} تعديلات بانتظار المزامنة',
-    'sync.conflictTitle': '⚠️ تعارض في إصدار البيانات السحابية',
-    'sync.conflictDesc': 'تم تحديث البيانات على الخادم من جهاز آخر أثناء تعديلك. اختر كيفية حل التعارض بأمان:',
-    'sync.serverRevision': 'إصدار السحابة الحالي: #{rev}',
-    'sync.keepCloudBtn': '⬇️ اعتماد نسخة السحابة (تحديث جهازي)',
-    'sync.overwriteMineBtn': '⬆️ فرض نسختي الحالية على السحابة',
-    'sync.resolveSuccess': '✅ تم حل التعارض ومزامنة البيانات',
-    'sync.authRequired': '🔒 انتهت الجلسة — سجل الدخول لإتمام المزامنة',
-    'sync.forbidden': '⛔ غير مصرح بهذه العملية على الخادم',
-
-    'backup.errInvalidSchema': '❌ ملف النسخة الاحتياطية غير صالح أو تالف',
-    'backup.errRollback': '⚠️ فشل الاستيراد — تمت استعادة البيانات السابقة تلقائياً',
-    'a11y.closeDialog': 'إغلاق النافذة',
   };
 })();

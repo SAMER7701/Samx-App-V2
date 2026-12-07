@@ -4,7 +4,7 @@
 //  © 2026 SAMX - جميع الحقوق محفوظة
 // ================================================================
 
-const APP_VERSION = '26.0.0';
+const APP_VERSION = '25.3.3';
 const APP_NAME = 'SAMX';
 const OWNER_NAME = 'SAMX';
 const DEV_NAME = 'SAMX Team';
@@ -721,38 +721,6 @@ function randomChallenge(length = 32) {
   return arr;
 }
 
-function clampNonNegative(val, decimals = 2) {
-  if (typeof window !== 'undefined' && window.SAMXMath && typeof window.SAMXMath.toFiniteNonNegative === 'function') {
-    const clean = window.SAMXMath.toFiniteNonNegative(val, 0);
-    const factor = Math.pow(10, decimals);
-    return Math.round(clean * factor) / factor;
-  }
-  const n = Number(val);
-  if (!Number.isFinite(n) || n < 0) return 0;
-  const factor = Math.pow(10, decimals);
-  return Math.round(n * factor) / factor;
-}
-
-function distributeExact(total, count, decimals = 0) {
-  if (typeof window !== 'undefined' && window.SAMXMath && typeof window.SAMXMath.distributeExact === 'function') {
-    return window.SAMXMath.distributeExact(total, count, decimals);
-  }
-  const n = Math.floor(Number(count) || 0);
-  if (n <= 0) return [];
-  const scale = Math.pow(10, decimals);
-  const safeTotal = Math.max(0, Number(total) || 0);
-  const scaledTotal = Math.round(safeTotal * scale);
-  const baseShare = Math.floor(scaledTotal / n);
-  let remainder = scaledTotal - baseShare * n;
-  const out = [];
-  for (let i = 0; i < n; i++) {
-    const unit = baseShare + (remainder > 0 ? 1 : 0);
-    if (remainder > 0) remainder--;
-    out.push(unit / scale);
-  }
-  return out;
-}
-
 // ================================================================
 //  Arabic Font for PDF
 // ================================================================
@@ -826,7 +794,8 @@ const _libraryRegistry = {
   xlsx: {
     check: () => window.XLSX && typeof window.XLSX.write === 'function',
     sources: [
-      './libs/xlsx.bundle.js',
+      'libs/xlsx.bundle.js',
+      'https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js'
     ],
     name: 'XLSX (Excel)'
   },
@@ -834,6 +803,7 @@ const _libraryRegistry = {
     check: () => window.htmlToImage && typeof window.htmlToImage.toPng === 'function',
     sources: [
       './libs/html-to-image.min.js',
+      'https://cdn.jsdelivr.net/npm/html-to-image@1.11.13/dist/html-to-image.min.js'
     ],
     name: 'html-to-image'
   },
@@ -841,6 +811,7 @@ const _libraryRegistry = {
     check: () => typeof window.html2canvas === 'function',
     sources: [
       './libs/html2canvas.min.js',
+      'https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js'
     ],
     name: 'html2canvas'
   },
@@ -848,6 +819,7 @@ const _libraryRegistry = {
     check: () => window.jspdf && window.jspdf.jsPDF,
     groups: [
       ['./libs/jspdf.umd.min.js', './libs/jspdf.plugin.autotable.min.js'],
+      ['https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js', 'https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js']
     ],
     name: 'jsPDF + AutoTable'
   }
@@ -934,26 +906,17 @@ const appInstance = createApp({
       // ⭐ v23.36: وضع ملء الشاشة (Fullscreen)
       isFullscreen: false,
 
-      // ============ المستخدمين والمصادقة ============
+      // ============ المستخدمين ============
       currentUser: null,
       users: [],
-      deletedUsers: [],
       loginForm: { username: '', password: '' },
       loginError: '',
       loggingIn: false,
       rememberMe: false,
       showLoginPassword: false,
       showLockPassword: false,
-      needsSetup: false,
-      setupOwnerForm: { fullName: '', username: 'admin', password: '', confirmPassword: '' },
-      setupOwnerError: '',
-      settingUpOwner: false,
-      mustChangePassword: false,
-      passwordRotateForm: { currentPassword: '', newPassword: '', confirmNewPassword: '', error: '', saving: false },
-      passwordRotateError: '',
-      rotatingPassword: false,
 
-      // ⭐ WebAuthn / Biometrics Passkey
+      // ⭐ v25.3.0: الدخول السريع بالبصمة أو الوجه (WebAuthn / Biometrics Passkey)
       biometricsSupported: false,
       biometricBinding: null,
       isBiometricLoading: false,
@@ -1189,16 +1152,12 @@ const appInstance = createApp({
         sector: 'general', branchCode: 'BR-001', branchName: '',
       },
 
-      // ⭐ Cloud Sync & Revision Control
-      cloudSyncStatus: 'idle', // 'idle' | 'syncing' | 'synced' | 'offline' | 'error' | 'unconfigured' | 'conflict'
+      // ⭐ v23.18: Cloudflare D1 Cloud Sync
+      cloudSyncStatus: 'idle', // 'idle' | 'syncing' | 'synced' | 'offline' | 'error' | 'unconfigured'
       lastCloudSyncTime: '',
       cloudSyncError: '',
-      cloudRevision: (() => { try { return Number(localStorage.getItem('samx_cloud_revision') || 0) || 0; } catch { return 0; } })(),
-      syncPendingCount: (() => { try { const q = JSON.parse(localStorage.getItem('samx_offline_queue') || '[]'); return Array.isArray(q) ? q.length : 0; } catch { return 0; } })(),
-      syncConflict: null,
-      showSyncConflictModal: false,
       _cloudSyncDebounce: null,
-      _cloudPulledOnce: false,
+      _cloudPulledOnce: false, // ⭐ v23.23: حماية السحابة من الـ push قبل الـ pull
       loginSyncMsg: '',
       loginSyncMsgType: 'info',
       isUpdatingApp: false,
@@ -1263,68 +1222,68 @@ const appInstance = createApp({
       const y = new Date(); y.setDate(y.getDate() - 1);
       return this.selectedDate === localDateStr(y);
     },
-    // ⭐ v23-FIX: خصائص قابلة للكتابة مرتبطة بـ dayData مع منع القيم السالبة وغير الصالحة
+    // ⭐ v23-FIX: خصائص قابلة للكتابة مرتبطة بـ dayData
     branchBaseTarget: {
-      get() { return Math.max(0, Math.round(Number(this.dayData?.baseTarget) || 0)); },
+      get() { return Math.round(Number(this.dayData?.baseTarget) || 0); },
       set(val) {
-        if (!this.selectedBranchId || !this.canEditTarget) return;
+        if (!this.selectedBranchId) return;
         const normDate = this.normalizeDateStr(this.selectedDate) || this.selectedDate;
         const key = `${normDate}|${this.selectedBranchId}`;
         const rec = this.normalizeDayRecord(key);
         if (!rec) return;
-        rec.baseTarget = this.clampNonNegative(val, 0);
+        rec.baseTarget = Math.round(Number(val) || 0);
         this.autoDistributeCurrentDay();
         this.schedulePersist();
       }
     },
     branchHeroesTarget: {
-      get() { return Math.max(0, Math.round(Number(this.dayData?.heroesTarget) || 0)); },
+      get() { return Math.round(Number(this.dayData?.heroesTarget) || 0); },
       set(val) {
-        if (!this.selectedBranchId || !this.canEditTarget) return;
+        if (!this.selectedBranchId) return;
         const normDate = this.normalizeDateStr(this.selectedDate) || this.selectedDate;
         const key = `${normDate}|${this.selectedBranchId}`;
         const rec = this.normalizeDayRecord(key);
         if (!rec) return;
-        rec.heroesTarget = this.clampNonNegative(val, 0);
+        rec.heroesTarget = Math.round(Number(val) || 0);
         this.autoDistributeCurrentDay();
         this.schedulePersist();
       }
     },
     branchManualExtra: {
-      get() { return Math.max(0, Number(this.dayData?.manualExtra) || 0); },
+      get() { return Number(this.dayData?.manualExtra) || 0; },
       set(val) {
-        if (!this.selectedBranchId || !this.canEnterDailySales) return;
+        if (!this.selectedBranchId) return;
         const key = `${this.selectedDate}|${this.selectedBranchId}`;
         const rec = this.normalizeDayRecord(key);
         if (!rec) return;
-        rec.manualExtra = this.clampNonNegative(val, 2);
+        rec.manualExtra = Number(val) || 0;
         this.schedulePersist();
       }
     },
     branchInvoicesInput: {
-      get() { return Math.max(0, Math.round(Number(this.dayData?.invoices) || 0)); },
+      get() { return Number(this.dayData?.invoices) || 0; },
       set(val) {
-        if (!this.selectedBranchId || !this.canEnterDailySales) return;
+        if (!this.selectedBranchId) return;
         const key = `${this.selectedDate}|${this.selectedBranchId}`;
         const rec = this.normalizeDayRecord(key);
         if (!rec) return;
-        rec.invoices = this.clampNonNegative(val, 0);
+        rec.invoices = Number(val) || 0;
         this.schedulePersist();
       }
     },
     branchPiecesInput: {
-      get() { return Math.max(0, Math.round(Number(this.dayData?.pieces) || 0)); },
+      get() { return Number(this.dayData?.pieces) || 0; },
       set(val) {
-        if (!this.selectedBranchId || !this.canEnterDailySales) return;
+        if (!this.selectedBranchId) return;
         const key = `${this.selectedDate}|${this.selectedBranchId}`;
         const rec = this.normalizeDayRecord(key);
         if (!rec) return;
-        rec.pieces = this.clampNonNegative(val, 0);
+        rec.pieces = Number(val) || 0;   // ⭐ إصلاح: كانت rec.invoices بالخطأ
         this.schedulePersist();
       }
     },
 
-    // ⭐ v23.50: إجمالي تارجت الشهر المركزي
+    // ⭐ v23.50: إجمالي تارجت الشهر المركزي — يقرأ ويحدث في monthlyTargets لتثبيته طوال أيام الشهر
     branchMonthlyTargetInput: {
       get() {
         if (!this.selectedBranchId || !this.selectedDate) return 0;
@@ -1339,14 +1298,15 @@ const appInstance = createApp({
         return Math.round(Number(this.branchMonthlyTargetTotal) || 0);
       },
       set(val) {
-        if (!this.selectedBranchId || !this.selectedDate || !this.canEditTarget) return;
-        const cleanNum = typeof val === 'string' ? val.replace(/[^\d.]/g, '') : val;
-        const numVal = this.clampNonNegative(cleanNum, 0);
+        if (!this.selectedBranchId || !this.selectedDate) return;
+        const cleanNum = typeof val === 'string' ? val.replace(/[^\d]/g, '') : val;
+        const numVal = Math.round(Number(cleanNum)) || 0;
         const month = this.selectedDate.slice(0, 7);
         const monthlyKey = `${month}|${this.selectedBranchId}`;
         if (!this.monthlyTargets) this.monthlyTargets = {};
         this.monthlyTargets[monthlyKey] = numVal;
 
+        // مزامنة سجل اليوم أيضاً
         const dayKey = `${this.selectedDate}|${this.selectedBranchId}`;
         const rec = this.normalizeDayRecord(dayKey);
         if (rec) rec.monthlyTarget = numVal;
@@ -1355,7 +1315,7 @@ const appInstance = createApp({
       }
     },
 
-    // ⭐ v23.15: إجمالي مبيعات الشهر حتى اليوم (MTD Sales)
+    // ⭐ v23.15: إجمالي مبيعات الشهر حتى اليوم (MTD Sales) المدخلة يدوياً أو المحسوبة تراكمياً
     branchMtdSalesInput: {
       get() {
         if (this.dayData && this.dayData.mtdSales !== undefined && this.dayData.mtdSales !== null && Number(this.dayData.mtdSales) > 0) {
@@ -1364,12 +1324,12 @@ const appInstance = createApp({
         return Math.round(Number(this.branchMtdSalesCalculated) || 0);
       },
       set(val) {
-        if (!this.selectedBranchId || !this.canEnterDailySales) return;
+        if (!this.selectedBranchId) return;
         const key = `${this.selectedDate}|${this.selectedBranchId}`;
         const rec = this.normalizeDayRecord(key);
         if (!rec) return;
-        const cleanNum = typeof val === 'string' ? val.replace(/[^\d.]/g, '') : val;
-        rec.mtdSales = this.clampNonNegative(cleanNum, 0);
+        const cleanNum = typeof val === 'string' ? val.replace(/[^\d]/g, '') : val;
+        rec.mtdSales = Math.round(Number(cleanNum)) || 0;
         this.schedulePersist();
       }
     },
@@ -1516,25 +1476,22 @@ const appInstance = createApp({
       const staffData = (d && d.staffData && typeof d.staffData === 'object') ? d.staffData : {};
       const presentStaff = this.branchStaff.filter(s => this.isPresent(s.id));
       const pCount = presentStaff.length;
-      const baseDist = pCount > 0 ? this.distributeExact(Number(d.baseTarget) || 0, pCount, 0) : [];
-      const heroesDist = pCount > 0 ? this.distributeExact(Number(d.heroesTarget) || 0, pCount, 0) : [];
-      let presentIdx = 0;
 
       const rows = this.branchStaff.map(s => {
         const sd = staffData[s.id] || { target: 0, heroesTarget: 0, sales: 0 };
-        let target = Math.max(0, Math.round(Number(sd.target) || 0));
-        let heroesTarget = Math.max(0, Math.round(Number(sd.heroesTarget) || 0));
+        let target = Math.round(Number(sd.target) || 0);
+        let heroesTarget = Math.round(Number(sd.heroesTarget) || 0);
         const present = this.isPresent(s.id);
-        const slotIdx = present ? presentIdx++ : -1;
 
-        if (target === 0 && Number(d.baseTarget) > 0 && present && pCount > 0 && slotIdx >= 0) {
-          target = baseDist[slotIdx] || 0;
+        // ⭐ ربط فوري مع تارجت الإكسل: إذا كان تارجت اليوم موجوداً ولم يوزع بعد في staffData
+        if (target === 0 && Number(d.baseTarget) > 0 && present && pCount > 0) {
+          target = Math.round(Number(d.baseTarget) / pCount);
         }
-        if (heroesTarget === 0 && Number(d.heroesTarget) > 0 && present && pCount > 0 && slotIdx >= 0) {
-          heroesTarget = heroesDist[slotIdx] || 0;
+        if (heroesTarget === 0 && Number(d.heroesTarget) > 0 && present && pCount > 0) {
+          heroesTarget = Math.round(Number(d.heroesTarget) / pCount);
         }
 
-        const sales = Math.max(0, Number(sd.sales) || 0);
+        const sales = Number(sd.sales) || 0;
         const pct = target > 0 ? (sales / target) * 100 : 0;
         const heroesPct = heroesTarget > 0 ? (sales / heroesTarget) * 100 : 0;
         return { id: s.id, name: s.name, code: s.code, jobTitle: s.jobTitle, target, heroesTarget, sales, pct, heroesPct, present };
@@ -3207,39 +3164,45 @@ const appInstance = createApp({
 
     canEnterDailySales() {
       if (!this.currentUser) return false;
-      if (this.isDayClosed) return false;
+      if (this.isDayClosed) return false; // 🔒 اليومية مغلقة ومرحلة
       if (this.isPastDateLocked) return false;
       if (this.currentUser.role === 'admin') return true;
-      const perms = this.currentUser.permissions || {};
-      if (perms.enterDailySales !== undefined) return perms.enterDailySales === true;
-      return (ROLE_PERMISSIONS[this.currentUser.role] || DEFAULT_PERMISSIONS).enterDailySales === true;
+      const u = this.users.find(x => x.id === this.currentUser.id);
+      return u && u.permissions && u.permissions.enterDailySales !== false;
     },
+    // ⭐ v23.23: صلاحية إدارة الحضور والغياب للموظفين لتوزيع التارجت
     canManageAttendance() {
       if (!this.currentUser) return false;
-      if (this.isDayClosed) return false;
-      if (this.isPastDateLocked) return false;
+      if (this.isDayClosed) return false; // 🔒 اليومية مغلقة ومرحلة
+      if (this.isPastDateLocked) return false; // 🔒 مقفل إذا كان قبل اليوم وبدون صلاحية تعديل الأيام السابقة
+      // المدير العام، المدير، ومدير الفرع/المعرض
       if (['admin', 'manager', 'branch_manager'].includes(this.currentUser.role)) return true;
-      const perms = this.currentUser.permissions || {};
-      return perms.editTarget === true || perms.manageStaff === true;
+      // أو أي موظف مسؤول لديه صلاحية إدخال المبيعات أو تعديل التارجت أو إدارة الموظفين
+      const u = this.users.find(x => x.id === this.currentUser.id);
+      if (u && u.permissions) {
+        if (u.permissions.enterDailySales || u.permissions.editTarget || u.permissions.manageStaff) return true;
+      }
+      return false;
     },
     canEditTarget() {
       if (!this.currentUser) return false;
-      if (this.isDayClosed) return false;
+      if (this.isDayClosed) return false; // 🔒 اليومية مغلقة ومرحلة
       if (this.isPastDateLocked) return false;
-      if (this.currentUser.role === 'admin') return true;
-      const perms = this.currentUser.permissions || {};
-      if (perms.editTarget !== undefined) return perms.editTarget === true;
-      return ['manager', 'branch_manager'].includes(this.currentUser.role);
+      if (['admin', 'manager', 'branch_manager'].includes(this.currentUser.role)) return true;
+      const u = this.users.find(x => x.id === this.currentUser.id);
+      return u && u.permissions && u.permissions.editTarget === true;
     },
     canManageBranches() {
       if (!this.currentUser) return false;
       if (this.currentUser.role === 'admin') return true;
-      return this.currentUser.permissions?.manageBranches === true;
+      const u = this.users.find(x => x.id === this.currentUser.id);
+      return u && u.permissions && u.permissions.manageBranches === true;
     },
     canManageStaff() {
       if (!this.currentUser) return false;
       if (this.currentUser.role === 'admin') return true;
-      return this.currentUser.permissions?.manageStaff === true;
+      const u = this.users.find(x => x.id === this.currentUser.id);
+      return u && u.permissions && u.permissions.manageStaff === true;
     },
     // ⭐ v23.48: العدادات الديناميكية لبطاقات الإدارة بالشاشة الرئيسية
     branchCountLabel() {
@@ -5066,42 +5029,19 @@ this.settings = {
     },
     restoreAutoBackup(idx) {
       const bk = this.autoBackups[idx];
-      if (!bk || !bk.data || typeof bk.data !== 'object') {
-        this.showToast(this.t('backup.errInvalidSchema'), 'error');
-        return;
-      }
+      if (!bk) return;
       if (!confirm(this.t('confirm.restoreBackup', '', { date: bk.date }))) return;
-      const snapshot = {
-        branches: JSON.parse(JSON.stringify(this.branches || [])),
-        staff: JSON.parse(JSON.stringify(this.staff || [])),
-        daily: JSON.parse(JSON.stringify(this.daily || {})),
-        monthlyTargets: JSON.parse(JSON.stringify(this.monthlyTargets || {})),
-        monthlyHeroesTargets: JSON.parse(JSON.stringify(this.monthlyHeroesTargets || {})),
-        attendance: JSON.parse(JSON.stringify(this.attendance || {})),
-      };
-      try {
-        if (!Array.isArray(bk.data.branches) || !Array.isArray(bk.data.staff)) {
-          throw new Error('Invalid backup structure');
-        }
-        this.branches = JSON.parse(JSON.stringify(bk.data.branches));
-        this.staff = JSON.parse(JSON.stringify(bk.data.staff));
-        this.daily = JSON.parse(JSON.stringify(bk.data.daily || {}));
-        this.monthlyTargets = JSON.parse(JSON.stringify(bk.data.monthlyTargets || {}));
-        this.monthlyHeroesTargets = JSON.parse(JSON.stringify(bk.data.monthlyHeroesTargets || {}));
-        this.attendance = JSON.parse(JSON.stringify(bk.data.attendance || {}));
-        this.normalizeAllDailyRecords();
-        try { localStorage.removeItem('samx_last_backup_hash'); } catch (e) {}
-        this.persist();
-        this.showToast(this.t('toast.backup.restored'), 'success');
-      } catch (e) {
-        this.branches = snapshot.branches;
-        this.staff = snapshot.staff;
-        this.daily = snapshot.daily;
-        this.monthlyTargets = snapshot.monthlyTargets;
-        this.monthlyHeroesTargets = snapshot.monthlyHeroesTargets;
-        this.attendance = snapshot.attendance;
-        this.showToast(this.t('backup.errRollback'), 'error');
-      }
+      this.branches = bk.data.branches || [];
+      this.staff = bk.data.staff || [];
+      this.daily = bk.data.daily || {};
+      this.monthlyTargets = bk.data.monthlyTargets || {};
+      this.monthlyHeroesTargets = bk.data.monthlyHeroesTargets || {};
+      this.attendance = bk.data.attendance || {};
+      this.normalizeAllDailyRecords();
+      // ⭐ v23.3: تحديث hash حتى لا يُنشئ حفظاً مكرراً
+      try { localStorage.removeItem('samx_last_backup_hash'); } catch (e) {}
+      this.persist();
+      this.showToast(this.t('toast.backup.restored'), 'success');
     },
     // ================================================================
     //  Auto Lock
@@ -5110,6 +5050,7 @@ this.settings = {
       let lastReset = 0;
       const resetTimer = () => {
         const now = Date.now();
+        // ⭐ v24.3.0: تقليل استهلاك المعالج واستقرار التمرير على الموبايل
         if (now - lastReset < 3000) return;
         lastReset = now;
         clearTimeout(this._lockTimer);
@@ -5130,46 +5071,9 @@ this.settings = {
         this.lockError = this.currentLang === 'ar' ? 'أدخل كلمة المرور' : 'Enter password';
         return;
       }
-
-      // 1. Online verification against server session + password check
-      if (typeof navigator === 'undefined' || navigator.onLine) {
-        try {
-          const res = await fetch('/api/auth/login', {
-            method: 'POST',
-            credentials: 'same-origin',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              username: this.currentUser.username,
-              password: cleanInput,
-              rememberMe: this.rememberMe,
-            }),
-          });
-          if (res.ok) {
-            const data = await res.json();
-            if (data && data.success) {
-              if (data.mustChangePassword) this.mustChangePassword = true;
-              this.isLocked = false;
-              this.lockPassword = '';
-              this.lockError = '';
-              this.vibrate([10, 30, 10]);
-              this.showToast(this.t('toast.lock.unlocked'), 'success');
-              return;
-            }
-          } else if (res.status === 401 || res.status === 429) {
-            const errJson = await res.json().catch(() => ({}));
-            this.lockError = errJson.error || (this.currentLang === 'ar' ? 'كلمة المرور غير صحيحة' : 'Incorrect password');
-            this.lockPassword = '';
-            this.vibrate([40, 30, 40]);
-            return;
-          }
-        } catch (e) {
-          // Network unreachable -> fall back to cached offline verification if available
-        }
-      }
-
       const user = this.users.find(u => u.id === this.currentUser.id);
-      if (!user || !user.passwordHash) {
-        this.lockError = this.currentLang === 'ar' ? 'يرجى الاتصال بالخادم للتحقق من الجلسة' : 'Connect to server to verify credentials';
+      if (!user) {
+        this.lockError = this.currentLang === 'ar' ? 'المستخدم غير موجود' : 'User not found';
         return;
       }
       const isOk = await verifyPassword(cleanInput, user.passwordHash);
@@ -5553,13 +5457,6 @@ this.settings = {
       this.selectedDate = newDate;
     },
 
-    clampNonNegative(val, decimals = 2) {
-      return clampNonNegative(val, decimals);
-    },
-    distributeExact(total, count, decimals = 0) {
-      return distributeExact(total, count, decimals);
-    },
-
     // ================================================================
     //  Update Staff Field
     // ================================================================
@@ -5572,22 +5469,14 @@ this.settings = {
         this.showToast(this.t('toast.dateLocked', 'هذا التاريخ مقفل ولا يمكن تعديله 🔒'), 'warning');
         return;
       }
-      if ((field === 'target' || field === 'heroesTarget') && !this.canEditTarget) {
-        this.showToast(this.currentLang === 'ar' ? 'غير مصرح لك بتعديل التارجت ⛔' : 'Not authorized to edit target ⛔', 'warning');
-        return;
-      }
-      if (field === 'sales' && !this.canEnterDailySales) {
-        this.showToast(this.currentLang === 'ar' ? 'غير مصرح لك بإدخال المبيعات ⛔' : 'Not authorized to enter sales ⛔', 'warning');
-        return;
-      }
       if (!this.selectedBranchId) return;
       const key = `${this.selectedDate}|${this.selectedBranchId}`;
       const sd = this.ensureStaffRecord(key, staffId);
       if (!sd) return;
       const oldVal = sd[field] || 0;
       const newVal = (field === 'target' || field === 'heroesTarget')
-        ? clampNonNegative(value, 0)
-        : clampNonNegative(value, 2);
+        ? Math.round(Number(value) || 0)
+        : (Number(value) || 0);
       if (oldVal !== newVal) {
         sd[field] = newVal;
         this.updateLiveTime();
@@ -5595,6 +5484,7 @@ this.settings = {
         const sName = staffMember ? staffMember.name : staffId;
         const bName = this.selectedBranch ? this.selectedBranch.name : '';
 
+        // ⭐ v24.3.0: تسجيل العمليات مع تأخير مؤقت (Debounce) لمنع اختناق الخيط الرئيسي على الموبايل
         this.debounceStaffFieldLog(staffId, field, oldVal, newVal, sName, bName);
 
         if (field === 'sales') {
@@ -5616,22 +5506,19 @@ this.settings = {
         this.showToast(this.t('toast.dateLocked', 'هذا التاريخ مقفل ولا يمكن تعديله 🔒'), 'warning');
         return;
       }
-      if (!this.canEnterDailySales) {
-        this.showToast(this.currentLang === 'ar' ? 'غير مصرح لك بإدخال المبيعات ⛔' : 'Not authorized to enter sales ⛔', 'warning');
-        return;
-      }
       if (!this.selectedBranchId) return;
       const key = `${this.selectedDate}|${this.selectedBranchId}`;
       const sd = this.ensureStaffRecord(key, staffId);
       if (!sd) return;
       const cur = Number(sd.sales) || 0;
-      const nextVal = clampNonNegative(cur + (Number(delta) || 0), 2);
+      const nextVal = Math.max(0, cur + delta);
       if (cur !== nextVal) {
         sd.sales = nextVal;
         const staffMember = this.staff.find(s => s.id === staffId);
         const sName = staffMember ? staffMember.name : staffId;
         const bName = this.selectedBranch ? this.selectedBranch.name : '';
 
+        // ⭐ v24.3.0: دمج وتأخير عمليات التعديل السريع المتتابعة (Batch Debounced Logging)
         this.debounceStaffFieldLog(staffId, 'sales', cur, nextVal, sName, bName);
 
         this.vibrate(8);
@@ -5650,16 +5537,12 @@ this.settings = {
         this.showToast(this.t('toast.dateLocked', 'هذا التاريخ مقفل ولا يمكن تعديله 🔒'), 'warning');
         return;
       }
-      if (!this.canEditTarget) {
-        this.showToast(this.currentLang === 'ar' ? 'غير مصرح لك بتعديل التارجت ⛔' : 'Not authorized to edit targets ⛔', 'warning');
-        return;
-      }
       const branchId = this.monthlyBranchId || this.selectedBranchId;
       if (!branchId) return;
       const key = `${date}|${branchId}`;
       const rec = this.normalizeDayRecord(key);
       if (!rec) return;
-      rec[field] = clampNonNegative(value, 0);
+      rec[field] = Math.round(Number(value) || 0);
       this.autoDistributeForDate(date, branchId);
       this.schedulePersist();
     },
@@ -5692,7 +5575,7 @@ this.settings = {
       this.showToast(this.t('toast.date.navigated', '', { date: dateStr }), 'success');
     },
     // ================================================================
-    //  ⭐ v26.0.0: التوزيع التلقائي الدقيق بطريقة الباقي الأكبر (Zero Drift)
+    //  ⭐ v23.27: التوزيع التلقائي الذكي المرتبط ببيانات الإكسل اليومية
     // ================================================================
     autoDistributeForDate(date, branchId) {
       if (!date || !branchId) return;
@@ -5710,17 +5593,17 @@ this.settings = {
         });
         return;
       }
-      const baseShares = this.distributeExact(rec.baseTarget || 0, present.length, 0);
-      const heroesShares = this.distributeExact(rec.heroesTarget || 0, present.length, 0);
-      let idx = 0;
+      const baseTotal = Number(rec.baseTarget) || 0;
+      const heroesTotal = Number(rec.heroesTarget) || 0;
+      const basePer = Math.round(baseTotal / present.length);
+      const heroesPer = Math.round(heroesTotal / present.length);
       branchStaffList.forEach(s => {
         const sd = this.ensureStaffRecord(key, s.id);
         if (!sd) return;
         const isPresentNow = this.attendance[`${normDate}|${s.id}`] !== false;
         if (isPresentNow) {
-          sd.target = baseShares[idx] || 0;
-          sd.heroesTarget = heroesShares[idx] || 0;
-          idx++;
+          sd.target = basePer;
+          sd.heroesTarget = heroesPer;
         } else {
           sd.target = 0;
           sd.heroesTarget = 0;
@@ -5735,7 +5618,7 @@ this.settings = {
       this.autoDistributeForDate(normDate, this.selectedBranchId);
     },
 
-    // ⭐ v23.27: استرداد أو إنشاء سجل اليوم من التارجت الشهري بتوزيع دقيق للباقي
+    // ⭐ v23.27: استرداد أو إنشاء سجل اليوم من التارجت الشهري
     ensureDailyRecordFromMonthly(date, branchId) {
       if (!date || !branchId) return null;
       const normDate = normalizeDateStr(date) || date;
@@ -5747,16 +5630,13 @@ this.settings = {
       const mBase   = Number(this.monthlyTargets[monthKey]) || 0;
       const mHeroes = Number(this.monthlyHeroesTargets[monthKey]) || 0;
       if (mBase === 0 && mHeroes === 0) return this.daily[key] || null;
-      const [y, m, d] = normDate.split('-').map(Number);
+      const [y, m] = normDate.slice(0, 7).split('-').map(Number);
       const daysInMonth = new Date(y, m, 0).getDate();
-      const dayIdx = Math.max(0, Math.min(daysInMonth - 1, (d || 1) - 1));
       const rec = this.normalizeDayRecord(key);
       if (!rec) return null;
       if (Number(rec.baseTarget) === 0 && Number(rec.heroesTarget) === 0) {
-        const dailyBaseArr = this.distributeExact(mBase, daysInMonth, 0);
-        const dailyHeroesArr = this.distributeExact(mHeroes, daysInMonth, 0);
-        rec.baseTarget   = dailyBaseArr[dayIdx] || 0;
-        rec.heroesTarget = dailyHeroesArr[dayIdx] || 0;
+        rec.baseTarget   = Math.round(mBase / daysInMonth);
+        rec.heroesTarget = Math.round(mHeroes / daysInMonth);
       }
       return rec;
     },
@@ -5835,16 +5715,13 @@ this.settings = {
         localStorage.setItem('samx_monthlyHeroesTargets', JSON.stringify(this.monthlyHeroesTargets || {}));
         localStorage.setItem('samx_attendance', JSON.stringify(this.attendance || {}));
         localStorage.setItem('samx_closed_days', JSON.stringify(this.closedDays || {}));
-        localStorage.setItem('samx_deleted_users', JSON.stringify(this.deletedUsers || []));
         localStorage.setItem('samx_theme', this.darkMode ? 'dark' : 'light');
         try { localStorage.setItem('samx_staff_chart_type', this.staffChartType); } catch(e) {}
+        // ⭐ v24.0.0: حفظ تدريجي متوازي غير متزامن في IndexedDB (SamxDatabaseV24)
         this.persistToIndexedDB();
 
-        // ⭐ v26.0.0: تسجيل التعديل في طابور المزامنة وتشغيل المزامنة إذا كان المستخدم مصادقاً
-        if (this.currentUser && !this.mustChangePassword) {
-          this.enqueueOfflineSync();
-          this.triggerCloudSyncDebounced();
-        }
+        // ⭐ v23.18: إرسال نسخة للسحابة في الخلفية (Cloudflare D1)
+        this.triggerCloudSyncDebounced();
       } catch (e) { console.warn('persist error', e); }
     },
     persistNow() {
@@ -5852,21 +5729,16 @@ this.settings = {
       this.persist();
     },
     load() {
+      // 1. قراءة سريعة أولية من الكاش/localStorage لتفادي أي وميض أو تجميد في الواجهة (Zero UI Freeze)
       try {
         this.branches = JSON.parse(localStorage.getItem('samx_branches')) || [];
         this.staff = JSON.parse(localStorage.getItem('samx_staff')) || [];
         this.daily = JSON.parse(localStorage.getItem('samx_daily')) || {};
         this.closedDays = JSON.parse(localStorage.getItem('samx_closed_days')) || {};
-        this.deletedUsers = JSON.parse(localStorage.getItem('samx_deleted_users')) || [];
         this.monthlyTargets = JSON.parse(localStorage.getItem('samx_monthlyTargets')) || {};
         this.monthlyHeroesTargets = JSON.parse(localStorage.getItem('samx_monthlyHeroesTargets')) || {};
         this.attendance = JSON.parse(localStorage.getItem('samx_attendance')) || {};
         this.autoBackups = JSON.parse(localStorage.getItem('samx_auto_backups')) || [];
-        this.cloudRevision = Number(localStorage.getItem('samx_cloud_revision') || 0);
-        try {
-          const q = JSON.parse(localStorage.getItem('samx_offline_queue') || '[]');
-          this.syncPendingCount = Array.isArray(q) ? q.length : 0;
-        } catch (e) { this.syncPendingCount = 0; }
         this.darkMode = (localStorage.getItem('samx_theme') || 'dark') === 'dark';
         this.loadNotifications();
         this.loadActivityLog();
@@ -5875,9 +5747,10 @@ this.settings = {
         this.normalizeAllDailyRecords();
       } catch (e) {}
       this.applyTheme();
-      this._dataLoaded = true;
+      this._dataLoaded = true;   // ⭐ v23.9-SHIELD: فتح البوابة
       console.log('[load] ✅ Data loaded:', this.branches.length, 'branches,', this.staff.length, 'staff');
 
+      // 2. تحميل ومزامنة طبقة قاعدة البيانات المحلية الحديثة (IndexedDB SamxDatabaseV24) بالخلفية
       this.hydrateFromIndexedDB();
     },
 
@@ -6074,49 +5947,30 @@ this.settings = {
     },
 
     // ================================================================
-    //  ⭐ v26.0.0: Hardened Cookie-Authenticated Sync & Offline Queue
+    //  ⭐ v23.18: Cloudflare D1 Sync Engine (Offline-First)
     // ================================================================
-    enqueueOfflineSync() {
-      try {
-        const q = JSON.parse(localStorage.getItem('samx_offline_queue') || '[]');
-        const list = Array.isArray(q) ? q : [];
-        list.push({ ts: Date.now() });
-        if (list.length > 50) list.splice(0, list.length - 50);
-        localStorage.setItem('samx_offline_queue', JSON.stringify(list));
-        this.syncPendingCount = list.length;
-      } catch (e) {}
-    },
-    clearOfflineQueue() {
-      try { localStorage.removeItem('samx_offline_queue'); } catch (e) {}
-      this.syncPendingCount = 0;
-    },
-    async flushOfflineQueue() {
-      if (this.syncPendingCount > 0 && this.currentUser && !this.mustChangePassword) {
-        await this.syncToCloud(false);
-      }
-    },
-
     triggerCloudSyncDebounced() {
-      if (!this.currentUser || this.mustChangePassword) return;
       clearTimeout(this._cloudSyncDebounce);
       this._cloudSyncDebounce = setTimeout(() => {
-        this.syncToCloud(false);
-      }, 1200);
+        this.syncToCloud();
+      }, 1500);
     },
 
-    async syncToCloud(forceResolveConflict = false) {
+    async syncToCloud() {
       if (typeof navigator !== 'undefined' && !navigator.onLine) {
         this.cloudSyncStatus = 'offline';
         return;
       }
-      if (!this._dataLoaded || !this.currentUser) return;
-      if (this.mustChangePassword) {
-        this.cloudSyncStatus = 'error';
+      if (!this._dataLoaded) return;
+
+      // 🛡️ حماية السحابة: امنع أي جهاز لم يسحب أولاً من الكتابة فوق السحابة (Push Protection)
+      if (!this._cloudPulledOnce) {
+        console.warn('[CloudSync] 🛡️ Push blocked: Must pull from cloud first before pushing');
         return;
       }
 
-      if (!this._cloudPulledOnce && !forceResolveConflict) {
-        console.warn('[CloudSync] 🛡️ Push deferred until initial cloud pull completes');
+      // حماية من رفع مصفوفات فارغة تمحو السحابة
+      if ((!this.branches || this.branches.length === 0) && (!this.staff || this.staff.length === 0)) {
         return;
       }
 
@@ -6129,75 +5983,47 @@ this.settings = {
           monthlyTargets: this.monthlyTargets || {},
           monthlyHeroesTargets: this.monthlyHeroesTargets || {},
           attendance: this.attendance || {},
-          closedDays: this.closedDays || {},
-          deletedUsers: this.deletedUsers || [],
           activityLog: this.activityLog || [],
+          users: this.users || [],
           branding: this.branding || null,
           updated_at: Date.now(),
         };
 
-        const body = {
-          payload,
-          version: APP_VERSION,
-          baseRevision: this.cloudRevision,
-          forceResolveConflict: Boolean(forceResolveConflict),
+        const userHeaders = {
+          'Content-Type': 'application/json',
+          'X-SAMX-User-Id': (this.currentUser && this.currentUser.id) ? String(this.currentUser.id) : '',
+          'X-SAMX-User-Role': (this.currentUser && this.currentUser.role) ? String(this.currentUser.role) : '',
+          'X-SAMX-User-Name': (this.currentUser && (this.currentUser.username || this.currentUser.name)) ? encodeURIComponent(this.currentUser.username || this.currentUser.name) : '',
         };
 
         const res = await fetch('/api/sync', {
           method: 'POST',
-          credentials: 'same-origin',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(body),
+          headers: userHeaders,
+          body: JSON.stringify({ payload, version: APP_VERSION }),
         });
 
-        if (res.status === 401) {
-          this.cloudSyncStatus = 'error';
-          this.cloudSyncError = this.t('sync.authRequired');
-          return;
-        }
         if (res.status === 403) {
           const errData = await res.json().catch(() => ({}));
-          if (errData.status === 'password_upgrade_required') {
-            this.mustChangePassword = true;
-          }
           this.cloudSyncStatus = 'error';
-          this.cloudSyncError = errData.error || this.t('sync.forbidden');
-          this.showToast(errData.error || this.t('sync.forbidden'), 'error');
-          return;
-        }
-        if (res.status === 409) {
-          const errData = await res.json().catch(() => ({}));
-          this.cloudSyncStatus = 'conflict';
-          this.cloudSyncError = errData.error || this.t('sync.conflictTitle');
-          this.syncConflict = {
-            serverRevision: Number(errData.currentRevision || 0),
-            serverData: errData.data || null,
-            timestamp: Date.now(),
-          };
-          this.showSyncConflictModal = true;
+          this.cloudSyncError = errData.error || 'Forbidden: Admin role required';
+          this.showToast(this.currentLang === 'ar' ? '⚠️ غير مصرح: تتطلب هذه العملية صلاحيات المشرف العام' : '⚠️ Forbidden: Admin privileges required', 'error');
           return;
         }
 
         if (!res.ok) {
-          const errData = await res.json().catch(() => ({}));
-          throw new Error(errData.error || `HTTP ${res.status}`);
+          throw new Error(`HTTP ${res.status}`);
         }
 
         const data = await res.json();
         if (data.bindingConfigured === false) {
           this.cloudSyncStatus = 'unconfigured';
+          console.info('[CloudSync] D1 binding DB is not attached yet in Cloudflare dashboard');
           return;
         }
 
         if (data.success) {
           this.cloudSyncStatus = 'synced';
           this.cloudSyncError = '';
-          this._cloudPulledOnce = true;
-          if (data.revision !== undefined) {
-            this.cloudRevision = Number(data.revision) || this.cloudRevision;
-            try { localStorage.setItem('samx_cloud_revision', String(this.cloudRevision)); } catch (e) {}
-          }
-          this.clearOfflineQueue();
           const locale = this.t ? this.t('locale.time') : 'ar-SA';
           this.lastCloudSyncTime = new Date().toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
           try { localStorage.setItem('samx_last_cloud_sync', Date.now().toString()); } catch (e) {}
@@ -6208,133 +6034,6 @@ this.settings = {
       } catch (err) {
         console.warn('[CloudSync] Background sync postponed:', err.message);
         this.cloudSyncStatus = (typeof navigator !== 'undefined' && !navigator.onLine) ? 'offline' : 'error';
-        this.cloudSyncError = err.message || 'Sync error';
-      }
-    },
-
-    applyCloudStateSnapshot(cloud, cloudUpdatedAt = Date.now()) {
-      if (!cloud || typeof cloud !== 'object') return;
-      if (Array.isArray(cloud.deletedUsers)) {
-        const tMap = new Map();
-        [...(this.deletedUsers || []), ...cloud.deletedUsers].forEach(d => {
-          if (d && (d.id || d.username)) tMap.set(d.id || String(d.username).toLowerCase(), d);
-        });
-        this.deletedUsers = Array.from(tMap.values());
-        try { localStorage.setItem('samx_deleted_users', JSON.stringify(this.deletedUsers)); } catch (e) {}
-      }
-
-      if (Array.isArray(cloud.users)) {
-        const deletedIds = new Set((this.deletedUsers || []).map(d => d.id).filter(Boolean));
-        const deletedNames = new Set((this.deletedUsers || []).map(d => String(d.username || '').toLowerCase()).filter(Boolean));
-        const cleanedUsers = cloud.users.filter(cu => {
-          if (!cu || !cu.username) return false;
-          if (deletedIds.has(cu.id) || deletedNames.has(String(cu.username).toLowerCase())) return false;
-          return true;
-        }).map(cu => ({
-          ...cu,
-          role: cu.role || 'manager',
-          permissions: cu.permissions || { ...(ROLE_PERMISSIONS[cu.role] || DEFAULT_PERMISSIONS) },
-        }));
-        this.users = cleanedUsers;
-        try { localStorage.setItem('samx_users', JSON.stringify(this.users)); } catch (e) {}
-      }
-
-      if (Array.isArray(cloud.branches)) {
-        this.branches = cloud.branches;
-      }
-      if (Array.isArray(cloud.staff)) {
-        this.staff = cloud.staff;
-      }
-
-      if (cloud.daily && typeof cloud.daily === 'object') {
-        const nextDaily = {};
-        Object.entries(cloud.daily).forEach(([k, cRec]) => {
-          if (!cRec) return;
-          const parts = k.split('|');
-          const rawDate = parts[0];
-          const branchId = parts.slice(1).join('|');
-          const normDate = normalizeDateStr(rawDate) || rawDate;
-          nextDaily[`${normDate}|${branchId}`] = JSON.parse(JSON.stringify(cRec));
-        });
-        this.daily = nextDaily;
-        this.normalizeAllDailyRecords();
-      }
-
-      if (cloud.monthlyTargets && typeof cloud.monthlyTargets === 'object') {
-        this.monthlyTargets = Object.assign({}, cloud.monthlyTargets);
-      }
-      if (cloud.monthlyHeroesTargets && typeof cloud.monthlyHeroesTargets === 'object') {
-        this.monthlyHeroesTargets = Object.assign({}, cloud.monthlyHeroesTargets);
-      }
-      if (cloud.attendance && typeof cloud.attendance === 'object') {
-        this.attendance = Object.assign({}, cloud.attendance);
-      }
-      if (cloud.closedDays && typeof cloud.closedDays === 'object') {
-        this.closedDays = Object.assign({}, cloud.closedDays);
-      }
-      if (cloud.branding && typeof cloud.branding === 'object') {
-        this.branding = { ...this.branding, ...cloud.branding };
-      }
-
-      if (Array.isArray(cloud.activityLog)) {
-        const logMap = new Map();
-        [...(this.activityLog || []), ...cloud.activityLog].forEach(entry => {
-          if (!entry) return;
-          const key = entry.id || `${entry.timestamp}_${entry.action}`;
-          if (!logMap.has(key)) logMap.set(key, entry);
-        });
-        this.activityLog = Array.from(logMap.values())
-          .sort((a, b) => (Number(b.timestamp) || 0) - (Number(a.timestamp) || 0))
-          .slice(0, 500);
-        try { localStorage.setItem('samx_activity_log', JSON.stringify(this.activityLog)); } catch (e) {}
-      }
-
-      try {
-        localStorage.setItem('samx_branches', JSON.stringify(this.branches || []));
-        localStorage.setItem('samx_staff', JSON.stringify(this.staff || []));
-        localStorage.setItem('samx_daily', JSON.stringify(this.daily || {}));
-        localStorage.setItem('samx_monthlyTargets', JSON.stringify(this.monthlyTargets || {}));
-        localStorage.setItem('samx_monthlyHeroesTargets', JSON.stringify(this.monthlyHeroesTargets || {}));
-        localStorage.setItem('samx_attendance', JSON.stringify(this.attendance || {}));
-        localStorage.setItem('samx_closed_days', JSON.stringify(this.closedDays || {}));
-        localStorage.setItem('samx_users', JSON.stringify(this.users || []));
-        if (this.branding) localStorage.setItem('samx_branding', JSON.stringify(this.branding));
-        localStorage.setItem('samx_last_cloud_sync', String(cloudUpdatedAt || Date.now()));
-      } catch (e) {}
-
-      this.setDefaultSelections();
-      if (this.selectedDate && this.selectedBranchId) {
-        this.autoDistributeCurrentDay();
-      }
-      this.refreshCharts();
-    },
-
-    async resolveSyncConflict(strategy) {
-      if (!this.syncConflict) {
-        this.showSyncConflictModal = false;
-        return;
-      }
-      if (strategy === 'keep-cloud') {
-        if (this.syncConflict.serverData) {
-          this.applyCloudStateSnapshot(this.syncConflict.serverData);
-        } else {
-          await this.syncFromCloud(false);
-        }
-        this.cloudRevision = Number(this.syncConflict.serverRevision) || this.cloudRevision;
-        try { localStorage.setItem('samx_cloud_revision', String(this.cloudRevision)); } catch (e) {}
-        this.clearOfflineQueue();
-        this.showSyncConflictModal = false;
-        this.syncConflict = null;
-        this.cloudSyncStatus = 'synced';
-        this.showToast(this.t('sync.resolveSuccess'), 'success');
-      } else if (strategy === 'overwrite-mine') {
-        this.cloudRevision = Number(this.syncConflict.serverRevision) || this.cloudRevision;
-        this.showSyncConflictModal = false;
-        this.syncConflict = null;
-        await this.syncToCloud(true);
-        if (this.cloudSyncStatus === 'synced') {
-          this.showToast(this.t('sync.resolveSuccess'), 'success');
-        }
       }
     },
 
@@ -6344,37 +6043,25 @@ this.settings = {
         if (isManual) this.showToast(this.t('toast.offline') || 'لا يوجد اتصال بالإنترنت', 'warning');
         return;
       }
-      if (!this.currentUser) {
-        return;
-      }
-      if (this.mustChangePassword) {
-        return;
-      }
 
       try {
         this.cloudSyncStatus = 'syncing';
+        // ⭐ v23.28 / v25.2.0: منع الكاش نهائياً وتمرير هوية المستخدم للتحقق من الصلاحيات
+        const userHeaders = {
+          'Cache-Control': 'no-cache, no-store, must-revalidate',
+          'Pragma': 'no-cache',
+          'Expires': '0',
+          'X-SAMX-User-Id': (this.currentUser && this.currentUser.id) ? String(this.currentUser.id) : '',
+          'X-SAMX-User-Role': (this.currentUser && this.currentUser.role) ? String(this.currentUser.role) : '',
+          'X-SAMX-User-Name': (this.currentUser && (this.currentUser.username || this.currentUser.name)) ? encodeURIComponent(this.currentUser.username || this.currentUser.name) : '',
+        };
+
         const res = await fetch(`/api/sync?t=${Date.now()}`, {
           method: 'GET',
           cache: 'no-store',
-          credentials: 'same-origin',
-          headers: {
-            'Cache-Control': 'no-cache, no-store, must-revalidate',
-          },
+          headers: userHeaders,
         });
 
-        if (res.status === 401) {
-          this.cloudSyncStatus = 'error';
-          this.cloudSyncError = this.t('sync.authRequired');
-          return;
-        }
-        if (res.status === 403) {
-          const errData = await res.json().catch(() => ({}));
-          if (errData.status === 'password_upgrade_required') {
-            this.mustChangePassword = true;
-          }
-          this.cloudSyncStatus = 'error';
-          return;
-        }
         if (!res.ok) {
           throw new Error(`HTTP ${res.status}`);
         }
@@ -6382,33 +6069,229 @@ this.settings = {
         const resJson = await res.json();
         if (resJson.bindingConfigured === false) {
           this.cloudSyncStatus = 'unconfigured';
+          this.loginSyncMsg = 'قاعدة بيانات D1 غير مربوطة بعد في Cloudflare (Binding: DB)';
+          this.loginSyncMsgType = 'error';
+          if (isManual) {
+            this.showToast('قاعدة بيانات Cloudflare D1 غير مربوطة بعد في لوحة التحكم (Binding Name: DB)', 'info');
+          }
           return;
         }
+
         if (resJson.success === false && resJson.error) {
           throw new Error(resJson.error);
         }
 
-        if (resJson.revision !== undefined) {
-          this.cloudRevision = Number(resJson.revision) || 0;
-          try { localStorage.setItem('samx_cloud_revision', String(this.cloudRevision)); } catch (e) {}
-        }
-
         if (!resJson.data || resJson.status === 'empty') {
+          // السحابة فارغة — هذا أول تشغيل للنظام
           this._cloudPulledOnce = true;
           this.cloudSyncStatus = 'synced';
-          if (this.syncPendingCount > 0 || (this.branches && this.branches.length > 0)) {
-            await this.syncToCloud(false);
+          this.loginSyncMsg = this.currentLang === 'ar' ? 'تم تجهيز قاعدة البيانات السحابية بنجاح ✅' : 'Cloud database is ready ✅';
+          this.loginSyncMsgType = 'success';
+          if (this._loginSyncMsgTimer) clearTimeout(this._loginSyncMsgTimer);
+          this._loginSyncMsgTimer = setTimeout(() => {
+            if (this.loginSyncMsgType === 'success') {
+              this.loginSyncMsg = '';
+            }
+          }, 3000);
+          if ((this.branches && this.branches.length > 0) || (this.staff && this.staff.length > 0)) {
+            await this.syncToCloud();
           }
           if (isManual) {
-            this.showToast(this.currentLang === 'ar' ? 'تمت المزامنة السحابية ✅' : 'Cloud synced ✅', 'success');
+            this.showToast('تم تهيئة قاعدة D1 ورفع نسختك المحلية إليها بنجاح ✅', 'success');
           }
           return;
         }
 
         const cloud = resJson.data;
-        const cloudUpdatedAt = resJson.updated_at || cloud.updated_at || Date.now();
-        this.applyCloudStateSnapshot(cloud, cloudUpdatedAt);
+        const cloudUpdatedAt = resJson.updated_at || cloud.updated_at || 0;
 
+        // 1. ⭐ حماية وتحديث حسابات المستخدمين في المزامنة السحابية بأمان
+        if (Array.isArray(cloud.users) && cloud.users.length > 0) {
+          const localUsers = Array.isArray(this.users) ? this.users : [];
+          const localUserMap = new Map();
+          localUsers.forEach(u => {
+            if (u && u.username) {
+              localUserMap.set(u.username.trim().toLowerCase(), u);
+            }
+          });
+
+          const mergedMap = new Map();
+          cloud.users.forEach(cu => {
+            if (!cu || !cu.username) return;
+            const unameKey = cu.username.trim().toLowerCase();
+            const existingLocal = localUserMap.get(unameKey);
+
+            if (existingLocal) {
+              // الحفاظ على الصلاحيات المحلية وتجنب محوها عشوائياً
+              const mergedRole = cu.role || existingLocal.role || 'manager';
+              const defaultRolePerms = ROLE_PERMISSIONS[mergedRole] || DEFAULT_PERMISSIONS;
+              const mergedPermissions = {
+                ...defaultRolePerms,
+                ...(existingLocal.permissions || {}),
+                ...(cu.permissions || {})
+              };
+
+              mergedMap.set(unameKey, {
+                ...existingLocal,
+                ...cu,
+                username: cu.username.trim(),
+                role: mergedRole,
+                passwordHash: cu.passwordHash || existingLocal.passwordHash,
+                permissions: mergedPermissions,
+              });
+            } else {
+              const uRole = cu.role || 'manager';
+              mergedMap.set(unameKey, {
+                ...cu,
+                username: cu.username.trim(),
+                permissions: cu.permissions || { ...(ROLE_PERMISSIONS[uRole] || DEFAULT_PERMISSIONS) },
+              });
+            }
+          });
+
+          // الحفاظ على أي حسابات محلية غير موجودة بالسحابة
+          localUsers.forEach(lu => {
+            if (lu && lu.username) {
+              const unameKey = lu.username.trim().toLowerCase();
+              if (!mergedMap.has(unameKey)) {
+                mergedMap.set(unameKey, lu);
+              }
+            }
+          });
+
+          this.users = Array.from(mergedMap.values());
+          try {
+            localStorage.setItem('samx_users', JSON.stringify(this.users));
+          } catch (e) {}
+
+          // الحفاظ على جلسة وصلاحيات المستخدم الحالي دون إرباك أو خروج
+          if (this.currentUser && this.currentUser.username) {
+            const activeKey = this.currentUser.username.trim().toLowerCase();
+            const updatedActive = mergedMap.get(activeKey);
+            if (updatedActive) {
+              this.currentUser.role = updatedActive.role;
+              this.currentUser.permissions = { ...(updatedActive.permissions || this.currentUser.permissions) };
+              try {
+                localStorage.setItem('samx_current_user', JSON.stringify(this.currentUser));
+              } catch (e) {}
+            }
+          }
+        }
+
+        // 2. مزامنة الفروع والموظفين
+        if (Array.isArray(cloud.branches) && cloud.branches.length > 0) {
+          this.branches = cloud.branches;
+        }
+        if (Array.isArray(cloud.staff) && cloud.staff.length > 0) {
+          this.staff = cloud.staff;
+        }
+
+        // 3. ⭐ v23.28: دمج جدول التارجت اليومي المستورد من الإكسل باعتماد قيم السحابة لكافة التواريخ
+        if (cloud.daily && typeof cloud.daily === 'object') {
+          const mergedDaily = Object.assign({}, this.daily || {});
+          Object.entries(cloud.daily).forEach(([k, cRec]) => {
+            if (!cRec) return;
+            const parts = k.split('|');
+            const rawDate = parts[0];
+            const branchId = parts.slice(1).join('|');
+            const normDate = (typeof this.normalizeDateStr === 'function' ? this.normalizeDateStr(rawDate) : normalizeDateStr(rawDate)) || rawDate;
+            const targetKey = `${normDate}|${branchId}`;
+
+            if (!mergedDaily[targetKey]) {
+              mergedDaily[targetKey] = JSON.parse(JSON.stringify(cRec));
+              mergedDaily[targetKey].baseTarget = Number(cRec.baseTarget) || 0;
+              mergedDaily[targetKey].heroesTarget = Number(cRec.heroesTarget) || 0;
+            } else {
+              const locRec = mergedDaily[targetKey];
+              // التارجت المعتمد من السحابة (الإكسل) يحدّث تارجت التاريخ فوراً
+              if (cRec.baseTarget !== undefined && cRec.baseTarget !== null) {
+                locRec.baseTarget = Number(cRec.baseTarget) || 0;
+              }
+              if (cRec.heroesTarget !== undefined && cRec.heroesTarget !== null) {
+                locRec.heroesTarget = Number(cRec.heroesTarget) || 0;
+              }
+              if (cRec.monthlyTarget !== undefined && Number(cRec.monthlyTarget) > 0) {
+                locRec.monthlyTarget = Number(cRec.monthlyTarget);
+              }
+              if (cRec.mtdSales !== undefined && Number(cRec.mtdSales) > 0) {
+                locRec.mtdSales = Number(cRec.mtdSales);
+              }
+              if (!locRec.staffData || typeof locRec.staffData !== 'object') {
+                locRec.staffData = {};
+              }
+              if (cRec.staffData && typeof cRec.staffData === 'object') {
+                Object.entries(cRec.staffData).forEach(([sId, sData]) => {
+                  if (!locRec.staffData[sId]) {
+                    locRec.staffData[sId] = { ...sData };
+                  } else {
+                    if (sData.target !== undefined) locRec.staffData[sId].target = Number(sData.target) || 0;
+                    if (sData.heroesTarget !== undefined) locRec.staffData[sId].heroesTarget = Number(sData.heroesTarget) || 0;
+                    if (Number(sData.sales) > 0 && Number(locRec.staffData[sId].sales) === 0) {
+                      locRec.staffData[sId].sales = Number(sData.sales);
+                    }
+                  }
+                });
+              }
+            }
+          });
+          this.daily = mergedDaily;
+          this.normalizeAllDailyRecords();
+        }
+
+        // 4. ⭐ v23.28: مزامنة التارجت الشهري وتارجت الأبطال الشهري
+        if (cloud.monthlyTargets && typeof cloud.monthlyTargets === 'object') {
+          this.monthlyTargets = Object.assign({}, this.monthlyTargets || {}, cloud.monthlyTargets);
+        }
+        if (cloud.monthlyHeroesTargets && typeof cloud.monthlyHeroesTargets === 'object') {
+          this.monthlyHeroesTargets = Object.assign({}, this.monthlyHeroesTargets || {}, cloud.monthlyHeroesTargets);
+        }
+
+        // 5. مزامنة الحضور والهوية
+        if (cloud.attendance && typeof cloud.attendance === 'object') {
+          this.attendance = Object.assign({}, this.attendance || {}, cloud.attendance);
+        }
+        if (cloud.branding && typeof cloud.branding === 'object') {
+          this.branding = { ...this.branding, ...cloud.branding };
+        }
+
+        // 5.5 ⭐ v25.2.0: مزامنة ودمج سجل التدقيق السحابي التراكمي (Audit Trail Cumulative Merge)
+        if (Array.isArray(cloud.activityLog) && cloud.activityLog.length > 0) {
+          const logMap = new Map();
+          [...(this.activityLog || []), ...cloud.activityLog].forEach(entry => {
+            if (!entry) return;
+            const key = entry.id || `${entry.timestamp}_${entry.action}`;
+            if (!logMap.has(key)) logMap.set(key, entry);
+          });
+          this.activityLog = Array.from(logMap.values())
+            .sort((a, b) => (Number(b.timestamp) || 0) - (Number(a.timestamp) || 0))
+            .slice(0, 500);
+          try {
+            localStorage.setItem('samx_activity_log', JSON.stringify(this.activityLog));
+          } catch (e) {}
+        }
+
+        // 6. ⭐ v23.28: حفظ فوري لكافة الجداول في localStorage بالهاتف
+        try {
+          localStorage.setItem('samx_branches', JSON.stringify(this.branches || []));
+          localStorage.setItem('samx_staff', JSON.stringify(this.staff || []));
+          localStorage.setItem('samx_daily', JSON.stringify(this.daily || {}));
+          localStorage.setItem('samx_monthlyTargets', JSON.stringify(this.monthlyTargets || {}));
+          localStorage.setItem('samx_monthlyHeroesTargets', JSON.stringify(this.monthlyHeroesTargets || {}));
+          localStorage.setItem('samx_attendance', JSON.stringify(this.attendance || {}));
+          localStorage.setItem('samx_users', JSON.stringify(this.users || []));
+          if (this.branding) localStorage.setItem('samx_branding', JSON.stringify(this.branding));
+          localStorage.setItem('samx_last_cloud_sync', String(cloudUpdatedAt || Date.now()));
+        } catch (e) {
+          console.warn('[Sync] LocalStorage write error:', e);
+        }
+
+        // 7. ⭐ v23.28: إعادة حساب التارجت وتوزيعه وتحديث الواجهة فوراً على الهاتف
+        if (this.selectedDate && this.selectedBranchId) {
+          this.autoDistributeCurrentDay();
+        }
+        this.refreshCharts();
+
+        // 8. تأكيد إتمام السحب بنجاح لحماية السحابة وتفعيل إمكانية الرفع
         this._cloudPulledOnce = true;
         this.cloudSyncStatus = 'synced';
         this.cloudSyncError = '';
@@ -6416,18 +6299,29 @@ this.settings = {
         this.lastCloudSyncTime = new Date().toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
         try { localStorage.setItem('samx_last_cloud_sync', Date.now().toString()); } catch (e) {}
 
+        this.loginSyncMsg = this.currentLang === 'ar'
+          ? 'تم تحديث البيانات من السحابة بنجاح ✅'
+          : 'Cloud data synchronized successfully ✅';
+        this.loginSyncMsgType = 'success';
+
+        // إخفاء الشريط الأخضر تلقائياً بهدوء بعد 3 ثوانٍ لتبقى الشاشة نظيفة
+        if (this._loginSyncMsgTimer) clearTimeout(this._loginSyncMsgTimer);
+        this._loginSyncMsgTimer = setTimeout(() => {
+          if (this.loginSyncMsgType === 'success') {
+            this.loginSyncMsg = '';
+          }
+        }, 3000);
+
         if (isManual) {
           this.showToast(this.currentLang === 'ar' ? 'تمت مزامنة السحابة بنجاح ☁️' : 'Data synchronized from cloud ☁️', 'success');
-        }
-        if (this.syncPendingCount > 0) {
-          await this.flushOfflineQueue();
         }
       } catch (err) {
         console.warn('[CloudSync] Sync from cloud error:', err);
         this.cloudSyncStatus = (typeof navigator !== 'undefined' && !navigator.onLine) ? 'offline' : 'error';
-        this.cloudSyncError = err.message || '';
+        this.loginSyncMsg = (this.currentLang === 'ar' ? 'تعذر الاتصال بالسحابة: ' : 'Failed to connect: ') + (err.message || 'خطأ غير معروف');
+        this.loginSyncMsgType = 'error';
         if (isManual) {
-          this.showToast((this.currentLang === 'ar' ? 'تعذر الاتصال بالسحابة: ' : 'Sync failed: ') + (err.message || ''), 'error');
+          this.showToast('تعذر الاتصال بالسحابة: ' + (err.message || 'خطأ غير معروف'), 'error');
         }
       }
     },
@@ -6435,161 +6329,11 @@ this.settings = {
     syncNow() {
       this.syncFromCloud(true);
     },
-
     // ================================================================
-    //  Server-Verified Auth & User Management
+    //  Users Management
     // ================================================================
-    async fetchServerSession() {
-      try {
-        const res = await fetch(`/api/auth/session?t=${Date.now()}`, {
-          method: 'GET',
-          cache: 'no-store',
-          credentials: 'same-origin',
-        });
-        if (!res.ok) return null;
-        const data = await res.json();
-        this.needsSetup = Boolean(data.needsSetup);
-        if (data.revision !== undefined) {
-          this.cloudRevision = Number(data.revision) || 0;
-        }
-        if (data.authenticated && data.user) {
-          this.currentUser = {
-            id: data.user.id,
-            username: data.user.username,
-            fullName: data.user.fullName,
-            role: data.user.role,
-            branchId: data.user.branchId || '',
-            permissions: { ...(data.user.permissions || ROLE_PERMISSIONS[data.user.role] || DEFAULT_PERMISSIONS) },
-          };
-          this.mustChangePassword = Boolean(data.mustChangePassword);
-          try { sessionStorage.setItem('samx_session', JSON.stringify(this.currentUser)); } catch (e) {}
-          return data;
-        } else {
-          // Server says no authenticated cookie session
-          this.currentUser = null;
-          this.mustChangePassword = false;
-          try {
-            sessionStorage.removeItem('samx_session');
-            localStorage.removeItem('samx_session');
-          } catch (e) {}
-          return data;
-        }
-      } catch (e) {
-        // Offline / server unreachable -> fall back to cached session if any
-        return null;
-      }
-    },
-
-    async submitOwnerSetup() {
-      this.loginError = '';
-      const fullName = String(this.setupOwnerForm.fullName || '').trim();
-      const username = normalizeDigits(String(this.setupOwnerForm.username || '').trim()).toLowerCase();
-      const password = normalizeDigits(String(this.setupOwnerForm.password || ''));
-      const confirmPass = normalizeDigits(String(this.setupOwnerForm.confirmPassword || ''));
-
-      if (!fullName || !username) {
-        this.loginError = this.t('users.errors.nameUser');
-        return;
-      }
-      if (password !== confirmPass) {
-        this.loginError = this.t('auth.setup.errMismatch');
-        return;
-      }
-      if (password.length < 8 || !/[a-zA-Z]/.test(password) || !/[0-9]/.test(password)) {
-        this.loginError = this.t('auth.setup.errWeak');
-        return;
-      }
-
-      this.loggingIn = true;
-      try {
-        const res = await fetch('/api/auth/setup', {
-          method: 'POST',
-          credentials: 'same-origin',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ fullName, username, password }),
-        });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok || !data.success) {
-          this.loginError = data.error || this.t('auth.setup.errFailed');
-          return;
-        }
-
-        this.needsSetup = false;
-        this.mustChangePassword = false;
-        this.currentUser = data.user;
-        this.setupOwnerForm = { fullName: '', username: '', password: '', confirmPassword: '' };
-        try { sessionStorage.setItem('samx_session', JSON.stringify(this.currentUser)); } catch (e) {}
-        this.load();
-        await this.syncFromCloud(false);
-        this.setDefaultSelections();
-        this.currentView = 'welcome';
-        this.showToast(this.t('auth.setup.success'), 'success');
-        if (this.branches.length === 0) {
-          this.openSetupWizard();
-        }
-      } catch (e) {
-        this.loginError = e.message || this.t('auth.setup.errFailed');
-      } finally {
-        this.loggingIn = false;
-      }
-    },
-
-    async submitPasswordRotation() {
-      this.passwordRotateForm.error = '';
-      const np = normalizeDigits(String(this.passwordRotateForm.newPassword || ''));
-      const cp = normalizeDigits(String(this.passwordRotateForm.confirmNewPassword || ''));
-      const cur = normalizeDigits(String(this.passwordRotateForm.currentPassword || ''));
-
-      if (np !== cp) {
-        this.passwordRotateForm.error = this.t('auth.rotate.errMismatch');
-        return;
-      }
-      if (np.length < 8 || !/[a-zA-Z]/.test(np) || !/[0-9]/.test(np)) {
-        this.passwordRotateForm.error = this.t('auth.rotate.errWeak');
-        return;
-      }
-
-      this.passwordRotateForm.saving = true;
-      try {
-        const res = await fetch('/api/auth/rotate-password', {
-          method: 'POST',
-          credentials: 'same-origin',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ currentPassword: cur, newPassword: np }),
-        });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok || !data.success) {
-          this.passwordRotateForm.error = data.error || this.t('auth.setup.errFailed');
-          return;
-        }
-        this.mustChangePassword = false;
-        if (data.user) this.currentUser = data.user;
-        this.passwordRotateForm = { currentPassword: '', newPassword: '', confirmNewPassword: '', error: '', saving: false };
-        this.showToast(this.t('auth.rotate.success'), 'success');
-        await this.syncFromCloud(false);
-      } catch (e) {
-        this.passwordRotateForm.error = e.message || 'Error';
-      } finally {
-        this.passwordRotateForm.saving = false;
-      }
-    },
-
     async initUsers() {
-      if (this.currentUser && this.currentUser.role === 'admin' && !this.mustChangePassword) {
-        try {
-          const res = await fetch(`/api/auth/users?t=${Date.now()}`, { credentials: 'same-origin', cache: 'no-store' });
-          if (res.ok) {
-            const data = await res.json();
-            if (Array.isArray(data.users)) {
-              this.users = data.users;
-              if (Array.isArray(data.deletedUsers)) this.deletedUsers = data.deletedUsers;
-              try { localStorage.setItem('samx_users', JSON.stringify(this.users)); } catch (e) {}
-              return;
-            }
-          }
-        } catch (e) {}
-      }
-
+      // 1. محاولة استرجاع المستخدمين أولاً من قاعدة البيانات المحلية IndexedDB
       try {
         const sdb = await this.getDB();
         if (sdb && sdb.getAllUsers) {
@@ -6600,22 +6344,76 @@ this.settings = {
             return;
           }
         }
-      } catch (e) {}
+      } catch (e) {
+        console.warn('[Users] IndexedDB load attempt:', e);
+      }
 
+      // 2. Fallback السريع من localStorage
       try {
         const stored = localStorage.getItem('samx_users');
         if (stored) {
           const parsed = JSON.parse(stored);
-          if (Array.isArray(parsed)) {
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            // ⭐ v23.20: تطبيع الصلاحيات ودعم editPastDays للمستخدمين القدامى
+            parsed.forEach(u => {
+              if (!u.permissions) {
+                u.permissions = { ...(ROLE_PERMISSIONS[u.role] || DEFAULT_PERMISSIONS) };
+              } else if (u.permissions.editPastDays === undefined) {
+                u.permissions.editPastDays = (u.role === 'admin' || u.role === 'manager');
+              }
+            });
+
+            // ⭐ v23.3: ضمان وجود مدير عام واحد على الأقل — بدون حذف أي مستخدم
+            const hasAdmin = parsed.some(u => u.role === 'admin');
+            if (!hasAdmin) {
+              const samHash = await sha256('7701');
+              parsed.unshift({
+                id: 'u_sam', username: 'sam', passwordHash: samHash,
+                fullName: 'المدير العام', role: 'admin', branchId: '',
+                permissions: { ...ROLE_PERMISSIONS.admin },
+              });
+              console.warn('[Users] ⚠️ لم يوجد أي مدير عام — تمت إضافة حساب "sam" افتراضياً');
+            }
+
+            // دمج مستخدمي Seed (مثل samg) إذا لم يكونوا مضافين بعد
+            if (window.SAMX_SEED?.data?.users && Array.isArray(window.SAMX_SEED.data.users)) {
+              window.SAMX_SEED.data.users.forEach(su => {
+                if (su && su.username && !parsed.some(x => (x.username || '').toLowerCase() === su.username.toLowerCase())) {
+                  parsed.push({ ...su });
+                }
+              });
+            }
+
             this.users = parsed;
+            try { localStorage.setItem('samx_users', JSON.stringify(this.users)); } catch (e) {}
+            this.persistUsers();
             return;
           }
         }
-      } catch (e) {}
-      this.users = [];
+      } catch (e) {
+        console.warn('[Users] فشل تحميل المستخدمين المخزّنين:', e);
+      }
+
+      // أول تشغيل: استخدام Seed Data إن وُجد
+      let initialUsers = [];
+      if (window.SAMX_SEED?.data?.users && Array.isArray(window.SAMX_SEED.data.users)) {
+        initialUsers = JSON.parse(JSON.stringify(window.SAMX_SEED.data.users));
+      } else {
+        const samHash = await sha256('7701');
+        initialUsers = [
+          {
+            id: 'u_sam', username: 'sam', passwordHash: samHash,
+            fullName: 'المدير العام', role: 'admin', branchId: '',
+            permissions: { ...ROLE_PERMISSIONS.admin },
+          },
+        ];
+      }
+      this.users = initialUsers;
+      try { localStorage.setItem('samx_users', JSON.stringify(this.users)); } catch (e) {}
+      this.persistUsers();
     },
     persistUsers() {
-      try { localStorage.setItem('samx_users', JSON.stringify(this.users || [])); } catch (e) {}
+      try { localStorage.setItem('samx_users', JSON.stringify(this.users)); } catch (e) {}
       this.getDB().then(sdb => {
         if (sdb && sdb.saveUser && Array.isArray(this.users)) {
           const rawUsers = JSON.parse(JSON.stringify(this.users || []));
@@ -6624,6 +6422,7 @@ this.settings = {
           }
         }
       }).catch(() => {});
+      this.triggerCloudSyncDebounced();
     },
     async doLogin() {
       this.loginError = '';
@@ -6635,114 +6434,96 @@ this.settings = {
       }
       this.loggingIn = true;
       try {
-        // Server-verified authentication
-        if (typeof navigator === 'undefined' || navigator.onLine) {
-          try {
-            const res = await fetch('/api/auth/login', {
-              method: 'POST',
-              credentials: 'same-origin',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                username: inputUsername,
-                password: inputPassword,
-                rememberMe: this.rememberMe,
-              }),
-            });
-            const data = await res.json().catch(() => ({}));
-            if (res.ok && data.success && data.user) {
-              this.currentUser = data.user;
-              this.mustChangePassword = Boolean(data.mustChangePassword);
-              const storage = this.rememberMe ? localStorage : sessionStorage;
-              try { storage.setItem('samx_session', JSON.stringify(this.currentUser)); } catch (e) {}
-              this.loginForm = { username: '', password: '' };
-              this.load();
-              if (!this.mustChangePassword) {
-                await this.syncFromCloud(false);
-                if (this.currentUser.role === 'admin') await this.initUsers();
+        await this.initUsers();
+        let user = this.users.find(u => (u.username || '').trim().toLowerCase() === inputUsername);
+        let passwordOk = user ? await verifyPassword(inputPassword, user.passwordHash) : false;
+
+        // ⭐ v23.29: سحب فوري مباشر من السحابة إذا لم يتم العثور على المستخدم محلياً أو كلمة المرور لم تتطابق
+        if (!user || !passwordOk) {
+          if (typeof navigator === 'undefined' || navigator.onLine) {
+            try {
+              await this.syncFromCloud(false);
+              user = this.users.find(u => (u.username || '').trim().toLowerCase() === inputUsername);
+              if (user) {
+                passwordOk = await verifyPassword(inputPassword, user.passwordHash);
               }
-              this.setDefaultSelections();
-              this.currentView = 'welcome';
-              nextTick(() => this.refreshCharts());
-              this.showToast(this.t('toast.login.welcome', '', { name: this.currentUser.fullName }), 'success');
-              this.logActivity(this.t('log.login'), `${this.currentUser.fullName} (${this.currentUser.username})`);
-              this.loggingIn = false;
-              return;
-            }
-            if (res.status === 401 || res.status === 429 || res.status === 400) {
-              this.loginError = data.error || this.t('users.errors.invalidCreds', 'بيانات الدخول غير صحيحة');
-              this.loggingIn = false;
-              return;
-            }
-          } catch (netErr) {
-            // Only fall through to offline cache if offline / network error
-            if (typeof navigator === 'undefined' || navigator.onLine) {
-              this.loginError = this.t('users.errors.invalidCreds', 'تعذر الاتصال بخادم المصادقة');
-              this.loggingIn = false;
-              return;
+            } catch (e) {
+              console.warn('[doLogin] Pre-login cloud fetch failed:', e);
             }
           }
         }
 
-        // Offline cached verification fallback (only for already-cached device users)
-        await this.initUsers();
-        const user = this.users.find(u => (u.username || '').trim().toLowerCase() === inputUsername);
-        const passwordOk = user && user.passwordHash ? await verifyPassword(inputPassword, user.passwordHash) : false;
+        // فحص إضافي في مستخدمي Seed كخيار طوارئ أخير
+        if ((!user || !passwordOk) && window.SAMX_SEED?.data?.users) {
+          const seedUser = window.SAMX_SEED.data.users.find(u => (u.username || '').trim().toLowerCase() === inputUsername);
+          if (seedUser) {
+            const seedPassOk = await verifyPassword(inputPassword, seedUser.passwordHash);
+            if (seedPassOk) {
+              user = seedUser;
+              passwordOk = true;
+              if (!this.users.some(u => (u.username || '').toLowerCase() === user.username.toLowerCase())) {
+                this.users.push(user);
+                try { localStorage.setItem('samx_users', JSON.stringify(this.users)); } catch (e) {}
+              }
+            }
+          }
+        }
+
         if (!user || !passwordOk) {
           this.loginError = this.t('users.errors.invalidCreds', 'بيانات الدخول غير صحيحة');
           this.loggingIn = false;
           return;
         }
 
+        // ⭐ v24.0.0: عزل وتجريد بيانات الاعتماد الحساسة (passwordHash) من الجلسة النشطة
         this.currentUser = {
           id: user.id,
           username: user.username,
           fullName: user.fullName,
           role: user.role,
           branchId: user.branchId || '',
-          permissions: { ...(user.permissions || ROLE_PERMISSIONS[user.role] || DEFAULT_PERMISSIONS) },
+          permissions: { ...(user.permissions || ROLE_PERMISSIONS[user.role] || DEFAULT_PERMISSIONS) }
         };
+        delete this.currentUser.passwordHash;
+
         const storage = this.rememberMe ? localStorage : sessionStorage;
         try { storage.setItem('samx_session', JSON.stringify(this.currentUser)); } catch (e) {}
+
+        // تأمين حفظ الجلسة في IndexedDB
+        this.getDB().then(sdb => {
+          if (sdb && sdb.saveSettings) {
+            sdb.saveSettings({ ...this.settings, activeSession: this.currentUser }, 'app_session');
+          }
+        }).catch(() => {});
+
         this.loginForm = { username: '', password: '' };
         this.load();
         this.setDefaultSelections();
         this.currentView = 'welcome';
         nextTick(() => this.refreshCharts());
         this.showToast(this.t('toast.login.welcome', '', { name: user.fullName }), 'success');
+        this.logActivity(this.t('log.login'), `${user.fullName} (${user.username})`);
       } catch (e) {
-        this.loginError = e.message || String(e);
+        this.loginError = 'خطأ: ' + (e.message || e);
       }
       this.loggingIn = false;
     },
     setDefaultSelections() {
+      if (!this.branches.length) return;
       const allowed = this.allowedBranches;
-      if (!allowed || !allowed.length) {
-        this.selectedBranchId = '';
-        this.monthlyBranchId = '';
-        this.yoyBranchId = '';
-        this.analyticsBranchId = '';
-        this.distBranchId = '';
-        return;
-      }
-      const allowedIds = new Set(allowed.map(b => b.id));
+      if (!allowed.length) return;
       const defaultBranchId = allowed[0].id;
-      if (!this.selectedBranchId || !allowedIds.has(this.selectedBranchId)) this.selectedBranchId = defaultBranchId;
-      if (!this.monthlyBranchId || !allowedIds.has(this.monthlyBranchId)) this.monthlyBranchId = defaultBranchId;
-      if (!this.yoyBranchId || !allowedIds.has(this.yoyBranchId)) this.yoyBranchId = defaultBranchId;
-      if (!this.analyticsBranchId || !allowedIds.has(this.analyticsBranchId)) this.analyticsBranchId = defaultBranchId;
-      if (!this.distBranchId || !allowedIds.has(this.distBranchId)) this.distBranchId = defaultBranchId;
+      this.selectedBranchId = defaultBranchId;
+      this.monthlyBranchId = defaultBranchId;
+      this.yoyBranchId = defaultBranchId;
+      this.analyticsBranchId = defaultBranchId;
+      this.distBranchId = defaultBranchId;
     },
-    async doLogout() {
+    doLogout() {
       if (!confirm(this.t('confirm.logout'))) return;
       this.logActivity(this.t('log.logout'), this.currentUser?.fullName || '');
-      if (this.currentUser && !this.mustChangePassword) {
-        this.persistNow();
-      }
-      try {
-        await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' });
-      } catch (e) {}
+      this.persistNow();
       this.currentUser = null;
-      this.mustChangePassword = false;
       try {
         sessionStorage.removeItem('samx_session');
         localStorage.removeItem('samx_session');
@@ -6753,30 +6534,49 @@ this.settings = {
         }
       }).catch(() => {});
       this.currentView = 'welcome';
+      // ⭐ v25.3.0: تحفيز فحص البصمة بعد تسجيل الخروج تلقائياً في الخلفية دون حجب الواجهة
+      this.$nextTick(() => {
+        if (this.biometricBinding && this.biometricsSupported && !this.currentUser) {
+          setTimeout(() => {
+            if (!this.currentUser) {
+              this.triggerBiometricAuth(true);
+            }
+          }, 350);
+        }
+      });
     },
     async restoreSession() {
-      const serverSession = await this.fetchServerSession();
-      if (serverSession) {
-        if (serverSession.authenticated && this.currentUser) {
-          this.load();
-          if (!this.mustChangePassword) {
-            await this.syncFromCloud(false);
-            if (this.currentUser.role === 'admin') await this.initUsers();
-          }
-          this.setDefaultSelections();
-          this.currentView = 'welcome';
-        }
-        return;
-      }
-
-      // Offline fallback when server is unreachable
       try {
         const s = sessionStorage.getItem('samx_session') || localStorage.getItem('samx_session');
         if (s) {
           const parsed = JSON.parse(s);
           if (parsed && parsed.id) {
             delete parsed.passwordHash;
-            this.currentUser = parsed;
+            // التحقق من صلاحيات المستخدم مع قاعدة البيانات المحلية IndexedDB
+            let liveUser = null;
+            try {
+              const sdb = await this.getDB();
+              if (sdb && sdb.getUserById) {
+                liveUser = await sdb.getUserById(parsed.id);
+              }
+            } catch (err) {}
+            if (!liveUser && Array.isArray(this.users)) {
+              liveUser = this.users.find(u => u.id === parsed.id);
+            }
+
+            if (liveUser) {
+              this.currentUser = {
+                id: liveUser.id,
+                username: liveUser.username,
+                fullName: liveUser.fullName,
+                role: liveUser.role,
+                branchId: liveUser.branchId || '',
+                permissions: { ...(liveUser.permissions || ROLE_PERMISSIONS[liveUser.role] || DEFAULT_PERMISSIONS) }
+              };
+            } else {
+              this.currentUser = parsed;
+            }
+            delete this.currentUser.passwordHash;
             this.load();
             this.setDefaultSelections();
             this.currentView = 'welcome';
@@ -6791,60 +6591,43 @@ this.settings = {
       }
       this.userError = '';
       const { fullName, username, password, role, branchId, permissions } = this.userForm;
-      const cleanUsername = normalizeDigits((username || '').trim()).toLowerCase();
+      const cleanUsername = (username || '').trim();
       const cleanFullName = (fullName || '').trim();
       if (!cleanFullName || !cleanUsername) { this.userError = this.t('users.errors.nameUser'); return; }
-
-      try {
-        if (this.editingUser) {
-          const payload = { fullName: cleanFullName, username: cleanUsername, role, branchId, permissions };
-          if (password) payload.password = normalizeDigits(password);
-          const res = await fetch(`/api/auth/users/${encodeURIComponent(this.editingUser)}`, {
-            method: 'PUT',
-            credentials: 'same-origin',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(payload),
-          });
-          const data = await res.json().catch(() => ({}));
-          if (!res.ok || !data.success) {
-            this.userError = data.error || 'Failed to update user';
-            return;
-          }
-          this.users = data.users || this.users;
-          this.editingUser = null;
-          this.showToast(this.t('users.toast.edited'), 'success');
-          this.logActivity(this.t('log.user.edit'), cleanUsername);
-        } else {
-          const pw = normalizeDigits(password || '');
-          if (pw.length < 8 || !/[a-zA-Z]/.test(pw) || !/[0-9]/.test(pw)) {
-            this.userError = this.t('auth.setup.errWeak');
-            return;
-          }
-          const res = await fetch('/api/auth/users', {
-            method: 'POST',
-            credentials: 'same-origin',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ fullName: cleanFullName, username: cleanUsername, password: pw, role, branchId, permissions }),
-          });
-          const data = await res.json().catch(() => ({}));
-          if (!res.ok || !data.success) {
-            this.userError = data.error || 'Failed to create user';
-            return;
-          }
-          this.users = data.users || this.users;
-          this.showToast(this.t('users.toast.added'), 'success');
-          this.logActivity(this.t('log.user.add'), `${cleanUsername} (${this.roleLabel(role)})`);
+      if (this.editingUser) {
+        const u = this.users.find(x => x.id === this.editingUser);
+        if (!u) return;
+        u.fullName = cleanFullName;
+        u.username = cleanUsername;
+        u.role = role;
+        u.permissions = { ...permissions };
+        u.branchId = branchId;
+        if (password) u.passwordHash = await sha256(password);
+        this.editingUser = null;
+        this.showToast(this.t('users.toast.edited'), 'success');
+        this.logActivity(this.t('log.user.edit'), cleanUsername);
+      } else {
+        if (!password || password.length < 4) { this.userError = this.t('users.errors.passwordShort'); return; }
+        if (this.users.some(u => (u.username || '').trim().toLowerCase() === cleanUsername.toLowerCase())) {
+          this.userError = this.t('users.errors.userExists');
+          return;
         }
-
-        this.userForm = {
-          fullName: '', username: '', password: '', role: 'manager', branchId: '',
-          permissions: { ...DEFAULT_PERMISSIONS },
-        };
-        this.vibrate([10, 30, 10]);
-        this.persistUsers();
-      } catch (e) {
-        this.userError = e.message || 'User save failed';
+        const hash = await sha256(password);
+        this.users.push({
+          id: this.uid(), username: cleanUsername, passwordHash: hash, fullName: cleanFullName, role, branchId,
+          permissions: { ...permissions },
+        });
+        this.showToast(this.t('users.toast.added'), 'success');
+        this.logActivity(this.t('log.user.add'), `${cleanUsername} (${this.roleLabel(role)})`);
       }
+      this.userForm = {
+        fullName: '', username: '', password: '', role: 'manager', branchId: '',
+        permissions: { ...DEFAULT_PERMISSIONS },
+      };
+      this.vibrate([10, 30, 10]);
+      this.persistUsers();
+      // ⭐ v23.25: رفع فوري مباشر لسحابة D1 مع انتظار الاكتمال
+      await this.syncToCloud();
     },
     async deleteUser(id) {
       if (!this.currentUser || this.currentUser.role !== 'admin') {
@@ -6869,28 +6652,15 @@ this.settings = {
 
       if (!confirm(this.t('users.confirm.delete', '', { name: u.fullName }))) return;
 
-      try {
-        const res = await fetch(`/api/auth/users/${encodeURIComponent(id)}`, {
-          method: 'DELETE',
-          credentials: 'same-origin',
-        });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok || !data.success) {
-          this.showToast(data.error || 'Failed to delete user', 'error');
-          return;
-        }
-        this.users = data.users || this.users.filter(x => x.id !== id);
-        this.deletedUsers = data.deletedUsers || this.deletedUsers;
-        try { localStorage.setItem('samx_deleted_users', JSON.stringify(this.deletedUsers)); } catch (e) {}
-        this.persistUsers();
-        this.getDB().then(sdb => {
-          if (sdb && sdb.deleteUser) sdb.deleteUser(id);
-        }).catch(() => {});
-        this.showToast(this.t('users.toast.deleted'), 'success');
-        this.logActivity(this.t('log.user.delete'), u.username);
-      } catch (e) {
-        this.showToast(e.message || 'Delete failed', 'error');
-      }
+      this.users = this.users.filter(x => x.id !== id);
+      this.persistUsers();
+      this.getDB().then(sdb => {
+        if (sdb && sdb.deleteUser) sdb.deleteUser(id);
+      }).catch(() => {});
+      this.showToast(this.t('users.toast.deleted'), 'success');
+      this.logActivity(this.t('log.user.delete'), u.username);
+      // ⭐ v23.25: رفع فوري مباشر لسحابة D1 مع انتظار الاكتمال
+      await this.syncToCloud();
     },
     editUser(u) {
       if (!this.currentUser || this.currentUser.role !== 'admin') {
@@ -6915,21 +6685,6 @@ this.settings = {
         branchId: '', permissions: { ...DEFAULT_PERMISSIONS },
       };
       this.userError = '';
-    },
-    closeActiveModal() {
-      if (this.showSyncConflictModal) { this.showSyncConflictModal = false; return; }
-      if (this.showCloseDayModal) { this.showCloseDayModal = false; return; }
-      if (this.showReopenDayModal) { this.showReopenDayModal = false; return; }
-      if (this.showHelpCenterModal) { this.showHelpCenterModal = false; return; }
-      if (this.showSearchModal) { this.closeSearch(); return; }
-      if (this.showShareModal) { this.showShareModal = false; return; }
-      if (this.showImagePreview) { this.closeImagePreview(); return; }
-      if (this.showBackupModal) { this.showBackupModal = false; return; }
-      if (this.showActivityLog) { this.showActivityLog = false; return; }
-      if (this.showNotificationsPanel) { this.showNotificationsPanel = false; return; }
-      if (this.showImportModal) { this.showImportModal = false; return; }
-      if (this.showBulkImportModal) { this.showBulkImportModal = false; return; }
-      if (this.drawerOpen) { this.drawerOpen = false; return; }
     },
     // ================================================================
     //  Attendance
@@ -7005,22 +6760,21 @@ this.settings = {
       if (!this.selectedBranchId) return;
       const key = `${this.selectedDate}|${this.selectedBranchId}`;
       const d = this.dayData;
-      const baseShares = this.distributeExact(Number(d.baseTarget) || 0, present.length, 0);
-      const heroesShares = this.distributeExact(Number(d.heroesTarget) || 0, present.length, 0);
-      let idx = 0;
+      const basePer = (Number(d.baseTarget) || 0) / present.length;
+      const heroesPer = (Number(d.heroesTarget) || 0) / present.length;
       this.branchStaff.forEach(s => {
         const sd = this.ensureStaffRecord(key, s.id);
         if (!sd) return;
         if (this.isPresent(s.id)) {
-          sd.target = baseShares[idx] || 0;
-          sd.heroesTarget = heroesShares[idx] || 0;
-          idx++;
+          sd.target = Math.round(basePer * 100) / 100;
+          sd.heroesTarget = Math.round(heroesPer * 100) / 100;
         } else {
           sd.target = 0;
           sd.heroesTarget = 0;
         }
       });
       this.schedulePersist();
+      this.triggerCloudSyncDebounced();
       this.showToast(this.t('toast.target.redistributed', 'تمت إعادة توزيع التارجت بنجاح'), 'success');
     },
     distributeTargetsToStaff() {
@@ -7032,11 +6786,8 @@ this.settings = {
         this.showToast(this.t('toast.dateLocked', 'هذا التاريخ مقفل ولا يمكن تعديله 🔒'), 'warning');
         return;
       }
-      if (!this.canEditTarget) {
-        this.showToast(this.currentLang === 'ar' ? 'غير مصرح لك بتوزيع التارجت ⛔' : 'Not authorized to distribute targets ⛔', 'warning');
-        return;
-      }
-      if (!this.selectedBranch || !this.selectedBranchId) return;
+      if (!this.selectedBranch) return;
+      if (!this.selectedBranchId) return;
       if (!confirm(this.t('confirm.distributeTargets'))) return;
       const present = this.branchStaff.filter(s => this.isPresent(s.id));
       if (present.length === 0) { alert(this.t('alert.bulk.nothingToImport')); return; }
@@ -7046,22 +6797,21 @@ this.settings = {
       let branchHeroes = Number(d.heroesTarget) || 0;
       if (branchBase === 0) branchBase = this.staffRowsComputed.reduce((s, r) => s + r.target, 0);
       if (branchHeroes === 0) branchHeroes = this.staffRowsComputed.reduce((s, r) => s + r.heroesTarget, 0);
-      const baseShares = this.distributeExact(branchBase, present.length, 0);
-      const heroesShares = this.distributeExact(branchHeroes, present.length, 0);
-      let idx = 0;
+      const basePer = branchBase / present.length;
+      const heroesPer = branchHeroes / present.length;
       this.branchStaff.forEach(s => {
         const sd = this.ensureStaffRecord(key, s.id);
         if (!sd) return;
         if (this.isPresent(s.id)) {
-          sd.target = baseShares[idx] || 0;
-          sd.heroesTarget = heroesShares[idx] || 0;
-          idx++;
+          sd.target = Math.round(basePer * 100) / 100;
+          sd.heroesTarget = Math.round(heroesPer * 100) / 100;
         } else {
           sd.target = 0;
           sd.heroesTarget = 0;
         }
       });
       this.schedulePersist();
+      this.triggerCloudSyncDebounced();
       this.showToast(this.t('toast.attendance.distributed', '', { count: present.length }), 'success');
     },
     // ⭐ v24.3.0: قياس ارتفاع رأس التطبيق بانسيابية مع requestAnimationFrame لتجنب Reflow غير الضروري
@@ -7691,20 +7441,18 @@ this.settings = {
       if (!name || !code) { this.branchError = this.t('branches.errors.nameCode'); return; }
       if (this.editingBranch) {
         const b = this.branches.find(x => x.id === this.editingBranch);
-        if (b) { b.name = name.trim(); b.code = code.trim(); }
+        if (b) { b.name = name; b.code = code; }
         this.editingBranch = null;
         this.showToast(this.t('branches.toast.edited'), 'success');
         this.logActivity(this.t('log.branch.edit'), `${name} (${code})`);
       } else {
-        if (this.branches.some(b => b.code === code.trim())) { this.branchError = this.t('branches.errors.codeUsed'); return; }
-        this.branches.push({ id: this.uid(), name: name.trim(), code: code.trim() });
+        if (this.branches.some(b => b.code === code)) { this.branchError = this.t('branches.errors.codeUsed'); return; }
+        this.branches.push({ id: this.uid(), name, code });
         this.showToast(this.t('branches.toast.added'), 'success');
         this.logActivity(this.t('log.branch.add'), `${name} (${code})`);
       }
       this.vibrate([10, 30, 10]);
       this.branchForm = { name: '', code: '' };
-      this.setDefaultSelections();
-      this.schedulePersist();
     },
     editBranch(b) {
       this.editingBranch = b.id;
@@ -7744,18 +7492,17 @@ this.settings = {
       if (!name || !code || !branchId) { this.staffError = this.t('staffView.errors.incomplete'); return; }
       if (this.editingStaff) {
         const s = this.staff.find(x => x.id === this.editingStaff);
-        if (s) { s.name = name.trim(); s.code = code.trim(); s.branchId = branchId; s.jobTitle = jobTitle; }
+        if (s) { s.name = name; s.code = code; s.branchId = branchId; s.jobTitle = jobTitle; }
         this.editingStaff = null;
         this.showToast(this.t('staffView.toast.edited'), 'success');
         this.logActivity(this.t('log.staff.edit'), name);
       } else {
-        this.staff.push({ id: this.uid(), name: name.trim(), code: code.trim(), branchId, jobTitle });
+        this.staff.push({ id: this.uid(), name, code, branchId, jobTitle });
         this.showToast(this.t('staffView.toast.added'), 'success');
         this.logActivity(this.t('log.staff.add'), `${name} → ${this.branchName(branchId)}`);
       }
       this.vibrate([10, 30, 10]);
       this.staffForm = { name: '', code: '', branchId: '', jobTitle: '' };
-      this.schedulePersist();
     },
     editStaff(s) {
       this.editingStaff = s.id;
@@ -7804,17 +7551,17 @@ this.settings = {
         const dt = new Date(y, m - 1, day);
         const d = this.daily[`${dateStr}|${this.distBranchId}`] || { baseTarget: 0, heroesTarget: 0 };
         arr.push({ date: dateStr, dayName: this.t(dayKeys[dt.getDay()]), base: Number(d.baseTarget) || 0, heroes: Number(d.heroesTarget) || 0 });
-      }
+    }
       this.distDays = arr;
     },
     distributeEvenly() {
       const n = this.distDays.length;
       if (n === 0) return;
-      const baseShares = this.distributeExact(this.monthlyTargetFor(this.distMonth, this.distBranchId, 'base'), n, 0);
-      const heroesShares = this.distributeExact(this.monthlyTargetFor(this.distMonth, this.distBranchId, 'heroes'), n, 0);
-      this.distDays.forEach((d, idx) => {
-        d.base = baseShares[idx] || 0;
-        d.heroes = heroesShares[idx] || 0;
+      const base = this.monthlyTargetFor(this.distMonth, this.distBranchId, 'base') / n;
+      const heroes = this.monthlyTargetFor(this.distMonth, this.distBranchId, 'heroes') / n;
+      this.distDays.forEach(d => {
+        d.base = Math.round(base);
+        d.heroes = Math.round(heroes);
       });
       this.showToast(this.t('toast.distribution.evenly'), 'success');
     },
@@ -7833,14 +7580,15 @@ this.settings = {
         const key = `${d.date}|${this.distBranchId}`;
         const rec = this.normalizeDayRecord(key);
         if (!rec) return;
-        rec.baseTarget = clampNonNegative(d.base, 0);
-        rec.heroesTarget = clampNonNegative(d.heroes, 0);
+        rec.baseTarget = Math.round(Number(d.base) || 0);
+        rec.heroesTarget = Math.round(Number(d.heroes) || 0);
         count++;
       });
       this.schedulePersist();
+      this.triggerCloudSyncDebounced();
       this.showToast(this.t('toast.distribution.saved', '', { count }), 'success');
       this.logActivity(this.t('log.distribution.manual'), `${count} يوم - ${this.branchName(this.distBranchId)}`);
-      nextTick(() => this.renderMonthlyChart());
+      nextTick(() => this.renderMonthlyChart());   // ⭐ v23.9-FIX
     },
     clearDistribution() {
       if (!this.currentUser || (!this.canEditTarget && this.currentUser.role !== 'admin')) {
@@ -8035,31 +7783,25 @@ this.settings = {
       const month = meta.detectedMonth;
       if (!month) { alert(this.t('alert.import.noMonth')); return; }
 
-      const allowedIds = new Set(this.allowedBranches.map(b => b.id));
-      const allowedRows = this.importPreview.filter(r => r.matchedBranchId && allowedIds.has(r.matchedBranchId));
-      if (!allowedRows.length) {
-        this.showToast(this.currentLang === 'ar' ? 'لا توجد فروع مصرح لك باستيرادها في هذا الملف ⛔' : 'No authorized branches found in import ⛔', 'warning');
-        return;
-      }
-
       if (meta.conflicts && meta.conflicts.length > 0) {
         const names = meta.conflicts.map(c => c.branchName).slice(0, 5).join('، ');
         const extra = meta.conflicts.length > 5 ? this.t('confirm.import.conflicts.extra', '', { count: meta.conflicts.length - 5 }) : '';
         if (!confirm(this.t('confirm.import.conflicts', '', { count: meta.conflicts.length, month, names: names + extra }))) return;
       }
-      const mismatched = allowedRows.filter(r => r.basicMismatch || r.heroesMismatch);
+      const mismatched = this.importPreview.filter(r => r.basicMismatch || r.heroesMismatch);
       if (mismatched.length > 0) {
         if (!confirm(this.t('confirm.import.mismatched', '', { count: mismatched.length }))) return;
       }
-      if (!confirm(this.t('confirm.import.final', '', { branches: allowedRows.length, month, days: meta.dateColumnsCount }))) return;
+      if (!confirm(this.t('confirm.import.final', '', { branches: this.importPreview.length, month, days: meta.dateColumnsCount }))) return;
       let appliedBranches = 0, appliedDays = 0;
-      allowedRows.forEach(row => {
+      this.importPreview.forEach(row => {
+        if (!row.matchedBranchId) return;
         Object.entries(row.basicDays).forEach(([date, value]) => {
           const normDate = normalizeDateStr(date) || date;
           const key = `${normDate}|${row.matchedBranchId}`;
           const rec = this.normalizeDayRecord(key);
           if (!rec) return;
-          rec.baseTarget = clampNonNegative(value, 0);
+          rec.baseTarget = Math.round(Number(value) || 0);
           appliedDays++;
         });
         Object.entries(row.heroesDays).forEach(([date, value]) => {
@@ -8067,11 +7809,11 @@ this.settings = {
           const key = `${normDate}|${row.matchedBranchId}`;
           const rec = this.normalizeDayRecord(key);
           if (!rec) return;
-          rec.heroesTarget = clampNonNegative(value, 0);
+          rec.heroesTarget = Math.round(Number(value) || 0);
         });
         const monthlyKey = `${month}|${row.matchedBranchId}`;
-        this.monthlyTargets[monthlyKey] = clampNonNegative(row.basicSumFromDays || 0, 0);
-        this.monthlyHeroesTargets[monthlyKey] = clampNonNegative(row.heroesSumFromDays || 0, 0);
+        this.monthlyTargets[monthlyKey] = Math.round(row.basicSumFromDays || 0);
+        this.monthlyHeroesTargets[monthlyKey] = Math.round(row.heroesSumFromDays || 0);
         appliedBranches++;
       });
       this.logActivity(this.t('log.import.monthly'), `${appliedBranches} فرع • ${appliedDays} يوم • ${month}`);
@@ -8080,11 +7822,15 @@ this.settings = {
       this.importMeta = null;
       this.showImportModal = false;
       if (month) this.monthlyMonth = month;
-
+      
+      // ⭐ v23.27: تحديث تارجت اليوم وتوزيعه فورياً إذا كان الفرع والتاريخ معروضين
       if (this.selectedDate && this.selectedBranchId) {
         this.autoDistributeCurrentDay();
       }
       this.persist();
+      // ⭐ v23.27: رفع فوري لبيانات التارجت إلى سحابة D1 عبر (/api/sync)
+      this._cloudPulledOnce = true;
+      this.syncToCloud(true);
       nextTick(() => this.renderMonthlyChart());
     },
 
@@ -9885,63 +9631,27 @@ this.settings = {
       this.showToast(this.t('toast.backup.exported'), 'success');
       this.logActivity(this.t('log.backup.export'), 'JSON');
     },
-    validateBackupSchema(data) {
-      if (!data || typeof data !== 'object' || Array.isArray(data)) return false;
-      if (!Array.isArray(data.branches)) return false;
-      if (data.staff !== undefined && !Array.isArray(data.staff)) return false;
-      if (data.daily !== undefined && (typeof data.daily !== 'object' || Array.isArray(data.daily))) return false;
-      for (const b of data.branches) {
-        if (!b || typeof b !== 'object' || typeof b.id !== 'string' || typeof b.name !== 'string') return false;
-      }
-      if (Array.isArray(data.staff)) {
-        for (const s of data.staff) {
-          if (!s || typeof s !== 'object' || typeof s.id !== 'string' || typeof s.name !== 'string') return false;
-        }
-      }
-      return true;
-    },
     importBackup(e) {
       const file = e.target.files[0];
       if (!file) return;
       const reader = new FileReader();
       reader.onload = ev => {
-        const snapshot = {
-          branches: JSON.parse(JSON.stringify(this.branches || [])),
-          staff: JSON.parse(JSON.stringify(this.staff || [])),
-          daily: JSON.parse(JSON.stringify(this.daily || {})),
-          monthlyTargets: JSON.parse(JSON.stringify(this.monthlyTargets || {})),
-          monthlyHeroesTargets: JSON.parse(JSON.stringify(this.monthlyHeroesTargets || {})),
-          attendance: JSON.parse(JSON.stringify(this.attendance || {})),
-        };
         try {
           const data = JSON.parse(ev.target.result);
-          if (!this.validateBackupSchema(data)) {
-            this.showToast(this.t('backup.errInvalidSchema'), 'error');
-            return;
-          }
+          if (!data.branches) throw new Error('invalid file');
           if (!confirm(this.t('confirm.importBackup'))) return;
           this.saveAutoBackup();
-          this.branches = JSON.parse(JSON.stringify(data.branches || []));
-          this.staff = JSON.parse(JSON.stringify(data.staff || []));
-          this.daily = JSON.parse(JSON.stringify(data.daily || {}));
-          this.monthlyTargets = JSON.parse(JSON.stringify(data.monthlyTargets || {}));
-          this.monthlyHeroesTargets = JSON.parse(JSON.stringify(data.monthlyHeroesTargets || {}));
-          this.attendance = JSON.parse(JSON.stringify(data.attendance || {}));
+          this.branches = data.branches || [];
+          this.staff = data.staff || [];
+          this.daily = data.daily || {};
+          this.monthlyTargets = data.monthlyTargets || {};
+          this.monthlyHeroesTargets = data.monthlyHeroesTargets || {};
+          this.attendance = data.attendance || {};
           this.normalizeAllDailyRecords();
-          this.setDefaultSelections();
-          this.persist();
           this.showToast(this.t('toast.backup.imported'), 'success');
           this.showBackupModal = false;
           this.logActivity(this.t('log.backup.import'), `${this.branches.length} فرع، ${this.staff.length} موظف`);
-        } catch (err) {
-          this.branches = snapshot.branches;
-          this.staff = snapshot.staff;
-          this.daily = snapshot.daily;
-          this.monthlyTargets = snapshot.monthlyTargets;
-          this.monthlyHeroesTargets = snapshot.monthlyHeroesTargets;
-          this.attendance = snapshot.attendance;
-          this.showToast(this.t('backup.errRollback'), 'error');
-        }
+        } catch (err) { alert('خطأ: ' + err.message); }
       };
       reader.readAsText(file);
       e.target.value = '';
@@ -10457,40 +10167,34 @@ this.settings = {
 
       this.isBiometricLoading = true;
       try {
-        const optRes = await fetch('/api/auth/webauthn/register-options', {
-          method: 'POST',
-          credentials: 'same-origin',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({}),
-        });
-        const optData = await optRes.json().catch(() => ({}));
-        if (!optRes.ok || !optData.success || !optData.options) {
-          throw new Error(optData.error || 'Failed to obtain registration challenge');
-        }
+        const uId = String(this.currentUser.id || this.currentUser.username);
+        const uName = String(this.currentUser.username || 'user');
+        const uDisplayName = String(this.currentUser.fullName || this.currentUser.name || this.currentUser.username || 'SAMX User');
 
-        const serverOpts = optData.options;
+        let rpId = window.location.hostname;
+        if (!rpId || rpId === '127.0.0.1') rpId = 'localhost';
+
         const publicKey = {
-          challenge: base64UrlToBuffer(serverOpts.challenge),
-          rp: serverOpts.rp,
-          user: {
-            id: new TextEncoder().encode(String(serverOpts.user.id)),
-            name: serverOpts.user.name,
-            displayName: serverOpts.user.displayName,
+          challenge: randomChallenge(32),
+          rp: {
+            name: this.activeCompanyName || 'SAMX Enterprise',
+            id: rpId,
           },
-          pubKeyCredParams: serverOpts.pubKeyCredParams || [
+          user: {
+            id: new TextEncoder().encode(uId),
+            name: uName,
+            displayName: uDisplayName,
+          },
+          pubKeyCredParams: [
             { alg: -7, type: 'public-key' },
-            { alg: -257, type: 'public-key' },
+            { alg: -257, type: 'public-key' }
           ],
-          excludeCredentials: (serverOpts.excludeCredentials || []).map(c => ({
-            id: base64UrlToBuffer(c.id),
-            type: 'public-key',
-          })),
-          authenticatorSelection: serverOpts.authenticatorSelection || {
+          authenticatorSelection: {
             authenticatorAttachment: 'platform',
             userVerification: 'required',
             residentKey: 'preferred',
           },
-          timeout: serverOpts.timeout || 60000,
+          timeout: 60000,
           attestation: 'none',
         };
 
@@ -10499,50 +10203,24 @@ this.settings = {
           throw new Error('Credential creation returned empty response');
         }
 
-        const credentialPayload = {
-          id: credential.id,
-          rawId: bufferToBase64Url(credential.rawId),
-          type: credential.type,
-          transports: credential.response && typeof credential.response.getTransports === 'function'
-            ? credential.response.getTransports()
-            : [],
-          response: {
-            clientDataJSON: bufferToBase64Url(credential.response.clientDataJSON),
-            attestationObject: bufferToBase64Url(credential.response.attestationObject),
-          },
-        };
-
-        const verifyRes = await fetch('/api/auth/webauthn/register-verify', {
-          method: 'POST',
-          credentials: 'same-origin',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            challengeId: optData.challengeId,
-            credential: credentialPayload,
-            deviceLabel: navigator.platform || 'Personal Passkey',
-          }),
-        });
-        const verifyData = await verifyRes.json().catch(() => ({}));
-        if (!verifyRes.ok || !verifyData.success) {
-          throw new Error(verifyData.error || 'Server failed to verify passkey');
-        }
-
+        const credentialId = bufferToBase64Url(credential.rawId);
         const binding = {
-          credentialId: verifyData.credentialId,
+          credentialId,
           userId: this.currentUser.id,
           username: this.currentUser.username,
-          userName: this.currentUser.fullName || this.currentUser.username,
+          userName: uDisplayName,
           userRole: this.currentUser.role,
           boundAt: Date.now(),
           boundAtFormatted: typeof this.formatDateTime === 'function' ? this.formatDateTime() : new Date().toLocaleString('ar-SA'),
         };
 
+        // Persist strictly to local device storage — NEVER synced to cloud
         localStorage.setItem('samx_biometric_binding', JSON.stringify(binding));
         this.biometricBinding = binding;
 
         this.logActivity(
           '👆 تفعيل البصمة',
-          `تم تسجيل مفتاح المرور وتوثيقه عبر الخادم لحساب (${binding.userName})`,
+          `تم ربط الدخول بالبصمة/الوجه لهذا الجهاز بنجاح بحساب (${binding.userName})`,
           { category: 'security', level: 'success', username: binding.username, role: binding.userRole }
         );
 
@@ -10565,7 +10243,7 @@ this.settings = {
       }
     },
 
-    async disableBiometricsOnDevice() {
+    disableBiometricsOnDevice() {
       if (!this.biometricBinding) return;
       const confirmMsg = this.currentLang === 'ar'
         ? `هل أنت متأكد من إلغاء ربط الدخول بالبصمة لحساب (${this.biometricBinding.userName || this.biometricBinding.username}) على هذا الجهاز؟`
@@ -10573,17 +10251,7 @@ this.settings = {
 
       if (!confirm(confirmMsg)) return;
 
-      const credId = this.biometricBinding.credentialId;
       const prevName = this.biometricBinding.userName || this.biometricBinding.username;
-      try {
-        await fetch('/api/auth/webauthn/unlink', {
-          method: 'POST',
-          credentials: 'same-origin',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ credentialId: credId }),
-        });
-      } catch (e) {}
-
       localStorage.removeItem('samx_biometric_binding');
       this.biometricBinding = null;
 
@@ -10619,6 +10287,7 @@ this.settings = {
       if (!this.biometricBinding || !this.biometricBinding.credentialId) return;
       if (this.currentUser || this.loggingIn) return;
 
+      // Cleanly abort any prior pending authentication
       if (this._biometricAbortController) {
         try { this._biometricAbortController.abort(); } catch (e) {}
       }
@@ -10631,87 +10300,87 @@ this.settings = {
         : 'Touch fingerprint sensor...';
 
       try {
-        // Fetch server single-use challenge
-        const optRes = await fetch('/api/auth/webauthn/login-options', {
-          method: 'POST',
-          credentials: 'same-origin',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            credentialId: this.biometricBinding.credentialId,
-            username: this.biometricBinding.username,
-          }),
-        });
-        const optData = await optRes.json().catch(() => ({}));
-        if (!optRes.ok || !optData.success || !optData.options) {
-          throw new Error(optData.error || 'Biometric login options unavailable');
+        let rpId = window.location.hostname;
+        if (!rpId || rpId === '127.0.0.1') rpId = 'localhost';
+
+        const credIdBuffer = base64UrlToBuffer(this.biometricBinding.credentialId);
+        const publicKey = {
+          challenge: randomChallenge(32),
+          rpId,
+          allowCredentials: [{
+            id: credIdBuffer,
+            type: 'public-key',
+            transports: ['internal'],
+          }],
+          userVerification: 'required',
+          timeout: 60000,
+        };
+
+        const assertion = await navigator.credentials.get({ publicKey, signal });
+        if (!assertion) {
+          throw new Error('Biometric assertion cancelled');
         }
 
-        const serverOpts = optData.options;
-        const allowCreds = (serverOpts.allowCredentials && serverOpts.allowCredentials.length > 0)
-          ? serverOpts.allowCredentials.map(c => ({ id: base64UrlToBuffer(c.id), type: 'public-key' }))
-          : [{ id: base64UrlToBuffer(this.biometricBinding.credentialId), type: 'public-key', transports: ['internal'] }];
+        // Credentials verified by device hardware! Now authenticate user session
+        await this.initUsers();
+        let targetUser = this.users.find(u => u.id === this.biometricBinding.userId)
+          || this.users.find(u => (u.username || '').toLowerCase() === (this.biometricBinding.username || '').toLowerCase());
 
-        const assertion = await navigator.credentials.get({
-          publicKey: {
-            challenge: base64UrlToBuffer(serverOpts.challenge),
-            rpId: serverOpts.rpId,
-            allowCredentials: allowCreds,
-            userVerification: 'required',
-            timeout: serverOpts.timeout || 60000,
-          },
-          signal,
-        });
-        if (!assertion) throw new Error('Biometric assertion cancelled');
-
-        const verifyRes = await fetch('/api/auth/webauthn/login-verify', {
-          method: 'POST',
-          credentials: 'same-origin',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            challengeId: optData.challengeId,
-            rememberMe: this.rememberMe,
-            assertion: {
-              id: assertion.id,
-              rawId: bufferToBase64Url(assertion.rawId),
-              type: assertion.type,
-              response: {
-                clientDataJSON: bufferToBase64Url(assertion.response.clientDataJSON),
-                authenticatorData: bufferToBase64Url(assertion.response.authenticatorData),
-                signature: bufferToBase64Url(assertion.response.signature),
-                userHandle: assertion.response.userHandle ? bufferToBase64Url(assertion.response.userHandle) : null,
-              },
-            },
-          }),
-        });
-        const verifyData = await verifyRes.json().catch(() => ({}));
-        if (!verifyRes.ok || !verifyData.success || !verifyData.user) {
-          throw new Error(verifyData.error || 'Server rejected passkey assertion');
+        if (!targetUser) {
+          if (window.SAMX_SEED?.data?.users) {
+            targetUser = window.SAMX_SEED.data.users.find(u => (u.username || '').toLowerCase() === (this.biometricBinding.username || '').toLowerCase());
+            if (targetUser && !this.users.some(u => (u.username || '').toLowerCase() === targetUser.username.toLowerCase())) {
+              this.users.push(targetUser);
+              try { localStorage.setItem('samx_users', JSON.stringify(this.users)); } catch (e) {}
+            }
+          }
         }
 
-        this.currentUser = verifyData.user;
-        this.mustChangePassword = Boolean(verifyData.mustChangePassword);
+        if (!targetUser) {
+          this.biometricHint = this.currentLang === 'ar' ? 'تعذر العثور على الحساب المربوط محلياً' : 'Bound account not found';
+          return;
+        }
+
+        this.currentUser = {
+          id: targetUser.id,
+          username: targetUser.username,
+          fullName: targetUser.fullName,
+          role: targetUser.role,
+          branchId: targetUser.branchId || '',
+          permissions: { ...(targetUser.permissions || ROLE_PERMISSIONS[targetUser.role] || DEFAULT_PERMISSIONS) }
+        };
+        delete this.currentUser.passwordHash;
+
         const storage = this.rememberMe ? localStorage : sessionStorage;
         try { storage.setItem('samx_session', JSON.stringify(this.currentUser)); } catch (e) {}
+
+        this.getDB().then(sdb => {
+          if (sdb && sdb.saveSettings) {
+            sdb.saveSettings({ ...this.settings, activeSession: this.currentUser }, 'app_session');
+          }
+        }).catch(() => {});
 
         this.isBiometricActive = false;
         this.biometricHint = '';
         this.load();
-        if (!this.mustChangePassword) {
-          await this.syncFromCloud(false);
-          if (this.currentUser.role === 'admin') await this.initUsers();
-        }
         this.setDefaultSelections();
         this.currentView = 'welcome';
         nextTick(() => this.refreshCharts());
 
         this.vibrate([20, 30, 20]);
-        this.showToast(this.t('toast.login.welcome', '', { name: this.currentUser.fullName }), 'success');
-        this.logActivity('👆 دخول بالبصمة', `${this.currentUser.fullName} (${this.currentUser.username}) عبر Passkey موثق`, {
-          category: 'security', level: 'success', username: this.currentUser.username, role: this.currentUser.role
+        this.showToast(this.t('toast.login.welcome', '', { name: targetUser.fullName }), 'success');
+        this.logActivity('👆 دخول بالبصمة', `${targetUser.fullName} (${targetUser.username}) عبر البصمة/الوجه`, {
+          category: 'security',
+          level: 'success',
+          username: targetUser.username,
+          role: targetUser.role
         });
       } catch (err) {
-        if (err && err.name === 'AbortError') return;
+        if (err && err.name === 'AbortError') {
+          return;
+        }
         console.warn('[Biometrics] Auth handled quietly:', err?.name || err);
+        // Suppress all raw technical English errors (HTTPS, RP ID, NotAllowed, SecurityError)
         this.isBiometricActive = false;
         this.biometricHint = this.currentLang === 'ar'
           ? 'يمكنك الدخول بكلمة المرور أو لمس البصمة'
@@ -10734,80 +10403,38 @@ this.settings = {
 
       this.lockError = '';
       try {
-        // Server-verified assertion when online, local platform assertion fallback when offline
-        if (typeof navigator === 'undefined' || navigator.onLine) {
-          try {
-            const optRes = await fetch('/api/auth/webauthn/login-options', {
-              method: 'POST',
-              credentials: 'same-origin',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ credentialId: this.biometricBinding.credentialId }),
-            });
-            const optData = await optRes.json().catch(() => ({}));
-            if (optRes.ok && optData.success && optData.options) {
-              const assertion = await navigator.credentials.get({
-                publicKey: {
-                  challenge: base64UrlToBuffer(optData.options.challenge),
-                  rpId: optData.options.rpId,
-                  allowCredentials: [{ id: base64UrlToBuffer(this.biometricBinding.credentialId), type: 'public-key', transports: ['internal'] }],
-                  userVerification: 'required',
-                  timeout: 60000,
-                },
-              });
-              if (!assertion) throw new Error('Biometric unlock failed');
-              const vRes = await fetch('/api/auth/webauthn/login-verify', {
-                method: 'POST',
-                credentials: 'same-origin',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                  challengeId: optData.challengeId,
-                  assertion: {
-                    id: assertion.id,
-                    rawId: bufferToBase64Url(assertion.rawId),
-                    type: assertion.type,
-                    response: {
-                      clientDataJSON: bufferToBase64Url(assertion.response.clientDataJSON),
-                      authenticatorData: bufferToBase64Url(assertion.response.authenticatorData),
-                      signature: bufferToBase64Url(assertion.response.signature),
-                    },
-                  },
-                }),
-              });
-              if (!vRes.ok) throw new Error('Server passkey verification rejected');
-              this.isLocked = false;
-              this.lockPassword = '';
-              this.lockError = '';
-              this.vibrate([10, 30, 10]);
-              this.showToast(this.currentLang === 'ar' ? 'تم فتح قفل التطبيق بالبصمة بنجاح ✅' : 'Unlocked with biometrics ✅', 'success');
-              return;
-            }
-          } catch (e) {
-            if (e.name === 'NotAllowedError') throw e;
-            if (typeof navigator === 'undefined' || navigator.onLine) {
-              throw e;
-            }
-          }
-        }
-
-        // Offline hardware screen unlock fallback
         let rpId = window.location.hostname;
         if (!rpId || rpId === '127.0.0.1') rpId = 'localhost';
-        const assertion = await navigator.credentials.get({
-          publicKey: {
-            challenge: randomChallenge(32),
-            rpId,
-            allowCredentials: [{ id: base64UrlToBuffer(this.biometricBinding.credentialId), type: 'public-key', transports: ['internal'] }],
-            userVerification: 'required',
-            timeout: 60000,
-          },
-        });
-        if (!assertion) throw new Error('Biometric unlock failed');
+
+        const credIdBuffer = base64UrlToBuffer(this.biometricBinding.credentialId);
+        const publicKey = {
+          challenge: randomChallenge(32),
+          rpId,
+          allowCredentials: [{
+            id: credIdBuffer,
+            type: 'public-key',
+            transports: ['internal'],
+          }],
+          userVerification: 'required',
+          timeout: 60000,
+        };
+
+        const assertion = await navigator.credentials.get({ publicKey });
+        if (!assertion) {
+          throw new Error('Biometric unlock failed');
+        }
 
         this.isLocked = false;
         this.lockPassword = '';
         this.lockError = '';
         this.vibrate([10, 30, 10]);
         this.showToast(this.currentLang === 'ar' ? 'تم فتح قفل التطبيق بالبصمة بنجاح ✅' : 'Unlocked with biometrics ✅', 'success');
+
+        this.logActivity(
+          '👆 فتح القفل بالبصمة',
+          `تم إلغاء القفل بالبصمة/الوجه للمستخدم (${this.currentUser ? this.currentUser.fullName : ''})`,
+          { category: 'security', level: 'info' }
+        );
       } catch (err) {
         console.warn('[Biometrics] Unlock error:', err);
         if (err.name === 'NotAllowedError') {
@@ -10824,49 +10451,56 @@ this.settings = {
       const loading = document.getElementById('loading-screen');
       if (loading) loading.style.display = 'none';
 
-      this.migrateFromShaka();
-      this.loadSettingsFromStorage();
-      this.applyAllSettings();
-      this.applyLanguageAttributes();
-      this.loadBranding();
-      this.registerChartPlugins();
-
-      // Fetch authoritative server session first before attempting data hydration
-      await this.restoreSession();
-
+      // ⭐ v25.3.0: فحص دعم البصمة وتحميل الربط المحلي للجهاز
       this.checkBiometricsSupport().then(supported => {
         const binding = this.loadBiometricBinding();
-        if (supported && binding && !this.currentUser && !this.needsSetup) {
+        if (supported && binding && !this.currentUser) {
+          // Seamless background prompt without modal or backdrop
           setTimeout(() => {
-            if (!this.currentUser && !this.needsSetup) {
+            if (!this.currentUser) {
               this.triggerBiometricAuth(true);
             }
           }, 350);
         }
       });
 
+      // ⭐ v23.36: مراقبة حالة ملء الشاشة
       ['fullscreenchange', 'webkitfullscreenchange', 'mozfullscreenchange', 'MSFullscreenChange'].forEach(evt => {
         document.addEventListener(evt, () => this.updateFullscreenState());
       });
       this.updateFullscreenState();
 
-      // Escape key closes active modal/drawer cleanly
-      window.addEventListener('keydown', (ev) => {
-        if (ev.key === 'Escape') {
-          this.closeActiveModal();
-        }
-      });
+      // ⭐ v23: ترحيل البيانات (shiaka_ → samx_)
+      this.migrateFromShaka();
+
+      // ⭐ v23.25: تحميل البيانات وفتح بوابة _dataLoaded فورا لكافة العمليات والمزامنة
+      this.load();
+      await this.initUsers();
+      this.restoreSession();
+      this.loadSettingsFromStorage();
+      this.applyAllSettings();
+      // ⭐ v23.3: تطبيق اللغة على DOM
+      this.applyLanguageAttributes();
+      this.checkSetupWizard();
+      this.loadBranding();
+            // ⭐ v23.12-FIX: تفعيل Custom Chart Plugins (كانت مفقودة)
+      this.registerChartPlugins();
 
       this._autoThemeCheck = setInterval(() => this.checkAutoTheme(), 10 * 60 * 1000);
 
+      // ⭐ v24.3.0: تأخير preload الخطوط والشعار برمجياً بعد اكتمال رسم الشاشة الأولى (Non-blocking)
       if ('requestIdleCallback' in window) {
         window.requestIdleCallback(() => this.preloadFontsAndAssets(), { timeout: 1500 });
       } else {
         setTimeout(() => this.preloadFontsAndAssets(), 800);
       }
 
+      // ⭐ v23.7: فحص Seed عند بدء التطبيق
       this.checkAndApplySeed();
+
+      // ⭐ v23.8: طلب تخزين دائم (يمنع Chrome Android من مسح البيانات)
       this.requestPersistentStorage();
+
       this.setupOnlineStatus();
       this.setupPWA();
       this.setupServiceWorker();
@@ -10874,33 +10508,33 @@ this.settings = {
       this.setupAutoLock();
       this.setupNotifications();
 
-      window.addEventListener('online', async () => {
+      // ⭐ v23.18: تهيئة المزامنة السحابية Cloudflare D1
+      window.addEventListener('online', () => {
         this.cloudSyncStatus = 'syncing';
-        if (this.currentUser && !this.mustChangePassword) {
-          await this.syncFromCloud(false);
-          await this.flushOfflineQueue();
-        }
+        this.syncFromCloud();
       });
       window.addEventListener('offline', () => {
         this.cloudSyncStatus = 'offline';
       });
+      // ⭐ v23.23: السحب الفوري قبل/أثناء شاشة الدخول (Pre-Login Cloud Fetch)
+      this.syncFromCloud();
 
+      // ⭐ v23.10: Pull-to-Refresh
       this.setupPullToRefresh();
+      // ⭐ v23.17: مزامنة ارتفاع الهيدر لمنع قص العناوين
       this.syncHeaderHeight();
       window.addEventListener('resize', () => this.syncHeaderHeight());
 
-      window.addEventListener('beforeunload', () => {
-        if (this.currentUser && !this.mustChangePassword) this.persistNow();
-      });
+      // ⭐ v23: حفظ البيانات عند إغلاق/تصغير الصفحة
+      window.addEventListener('beforeunload', () => this.persistNow());
       document.addEventListener('visibilitychange', () => {
-        if (document.visibilityState === 'hidden' && this.currentUser && !this.mustChangePassword) {
-          this.persistNow();
-        }
+        if (document.visibilityState === 'hidden') this.persistNow();
       });
 
+      // ⭐ v23.19: حارس أمني للتنقل عبر الهاش (Hash Navigation Guard)
       const hash = window.location.hash.slice(1);
       if (hash && ['dashboard', 'kpi', 'admin', 'monthly', 'yoy', 'analytics', 'leaderboard', 'branches', 'staff', 'users'].includes(hash)) {
-        if (this.currentUser && this.canAccessView(hash)) {
+        if (this.canAccessView(hash)) {
           this.currentView = hash;
         } else {
           try { history.replaceState(null, '', '#'); } catch (e) {}
@@ -10910,7 +10544,7 @@ this.settings = {
       window.addEventListener('hashchange', () => {
         const newHash = window.location.hash.slice(1);
         if (newHash && newHash !== this.currentView) {
-          if (this.currentUser && this.canAccessView(newHash)) {
+          if (this.canAccessView(newHash)) {
             this.openView(newHash);
           } else {
             this.showToast(this.t('toast.permissionDenied', 'غير مصرح لك بالوصول إلى هذه الشاشة ⛔'), 'warning');
@@ -10920,9 +10554,13 @@ this.settings = {
       });
 
       nextTick(() => this.refreshCharts());
+
+      // ⭐ تشخيص: فعّل الوصول للتطبيق من Console
       window.__samx = this;
       window.samxApp = this;
+
       console.log('[SAMX] v' + APP_VERSION + ' mounted ✅');
+      console.log('© 2026 SAMX - جميع الحقوق محفوظة');
     } catch (e) {
       console.error('Mount error:', e);
       const loading = document.getElementById('loading-screen');

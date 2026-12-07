@@ -1432,46 +1432,5 @@
     'seed.reload.confirm': 'Seed data will be reloaded. Your daily sales will be kept. Continue?',
     'seed.export.includeUsersPrompt': 'Include users in Seed?\n\n⚠️ Warning: Password hashes will be included in the file.\nKeep the file in a safe place.',
     'settings.data.saveNow': 'Force Save Now',
-
-    // ═══════════════════════════════════════════════════════
-    //  Batch 8.0 — Security, Auth Setup, Sync Conflicts & Offline Queue
-    // ═══════════════════════════════════════════════════════
-    'auth.setup.title': '👑 First-Time Owner Setup',
-    'auth.setup.subtitle': 'This fresh installation is ready. Create the initial Owner/Admin account to begin securely.',
-    'auth.setup.fullName': 'Owner Full Name',
-    'auth.setup.username': 'Username (e.g. admin)',
-    'auth.setup.password': 'Strong Password',
-    'auth.setup.confirmPassword': 'Confirm Password',
-    'auth.setup.passwordHint': 'At least 8 characters including letters and numbers.',
-    'auth.setup.submitBtn': 'Create Owner Account & Sign In',
-    'auth.setup.creatingBtn': 'Creating Account...',
-    'auth.setup.success': '✅ Owner account created successfully',
-    'auth.setup.errMismatch': 'Passwords do not match',
-    'auth.setup.errWeak': 'Password must be at least 8 characters and include letters and numbers',
-    'auth.setup.errFailed': 'Failed to complete owner setup',
-
-    'auth.rotate.title': '🔐 Password Upgrade Required',
-    'auth.rotate.subtitle': 'To protect your account, please set a strong modern password before continuing.',
-    'auth.rotate.newPassword': 'New Password',
-    'auth.rotate.confirmNewPassword': 'Confirm New Password',
-    'auth.rotate.submitBtn': 'Save Password & Continue',
-    'auth.rotate.updatingBtn': 'Updating...',
-    'auth.rotate.success': '✅ Password upgraded successfully',
-    'auth.rotate.errMismatch': 'New passwords do not match',
-    'auth.rotate.errWeak': 'Password must be at least 8 characters with letters and numbers',
-
-    'sync.pendingQueue': '⏳ {count} pending offline changes',
-    'sync.conflictTitle': '⚠️ Cloud Data Revision Conflict',
-    'sync.conflictDesc': 'Data on the server was updated from another device while you were editing. Choose how to resolve safely:',
-    'sync.serverRevision': 'Server Revision: #{rev}',
-    'sync.keepCloudBtn': '⬇️ Keep Cloud Version (Refresh Local)',
-    'sync.overwriteMineBtn': '⬆️ Overwrite Cloud With My Changes',
-    'sync.resolveSuccess': '✅ Conflict resolved and synced',
-    'sync.authRequired': '🔒 Session expired — sign in to finish syncing',
-    'sync.forbidden': '⛔ Action not permitted by server policy',
-
-    'backup.errInvalidSchema': '❌ Backup file is invalid or corrupted',
-    'backup.errRollback': '⚠️ Import failed — previous data was automatically restored',
-    'a11y.closeDialog': 'Close dialog',
   };
 })();

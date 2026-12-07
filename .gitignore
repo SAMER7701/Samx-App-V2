@@ -6,7 +6,3 @@ coverage/
 *.log
 .env*
 !.env.example
-.samx-data/
-.samx-local-sync.json
-backups/
-*.bak*
