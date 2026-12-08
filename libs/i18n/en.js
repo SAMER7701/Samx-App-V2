@@ -346,6 +346,8 @@
     'share.forecast.target': '🎯 Target: {amount}',
     'share.forecast.expectedPct': '📊 Expected %: {pct}%',
 
+    'modal.share.mobileHint': '💡 On mobile: if direct share or download is blocked, the preview modal opens so you can share or save',
+
     // ─── Share Toasts ───
     'toast.share.title': '{branch} Report',
     'toast.share.generating': '⏳ Generating image...',
@@ -357,6 +359,10 @@
     'toast.share.imageFailed': '❌ Image generation failed — check connection',
     'toast.share.imageCreateFailed': '❌ Failed to create image',
     'toast.share.imageDownloaded': '✅ Image downloaded — share it from gallery',
+    'toast.share.timeout': '⚠️ Image generation took too long — please try again',
+    'toast.share.previewOpened': '📷 Image ready — tap Share or long-press to save to Photos',
+    'toast.share.nativeBlockedFallback': '📱 Direct share blocked — tap Share or save from the preview modal',
+    'toast.share.iosSaveHint': '💡 To save on your device: long-press the image above and choose Save to Photos',
     'toast.share.forecastCopied': '📋 Forecast copied',
     'toast.share.notCopied': 'Copy failed — you can select manually:\n\n{text}',
 

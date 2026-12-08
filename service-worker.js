@@ -1,16 +1,15 @@
 // ================================================================
-//  SAMX — Service Worker v25.3.0
+//  SAMX — Service Worker v25.3.4
 //  المالك: Smeer.S.A | المطور: SAMX Team
 //  © 2026 SAMX - جميع الحقوق محفوظة
 //  يعمل: Network-First للتنقل مع Fallback للكاش، Offline-First للأصول
 // ================================================================
 
-const CACHE_VERSION = 'samx-v25.3.3';
+const CACHE_VERSION = 'samx-v25.3.4';
 const CACHE_STATIC = `${CACHE_VERSION}-static`;
 const CACHE_RUNTIME = `${CACHE_VERSION}-runtime`;
 
-// ⭐ v25.0.0: الأصول الأساسية فقط تُخزَّن مسبقاً عند التثبيت
-// المكتبات الثقيلة (PDF, Excel, Canvas) تُحمَّل Lazy ديناميكياً وتُخزَّن في الكاش عند الطلب
+// ⭐ v25.3.4: الأصول الأساسية + مكتبات تصوير بطاقة اليوم تُخزَّن مسبقاً عند التثبيت
 const STATIC_ASSETS = [
   '/',
   '/index.html',
@@ -26,6 +25,8 @@ const STATIC_ASSETS = [
   './icon-maskable-512.png',
   './libs/vue.global.prod.js',
   './libs/chart.umd.min.js',
+  './libs/html2canvas.min.js',
+  './libs/html-to-image.min.js',
   './seed-data.js',
   './libs/cairo-base64.css',
   './libs/saudi-riyal-font.css',

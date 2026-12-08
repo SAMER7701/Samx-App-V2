@@ -3549,6 +3549,7 @@ html.light .share-options-panel { background: #f8fafc; border-color: #e2e8f0; }
   display: flex;
   align-items: center;
   gap: 8px;
+  min-height: 44px;
   padding: 8px 10px;
   background: rgba(15,23,42,.5);
   border: 1px solid #243356;
@@ -3559,6 +3560,7 @@ html.light .share-options-panel { background: #f8fafc; border-color: #e2e8f0; }
   color: #cbd5e1;
   transition: all .15s;
   user-select: none;
+  touch-action: manipulation;
 }
 .share-check:hover {
   border-color: rgba(var(--theme-primary-rgb, 212,168,75), .5);
@@ -5361,6 +5363,7 @@ html.light .share-direct-title { color: var(--theme-primary, #b88a2e); }
   font-size: 11px;
   font-weight: 700;
   letter-spacing: .2px;
+  white-space: nowrap;
 }
 
 /* ─── ألوان مخصصة لكل تطبيق ─── */
@@ -5458,10 +5461,16 @@ html.light .image-preview-header h3 {
   color: #94a3b8;
   font-size: 22px;
   cursor: pointer;
+  min-width: 44px;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   padding: 4px 10px;
   border-radius: 8px;
   transition: all .15s;
   font-family: inherit;
+  touch-action: manipulation;
 }
 .image-preview-close:hover {
   background: rgba(244, 63, 94, .15);
@@ -5492,8 +5501,9 @@ html.light .image-preview-body {
   object-fit: contain;
   border-radius: 8px;
   display: block;
-  user-select: none;
-  -webkit-user-select: none;
+  pointer-events: auto;
+  user-select: auto;
+  -webkit-user-select: auto;
   -webkit-touch-callout: default;
   box-shadow: 0 4px 20px rgba(0, 0, 0, .3);
 }

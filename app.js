@@ -738,48 +738,54 @@ async function loadArabicFont() {
   } catch (e) { return null; }
 }
 
-// ⭐ v23: كاش لكل شعار على حدة (يدعم الشعار المخصص)
+// ⭐ v23: كاش لكل شعار على حدة (يدعم الشعار المخصص) + مهلة أمان لمنع التعليق على الجوال
 const _logoCache = {};
 async function getLogoDataURL(logoUrl) {
   logoUrl = logoUrl || 'samx-logo.svg';
   if (_logoCache[logoUrl]) return _logoCache[logoUrl];
+  if (typeof Image === 'undefined') return null;
+
   return new Promise((resolve) => {
-    const img = new Image();
-    img.crossOrigin = location.protocol === 'file:' ? null : 'anonymous';
-    img.onload = () => {
+    let settled = false;
+    const finish = (val) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timeoutId);
+      resolve(val);
+    };
+    const timeoutId = setTimeout(() => {
+      console.warn('[Share] Logo conversion timed out:', logoUrl);
+      finish(null);
+    }, 3000);
+
+    const drawToPng = (sourceImg) => {
       try {
         const canvas = document.createElement('canvas');
-        const w = 400, ratio = (img.height && img.width) ? (img.height / img.width) : 1;
+        const w = 400;
+        const ratio = (sourceImg.naturalHeight && sourceImg.naturalWidth)
+          ? (sourceImg.naturalHeight / sourceImg.naturalWidth)
+          : (sourceImg.height && sourceImg.width) ? (sourceImg.height / sourceImg.width) : 1;
         canvas.width = w;
-        canvas.height = Math.round(w * ratio);
+        canvas.height = Math.max(1, Math.round(w * ratio));
         const ctx = canvas.getContext('2d');
         ctx.clearRect(0, 0, canvas.width, canvas.height);
-        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        ctx.drawImage(sourceImg, 0, 0, canvas.width, canvas.height);
         const dataUrl = canvas.toDataURL('image/png');
         _logoCache[logoUrl] = dataUrl;
-        resolve(dataUrl);
+        finish(dataUrl);
       } catch (e) {
-        resolve(null);
+        console.warn('[Share] Logo canvas conversion failed:', e);
+        finish(null);
       }
     };
+
+    const img = new Image();
+    img.crossOrigin = (typeof location !== 'undefined' && location.protocol === 'file:') ? null : 'anonymous';
+    img.onload = () => drawToPng(img);
     img.onerror = () => {
       const img2 = new Image();
-      img2.onload = () => {
-        try {
-          const canvas = document.createElement('canvas');
-          const w = 400, ratio = (img2.height && img2.width) ? (img2.height / img2.width) : 1;
-          canvas.width = w;
-          canvas.height = Math.round(w * ratio);
-          const ctx = canvas.getContext('2d');
-          ctx.drawImage(img2, 0, 0, canvas.width, canvas.height);
-          const dataUrl = canvas.toDataURL('image/png');
-          _logoCache[logoUrl] = dataUrl;
-          resolve(dataUrl);
-        } catch (e2) {
-          resolve(null);
-        }
-      };
-      img2.onerror = () => resolve(null);
+      img2.onload = () => drawToPng(img2);
+      img2.onerror = () => finish(null);
       img2.src = logoUrl;
     };
     img.src = logoUrl;
@@ -794,8 +800,7 @@ const _libraryRegistry = {
   xlsx: {
     check: () => window.XLSX && typeof window.XLSX.write === 'function',
     sources: [
-      'libs/xlsx.bundle.js',
-      'https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js'
+      './libs/xlsx.bundle.js',
     ],
     name: 'XLSX (Excel)'
   },
@@ -803,7 +808,6 @@ const _libraryRegistry = {
     check: () => window.htmlToImage && typeof window.htmlToImage.toPng === 'function',
     sources: [
       './libs/html-to-image.min.js',
-      'https://cdn.jsdelivr.net/npm/html-to-image@1.11.13/dist/html-to-image.min.js'
     ],
     name: 'html-to-image'
   },
@@ -811,7 +815,6 @@ const _libraryRegistry = {
     check: () => typeof window.html2canvas === 'function',
     sources: [
       './libs/html2canvas.min.js',
-      'https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js'
     ],
     name: 'html2canvas'
   },
@@ -819,7 +822,6 @@ const _libraryRegistry = {
     check: () => window.jspdf && window.jspdf.jsPDF,
     groups: [
       ['./libs/jspdf.umd.min.js', './libs/jspdf.plugin.autotable.min.js'],
-      ['https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js', 'https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js']
     ],
     name: 'jsPDF + AutoTable'
   }
@@ -827,7 +829,7 @@ const _libraryRegistry = {
 
 const _lazyLoadingPromises = {};
 
-function loadScriptSource(src) {
+function loadScriptSource(src, timeoutMs = 10000) {
   return new Promise((resolve, reject) => {
     const existing = document.querySelector(`script[src="${src}"]`);
     if (existing) {
@@ -835,19 +837,59 @@ function loadScriptSource(src) {
         resolve(true);
         return;
       }
-      existing.addEventListener('load', () => resolve(true), { once: true });
-      existing.addEventListener('error', () => reject(new Error('Failed ' + src)), { once: true });
-      setTimeout(resolve, 150); // fallback timeout in case already executed
-      return;
+      if (existing.dataset.failed === 'true') {
+        try { if (existing.parentNode) existing.parentNode.removeChild(existing); } catch (e) {}
+      } else {
+        let settled = false;
+        const timer = setTimeout(() => {
+          if (settled) return;
+          settled = true;
+          existing.dataset.failed = 'true';
+          reject(new Error('Timeout waiting for script ' + src));
+        }, timeoutMs);
+        existing.addEventListener('load', () => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          existing.dataset.loaded = 'true';
+          resolve(true);
+        }, { once: true });
+        existing.addEventListener('error', () => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          existing.dataset.failed = 'true';
+          reject(new Error('Failed ' + src));
+        }, { once: true });
+        return;
+      }
     }
+
     const script = document.createElement('script');
     script.src = src;
     script.async = true;
+    let settled = false;
+    const timer = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      script.dataset.failed = 'true';
+      reject(new Error('Timeout loading ' + src));
+    }, timeoutMs);
+
     script.onload = () => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
       script.dataset.loaded = 'true';
       resolve(true);
     };
-    script.onerror = () => reject(new Error('Failed to load ' + src));
+    script.onerror = () => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      script.dataset.failed = 'true';
+      reject(new Error('Failed to load ' + src));
+    };
     document.head.appendChild(script);
   });
 }
@@ -859,37 +901,41 @@ async function lazyLoadLibrary(libKey) {
   if (_lazyLoadingPromises[libKey]) return _lazyLoadingPromises[libKey];
 
   _lazyLoadingPromises[libKey] = (async () => {
-    if (config.groups) {
-      for (const group of config.groups) {
-        try {
-          await Promise.all(group.map(src => loadScriptSource(src)));
-          if (config.check()) {
-            console.log(`[LazyLoad] ✅ ${config.name} loaded`);
-            return true;
+    try {
+      if (config.groups) {
+        for (const group of config.groups) {
+          try {
+            await Promise.all(group.map(src => loadScriptSource(src)));
+            if (config.check()) {
+              console.log(`[LazyLoad] ✅ ${config.name} loaded`);
+              return true;
+            }
+          } catch (e) {
+            console.warn(`[LazyLoad] Group failed for ${config.name}:`, e);
           }
-        } catch (e) {
-          console.warn(`[LazyLoad] Group failed for ${config.name}:`, e);
+        }
+      } else if (config.sources) {
+        for (const src of config.sources) {
+          try {
+            await loadScriptSource(src);
+            if (config.check()) {
+              console.log(`[LazyLoad] ✅ ${config.name} loaded from ${src}`);
+              return true;
+            }
+          } catch (e) {
+            console.warn(`[LazyLoad] Source failed for ${config.name} (${src}):`, e);
+          }
         }
       }
-    } else if (config.sources) {
-      for (const src of config.sources) {
-        try {
-          await loadScriptSource(src);
-          if (config.check()) {
-            console.log(`[LazyLoad] ✅ ${config.name} loaded from ${src}`);
-            return true;
-          }
-        } catch (e) {
-          console.warn(`[LazyLoad] Source failed for ${config.name} (${src}):`, e);
-        }
-      }
+      const ok = !!config.check();
+      if (!ok) console.error(`[LazyLoad] ❌ Unable to load ${config.name}`);
+      return ok;
+    } finally {
+      _lazyLoadingPromises[libKey] = null;
     }
-    return !!config.check();
   })();
 
-  const result = await _lazyLoadingPromises[libKey];
-  _lazyLoadingPromises[libKey] = null;
-  return !!result;
+  return await _lazyLoadingPromises[libKey];
 }
 
 const { createApp, nextTick, markRaw, toRaw } = Vue;
@@ -1126,11 +1172,17 @@ const appInstance = createApp({
         sortBy: 'best',
         mode: 'full',
       },
-            showShareModal: false,
+      showShareModal: false,
       showInlineSummaryCard: false,
       shareGenerating: false,
+      sharePrewarming: false,
       _cachedShareBlob: null,
       _cachedShareDataUrl: null,
+      _cachedShareKey: '',
+      _sharePrewarmPromise: null,
+      _sharePrewarmSeq: 0,
+      _sharePrewarmDebounce: null,
+      _previewObjectUrl: '',
       // ⭐ v23.11.8: Modal معاينة الصورة
       showImagePreview: false,
       previewImageUrl: '',
@@ -3377,6 +3429,8 @@ const appInstance = createApp({
       }
       this.refreshCharts();
       this.staffPage = 1;
+      this._invalidateShareCache();
+      this.scheduleSharePrewarm();
       nextTick(() => this.autoDistributeCurrentDay());
     },
     selectedBranchId(val) {
@@ -3385,6 +3439,8 @@ const appInstance = createApp({
       }
       this.refreshCharts();
       this.staffPage = 1;
+      this._invalidateShareCache();
+      this.scheduleSharePrewarm();
       nextTick(() => this.autoDistributeCurrentDay());
     },
     currentView(val) {
@@ -3417,13 +3473,28 @@ const appInstance = createApp({
     drawerOpen(val) { if (val) this.initDistDays(); },
     distMonth() { this.initDistDays(); },
     distBranchId() { this.initDistDays(); },
-      settings: { handler() { this.saveSettingsToStorage(); }, deep: true },
-    branding: { handler() { this.persistBranding(); }, deep: true },
-    darkMode() { nextTick(() => this.refreshCharts()); },
+    settings: { handler() { this.saveSettingsToStorage(); }, deep: true },
+    branding: { handler() { this.persistBranding(); this._invalidateShareCache(); }, deep: true },
+    darkMode() { nextTick(() => this.refreshCharts()); this._invalidateShareCache(); this.scheduleSharePrewarm(); },
+    shareOptions: {
+      handler() {
+        this._invalidateShareCache();
+        this.scheduleSharePrewarm();
+      },
+      deep: true,
+    },
+    showShareModal(val) {
+      if (!val && this._sharePrewarmDebounce) {
+        clearTimeout(this._sharePrewarmDebounce);
+        this._sharePrewarmDebounce = null;
+      }
+    },
 
     // ⭐ v23.3: i18n — مراقبة تغيير اللغة
     currentLang(val) {
       this.applyLanguageAttributes();
+      this._invalidateShareCache();
+      this.scheduleSharePrewarm();
       nextTick(() => this.refreshCharts());
     },
   },
@@ -8163,16 +8234,212 @@ this.settings = {
       return ok;
     },
 
-    // ⭐ v23.45: تنزيل ملف الكانفاس بأسلوب متوافق مع كافة المتصفحات والهواتف
-    async _downloadCanvas(canvas, filename) {
-      filename = filename || `SAMX-Daily-Report-${this.selectedDate || 'today'}.png`;
+    _isMobileShareDevice() {
+      try {
+        const ua = (typeof navigator !== 'undefined' && navigator.userAgent) ? navigator.userAgent : '';
+        const touchMac = typeof navigator !== 'undefined' && /Macintosh/i.test(ua) && (navigator.maxTouchPoints || 0) > 1;
+        const mobileUa = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(ua) || touchMac;
+        const narrow = typeof window !== 'undefined' && window.innerWidth > 0 && window.innerWidth <= 768;
+        return mobileUa || narrow;
+      } catch (e) {
+        return false;
+      }
+    },
 
+    _isIOSorStandalonePWA() {
+      try {
+        const ua = (typeof navigator !== 'undefined' && navigator.userAgent) ? navigator.userAgent : '';
+        const isIOS = /iPhone|iPad|iPod/i.test(ua) || (/Macintosh/i.test(ua) && (navigator.maxTouchPoints || 0) > 1);
+        const isStandalone = (typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(display-mode: standalone)').matches)
+          || (typeof navigator !== 'undefined' && navigator.standalone === true);
+        return isIOS || isStandalone;
+      } catch (e) {
+        return false;
+      }
+    },
+
+    _getShareCacheKey() {
+      const o = this.shareOptions || {};
+      const br = this.selectedBranch ? this.selectedBranch.id : '';
+      return [
+        br,
+        this.selectedDate || '',
+        this.currentLang || 'ar',
+        this.darkMode ? 'dark' : 'light',
+        this.branchSales || 0,
+        this.branchInvoices || 0,
+        this.branchPieces || 0,
+        this.dayData?.baseTarget || 0,
+        this.dayData?.heroesTarget || 0,
+        this.branchMonthlyTargetTotal || 0,
+        this.branchMtdSalesTotal || 0,
+        this.presentCount || 0,
+        this.activeCompanyName || '',
+        this.activeLogo || '',
+        o.showNames ? 1 : 0,
+        o.showAbsolute ? 1 : 0,
+        o.showInvoices ? 1 : 0,
+        o.showPieces ? 1 : 0,
+        o.showUPT ? 1 : 0,
+        o.showATV ? 1 : 0,
+        o.showMonthlyProgress ? 1 : 0,
+        o.sortBy || 'best',
+        o.mode || 'full',
+      ].join('|');
+    },
+
+    _invalidateShareCache() {
+      this._cachedShareBlob = null;
+      this._cachedShareDataUrl = null;
+      this._cachedShareKey = '';
+      this._sharePrewarmSeq = (this._sharePrewarmSeq || 0) + 1;
+    },
+
+    openShareModal() {
+      this.showShareModal = true;
+      nextTick(() => {
+        setTimeout(() => {
+          if (this.showShareModal) {
+            this.prewarmShareImage();
+          }
+        }, 60);
+      });
+    },
+
+    closeShareModal() {
+      this.showShareModal = false;
+      if (this._sharePrewarmDebounce) {
+        clearTimeout(this._sharePrewarmDebounce);
+        this._sharePrewarmDebounce = null;
+      }
+    },
+
+    scheduleSharePrewarm() {
+      if (!this.showShareModal) return;
+      if (this._sharePrewarmDebounce) clearTimeout(this._sharePrewarmDebounce);
+      this._sharePrewarmDebounce = setTimeout(() => {
+        this._sharePrewarmDebounce = null;
+        if (this.showShareModal) {
+          this.prewarmShareImage();
+        }
+      }, 220);
+    },
+
+    async prewarmShareImage() {
+      if (!this.selectedBranch || !this.showShareModal) return null;
+      const targetKey = this._getShareCacheKey();
+      if (this._cachedShareKey === targetKey && this._cachedShareBlob) {
+        return {
+          blob: this._cachedShareBlob,
+          dataUrl: this._cachedShareDataUrl || '',
+          key: targetKey,
+        };
+      }
+      if (this._sharePrewarmPromise) return this._sharePrewarmPromise;
+
+      const seq = ++this._sharePrewarmSeq;
+      this.sharePrewarming = true;
+      this._sharePrewarmPromise = (async () => {
+        try {
+          const asset = await this._getOrCreateImageBlob();
+          if (!asset || !asset.blob) {
+            console.warn('[Share] Pre-warm produced empty image asset');
+            return null;
+          }
+          if (seq === this._sharePrewarmSeq && targetKey === this._getShareCacheKey()) {
+            this._cachedShareBlob = asset.blob;
+            this._cachedShareDataUrl = asset.dataUrl || '';
+            this._cachedShareKey = targetKey;
+          }
+          return asset;
+        } catch (e) {
+          console.warn('[Share] Pre-warm failed (non-blocking):', e);
+          return null;
+        } finally {
+          this.sharePrewarming = false;
+          this._sharePrewarmPromise = null;
+        }
+      })();
+      return await this._sharePrewarmPromise;
+    },
+
+    async _canvasToPngBlob(canvas) {
+      if (!canvas) return null;
       let blob = null;
       try {
-        blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+        if (typeof canvas.toBlob === 'function') {
+          blob = await new Promise((resolve) => canvas.toBlob((b) => resolve(b || null), 'image/png'));
+        }
       } catch (e) {
-        console.warn('[Download] canvas.toBlob failed:', e);
+        console.warn('[Share] canvas.toBlob failed, attempting dataURL fallback:', e);
       }
+      if (blob && blob.size > 0) return blob;
+
+      try {
+        if (typeof canvas.toDataURL === 'function') {
+          const dataUrl = canvas.toDataURL('image/png');
+          if (dataUrl && dataUrl.startsWith('data:image/png;base64,')) {
+            const b64 = dataUrl.split(',')[1];
+            const bin = atob(b64);
+            const bytes = new Uint8Array(bin.length);
+            for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+            return new Blob([bytes], { type: 'image/png' });
+          }
+        }
+      } catch (e2) {
+        console.error('[Share] dataURL->Blob fallback failed:', e2);
+      }
+      return null;
+    },
+
+    _openImagePreviewWithAsset(asset, filename) {
+      if (!asset) return false;
+      if (this._previewObjectUrl) {
+        try { (window.URL || window.webkitURL).revokeObjectURL(this._previewObjectUrl); } catch (e) {}
+        this._previewObjectUrl = '';
+      }
+      let url = asset.dataUrl || '';
+      if (!url && asset.blob && (window.URL || window.webkitURL)) {
+        try {
+          url = (window.URL || window.webkitURL).createObjectURL(asset.blob);
+          this._previewObjectUrl = url;
+        } catch (e) {
+          console.warn('[Preview] createObjectURL failed:', e);
+        }
+      }
+      if (!url) return false;
+      this.previewImageBlob = asset.blob || null;
+      this.previewImageUrl = url;
+      this.previewImageFilename = filename || `SAMX-Daily-Report-${this.selectedDate || 'today'}.png`;
+      this.showImagePreview = true;
+      return true;
+    },
+
+    _buildNativeSharePayload(file, shareText) {
+      const title = this.selectedBranch?.name ? `تقرير ${this.selectedBranch.name}` : 'تقرير SAMX';
+      if (!navigator || typeof navigator.share !== 'function') return null;
+      if (typeof navigator.canShare === 'function') {
+        try {
+          if (shareText && navigator.canShare({ files: [file], text: shareText })) {
+            return { files: [file], title, text: shareText };
+          }
+          if (navigator.canShare({ files: [file] })) {
+            return { files: [file], title };
+          }
+          console.warn('[Share] navigator.canShare({ files }) returned false');
+          return null;
+        } catch (e) {
+          console.warn('[Share] navigator.canShare check threw:', e);
+          return null;
+        }
+      }
+      return { files: [file], title };
+    },
+
+    // ⭐ v23.45: تنزيل ملف الكانفاس بأسلوب متوافق مع كافة المتصفحات والهواتف
+    async _downloadAsset(asset, filename) {
+      filename = filename || `SAMX-Daily-Report-${this.selectedDate || 'today'}.png`;
+      const blob = asset?.blob || (asset?.canvas ? await this._canvasToPngBlob(asset.canvas) : null);
 
       let fileUrl = null;
       let isBlobUrl = false;
@@ -8184,23 +8451,31 @@ this.settings = {
           console.warn('[Download] createObjectURL failed:', e);
         }
       }
-
-      if (!fileUrl) {
+      if (!fileUrl && asset?.dataUrl) {
+        fileUrl = asset.dataUrl;
+      }
+      if (!fileUrl && asset?.canvas && typeof asset.canvas.toDataURL === 'function') {
         try {
-          fileUrl = canvas.toDataURL('image/png');
+          fileUrl = asset.canvas.toDataURL('image/png');
         } catch (e) {
           console.warn('[Download] toDataURL failed:', e);
         }
       }
-
       if (!fileUrl) {
         throw new Error('فشل تصدير بيانات الصورة');
       }
 
       const link = document.createElement('a');
+      if (typeof link.download === 'undefined') {
+        if (isBlobUrl) {
+          try { (window.URL || window.webkitURL).revokeObjectURL(fileUrl); } catch (e) {}
+        }
+        return false;
+      }
       link.download = filename;
       link.href = fileUrl;
       link.target = '_self';
+      link.rel = 'noopener';
       link.style.display = 'none';
       document.body.appendChild(link);
       link.click();
@@ -8217,9 +8492,17 @@ this.settings = {
       return true;
     },
 
-    // ⭐ v23.45: توليد صورة بطاقة اليوم بواسطة html-to-image لدعم اللغة العربية المتصلة بدون تقطيع
+    async _downloadCanvas(canvas, filename) {
+      const blob = await this._canvasToPngBlob(canvas);
+      let dataUrl = '';
+      try { dataUrl = canvas.toDataURL('image/png'); } catch (e) {}
+      const ok = await this._downloadAsset({ blob, dataUrl, canvas }, filename);
+      if (!ok) throw new Error('التنزيل المباشر غير مدعوم على هذا المتصفح');
+      return true;
+    },
+
+    // ⭐ v23.45: توليد صورة بطاقة اليوم بدقة تكيفية آمنة للجوال (1.5x -> 1x) وتلافي أخطاء الذاكرة والخطوط
     async generateSummaryImage() {
-      // 1. تحديد بطاقة الملخص بدقة
       let targetEl = null;
       if (this.showShareModal) {
         targetEl = document.querySelector('.share-preview-wrap .daily-summary-card');
@@ -8233,16 +8516,18 @@ this.settings = {
       }
 
       if (!targetEl) {
-        console.warn('[Share] dailySummaryCard ref not found');
+        console.error('[Share] dailySummaryCard DOM element not found');
         return null;
       }
 
-      // تحميل مكتبة html2canvas للمحاولة رقم 1
-      if (!window.html2canvas) {
-        await this.loadHtml2Canvas();
+      try {
+        if (typeof window.html2canvas !== 'function') {
+          await this.loadHtml2Canvas();
+        }
+      } catch (e) {
+        console.error('[Share] html2canvas load error:', e);
       }
 
-      // 2. إنشاء حاوية تصدير معزولة خارج الشاشة بدقة عالية
       const exportContainer = document.createElement('div');
       exportContainer.style.position = 'fixed';
       exportContainer.style.top = '0';
@@ -8250,25 +8535,28 @@ this.settings = {
       exportContainer.style.width = '640px';
       exportContainer.style.zIndex = '-9999';
       exportContainer.style.pointerEvents = 'none';
+      exportContainer.style.overflow = 'visible';
       exportContainer.style.opacity = '1';
       exportContainer.style.background = this.darkMode ? '#0b1120' : '#ffffff';
 
       const clone = targetEl.cloneNode(true);
       clone.classList.add('is-export-card');
-      clone.style.display = 'block'; // ضمان الظهور حتى لو كانت البطاقة الأصلية مطوية بـ v-show
+      clone.style.display = 'block';
       clone.style.width = '600px';
       clone.style.maxWidth = '600px';
       clone.style.maxHeight = 'none';
       clone.style.overflow = 'visible';
       clone.style.margin = '20px auto';
       clone.style.boxShadow = 'none';
+      clone.style.transform = 'none';
+      clone.style.transition = 'none';
       clone.style.boxSizing = 'border-box';
       clone.style.background = this.darkMode ? '#0e1628' : '#ffffff';
       clone.style.color = this.darkMode ? '#ffffff' : '#0f172a';
       clone.style.letterSpacing = '0px';
-      clone.setAttribute('dir', 'rtl');
+      clone.setAttribute('dir', this.currentLang === 'en' ? 'ltr' : 'rtl');
 
-      // استبدال الشعار بـ DataURL لمنع التلويث (Taint) ولمنع أخطاء CORS
+      // استبدال الشعار بـ PNG DataURL (مع مهلة أمان) لمنع أخطاء SVG/CORS على سفاري الجوال
       const logoImg = clone.querySelector('.summary-logo img');
       if (logoImg) {
         try {
@@ -8276,62 +8564,91 @@ this.settings = {
           if (logoData) {
             logoImg.src = logoData;
           }
-        } catch (e) {}
+        } catch (e) {
+          console.warn('[Share] Logo rasterization warning:', e);
+        }
       }
 
       exportContainer.appendChild(clone);
       document.body.appendChild(exportContainer);
 
+      const isMobile = this._isMobileShareDevice();
+      const scaleAttempts = isMobile ? [1.5, 1] : [2, 1.5, 1];
+      const MAX_MOBILE_PIXELS = 16000000; // سقف iOS Safari ~16.7MP
       let canvas = null;
+
       try {
-        // المحاولة 1: استخدام html2canvas (موجودة وتعمل بالفعل)
-        if (window.html2canvas) {
-          try {
-            canvas = await window.html2canvas(clone, {
-              scale: 2,
-              useCORS: true,
-              allowTaint: false,
-              backgroundColor: this.darkMode ? '#0e1628' : '#ffffff',
-              logging: false,
-              scrollX: 0,
-              scrollY: 0,
-              windowWidth: 640,
-            });
-          } catch (e) {
-            console.warn('[Share] html2canvas failed, will try html-to-image fallback:', e);
+        if (typeof window.html2canvas === 'function') {
+          for (const scale of scaleAttempts) {
+            try {
+              const candidate = await window.html2canvas(clone, {
+                scale,
+                useCORS: true,
+                allowTaint: false,
+                backgroundColor: this.darkMode ? '#0e1628' : '#ffffff',
+                logging: false,
+                scrollX: 0,
+                scrollY: 0,
+                windowWidth: 640,
+              });
+              if (candidate && candidate.width > 0 && candidate.height > 0) {
+                const area = candidate.width * candidate.height;
+                if (isMobile && area > MAX_MOBILE_PIXELS && scale > 1) {
+                  console.warn(`[Share] Canvas ${candidate.width}x${candidate.height} exceeds mobile memory budget at scale ${scale}, retrying lower scale`);
+                  continue;
+                }
+                canvas = candidate;
+                break;
+              }
+            } catch (e) {
+              console.warn(`[Share] html2canvas failed at scale ${scale}:`, e);
+            }
           }
+        } else {
+          console.warn('[Share] html2canvas unavailable, falling back to html-to-image');
         }
 
-        // المحاولة 2 (احتياطي فقط - Fallback): تحميل واستخدام html-to-image فقط عند تعذر html2canvas
+        // المحاولة الاحتياطية عبر html-to-image بدون cacheBust (الذي يكسر data: و SVG على iOS WebKit)
         if (!canvas || !canvas.width || !canvas.height) {
           try {
             if (!window.htmlToImage || typeof window.htmlToImage.toPng !== 'function') {
               await this.loadHtmlToImage();
             }
             if (window.htmlToImage && typeof window.htmlToImage.toPng === 'function') {
-              const dataUrl = await window.htmlToImage.toPng(clone, {
-                pixelRatio: 2,
-                backgroundColor: this.darkMode ? '#0e1628' : '#ffffff',
-                cacheBust: true,
-              });
-              if (dataUrl) {
-                canvas = await new Promise((resolve, reject) => {
-                  const img = new Image();
-                  img.onload = () => {
-                    const cvs = document.createElement('canvas');
-                    cvs.width = img.naturalWidth || img.width;
-                    cvs.height = img.naturalHeight || img.height;
-                    const ctx = cvs.getContext('2d');
-                    ctx.drawImage(img, 0, 0);
-                    resolve(cvs);
-                  };
-                  img.onerror = reject;
-                  img.src = dataUrl;
-                });
+              const fallbackRatios = isMobile ? [1.5, 1] : [2, 1];
+              for (const pixelRatio of fallbackRatios) {
+                try {
+                  const dataUrl = await window.htmlToImage.toPng(clone, {
+                    pixelRatio,
+                    backgroundColor: this.darkMode ? '#0e1628' : '#ffffff',
+                    cacheBust: false,
+                  });
+                  if (dataUrl) {
+                    const loadedCanvas = await new Promise((resolve, reject) => {
+                      const img = new Image();
+                      img.onload = () => {
+                        const cvs = document.createElement('canvas');
+                        cvs.width = img.naturalWidth || img.width;
+                        cvs.height = img.naturalHeight || img.height;
+                        const ctx = cvs.getContext('2d');
+                        ctx.drawImage(img, 0, 0);
+                        resolve(cvs);
+                      };
+                      img.onerror = reject;
+                      img.src = dataUrl;
+                    });
+                    if (loadedCanvas && loadedCanvas.width > 0 && loadedCanvas.height > 0) {
+                      canvas = loadedCanvas;
+                      break;
+                    }
+                  }
+                } catch (eRatio) {
+                  console.warn(`[Share] html-to-image failed at pixelRatio ${pixelRatio}:`, eRatio);
+                }
               }
             }
           } catch (e2) {
-            console.warn('[Share] html-to-image fallback failed:', e2);
+            console.error('[Share] html-to-image fallback failed completely:', e2);
           }
         }
       } finally {
@@ -8344,6 +8661,7 @@ this.settings = {
         return canvas;
       }
 
+      console.error('[Share] Failed to produce a valid non-empty canvas from all renderers');
       return null;
     },
 
@@ -8353,13 +8671,23 @@ this.settings = {
       if (!canvas) return null;
 
       let dataUrl = '';
-      try { dataUrl = canvas.toDataURL('image/png'); } catch (e) {}
-      const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+      try { dataUrl = canvas.toDataURL('image/png'); } catch (e) {
+        console.warn('[Share] canvas.toDataURL warning:', e);
+      }
+      const blob = await this._canvasToPngBlob(canvas);
+      if (!blob) {
+        console.error('[Share] Failed to convert canvas to PNG blob');
+        return null;
+      }
       return { blob, dataUrl, canvas };
     },
 
-    // ⭐ v23.44: توليد وتنزيل مباشر مدعوم وموثوق في جميع المتصفحات
+    // ⭐ v23.44: توليد وتنزيل مباشر مع فتح نافذة المعاينة تلقائياً على iOS / PWA أو عند حجب التنزيل
     async generateAndDownload() {
+      if (!this.selectedBranch) {
+        this.showToast(this.t('toast.share.noBranch', '⚠️ اختر فرعاً أولاً'), 'warning');
+        return;
+      }
       if (this.shareGenerating) {
         console.log('[Download] already generating');
         return;
@@ -8370,50 +8698,85 @@ this.settings = {
       const safetyTimer = setTimeout(() => {
         if (this.shareGenerating) {
           this.shareGenerating = false;
-          this.showToast('⚠️ استغرق التوليد وقتاً طويلاً', 'warning');
+          console.error('[Download] Timed out after 15000ms while generating report image');
+          this.showToast(this.t('toast.share.timeout', '⚠️ استغرق توليد الصورة وقتاً طويلاً — يرجى المحاولة مرة أخرى'), 'error');
         }
       }, 15000);
 
       try {
-        const canvas = await this.generateSummaryImage();
-        if (!canvas) {
-          this.showToast(this.t('toast.share.imageFailed', '❌ فشل إنشاء صورة التقرير'), 'error');
+        const cacheKey = this._getShareCacheKey();
+        const filename = `SAMX-Daily-Report-${this.selectedDate || 'today'}.png`;
+        let asset = null;
+
+        if (this._cachedShareKey === cacheKey && this._cachedShareBlob) {
+          asset = { blob: this._cachedShareBlob, dataUrl: this._cachedShareDataUrl || '' };
+        } else {
+          if (this._sharePrewarmPromise) {
+            try { await this._sharePrewarmPromise; } catch (e) {}
+          }
+          if (this._cachedShareKey === cacheKey && this._cachedShareBlob) {
+            asset = { blob: this._cachedShareBlob, dataUrl: this._cachedShareDataUrl || '' };
+          } else {
+            asset = await this._getOrCreateImageBlob();
+            if (asset && asset.blob) {
+              this._cachedShareBlob = asset.blob;
+              this._cachedShareDataUrl = asset.dataUrl || '';
+              this._cachedShareKey = cacheKey;
+            }
+          }
+        }
+
+        if (!asset || !asset.blob) {
+          console.error('[Download] generateAndDownload received null image asset');
+          this.showToast(this.t('toast.share.imageFailed', '❌ تعذر إنشاء صورة التقرير — يرجى المحاولة مرة أخرى'), 'error');
           return;
         }
 
-        const filename = `SAMX-Daily-Report-${this.selectedDate}.png`;
-        await this._downloadCanvas(canvas, filename);
+        if (this._isIOSorStandalonePWA()) {
+          const opened = this._openImagePreviewWithAsset(asset, filename);
+          if (opened) {
+            this.showToast(this.t('toast.share.previewOpened', '📷 تم تجهيز الصورة — اضغط مطوّلاً لحفظها في المعرض أو اختر «مشاركة»'), 'info');
+            this.vibrate([10, 30, 10]);
+            return;
+          }
+        }
+
+        const downloaded = await this._downloadAsset(asset, filename);
+        if (!downloaded) {
+          if (this._openImagePreviewWithAsset(asset, filename)) {
+            this.showToast(this.t('toast.share.previewOpened', '📷 تم تجهيز الصورة — اضغط مطوّلاً لحفظها في المعرض أو اختر «مشاركة»'), 'info');
+            return;
+          }
+          throw new Error('المتصفح لا يدعم التنزيل المباشر');
+        }
 
         this.showToast(this.t('toast.share.imageDownloaded', '✅ تم تنزيل صورة التقرير بنجاح'), 'success');
         this.vibrate([10, 30, 10]);
       } catch (e) {
         console.error('[Download] generateAndDownload failed:', e);
-        this.showToast('❌ فشل التنزيل: ' + (e.message || ''), 'error');
+        this.showToast(this.t('toast.share.imageCreateFailed', '❌ فشل تنزيل الصورة: ') + (e?.message || ''), 'error');
       } finally {
         clearTimeout(safetyTimer);
         this.shareGenerating = false;
       }
     },
 
-    // ⭐ v23.44: مشاركة مباشرة من Modal المعاينة
+    // ⭐ v23.44: مشاركة مباشرة من Modal المعاينة (سياق نقر مباشر 0-await)
     async shareImageDirect(target = 'native') {
-      const filename = `SAMX-Daily-Report-${this.selectedDate}.png`;
+      const filename = this.previewImageFilename || `SAMX-Daily-Report-${this.selectedDate || 'today'}.png`;
       const blob = this.previewImageBlob;
       const shareText = this.buildShareText ? this.buildShareText() : '';
 
-      if (blob && navigator.share) {
+      if (!blob) {
+        console.error('[Share] shareImageDirect called without previewImageBlob');
+        this.showToast(this.t('toast.share.imageCreateFailed', '❌ لا توجد صورة جاهزة للمشاركة'), 'error');
+        return;
+      }
+
+      if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
         try {
           const file = new File([blob], filename, { type: 'image/png', lastModified: Date.now() });
-          let sharePayload = null;
-          if (typeof navigator.canShare === 'function') {
-            if (navigator.canShare({ files: [file], text: shareText })) {
-              sharePayload = { files: [file], title: this.selectedBranch?.name ? `تقرير ${this.selectedBranch.name}` : 'تقرير SAMX', text: shareText };
-            } else if (navigator.canShare({ files: [file] })) {
-              sharePayload = { files: [file], title: this.selectedBranch?.name ? `تقرير ${this.selectedBranch.name}` : 'تقرير SAMX' };
-            }
-          } else {
-            sharePayload = { files: [file], title: this.selectedBranch?.name ? `تقرير ${this.selectedBranch.name}` : 'تقرير SAMX' };
-          }
+          const sharePayload = this._buildNativeSharePayload(file, shareText);
 
           if (sharePayload) {
             await navigator.share(sharePayload);
@@ -8422,8 +8785,15 @@ this.settings = {
           }
         } catch (e) {
           if (e && (e.name === 'AbortError' || String(e).includes('abort') || String(e).includes('cancel'))) return;
-          console.warn('[Share] preview share failed, fallback to download:', e);
+          console.error('[Share] preview shareImageDirect failed:', e);
+          this.showToast(this.t('toast.share.nativeBlockedFallback', '📱 تعذرت المشاركة المباشرة — يمكنك حفظ الصورة بالضغط المطوّل أو زر «حفظ»'), 'warning');
+          return;
         }
+      }
+
+      if (this._isIOSorStandalonePWA()) {
+        this.showToast(this.t('toast.share.iosSaveHint', '💡 لحفظ الصورة على جهازك: اضغط مطوّلاً على الصورة أعلاه واختر «إضافة إلى الصور»'), 'info');
+        return;
       }
 
       await this.downloadSummaryImage();
@@ -8431,20 +8801,28 @@ this.settings = {
 
     // ⭐ v23.44: تنزيل مباشر من Modal المعاينة
     async downloadSummaryImage() {
-      const filename = `SAMX-Daily-Report-${this.selectedDate}.png`;
-      if (this.previewImageUrl) {
-        const link = document.createElement('a');
-        link.download = filename;
-        link.href = this.previewImageUrl;
-        link.style.display = 'none';
-        document.body.appendChild(link);
-        link.click();
-        setTimeout(() => {
-          try { if (link.parentNode) link.parentNode.removeChild(link); } catch (e) {}
-        }, 1000);
-        this.showToast(this.t('toast.share.imageDownloaded', '✅ تم تنزيل صورة التقرير بنجاح'), 'success');
-        this.vibrate([10, 30, 10]);
+      const filename = this.previewImageFilename || `SAMX-Daily-Report-${this.selectedDate || 'today'}.png`;
+      if (this._isIOSorStandalonePWA()) {
+        this.showToast(this.t('toast.share.iosSaveHint', '💡 لحفظ الصورة على جهازك: اضغط مطوّلاً على الصورة أعلاه واختر «إضافة إلى الصور»'), 'info');
         return;
+      }
+
+      if (this.previewImageBlob || this.previewImageUrl) {
+        try {
+          const ok = await this._downloadAsset(
+            { blob: this.previewImageBlob, dataUrl: this.previewImageUrl },
+            filename
+          );
+          if (ok) {
+            this.showToast(this.t('toast.share.imageDownloaded', '✅ تم تنزيل صورة التقرير بنجاح'), 'success');
+            this.vibrate([10, 30, 10]);
+            return;
+          }
+        } catch (e) {
+          console.error('[Download] downloadSummaryImage failed:', e);
+          this.showToast(this.t('toast.share.imageFailed', '❌ تعذر حفظ الصورة على هذا المتصفح'), 'error');
+          return;
+        }
       }
       await this.generateAndDownload();
     },
@@ -8452,17 +8830,18 @@ this.settings = {
     // ⭐ v23.11.8: إغلاق Modal المعاينة
     closeImagePreview() {
       this.showImagePreview = false;
-      // لا نمسح الـ blob فوراً — قد يحتاجه المستخدم
       setTimeout(() => {
+        if (this._previewObjectUrl) {
+          try { (window.URL || window.webkitURL).revokeObjectURL(this._previewObjectUrl); } catch (e) {}
+          this._previewObjectUrl = '';
+        }
         this.previewImageBlob = null;
         this.previewImageUrl = '';
         this.previewImageFilename = '';
-      }, 500);
+      }, 300);
     },
     canvasToBlob(canvas) {
-      return new Promise((resolve) => {
-        canvas.toBlob((b) => resolve(b), 'image/png');
-      });
+      return this._canvasToPngBlob(canvas);
     },
     buildShareText() {
       const branch = this.selectedBranch;
@@ -8563,66 +8942,28 @@ this.settings = {
       this.fallbackCopy(text);
     },
 
-    // ⭐ v23.44: مشاركة البطاقة كصورة مع دعم المتصفحات والهواتف والتحميل الاحتياطي
+    // ⭐ v23.44: مشاركة البطاقة كصورة: استغلال التوليد المسبق للحفاظ على إيماءة المستخدم + معاينة فورية عند التعذر
     async shareAsImage() {
       if (!this.selectedBranch) {
         this.showToast(this.t('toast.share.noBranch', '⚠️ الرجاء اختيار الفرع أولاً'), 'warning');
         return;
       }
       if (this.shareGenerating) return;
-      this.shareGenerating = true;
-      this.vibrate(15);
 
-      const safetyTimer = setTimeout(() => {
-        if (this.shareGenerating) {
-          this.shareGenerating = false;
-        }
-      }, 15000);
+      const filename = `SAMX-Daily-Report-${this.selectedDate || 'today'}.png`;
+      const shareText = this.buildShareText ? this.buildShareText() : '';
+      const cacheKey = this._getShareCacheKey();
 
-      try {
-        const canvas = await this.generateSummaryImage();
-        if (!canvas) {
-          this.showToast(this.t('toast.share.imageFailed', '❌ فشل إنشاء صورة التقرير'), 'error');
-          return;
-        }
-
-        const filename = `SAMX-Daily-Report-${this.selectedDate}.png`;
-        const shareText = this.buildShareText ? this.buildShareText() : '';
-
-        // استخراج الـ Blob للمشاركة الأصلية
-        let blob = null;
-        try {
-          blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
-        } catch (e) {
-          console.warn('[Share] canvas.toBlob failed:', e);
-        }
-
-        // تجربة المشاركة الأصلية على الجوال (Native Share)
-        if (blob && navigator.share) {
+      // المسار السريع (0-await): الصورة مولّدة مسبقاً ومطابقة لأحدث الخيارات
+      if (this._cachedShareKey === cacheKey && this._cachedShareBlob) {
+        const cachedAsset = {
+          blob: this._cachedShareBlob,
+          dataUrl: this._cachedShareDataUrl || '',
+        };
+        if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
           try {
-            const file = new File([blob], filename, { type: 'image/png', lastModified: Date.now() });
-            let sharePayload = null;
-
-            if (typeof navigator.canShare === 'function') {
-              if (navigator.canShare({ files: [file], text: shareText })) {
-                sharePayload = {
-                  files: [file],
-                  title: this.selectedBranch?.name ? `تقرير ${this.selectedBranch.name}` : 'تقرير SAMX',
-                  text: shareText
-                };
-              } else if (navigator.canShare({ files: [file] })) {
-                sharePayload = {
-                  files: [file],
-                  title: this.selectedBranch?.name ? `تقرير ${this.selectedBranch.name}` : 'تقرير SAMX'
-                };
-              }
-            } else {
-              sharePayload = {
-                files: [file],
-                title: this.selectedBranch?.name ? `تقرير ${this.selectedBranch.name}` : 'تقرير SAMX'
-              };
-            }
-
+            const file = new File([cachedAsset.blob], filename, { type: 'image/png', lastModified: Date.now() });
+            const sharePayload = this._buildNativeSharePayload(file, shareText);
             if (sharePayload) {
               await navigator.share(sharePayload);
               this.showToast(this.t('toast.share.success', '✅ تمت المشاركة بنجاح'), 'success');
@@ -8630,20 +8971,83 @@ this.settings = {
             }
           } catch (e) {
             if (e && (e.name === 'AbortError' || String(e).includes('abort') || String(e).includes('cancel'))) {
-              // قام المستخدم بإلغاء نافذة المشاركة بنفسه — لا نعتبرها خطأ
               return;
             }
-            console.warn('[Share] navigator.share failed, falling back to download:', e);
+            console.error('[Share] Fast-path navigator.share failed, opening Image Preview fallback:', e);
+            if (this._openImagePreviewWithAsset(cachedAsset, filename)) {
+              this.showToast(this.t('toast.share.nativeBlockedFallback', '📱 تعذرت المشاركة المباشرة — اضغط «مشاركة» أو احفظ الصورة من المعاينة'), 'warning');
+              return;
+            }
           }
         }
 
-        // البديل الموثوق: التنزيل المباشر على الجهاز
-        await this._downloadCanvas(canvas, filename);
+        if (this._openImagePreviewWithAsset(cachedAsset, filename)) {
+          this.showToast(this.t('toast.share.previewOpened', '📷 تم تجهيز الصورة — اضغط «مشاركة» أو احفظها من المعاينة'), 'info');
+          return;
+        }
+      }
+
+      // المسار البارد: لم يكتمل التوليد المسبق بعد -> نولّد الآن ثم نحاول المشاركة أو نفتح نافذة المعاينة فوراً
+      this.shareGenerating = true;
+      this.vibrate(15);
+
+      const safetyTimer = setTimeout(() => {
+        if (this.shareGenerating) {
+          this.shareGenerating = false;
+          console.error('[Share] shareAsImage timed out after 15000ms');
+          this.showToast(this.t('toast.share.timeout', '⚠️ استغرق توليد الصورة وقتاً طويلاً — يرجى المحاولة مرة أخرى'), 'error');
+        }
+      }, 15000);
+
+      try {
+        let asset = null;
+        if (this._sharePrewarmPromise) {
+          try { await this._sharePrewarmPromise; } catch (e) {}
+        }
+        if (this._cachedShareKey === cacheKey && this._cachedShareBlob) {
+          asset = { blob: this._cachedShareBlob, dataUrl: this._cachedShareDataUrl || '' };
+        } else {
+          asset = await this._getOrCreateImageBlob();
+        }
+        if (!asset || !asset.blob) {
+          console.error('[Share] shareAsImage failed: generated asset is null');
+          this.showToast(this.t('toast.share.imageFailed', '❌ تعذر إنشاء صورة التقرير — يرجى المحاولة مرة أخرى'), 'error');
+          return;
+        }
+
+        this._cachedShareBlob = asset.blob;
+        this._cachedShareDataUrl = asset.dataUrl || '';
+        this._cachedShareKey = cacheKey;
+
+        if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+          try {
+            const file = new File([asset.blob], filename, { type: 'image/png', lastModified: Date.now() });
+            const sharePayload = this._buildNativeSharePayload(file, shareText);
+            if (sharePayload) {
+              await navigator.share(sharePayload);
+              this.showToast(this.t('toast.share.success', '✅ تمت المشاركة بنجاح'), 'success');
+              return;
+            }
+          } catch (e) {
+            if (e && (e.name === 'AbortError' || String(e).includes('abort') || String(e).includes('cancel'))) {
+              return;
+            }
+            console.warn('[Share] Cold-path navigator.share blocked/expired, opening Image Preview fallback:', e);
+          }
+        }
+
+        if (this._openImagePreviewWithAsset(asset, filename)) {
+          this.showToast(this.t('toast.share.previewOpened', '📷 تم تجهيز الصورة — اضغط «مشاركة» أو احفظها بالضغط المطوّل'), 'info');
+          this.vibrate([10, 30, 10]);
+          return;
+        }
+
+        await this._downloadAsset(asset, filename);
         this.showToast(this.t('toast.share.imageDownloaded', '✅ تم تنزيل صورة التقرير بنجاح'), 'success');
         this.vibrate([10, 30, 10]);
       } catch (err) {
         console.error('[Share] shareAsImage error:', err);
-        this.showToast('❌ فشلت العملية: ' + (err.message || ''), 'error');
+        this.showToast(this.t('toast.share.imageCreateFailed', '❌ فشلت العملية: ') + (err?.message || ''), 'error');
       } finally {
         clearTimeout(safetyTimer);
         this.shareGenerating = false;

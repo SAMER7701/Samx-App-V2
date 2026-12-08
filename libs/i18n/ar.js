@@ -346,6 +346,8 @@
     'share.forecast.target': '🎯 التارجت: {amount}',
     'share.forecast.expectedPct': '📊 النسبة المتوقعة: {pct}%',
 
+    'modal.share.mobileHint': '💡 على الجوال: إذا تعذرت المشاركة أو التنزيل المباشر ستُفتح نافذة المعاينة للحفظ أو المشاركة الفورية',
+
     // ─── Share Toasts ───
     'toast.share.title': 'تقرير {branch}',
     'toast.share.generating': '⏳ جارٍ توليد الصورة...',
@@ -357,6 +359,10 @@
     'toast.share.imageFailed': '❌ فشل توليد الصورة — تحقق من الاتصال',
     'toast.share.imageCreateFailed': '❌ فشل إنشاء الصورة',
     'toast.share.imageDownloaded': '✅ تم تنزيل الصورة — شاركها من المعرض',
+    'toast.share.timeout': '⚠️ استغرق توليد الصورة وقتاً طويلاً — يرجى المحاولة مرة أخرى',
+    'toast.share.previewOpened': '📷 تم تجهيز الصورة — اضغط «مشاركة» أو احفظها بالضغط المطوّل',
+    'toast.share.nativeBlockedFallback': '📱 تعذرت المشاركة المباشرة — اضغط «مشاركة» أو احفظ الصورة من المعاينة',
+    'toast.share.iosSaveHint': '💡 لحفظ الصورة على جهازك: اضغط مطوّلاً على الصورة أعلاه واختر «إضافة إلى الصور»',
     'toast.share.forecastCopied': '📋 تم نسخ التوقع',
     'toast.share.notCopied': 'لم يتم النسخ — يمكنك تحديده يدوياً:\n\n{text}',
 
