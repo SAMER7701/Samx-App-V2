@@ -981,6 +981,7 @@ const appInstance = createApp({
       daily: {},
       monthlyTargets: {},
       monthlyHeroesTargets: {},
+      monthlyChampionsTargets: {},
       attendance: {},
 
       // ============ الفلاتر ============
@@ -1071,7 +1072,7 @@ const appInstance = createApp({
       _toastTimer: null,
       lastSaveTime: '',
       liveUpdateTime: '',
-      kpiFlashClass: { branchSales: '', basePct: '', heroesPct: '' },
+      kpiFlashClass: { branchSales: '', basePct: '', heroesPct: '', championsPct: '' },
       onlineStatus: navigator.onLine,
       showInstallBanner: false,
       isAppInstalled: false, // ⭐ v23.24: حالة تثبيت التطبيق المستقل
@@ -1095,6 +1096,7 @@ const appInstance = createApp({
       _autoBackupTimer: null,
       _notificationTimer: null,
       _confettiShown: false,
+      _championsConfettiShown: false,
 
       // ============ Settings ============
       showSettings: false,
@@ -1297,6 +1299,19 @@ const appInstance = createApp({
         const rec = this.normalizeDayRecord(key);
         if (!rec) return;
         rec.heroesTarget = Math.round(Number(val) || 0);
+        this.autoDistributeCurrentDay();
+        this.schedulePersist();
+      }
+    },
+    branchChampionsTarget: {
+      get() { return Math.round(Number(this.dayData?.championsTarget) || 0); },
+      set(val) {
+        if (!this.selectedBranchId) return;
+        const normDate = this.normalizeDateStr(this.selectedDate) || this.selectedDate;
+        const key = `${normDate}|${this.selectedBranchId}`;
+        const rec = this.normalizeDayRecord(key);
+        if (!rec) return;
+        rec.championsTarget = Math.round(Number(val) || 0);
         this.autoDistributeCurrentDay();
         this.schedulePersist();
       }
@@ -1504,7 +1519,7 @@ const appInstance = createApp({
     },
     // ⭐ v23.27: جلب سجل اليوم للتاريخ والفرع المختارين مع فحص التارجت المستورد من الإكسل
     dayData() {
-      const empty = { baseTarget: 0, heroesTarget: 0, manualExtra: 0, staffData: {}, invoices: 0, pieces: 0 };
+      const empty = { baseTarget: 0, heroesTarget: 0, championsTarget: 0, manualExtra: 0, staffData: {}, invoices: 0, pieces: 0 };
       try {
         if (!this.selectedBranchId || !this.selectedDate) return empty;
         const normDate = (typeof this.normalizeDateStr === 'function' ? this.normalizeDateStr(this.selectedDate) : normalizeDateStr(this.selectedDate)) || this.selectedDate;
@@ -1524,15 +1539,16 @@ const appInstance = createApp({
 
     staffRowsComputed() {
       if (!this.selectedBranch) return [];
-      const d = this.dayData || { baseTarget: 0, heroesTarget: 0, manualExtra: 0, staffData: {}, invoices: 0, pieces: 0 };
+      const d = this.dayData || { baseTarget: 0, heroesTarget: 0, championsTarget: 0, manualExtra: 0, staffData: {}, invoices: 0, pieces: 0 };
       const staffData = (d && d.staffData && typeof d.staffData === 'object') ? d.staffData : {};
       const presentStaff = this.branchStaff.filter(s => this.isPresent(s.id));
       const pCount = presentStaff.length;
 
       const rows = this.branchStaff.map(s => {
-        const sd = staffData[s.id] || { target: 0, heroesTarget: 0, sales: 0 };
+        const sd = staffData[s.id] || { target: 0, heroesTarget: 0, championsTarget: 0, sales: 0 };
         let target = Math.round(Number(sd.target) || 0);
         let heroesTarget = Math.round(Number(sd.heroesTarget) || 0);
+        let championsTarget = Math.round(Number(sd.championsTarget) || 0);
         const present = this.isPresent(s.id);
 
         // ⭐ ربط فوري مع تارجت الإكسل: إذا كان تارجت اليوم موجوداً ولم يوزع بعد في staffData
@@ -1542,11 +1558,15 @@ const appInstance = createApp({
         if (heroesTarget === 0 && Number(d.heroesTarget) > 0 && present && pCount > 0) {
           heroesTarget = Math.round(Number(d.heroesTarget) / pCount);
         }
+        if (championsTarget === 0 && Number(d.championsTarget) > 0 && present && pCount > 0) {
+          championsTarget = Math.round(Number(d.championsTarget) / pCount);
+        }
 
         const sales = Number(sd.sales) || 0;
         const pct = target > 0 ? (sales / target) * 100 : 0;
         const heroesPct = heroesTarget > 0 ? (sales / heroesTarget) * 100 : 0;
-        return { id: s.id, name: s.name, code: s.code, jobTitle: s.jobTitle, target, heroesTarget, sales, pct, heroesPct, present };
+        const championsPct = championsTarget > 0 ? (sales / championsTarget) * 100 : 0;
+        return { id: s.id, name: s.name, code: s.code, jobTitle: s.jobTitle, target, heroesTarget, championsTarget, sales, pct, heroesPct, championsPct, present };
       });
       const valid = rows.filter(r => r.present && r.sales > 0);
       let topId = null;
@@ -1574,6 +1594,7 @@ const appInstance = createApp({
     staffSalesTotal() { return this.staffRowsComputed.filter(r => r.present).reduce((sum, r) => sum + r.sales, 0); },
     staffTargetTotal() { return this.staffRowsComputed.filter(r => r.present).reduce((sum, r) => sum + r.target, 0); },
     staffHeroesTargetTotal() { return this.staffRowsComputed.filter(r => r.present).reduce((sum, r) => sum + r.heroesTarget, 0); },
+    staffChampionsTargetTotal() { return this.staffRowsComputed.filter(r => r.present).reduce((sum, r) => sum + r.championsTarget, 0); },
     branchSales() { return this.staffSalesTotal + (Number(this.dayData?.manualExtra) || 0); },
     basePct() {
       const t = Number(this.dayData?.baseTarget) || 0;
@@ -1581,6 +1602,10 @@ const appInstance = createApp({
     },
     heroesPct() {
       const t = Number(this.dayData?.heroesTarget) || 0;
+      return t > 0 ? (this.branchSales / t) * 100 : 0;
+    },
+    championsPct() {
+      const t = Number(this.dayData?.championsTarget) || 0;
       return t > 0 ? (this.branchSales / t) * 100 : 0;
     },
     // ⭐ v23.10: Pull-to-Refresh style
@@ -1884,7 +1909,7 @@ const appInstance = createApp({
         } else if (this.daily) {
           d = this.daily[`${normDate}|${b.id}`] || this.daily[`${this.selectedDate}|${b.id}`];
         }
-        if (!d) d = { baseTarget: 0, heroesTarget: 0, staffData: {}, manualExtra: 0 };
+        if (!d) d = { baseTarget: 0, heroesTarget: 0, championsTarget: 0, staffData: {}, manualExtra: 0 };
 
         const staffIds = this.staff.filter(s => s.branchId === b.id).map(s => s.id);
         let staffSales = 0;
@@ -1900,15 +1925,18 @@ const appInstance = createApp({
 
         let baseTarget = Number(d.baseTarget) || 0;
         let heroesTarget = Number(d.heroesTarget) || 0;
+        let championsTarget = Number(d.championsTarget) || 0;
         if (this.selectedBranchId === b.id && this.dayData) {
           if (Number(this.dayData.baseTarget) > 0) baseTarget = Number(this.dayData.baseTarget);
           if (Number(this.dayData.heroesTarget) > 0) heroesTarget = Number(this.dayData.heroesTarget);
+          if (Number(this.dayData.championsTarget) > 0) championsTarget = Number(this.dayData.championsTarget);
         }
 
         return {
-          id: b.id, name: b.name, sales, baseTarget, heroesTarget,
+          id: b.id, name: b.name, sales, baseTarget, heroesTarget, championsTarget,
           basePct: baseTarget > 0 ? (sales / baseTarget) * 100 : 0,
           heroesPct: heroesTarget > 0 ? (sales / heroesTarget) * 100 : 0,
+          championsPct: championsTarget > 0 ? (sales / championsTarget) * 100 : 0,
         };
       }).sort((a, b) => b.sales - a.sales);
     },
@@ -1922,7 +1950,7 @@ const appInstance = createApp({
         } else if (this.daily) {
           d = this.daily[`${normDate}|${b.id}`] || this.daily[`${this.selectedDate}|${b.id}`];
         }
-        if (!d) d = { baseTarget: 0, heroesTarget: 0, staffData: {}, manualExtra: 0 };
+        if (!d) d = { baseTarget: 0, heroesTarget: 0, championsTarget: 0, staffData: {}, manualExtra: 0 };
 
         const staffIds = this.staff.filter(s => s.branchId === b.id).map(s => s.id);
         
@@ -1939,13 +1967,16 @@ const appInstance = createApp({
 
         let baseTarget = Number(d.baseTarget) || 0;
         let heroesTarget = Number(d.heroesTarget) || 0;
+        let championsTarget = Number(d.championsTarget) || 0;
         if (this.selectedBranchId === b.id && this.dayData) {
           if (Number(this.dayData.baseTarget) > 0) baseTarget = Number(this.dayData.baseTarget);
           if (Number(this.dayData.heroesTarget) > 0) heroesTarget = Number(this.dayData.heroesTarget);
+          if (Number(this.dayData.championsTarget) > 0) championsTarget = Number(this.dayData.championsTarget);
         }
 
         const basePct = baseTarget > 0 ? (sales / baseTarget) * 100 : 0;
         const heroesPct = heroesTarget > 0 ? (sales / heroesTarget) * 100 : 0;
+        const championsPct = championsTarget > 0 ? (sales / championsTarget) * 100 : 0;
         const presentCount = staffIds.filter(id => this.attendance[`${normDate}|${id}`] !== false && this.attendance[`${this.selectedDate}|${id}`] !== false).length;
 
         // التصنيف الدقيق وفق بروتوكول حالة الفروع:
@@ -2006,8 +2037,10 @@ const appInstance = createApp({
           sales,
           baseTarget,
           heroesTarget,
+          championsTarget,
           basePct,
           heroesPct,
+          championsPct,
           staffCount: staffIds.length,
           presentCount,
           isRecorded,
@@ -2040,8 +2073,10 @@ const appInstance = createApp({
       const totalSales = branches.reduce((sum, b) => sum + (Number(b.sales) || 0), 0);
       const totalBaseTarget = branches.reduce((sum, b) => sum + (Number(b.baseTarget) || 0), 0);
       const totalHeroesTarget = branches.reduce((sum, b) => sum + (Number(b.heroesTarget) || 0), 0);
+      const totalChampionsTarget = branches.reduce((sum, b) => sum + (Number(b.championsTarget) || 0), 0);
       const overallPct = totalBaseTarget > 0 ? (totalSales / totalBaseTarget) * 100 : 0;
       const overallHeroesPct = totalHeroesTarget > 0 ? (totalSales / totalHeroesTarget) * 100 : 0;
+      const overallChampionsPct = totalChampionsTarget > 0 ? (totalSales / totalChampionsTarget) * 100 : 0;
 
       // ترتيب الفروع النشطة
       const activeBranches = branches.filter(b => (b.baseTarget > 0 || b.sales > 0 || b.staffCount > 0));
@@ -2068,8 +2103,10 @@ const appInstance = createApp({
         totalSales,
         totalBaseTarget,
         totalHeroesTarget,
+        totalChampionsTarget,
         overallPct,
         overallHeroesPct,
+        overallChampionsPct,
         topBranch,
         lowestBranch,
         branchesCount: branches.length,
@@ -2154,7 +2191,7 @@ const appInstance = createApp({
         } else if (this.daily) {
           curData = this.daily[`${normDate}|${b.id}`];
         }
-        if (!curData) curData = { baseTarget: 0, heroesTarget: 0, staffData: {}, manualExtra: 0 };
+        if (!curData) curData = { baseTarget: 0, heroesTarget: 0, championsTarget: 0, staffData: {}, manualExtra: 0 };
 
         const staffIds = (this.staff || []).filter(s => s.branchId === b.id).map(s => s.id);
         let curStaffSales = 0;
@@ -2263,7 +2300,7 @@ const appInstance = createApp({
     smartAlerts() {
       const alerts = [];
       if (this.selectedBranch && this.isTodaySelected) {
-        const d = this.dayData || { baseTarget: 0, heroesTarget: 0, manualExtra: 0, staffData: {}, invoices: 0, pieces: 0 };
+        const d = this.dayData || { baseTarget: 0, heroesTarget: 0, championsTarget: 0, manualExtra: 0, staffData: {}, invoices: 0, pieces: 0 };
         const totalSales = this.staffSalesTotal + (Number(d.manualExtra) || 0);
         if (totalSales === 0 && ((Number(d.baseTarget) || 0) > 0 || this.branchStaff.length > 0)) {
           alerts.push({
@@ -2274,7 +2311,7 @@ const appInstance = createApp({
             color: '#fcd34d',
           });
         }
-        if (this.basePct >= 100 && this.heroesPct < 100) {
+        if (this.basePct >= 100 && this.heroesPct < 100 && this.championsPct < 100) {
           alerts.push({
             icon: '🎯',
             text: this.t('dashboard.alert.baseAchieved', '', { pct: this.basePct.toFixed(0) }),
@@ -2283,13 +2320,22 @@ const appInstance = createApp({
             color: '#6ee7b7',
           });
         }
-        if (this.heroesPct >= 100) {
+        if (this.heroesPct >= 100 && this.championsPct < 100) {
           alerts.push({
-            icon: '🎉',
+            icon: '🔥',
             text: this.t('dashboard.alert.heroesAchieved', '', { pct: this.heroesPct.toFixed(0) }),
             bg: 'rgba(212,168,75,.1)',
             border: 'rgba(212,168,75,.4)',
             color: '#e6c074',
+          });
+        }
+        if (this.championsPct >= 100) {
+          alerts.push({
+            icon: '🏆',
+            text: this.t('dashboard.alert.championsAchieved', '', { pct: this.championsPct.toFixed(0) }),
+            bg: 'rgba(139,92,246,.12)',
+            border: 'rgba(139,92,246,.45)',
+            color: '#c4b5fd',
           });
         }
       }
@@ -2850,6 +2896,33 @@ const appInstance = createApp({
         this.monthlyHeroesTargets[this.monthlyTargetKeyBase] = Math.round(Number(val) || 0);
       },
     },
+    monthlyChampionsTarget: {
+      get() {
+        const bId = this.selectedBranchId || this.monthlyBranchId;
+        const m = (typeof this.extractYearMonth === 'function' ? this.extractYearMonth(this.monthlyMonth) : extractYearMonth(this.monthlyMonth)) ||
+                  (typeof this.extractYearMonth === 'function' ? this.extractYearMonth(this.selectedDate) : extractYearMonth(this.selectedDate)) ||
+                  localMonthStr();
+        if (!bId || !m) return 0;
+        const key = `${m}|${bId}`;
+        if (this.monthlyChampionsTargets && Number(this.monthlyChampionsTargets[key]) > 0) {
+          return Math.round(Number(this.monthlyChampionsTargets[key]));
+        }
+        if (this.monthlyChampionsTargets) {
+          for (const [k, v] of Object.entries(this.monthlyChampionsTargets)) {
+            const parts = k.split('|');
+            if (parts[0] === m && String(parts[1]).trim() === String(bId).trim() && Number(v) > 0) {
+              return Math.round(Number(v));
+            }
+          }
+        }
+        return 0;
+      },
+      set(val) {
+        if (!this.monthlyTargetKeyBase) return;
+        if (!this.monthlyChampionsTargets) this.monthlyChampionsTargets = {};
+        this.monthlyChampionsTargets[this.monthlyTargetKeyBase] = Math.round(Number(val) || 0);
+      },
+    },
     monthlyDays() {
       const targetBranchId = this.selectedBranchId || this.monthlyBranchId;
       if (!targetBranchId) return [];
@@ -2873,7 +2946,7 @@ const appInstance = createApp({
         } else if (this.daily) {
           d = this.daily[`${dateStr}|${targetBranchId}`];
         }
-        if (!d) d = { baseTarget: 0, heroesTarget: 0, staffData: {}, manualExtra: 0, invoices: 0, pieces: 0 };
+        if (!d) d = { baseTarget: 0, heroesTarget: 0, championsTarget: 0, staffData: {}, manualExtra: 0, invoices: 0, pieces: 0 };
 
         let staffSales = 0;
         if (d.staffData && typeof d.staffData === 'object') {
@@ -2891,6 +2964,7 @@ const appInstance = createApp({
 
         const baseT = Math.round(Number(d.baseTarget) || 0);
         const heroesT = Math.round(Number(d.heroesTarget) || 0);
+        const championsT = Math.round(Number(d.championsTarget) || 0);
         let invoices = Math.round(Number(d.invoices) || 0);
         let pieces = Math.round(Number(d.pieces) || 0);
 
@@ -2913,12 +2987,14 @@ const appInstance = createApp({
           sales,
           baseTarget: baseT,
           heroesTarget: heroesT,
+          championsTarget: championsT,
           invoices,
           pieces,
           atv,
           upt,
           basePct: baseT > 0 ? (sales / baseT) * 100 : 0,
           heroesPct: heroesT > 0 ? (sales / heroesT) * 100 : 0,
+          championsPct: championsT > 0 ? (sales / championsT) * 100 : 0,
           cumulative,
           isToday: dateStr === todayKey,
         });
@@ -2937,10 +3013,12 @@ const appInstance = createApp({
       }
       const baseT = Math.round(this.monthlyBaseTarget);
       const heroesT = Math.round(this.monthlyHeroesTarget);
+      const championsT = Math.round(this.monthlyChampionsTarget);
       return {
         totalSales,
         basePct: baseT > 0 ? (totalSales / baseT) * 100 : 0,
         heroesPct: heroesT > 0 ? (totalSales / heroesT) * 100 : 0,
+        championsPct: championsT > 0 ? (totalSales / championsT) * 100 : 0,
       };
     },
     monthlyForecast() {
@@ -3007,6 +3085,7 @@ const appInstance = createApp({
 
     distBaseSum() { return this.distDays.reduce((s, d) => s + (Number(d.base) || 0), 0); },
     distHeroesSum() { return this.distDays.reduce((s, d) => s + (Number(d.heroes) || 0), 0); },
+    distChampionsSum() { return this.distDays.reduce((s, d) => s + (Number(d.champions) || 0), 0); },
     distBaseMatches() {
       const t = this.monthlyTargetFor(this.distMonth, this.distBranchId, 'base');
       return Math.abs(this.distBaseSum - t) < 1;
@@ -3014,6 +3093,10 @@ const appInstance = createApp({
     distHeroesMatches() {
       const t = this.monthlyTargetFor(this.distMonth, this.distBranchId, 'heroes');
       return Math.abs(this.distHeroesSum - t) < 1;
+    },
+    distChampionsMatches() {
+      const t = this.monthlyTargetFor(this.distMonth, this.distBranchId, 'champions');
+      return Math.abs(this.distChampionsSum - t) < 1;
     },
 
     availableYears() {
@@ -3416,6 +3499,7 @@ const appInstance = createApp({
     staff: { handler() { this.schedulePersist(); }, deep: true },
     monthlyTargets: { handler() { this.schedulePersist(); }, deep: true },
     monthlyHeroesTargets: { handler() { this.schedulePersist(); }, deep: true },
+    monthlyChampionsTargets: { handler() { this.schedulePersist(); }, deep: true },
     users: { handler() { this.persistUsers(); }, deep: true },
     selectedDate(val) {
       const norm = this.normalizeDateStr(val);
@@ -3614,12 +3698,17 @@ const appInstance = createApp({
       const targetMonth = this.smartTargetForm.targetMonth;
       let appliedCount = 0;
 
+      if (!this.monthlyTargets) this.monthlyTargets = {};
+      if (!this.monthlyHeroesTargets) this.monthlyHeroesTargets = {};
+      if (!this.monthlyChampionsTargets) this.monthlyChampionsTargets = {};
+
       this.smartTargetForm.branchProposals.forEach(p => {
         const val = Math.round(Number(p.proposedTarget) || 0);
         if (val > 0) {
           const key = `${targetMonth}|${p.branchId}`;
           this.monthlyTargets[key] = val;
           this.monthlyHeroesTargets[key] = Math.round(val * 1.15);
+          this.monthlyChampionsTargets[key] = Math.round(val * 1.25);
           appliedCount++;
         }
       });
@@ -4401,6 +4490,7 @@ const appInstance = createApp({
       if (seedData.staff) this.staff = seedData.staff;
       if (seedData.monthlyTargets) this.monthlyTargets = seedData.monthlyTargets;
       if (seedData.monthlyHeroesTargets) this.monthlyHeroesTargets = seedData.monthlyHeroesTargets;
+      if (seedData.monthlyChampionsTargets) this.monthlyChampionsTargets = seedData.monthlyChampionsTargets;
       if (seedData.branding) {
         this.branding = { ...this.branding, ...seedData.branding };
       }
@@ -4416,6 +4506,7 @@ const appInstance = createApp({
         localStorage.setItem('samx_staff', JSON.stringify(this.staff || []));
         localStorage.setItem('samx_monthlyTargets', JSON.stringify(this.monthlyTargets || {}));
         localStorage.setItem('samx_monthlyHeroesTargets', JSON.stringify(this.monthlyHeroesTargets || {}));
+        localStorage.setItem('samx_monthlyChampionsTargets', JSON.stringify(this.monthlyChampionsTargets || {}));
         if (seedData.branding) {
           localStorage.setItem('samx_branding', JSON.stringify(this.branding));
         }
@@ -4518,6 +4609,7 @@ const appInstance = createApp({
           staff: this.staff,
           monthlyTargets: this.monthlyTargets,
           monthlyHeroesTargets: this.monthlyHeroesTargets,
+          monthlyChampionsTargets: this.monthlyChampionsTargets,
           branding: this.branding,
           users: seedUsers,
         }
@@ -5034,6 +5126,7 @@ this.settings = {
           daily: this.daily,
           monthlyTargets: this.monthlyTargets,
           monthlyHeroesTargets: this.monthlyHeroesTargets,
+          monthlyChampionsTargets: this.monthlyChampionsTargets,
           attendance: this.attendance,
         };
         const dataStr = JSON.stringify(data);
@@ -5107,6 +5200,7 @@ this.settings = {
       this.daily = bk.data.daily || {};
       this.monthlyTargets = bk.data.monthlyTargets || {};
       this.monthlyHeroesTargets = bk.data.monthlyHeroesTargets || {};
+      this.monthlyChampionsTargets = bk.data.monthlyChampionsTargets || {};
       this.attendance = bk.data.attendance || {};
       this.normalizeAllDailyRecords();
       // ⭐ v23.3: تحديث hash حتى لا يُنشئ حفظاً مكرراً
@@ -5218,6 +5312,13 @@ this.settings = {
         this.addNotification({
           title: this.t('notif.heroesTarget.title'),
           body: this.t('notif.heroesTarget.body', '', { branch: this.selectedBranch.name, pct: this.heroesPct.toFixed(0) }),
+          type: 'success',
+        });
+      }
+      if (this.selectedBranch && this.championsPct >= 100) {
+        this.addNotification({
+          title: this.t('notif.championsTarget.title'),
+          body: this.t('notif.championsTarget.body', '', { branch: this.selectedBranch.name, pct: this.championsPct.toFixed(0) }),
           type: 'success',
         });
       }
@@ -5500,7 +5601,11 @@ this.settings = {
             category: 'target', level: 'info', oldVal: startVal, newVal: endVal, diff: endVal - startVal, branchName: bName
           });
         } else if (field === 'heroesTarget') {
-          this.logActivity('⭐ تعديل تارجت الأبطال', `${sName}: ${this.formatNum(startVal)} → ${this.formatNum(endVal)} (${bName} • ${this.selectedDate})`, {
+          this.logActivity('🔥 تعديل تارجت التحدي', `${sName}: ${this.formatNum(startVal)} → ${this.formatNum(endVal)} (${bName} • ${this.selectedDate})`, {
+            category: 'target', level: 'info', oldVal: startVal, newVal: endVal, diff: endVal - startVal, branchName: bName
+          });
+        } else if (field === 'championsTarget') {
+          this.logActivity('🏆 تعديل تارجت الأبطال', `${sName}: ${this.formatNum(startVal)} → ${this.formatNum(endVal)} (${bName} • ${this.selectedDate})`, {
             category: 'target', level: 'info', oldVal: startVal, newVal: endVal, diff: endVal - startVal, branchName: bName
           });
         }
@@ -5545,7 +5650,7 @@ this.settings = {
       const sd = this.ensureStaffRecord(key, staffId);
       if (!sd) return;
       const oldVal = sd[field] || 0;
-      const newVal = (field === 'target' || field === 'heroesTarget')
+      const newVal = (field === 'target' || field === 'heroesTarget' || field === 'championsTarget')
         ? Math.round(Number(value) || 0)
         : (Number(value) || 0);
       if (oldVal !== newVal) {
@@ -5562,6 +5667,7 @@ this.settings = {
           this.flashKpi('branchSales');
           this.flashKpi('basePct');
           this.flashKpi('heroesPct');
+          this.flashKpi('championsPct');
           this.checkConfetti();
           this.scheduleStaffChartRefresh();
         }
@@ -5596,6 +5702,7 @@ this.settings = {
         this.flashKpi('branchSales');
         this.flashKpi('basePct');
         this.flashKpi('heroesPct');
+        this.flashKpi('championsPct');
         this.updateLiveTime();
         this.checkConfetti();
         this.scheduleStaffChartRefresh();
@@ -5660,14 +5767,16 @@ this.settings = {
       if (present.length === 0) {
         branchStaffList.forEach(s => {
           const sd = this.ensureStaffRecord(key, s.id);
-          if (sd) { sd.target = 0; sd.heroesTarget = 0; }
+          if (sd) { sd.target = 0; sd.heroesTarget = 0; sd.championsTarget = 0; }
         });
         return;
       }
       const baseTotal = Number(rec.baseTarget) || 0;
       const heroesTotal = Number(rec.heroesTarget) || 0;
+      const championsTotal = Number(rec.championsTarget) || 0;
       const basePer = Math.round(baseTotal / present.length);
       const heroesPer = Math.round(heroesTotal / present.length);
+      const championsPer = Math.round(championsTotal / present.length);
       branchStaffList.forEach(s => {
         const sd = this.ensureStaffRecord(key, s.id);
         if (!sd) return;
@@ -5675,9 +5784,11 @@ this.settings = {
         if (isPresentNow) {
           sd.target = basePer;
           sd.heroesTarget = heroesPer;
+          sd.championsTarget = championsPer;
         } else {
           sd.target = 0;
           sd.heroesTarget = 0;
+          sd.championsTarget = 0;
         }
       });
     },
@@ -5694,20 +5805,22 @@ this.settings = {
       if (!date || !branchId) return null;
       const normDate = normalizeDateStr(date) || date;
       const key = `${normDate}|${branchId}`;
-      if (this.daily[key] && (Number(this.daily[key].baseTarget) > 0 || Number(this.daily[key].heroesTarget) > 0)) {
+      if (this.daily[key] && (Number(this.daily[key].baseTarget) > 0 || Number(this.daily[key].heroesTarget) > 0 || Number(this.daily[key].championsTarget) > 0)) {
         return this.daily[key];
       }
       const monthKey = `${normDate.slice(0, 7)}|${branchId}`;
-      const mBase   = Number(this.monthlyTargets[monthKey]) || 0;
-      const mHeroes = Number(this.monthlyHeroesTargets[monthKey]) || 0;
-      if (mBase === 0 && mHeroes === 0) return this.daily[key] || null;
+      const mBase      = Number(this.monthlyTargets?.[monthKey]) || 0;
+      const mHeroes    = Number(this.monthlyHeroesTargets?.[monthKey]) || 0;
+      const mChampions = Number(this.monthlyChampionsTargets?.[monthKey]) || 0;
+      if (mBase === 0 && mHeroes === 0 && mChampions === 0) return this.daily[key] || null;
       const [y, m] = normDate.slice(0, 7).split('-').map(Number);
       const daysInMonth = new Date(y, m, 0).getDate();
       const rec = this.normalizeDayRecord(key);
       if (!rec) return null;
-      if (Number(rec.baseTarget) === 0 && Number(rec.heroesTarget) === 0) {
-        rec.baseTarget   = Math.round(mBase / daysInMonth);
-        rec.heroesTarget = Math.round(mHeroes / daysInMonth);
+      if (Number(rec.baseTarget) === 0 && Number(rec.heroesTarget) === 0 && Number(rec.championsTarget) === 0) {
+        rec.baseTarget      = Math.round(mBase / daysInMonth);
+        rec.heroesTarget    = Math.round(mHeroes / daysInMonth);
+        rec.championsTarget = Math.round(mChampions / daysInMonth);
       }
       return rec;
     },
@@ -5715,7 +5828,16 @@ this.settings = {
     //  Confetti
     // ================================================================
     checkConfetti() {
-      if (this.heroesPct >= 100 && !this._confettiShown) {
+      if (this.championsPct >= 100 && !this._championsConfettiShown) {
+        this._championsConfettiShown = true;
+        this.showConfetti();
+        this.addNotification({
+          title: this.t('notif.confetti.championsTitle'),
+          body: this.t('notif.confetti.championsBody', '', { pct: this.championsPct.toFixed(0) }),
+          type: 'success',
+        });
+        setTimeout(() => { this._championsConfettiShown = false; }, 60000);
+      } else if (this.heroesPct >= 100 && !this._confettiShown) {
         this._confettiShown = true;
         this.showConfetti();
         this.addNotification({
@@ -5784,6 +5906,7 @@ this.settings = {
         localStorage.setItem('samx_daily', JSON.stringify(this.daily || {}));
         localStorage.setItem('samx_monthlyTargets', JSON.stringify(this.monthlyTargets || {}));
         localStorage.setItem('samx_monthlyHeroesTargets', JSON.stringify(this.monthlyHeroesTargets || {}));
+        localStorage.setItem('samx_monthlyChampionsTargets', JSON.stringify(this.monthlyChampionsTargets || {}));
         localStorage.setItem('samx_attendance', JSON.stringify(this.attendance || {}));
         localStorage.setItem('samx_closed_days', JSON.stringify(this.closedDays || {}));
         localStorage.setItem('samx_theme', this.darkMode ? 'dark' : 'light');
@@ -5808,6 +5931,7 @@ this.settings = {
         this.closedDays = JSON.parse(localStorage.getItem('samx_closed_days')) || {};
         this.monthlyTargets = JSON.parse(localStorage.getItem('samx_monthlyTargets')) || {};
         this.monthlyHeroesTargets = JSON.parse(localStorage.getItem('samx_monthlyHeroesTargets')) || {};
+        this.monthlyChampionsTargets = JSON.parse(localStorage.getItem('samx_monthlyChampionsTargets')) || {};
         this.attendance = JSON.parse(localStorage.getItem('samx_attendance')) || {};
         this.autoBackups = JSON.parse(localStorage.getItem('samx_auto_backups')) || [];
         this.darkMode = (localStorage.getItem('samx_theme') || 'dark') === 'dark';
@@ -5887,13 +6011,15 @@ this.settings = {
         if (this.monthlyTargets && typeof this.monthlyTargets === 'object' && sdb.saveMonthlyTarget) {
           const rawMonthly = JSON.parse(JSON.stringify(this.monthlyTargets || {}));
           const rawHeroes = JSON.parse(JSON.stringify(this.monthlyHeroesTargets || {}));
-          const mKeys = Object.keys(rawMonthly);
+          const rawChampions = JSON.parse(JSON.stringify(this.monthlyChampionsTargets || {}));
+          const mKeys = Array.from(new Set([...Object.keys(rawMonthly), ...Object.keys(rawHeroes), ...Object.keys(rawChampions)]));
           for (const mk of mKeys) {
             const parts = mk.split('|');
             if (parts.length >= 2) {
               await sdb.saveMonthlyTarget(parts[0], parts.slice(1).join('|'), {
-                baseTarget: Number(rawMonthly[mk]) || 0,
+                baseTarget: Number(rawMonthly?.[mk]) || 0,
                 heroesTarget: Number(rawHeroes?.[mk]) || 0,
+                championsTarget: Number(rawChampions?.[mk]) || 0,
               });
             }
           }
@@ -5947,6 +6073,9 @@ this.settings = {
                 if (mt.heroesTarget) {
                   this.monthlyHeroesTargets[mt.key] = mt.heroesTarget;
                 }
+                if (mt.championsTarget) {
+                  this.monthlyChampionsTargets[mt.key] = mt.championsTarget;
+                }
               }
             });
           }
@@ -5976,6 +6105,7 @@ this.settings = {
         const rawDaily = JSON.parse(JSON.stringify(this.daily || {}));
         const rawTargets = JSON.parse(JSON.stringify(this.monthlyTargets || {}));
         const rawHeroesTargets = JSON.parse(JSON.stringify(this.monthlyHeroesTargets || {}));
+        const rawChampionsTargets = JSON.parse(JSON.stringify(this.monthlyChampionsTargets || {}));
         const rawSettings = JSON.parse(JSON.stringify(this.settings || {}));
 
         if (rawBranches.length > 0 && sdb.saveBranchesBatch) {
@@ -5995,13 +6125,17 @@ this.settings = {
           await Promise.all(promises);
         }
         if (rawTargets && typeof rawTargets === 'object' && sdb.saveMonthlyTarget) {
-          const mtPromises = Object.entries(rawTargets).map(([key, baseVal]) => {
+          const allMtKeys = Array.from(new Set([...Object.keys(rawTargets), ...Object.keys(rawHeroesTargets), ...Object.keys(rawChampionsTargets)]));
+          const mtPromises = allMtKeys.map(key => {
             const parts = key.split('|');
             if (parts.length >= 2) {
+              const baseVal = rawTargets?.[key] || 0;
               const heroesVal = rawHeroesTargets?.[key] || 0;
+              const championsVal = rawChampionsTargets?.[key] || 0;
               return sdb.saveMonthlyTarget(parts[0], parts.slice(1).join('|'), {
                 baseTarget: Number(baseVal) || 0,
                 heroesTarget: Number(heroesVal) || 0,
+                championsTarget: Number(championsVal) || 0,
               });
             }
             return Promise.resolve();
@@ -6053,6 +6187,7 @@ this.settings = {
           daily: this.daily || {},
           monthlyTargets: this.monthlyTargets || {},
           monthlyHeroesTargets: this.monthlyHeroesTargets || {},
+          monthlyChampionsTargets: this.monthlyChampionsTargets || {},
           attendance: this.attendance || {},
           activityLog: this.activityLog || [],
           users: this.users || [],
@@ -6272,6 +6407,7 @@ this.settings = {
               mergedDaily[targetKey] = JSON.parse(JSON.stringify(cRec));
               mergedDaily[targetKey].baseTarget = Number(cRec.baseTarget) || 0;
               mergedDaily[targetKey].heroesTarget = Number(cRec.heroesTarget) || 0;
+              mergedDaily[targetKey].championsTarget = Number(cRec.championsTarget) || 0;
             } else {
               const locRec = mergedDaily[targetKey];
               // التارجت المعتمد من السحابة (الإكسل) يحدّث تارجت التاريخ فوراً
@@ -6280,6 +6416,9 @@ this.settings = {
               }
               if (cRec.heroesTarget !== undefined && cRec.heroesTarget !== null) {
                 locRec.heroesTarget = Number(cRec.heroesTarget) || 0;
+              }
+              if (cRec.championsTarget !== undefined && cRec.championsTarget !== null) {
+                locRec.championsTarget = Number(cRec.championsTarget) || 0;
               }
               if (cRec.monthlyTarget !== undefined && Number(cRec.monthlyTarget) > 0) {
                 locRec.monthlyTarget = Number(cRec.monthlyTarget);
@@ -6297,6 +6436,7 @@ this.settings = {
                   } else {
                     if (sData.target !== undefined) locRec.staffData[sId].target = Number(sData.target) || 0;
                     if (sData.heroesTarget !== undefined) locRec.staffData[sId].heroesTarget = Number(sData.heroesTarget) || 0;
+                    if (sData.championsTarget !== undefined) locRec.staffData[sId].championsTarget = Number(sData.championsTarget) || 0;
                     if (Number(sData.sales) > 0 && Number(locRec.staffData[sId].sales) === 0) {
                       locRec.staffData[sId].sales = Number(sData.sales);
                     }
@@ -6309,12 +6449,15 @@ this.settings = {
           this.normalizeAllDailyRecords();
         }
 
-        // 4. ⭐ v23.28: مزامنة التارجت الشهري وتارجت الأبطال الشهري
+        // 4. ⭐ v23.28: مزامنة التارجت الشهري والتحدي والأبطال الشهري
         if (cloud.monthlyTargets && typeof cloud.monthlyTargets === 'object') {
           this.monthlyTargets = Object.assign({}, this.monthlyTargets || {}, cloud.monthlyTargets);
         }
         if (cloud.monthlyHeroesTargets && typeof cloud.monthlyHeroesTargets === 'object') {
           this.monthlyHeroesTargets = Object.assign({}, this.monthlyHeroesTargets || {}, cloud.monthlyHeroesTargets);
+        }
+        if (cloud.monthlyChampionsTargets && typeof cloud.monthlyChampionsTargets === 'object') {
+          this.monthlyChampionsTargets = Object.assign({}, this.monthlyChampionsTargets || {}, cloud.monthlyChampionsTargets);
         }
 
         // 5. مزامنة الحضور والهوية
@@ -6348,6 +6491,7 @@ this.settings = {
           localStorage.setItem('samx_daily', JSON.stringify(this.daily || {}));
           localStorage.setItem('samx_monthlyTargets', JSON.stringify(this.monthlyTargets || {}));
           localStorage.setItem('samx_monthlyHeroesTargets', JSON.stringify(this.monthlyHeroesTargets || {}));
+          localStorage.setItem('samx_monthlyChampionsTargets', JSON.stringify(this.monthlyChampionsTargets || {}));
           localStorage.setItem('samx_attendance', JSON.stringify(this.attendance || {}));
           localStorage.setItem('samx_users', JSON.stringify(this.users || []));
           if (this.branding) localStorage.setItem('samx_branding', JSON.stringify(this.branding));
@@ -6833,15 +6977,18 @@ this.settings = {
       const d = this.dayData;
       const basePer = (Number(d.baseTarget) || 0) / present.length;
       const heroesPer = (Number(d.heroesTarget) || 0) / present.length;
+      const championsPer = (Number(d.championsTarget) || 0) / present.length;
       this.branchStaff.forEach(s => {
         const sd = this.ensureStaffRecord(key, s.id);
         if (!sd) return;
         if (this.isPresent(s.id)) {
           sd.target = Math.round(basePer * 100) / 100;
           sd.heroesTarget = Math.round(heroesPer * 100) / 100;
+          sd.championsTarget = Math.round(championsPer * 100) / 100;
         } else {
           sd.target = 0;
           sd.heroesTarget = 0;
+          sd.championsTarget = 0;
         }
       });
       this.schedulePersist();
@@ -6866,19 +7013,24 @@ this.settings = {
       const d = this.dayData;
       let branchBase = Number(d.baseTarget) || 0;
       let branchHeroes = Number(d.heroesTarget) || 0;
+      let branchChampions = Number(d.championsTarget) || 0;
       if (branchBase === 0) branchBase = this.staffRowsComputed.reduce((s, r) => s + r.target, 0);
       if (branchHeroes === 0) branchHeroes = this.staffRowsComputed.reduce((s, r) => s + r.heroesTarget, 0);
+      if (branchChampions === 0) branchChampions = this.staffRowsComputed.reduce((s, r) => s + r.championsTarget, 0);
       const basePer = branchBase / present.length;
       const heroesPer = branchHeroes / present.length;
+      const championsPer = branchChampions / present.length;
       this.branchStaff.forEach(s => {
         const sd = this.ensureStaffRecord(key, s.id);
         if (!sd) return;
         if (this.isPresent(s.id)) {
           sd.target = Math.round(basePer * 100) / 100;
           sd.heroesTarget = Math.round(heroesPer * 100) / 100;
+          sd.championsTarget = Math.round(championsPer * 100) / 100;
         } else {
           sd.target = 0;
           sd.heroesTarget = 0;
+          sd.championsTarget = 0;
         }
       });
       this.schedulePersist();
@@ -7292,7 +7444,7 @@ this.settings = {
 
       // 3. فحص التارجت الشهري إذا كان موجوداً
       const monthlyRec = this.ensureDailyRecordFromMonthly(normDate, bId);
-      if (monthlyRec && (Number(monthlyRec.baseTarget) > 0 || Number(monthlyRec.heroesTarget) > 0)) {
+      if (monthlyRec && (Number(monthlyRec.baseTarget) > 0 || Number(monthlyRec.heroesTarget) > 0 || Number(monthlyRec.championsTarget) > 0)) {
         return monthlyRec;
       }
 
@@ -7308,19 +7460,20 @@ this.settings = {
       if (!key) return null;
       if (!this.daily[key]) {
         this.daily[key] = {
-          baseTarget: 0, heroesTarget: 0, manualExtra: 0,
+          baseTarget: 0, heroesTarget: 0, championsTarget: 0, manualExtra: 0,
           staffData: {}, invoices: 0, pieces: 0,
         };
         return this.daily[key];
       }
       const rec = this.daily[key];
       if (!rec.staffData || typeof rec.staffData !== 'object') rec.staffData = {};
-      if (typeof rec.baseTarget   !== 'number') rec.baseTarget   = Number(rec.baseTarget)   || 0;
-      if (typeof rec.heroesTarget !== 'number') rec.heroesTarget = Number(rec.heroesTarget) || 0;
-      if (typeof rec.manualExtra  !== 'number') rec.manualExtra  = Number(rec.manualExtra)  || 0;
-      if (typeof rec.invoices     !== 'number') rec.invoices     = Number(rec.invoices)     || 0;
-      if (typeof rec.pieces       !== 'number') rec.pieces       = Number(rec.pieces)       || 0;
-      if (typeof rec.isClosed     !== 'boolean') rec.isClosed     = !!rec.isClosed;
+      if (typeof rec.baseTarget      !== 'number') rec.baseTarget      = Number(rec.baseTarget)      || 0;
+      if (typeof rec.heroesTarget    !== 'number') rec.heroesTarget    = Number(rec.heroesTarget)    || 0;
+      if (typeof rec.championsTarget !== 'number') rec.championsTarget = Number(rec.championsTarget) || 0;
+      if (typeof rec.manualExtra     !== 'number') rec.manualExtra     = Number(rec.manualExtra)     || 0;
+      if (typeof rec.invoices        !== 'number') rec.invoices        = Number(rec.invoices)        || 0;
+      if (typeof rec.pieces          !== 'number') rec.pieces          = Number(rec.pieces)          || 0;
+      if (typeof rec.isClosed        !== 'boolean') rec.isClosed       = !!rec.isClosed;
       return rec;
     },
 
@@ -7328,12 +7481,13 @@ this.settings = {
       const rec = this.normalizeDayRecord(key);
       if (!rec || !staffId) return null;
       if (!rec.staffData[staffId]) {
-        rec.staffData[staffId] = { target: 0, heroesTarget: 0, sales: 0 };
+        rec.staffData[staffId] = { target: 0, heroesTarget: 0, championsTarget: 0, sales: 0 };
       }
       const sd = rec.staffData[staffId];
-      if (typeof sd.target       !== 'number') sd.target       = Number(sd.target)       || 0;
-      if (typeof sd.heroesTarget !== 'number') sd.heroesTarget = Number(sd.heroesTarget) || 0;
-      if (typeof sd.sales        !== 'number') sd.sales        = Number(sd.sales)        || 0;
+      if (typeof sd.target          !== 'number') sd.target          = Number(sd.target)          || 0;
+      if (typeof sd.heroesTarget    !== 'number') sd.heroesTarget    = Number(sd.heroesTarget)    || 0;
+      if (typeof sd.championsTarget !== 'number') sd.championsTarget = Number(sd.championsTarget) || 0;
+      if (typeof sd.sales           !== 'number') sd.sales           = Number(sd.sales)           || 0;
       return sd;
     },
 
@@ -7382,7 +7536,7 @@ this.settings = {
       try {
         const keys = [
           'branches', 'staff', 'daily', 'monthlyTargets',
-          'monthlyHeroesTargets', 'attendance', 'users',
+          'monthlyHeroesTargets', 'monthlyChampionsTargets', 'attendance', 'users',
           'notifications', 'activity_log', 'auto_backups',
           'staff_photos', 'settings_v14', 'theme',
           'last_morning_alert', 'session'
@@ -7609,7 +7763,12 @@ this.settings = {
     monthlyTargetFor(month, branchId, type) {
       if (!month || !branchId) return 0;
       const key = `${month}|${branchId}`;
-      return Number((type === 'heroes' ? this.monthlyHeroesTargets : this.monthlyTargets)[key]) || 0;
+      const store = type === 'champions'
+        ? (this.monthlyChampionsTargets || {})
+        : type === 'heroes'
+          ? (this.monthlyHeroesTargets || {})
+          : (this.monthlyTargets || {});
+      return Number(store[key]) || 0;
     },
     initDistDays() {
       if (!this.distMonth || !this.distBranchId) { this.distDays = []; return; }
@@ -7620,8 +7779,14 @@ this.settings = {
       for (let day = 1; day <= daysInMonth; day++) {
         const dateStr = `${y}-${String(m).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
         const dt = new Date(y, m - 1, day);
-        const d = this.daily[`${dateStr}|${this.distBranchId}`] || { baseTarget: 0, heroesTarget: 0 };
-        arr.push({ date: dateStr, dayName: this.t(dayKeys[dt.getDay()]), base: Number(d.baseTarget) || 0, heroes: Number(d.heroesTarget) || 0 });
+        const d = this.daily[`${dateStr}|${this.distBranchId}`] || { baseTarget: 0, heroesTarget: 0, championsTarget: 0 };
+        arr.push({
+          date: dateStr,
+          dayName: this.t(dayKeys[dt.getDay()]),
+          base: Number(d.baseTarget) || 0,
+          heroes: Number(d.heroesTarget) || 0,
+          champions: Number(d.championsTarget) || 0,
+        });
     }
       this.distDays = arr;
     },
@@ -7630,15 +7795,17 @@ this.settings = {
       if (n === 0) return;
       const base = this.monthlyTargetFor(this.distMonth, this.distBranchId, 'base') / n;
       const heroes = this.monthlyTargetFor(this.distMonth, this.distBranchId, 'heroes') / n;
+      const champions = this.monthlyTargetFor(this.distMonth, this.distBranchId, 'champions') / n;
       this.distDays.forEach(d => {
         d.base = Math.round(base);
         d.heroes = Math.round(heroes);
+        d.champions = Math.round(champions);
       });
       this.showToast(this.t('toast.distribution.evenly'), 'success');
     },
     clearAllDistDays() {
       if (!confirm(this.t('confirm.clearAllDistDays'))) return;
-      this.distDays.forEach(d => { d.base = 0; d.heroes = 0; });
+      this.distDays.forEach(d => { d.base = 0; d.heroes = 0; d.champions = 0; });
     },
     saveDistribution() {
       if (!this.currentUser || (!this.canEditTarget && this.currentUser.role !== 'admin')) {
@@ -7653,6 +7820,7 @@ this.settings = {
         if (!rec) return;
         rec.baseTarget = Math.round(Number(d.base) || 0);
         rec.heroesTarget = Math.round(Number(d.heroes) || 0);
+        rec.championsTarget = Math.round(Number(d.champions) || 0);
         count++;
       });
       this.schedulePersist();
@@ -7672,7 +7840,7 @@ this.settings = {
       for (let day = 1; day <= daysInMonth; day++) {
         const dateStr = `${y}-${String(m).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
         const key = `${dateStr}|${this.distBranchId}`;
-        if (this.daily[key]) { this.daily[key].baseTarget = 0; this.daily[key].heroesTarget = 0; }
+        if (this.daily[key]) { this.daily[key].baseTarget = 0; this.daily[key].heroesTarget = 0; this.daily[key].championsTarget = 0; }
       }
       this.initDistDays();
       this.schedulePersist();
@@ -7701,19 +7869,25 @@ this.settings = {
         try {
           const data = new Uint8Array(ev.target.result);
           const workbook = XLSX.read(data, { type: 'array' });
-          const findSheet = (name) => {
-            const key = workbook.SheetNames.find(n => n.toLowerCase().trim() === name.toLowerCase());
+          const findSheetAny = (aliases) => {
+            const normAliases = aliases.map(a => String(a).toLowerCase().trim().replace(/\s+/g, ''));
+            const key = workbook.SheetNames.find(n => {
+              const clean = String(n || '').toLowerCase().trim().replace(/\s+/g, '');
+              return normAliases.includes(clean);
+            });
             return key ? workbook.Sheets[key] : null;
           };
-          const basicSheet = findSheet('basic');
-          const challengeSheet = findSheet('challenge');
-          if (!basicSheet && !challengeSheet) {
+          const basicSheet = findSheetAny(['basic', 'الأساسي', 'الاساسي', 'target1', 't1']);
+          const challengeSheet = findSheetAny(['challenge', 'heroes', 'التحدي', 'target2', 't2']);
+          const championsSheet = findSheetAny(['champions', 'champion', 'الأبطال', 'الابطال', 'target3', 't3']);
+          if (!basicSheet && !challengeSheet && !championsSheet) {
             alert(this.t('alert.excel.sheetNotFound'));
             return;
           }
           const basicRows = basicSheet ? XLSX.utils.sheet_to_json(basicSheet, { header: 1, raw: true, defval: null, cellDates: false }) : [];
           const challengeRows = challengeSheet ? XLSX.utils.sheet_to_json(challengeSheet, { header: 1, raw: true, defval: null, cellDates: false }) : [];
-          this.processMonthlyTargetRows(basicRows, challengeRows);
+          const championsRows = championsSheet ? XLSX.utils.sheet_to_json(championsSheet, { header: 1, raw: true, defval: null, cellDates: false }) : [];
+          this.processMonthlyTargetRows(basicRows, challengeRows, championsRows);
         } catch (err) {
           alert(this.t('alert.excel.readError', '', { error: err.message }));
           console.error(err);
@@ -7722,12 +7896,12 @@ this.settings = {
       reader.readAsArrayBuffer(file);
       e.target.value = '';
     },
-    processMonthlyTargetRows(basicRows, challengeRows) {
-      if (!basicRows.length && !challengeRows.length) {
+    processMonthlyTargetRows(basicRows = [], challengeRows = [], championsRows = []) {
+      if (!basicRows.length && !challengeRows.length && !championsRows.length) {
         alert(this.t('alert.excel.emptyFile'));
         return;
       }
-      const headerSource = basicRows.length ? basicRows : challengeRows;
+      const headerSource = basicRows.length ? basicRows : (challengeRows.length ? challengeRows : championsRows);
       if (!headerSource.length || headerSource.length < 2) {
         alert(this.t('alert.excel.insufficientRows'));
         return;
@@ -7748,7 +7922,8 @@ this.settings = {
       detectedMonth = dateColumns[0].date.slice(0, 7);
       const basicMap = this.buildBranchTargetMap(basicRows, dateColumns);
       const challengeMap = this.buildBranchTargetMap(challengeRows, dateColumns);
-      const allKeys = new Set([...basicMap.keys(), ...challengeMap.keys()]);
+      const championsMap = this.buildBranchTargetMap(championsRows, dateColumns);
+      const allKeys = new Set([...basicMap.keys(), ...challengeMap.keys(), ...championsMap.keys()]);
       const norm = s => String(s || '').trim().toLowerCase().replace(/\s+/g, ' ');
       const preview = [];
       const unmatched = [];
@@ -7756,25 +7931,30 @@ this.settings = {
       allKeys.forEach(key => {
         const b = basicMap.get(key) || { code: '', name: '', total: 0, days: {} };
         const c = challengeMap.get(key) || { code: '', name: '', total: 0, days: {} };
-        const code = b.code || c.code;
-        const name = b.name || c.name;
+        const ch = championsMap.get(key) || { code: '', name: '', total: 0, days: {} };
+        const code = b.code || c.code || ch.code;
+        const name = b.name || c.name || ch.name;
         const matched = this.branches.find(br =>
           (code && norm(br.code) === norm(code)) || (name && norm(br.name) === norm(name))
         );
         const basicSumFromDays = Object.values(b.days).reduce((s, v) => s + (Number(v) || 0), 0);
         const heroesSumFromDays = Object.values(c.days).reduce((s, v) => s + (Number(v) || 0), 0);
+        const championsSumFromDays = Object.values(ch.days).reduce((s, v) => s + (Number(v) || 0), 0);
         const basicTotalFromFile = Number(b.total) || 0;
         const heroesTotalFromFile = Number(c.total) || 0;
+        const championsTotalFromFile = Number(ch.total) || 0;
         const basicMismatch = basicTotalFromFile > 0 && Math.abs(basicSumFromDays - basicTotalFromFile) > 1;
         const heroesMismatch = heroesTotalFromFile > 0 && Math.abs(heroesSumFromDays - heroesTotalFromFile) > 1;
+        const championsMismatch = championsTotalFromFile > 0 && Math.abs(championsSumFromDays - championsTotalFromFile) > 1;
         const row = {
-          code, name, basicTotalFromFile, heroesTotalFromFile,
+          code, name, basicTotalFromFile, heroesTotalFromFile, championsTotalFromFile,
           basicSumFromDays: Math.round(basicSumFromDays * 100) / 100,
           heroesSumFromDays: Math.round(heroesSumFromDays * 100) / 100,
-          basicDays: b.days, heroesDays: c.days,
+          championsSumFromDays: Math.round(championsSumFromDays * 100) / 100,
+          basicDays: b.days, heroesDays: c.days, championsDays: ch.days,
           matchedBranchId: matched ? matched.id : null,
           matchedBranchName: matched ? matched.name : '',
-          basicMismatch, heroesMismatch,
+          basicMismatch, heroesMismatch, championsMismatch,
         };
         if (!matched) unmatched.push(row);
         else {
@@ -7788,7 +7968,9 @@ this.settings = {
       this.importMeta = {
         detectedMonth, dateColumnsCount: dateColumns.length,
         unmatched, conflicts,
-        basicFound: !!basicRows.length, challengeFound: !!challengeRows.length,
+        basicFound: !!basicRows.length,
+        challengeFound: !!challengeRows.length,
+        championsFound: !!championsRows.length,
       };
       const unmatchedPart = unmatched.length ? this.t('toast.import.unmatchedPart', '', { count: unmatched.length }) : '';
       const conflictsPart = conflicts.length ? this.t('toast.import.conflictsPart', '', { count: conflicts.length }) : '';
@@ -7832,12 +8014,13 @@ this.settings = {
         const normKDate = (typeof this.normalizeDateStr === 'function' ? this.normalizeDateStr(kDate) : normalizeDateStr(kDate)) || kDate;
         const kMonth = typeof this.extractYearMonth === 'function' ? this.extractYearMonth(normKDate) : extractYearMonth(normKDate);
         if (kMonth === normMonth && String(kBId).trim() === String(branchId).trim()) {
-          if (Number(rec.baseTarget) > 0 || Number(rec.heroesTarget) > 0) return true;
+          if (Number(rec.baseTarget) > 0 || Number(rec.heroesTarget) > 0 || Number(rec.championsTarget) > 0) return true;
         }
       }
       const monthlyKey = `${normMonth}|${branchId}`;
-      if (Number(this.monthlyTargets[monthlyKey]) > 0) return true;
-      if (Number(this.monthlyHeroesTargets[monthlyKey]) > 0) return true;
+      if (Number(this.monthlyTargets?.[monthlyKey]) > 0) return true;
+      if (Number(this.monthlyHeroesTargets?.[monthlyKey]) > 0) return true;
+      if (Number(this.monthlyChampionsTargets?.[monthlyKey]) > 0) return true;
       for (const [k, v] of Object.entries(this.monthlyTargets || {})) {
         const parts = k.split('|');
         if (parts[0] === normMonth && String(parts[1]).trim() === String(branchId).trim() && Number(v) > 0) return true;
@@ -7859,15 +8042,18 @@ this.settings = {
         const extra = meta.conflicts.length > 5 ? this.t('confirm.import.conflicts.extra', '', { count: meta.conflicts.length - 5 }) : '';
         if (!confirm(this.t('confirm.import.conflicts', '', { count: meta.conflicts.length, month, names: names + extra }))) return;
       }
-      const mismatched = this.importPreview.filter(r => r.basicMismatch || r.heroesMismatch);
+      const mismatched = this.importPreview.filter(r => r.basicMismatch || r.heroesMismatch || r.championsMismatch);
       if (mismatched.length > 0) {
         if (!confirm(this.t('confirm.import.mismatched', '', { count: mismatched.length }))) return;
       }
       if (!confirm(this.t('confirm.import.final', '', { branches: this.importPreview.length, month, days: meta.dateColumnsCount }))) return;
+      if (!this.monthlyTargets) this.monthlyTargets = {};
+      if (!this.monthlyHeroesTargets) this.monthlyHeroesTargets = {};
+      if (!this.monthlyChampionsTargets) this.monthlyChampionsTargets = {};
       let appliedBranches = 0, appliedDays = 0;
       this.importPreview.forEach(row => {
         if (!row.matchedBranchId) return;
-        Object.entries(row.basicDays).forEach(([date, value]) => {
+        Object.entries(row.basicDays || {}).forEach(([date, value]) => {
           const normDate = normalizeDateStr(date) || date;
           const key = `${normDate}|${row.matchedBranchId}`;
           const rec = this.normalizeDayRecord(key);
@@ -7875,16 +8061,30 @@ this.settings = {
           rec.baseTarget = Math.round(Number(value) || 0);
           appliedDays++;
         });
-        Object.entries(row.heroesDays).forEach(([date, value]) => {
+        Object.entries(row.heroesDays || {}).forEach(([date, value]) => {
           const normDate = normalizeDateStr(date) || date;
           const key = `${normDate}|${row.matchedBranchId}`;
           const rec = this.normalizeDayRecord(key);
           if (!rec) return;
           rec.heroesTarget = Math.round(Number(value) || 0);
         });
+        Object.entries(row.championsDays || {}).forEach(([date, value]) => {
+          const normDate = normalizeDateStr(date) || date;
+          const key = `${normDate}|${row.matchedBranchId}`;
+          const rec = this.normalizeDayRecord(key);
+          if (!rec) return;
+          rec.championsTarget = Math.round(Number(value) || 0);
+        });
         const monthlyKey = `${month}|${row.matchedBranchId}`;
-        this.monthlyTargets[monthlyKey] = Math.round(row.basicSumFromDays || 0);
-        this.monthlyHeroesTargets[monthlyKey] = Math.round(row.heroesSumFromDays || 0);
+        if (meta.basicFound) {
+          this.monthlyTargets[monthlyKey] = Math.round(row.basicSumFromDays || 0);
+        }
+        if (meta.challengeFound) {
+          this.monthlyHeroesTargets[monthlyKey] = Math.round(row.heroesSumFromDays || 0);
+        }
+        if (meta.championsFound) {
+          this.monthlyChampionsTargets[monthlyKey] = Math.round(row.championsSumFromDays || 0);
+        }
         appliedBranches++;
       });
       this.logActivity(this.t('log.import.monthly'), `${appliedBranches} فرع • ${appliedDays} يوم • ${month}`);
@@ -8271,6 +8471,7 @@ this.settings = {
         this.branchPieces || 0,
         this.dayData?.baseTarget || 0,
         this.dayData?.heroesTarget || 0,
+        this.dayData?.championsTarget || 0,
         this.branchMonthlyTargetTotal || 0,
         this.branchMtdSalesTotal || 0,
         this.presentCount || 0,
@@ -8863,6 +9064,10 @@ this.settings = {
         amount: this.formatNum(d.heroesTarget),
         pct: this.heroesPct.toFixed(1),
       }));
+      lines.push(this.t('share.text.championsTarget', '', {
+        amount: this.formatNum(d.championsTarget),
+        pct: this.championsPct.toFixed(1),
+      }));
       if (this.shareOptions.showInvoices) lines.push(this.t('share.text.invoices', '', { count: this.formatNum(this.branchInvoices) }));
       if (this.shareOptions.showPieces)   lines.push(this.t('share.text.pieces', '', { count: this.formatNum(this.branchPieces) }));
       if (this.shareOptions.showUPT)      lines.push(this.t('share.text.upt', '', { value: this.branchUPT.toFixed(2) }));
@@ -9111,6 +9316,7 @@ this.settings = {
         gridColor: isLight ? 'rgba(0,0,0,.06)' : 'rgba(255,255,255,.06)',
         targetColor: isLight ? '#1d4ed8' : '#3b82f6',
         heroesColor: isLight ? '#b45309' : '#f59e0b',
+        championsColor: isLight ? '#7c3aed' : '#a78bfa',
         primaryAlpha: (a) => {
           // تحويل primary إلى rgba
           const hex = primary.replace('#', '');
@@ -9332,9 +9538,10 @@ this.settings = {
         this.safeDestroyChart('monthlyChartInstance');
         const t = this.getChartThemeColors();
         const days = this.monthlyDays || [];
-        let cumBase = 0, cumHeroes = 0;
+        let cumBase = 0, cumHeroes = 0, cumChampions = 0;
         const baseLine = days.map(d => { cumBase += (d.baseTarget || 0); return Math.round(cumBase); });
         const heroesLine = days.map(d => { cumHeroes += (d.heroesTarget || 0); return Math.round(cumHeroes); });
+        const championsLine = days.map(d => { cumChampions += (d.championsTarget || 0); return Math.round(cumChampions); });
         
         const chart = new Chart(canvas, {
           type: 'line',
@@ -9342,7 +9549,7 @@ this.settings = {
             labels: days.map(d => d.date.slice(8)),
             datasets: [
               {
-                label: this.currentLang === 'ar' ? 'المبيعات' : 'Sales',
+                label: this.t('report.col.sales'),
                 data: days.map(d => Math.round(d.cumulative)),
                 borderColor: t.primary,
                 backgroundColor: t.primaryAlpha(0.12),
@@ -9354,7 +9561,7 @@ this.settings = {
                 pointBackgroundColor: t.primary,
               },
               {
-                label: this.currentLang === 'ar' ? 'التارجت الأساسي' : 'Base Target',
+                label: this.t('dashboard.target.baseLabel'),
                 data: baseLine,
                 borderColor: t.targetColor,
                 borderDash: [6, 4],
@@ -9364,7 +9571,7 @@ this.settings = {
                 pointBackgroundColor: t.targetColor,
               },
               {
-                label: this.currentLang === 'ar' ? 'تارجت الأبطال' : 'Heroes Target',
+                label: this.t('dashboard.target.heroesLabel'),
                 data: heroesLine,
                 borderColor: t.heroesColor,
                 borderDash: [3, 3],
@@ -9372,6 +9579,16 @@ this.settings = {
                 pointRadius: 2,
                 pointHoverRadius: 5,
                 pointBackgroundColor: t.heroesColor,
+              },
+              {
+                label: this.t('dashboard.target.championsLabel'),
+                data: championsLine,
+                borderColor: t.championsColor,
+                borderDash: [8, 4, 2, 4],
+                borderWidth: 2.5,
+                pointRadius: 2,
+                pointHoverRadius: 5,
+                pointBackgroundColor: t.championsColor,
               },
             ],
           },
@@ -9539,6 +9756,7 @@ this.settings = {
         [this.t('report.kpi.totalSales'), this.formatNum(this.branchSales)],
         [this.t('report.kpi.baseTarget'), this.formatNum(this.dayData.baseTarget || 0) + ' (' + this.basePct.toFixed(1) + '%)'],
         [this.t('report.kpi.heroesTarget'), this.formatNum(this.dayData.heroesTarget || 0) + ' (' + this.heroesPct.toFixed(1) + '%)'],
+        [this.t('report.kpi.championsTarget'), this.formatNum(this.dayData.championsTarget || 0) + ' (' + this.championsPct.toFixed(1) + '%)'],
         [this.t('report.kpi.invoices'), this.formatNum(this.branchInvoices)],
         [this.t('report.kpi.pieces'), this.formatNum(this.branchPieces)],
         [this.t('report.kpi.upt'), this.branchUPT.toFixed(2)],
@@ -9547,13 +9765,13 @@ this.settings = {
       ];
       kpis.forEach(([k, v]) => { doc.text(`${k}: ${v}`, 190, y, { align: 'right' }); y += 6; });
       const rows = this.staffRowsComputed.map(s => [s.name, s.jobTitle || '-', s.present ? this.t('report.present') : this.t('report.absent'),
-        this.formatNum(s.target), this.formatNum(s.heroesTarget), this.formatNum(s.sales),
-        s.pct.toFixed(0) + '%', s.heroesPct.toFixed(0) + '%']);
+        this.formatNum(s.target), this.formatNum(s.heroesTarget), this.formatNum(s.championsTarget), this.formatNum(s.sales),
+        s.pct.toFixed(0) + '%', s.heroesPct.toFixed(0) + '%', s.championsPct.toFixed(0) + '%']);
       doc.autoTable({
         startY: y + 3,
-        head: [[this.t('report.col.employee'), this.t('report.col.jobTitle'), this.t('report.col.attendance'), this.t('report.col.target'), this.t('report.col.heroesTarget'), this.t('report.col.sales'), this.t('report.col.basePct'), this.t('report.col.heroesPct')]],
+        head: [[this.t('report.col.employee'), this.t('report.col.jobTitle'), this.t('report.col.attendance'), this.t('report.col.target'), this.t('report.col.heroesTarget'), this.t('report.col.championsTarget'), this.t('report.col.sales'), this.t('report.col.basePct'), this.t('report.col.heroesPct'), this.t('report.col.championsPct')]],
         body: rows, theme: 'grid',
-        styles: { font: 'Amiri', fontSize: 8, halign: 'right', cellPadding: 1.5 },
+        styles: { font: 'Amiri', fontSize: 7.5, halign: 'right', cellPadding: 1.4 },
         headStyles: { fillColor: [30, 58, 95], textColor: [230, 192, 116], font: 'Amiri' },
         rtl: true,
       });
@@ -9577,19 +9795,21 @@ this.settings = {
       const kpis = [
         [this.t('report.kpi.baseTarget'), this.formatNum(this.monthlyBaseTarget)],
         [this.t('report.kpi.heroesTarget'), this.formatNum(this.monthlyHeroesTarget)],
+        [this.t('report.kpi.championsTarget'), this.formatNum(this.monthlyChampionsTarget)],
         [this.t('report.kpi.totalSales'), this.formatNum(s.totalSales)],
         [this.t('report.col.basePct'), s.basePct.toFixed(1) + '%'],
         [this.t('report.col.heroesPct'), s.heroesPct.toFixed(1) + '%'],
+        [this.t('report.col.championsPct'), s.championsPct.toFixed(1) + '%'],
       ];
       kpis.forEach(([k, v]) => { doc.text(`${k}: ${v}`, 190, y, { align: 'right' }); y += 6; });
       const rows = this.monthlyDays.map(d => [d.date.slice(5), d.dayName, this.formatNum(d.sales),
-        this.formatNum(d.baseTarget), this.formatNum(d.heroesTarget),
-        d.basePct.toFixed(0) + '%', d.heroesPct.toFixed(0) + '%', this.formatNum(d.cumulative)]);
+        this.formatNum(d.baseTarget), this.formatNum(d.heroesTarget), this.formatNum(d.championsTarget),
+        d.basePct.toFixed(0) + '%', d.heroesPct.toFixed(0) + '%', d.championsPct.toFixed(0) + '%', this.formatNum(d.cumulative)]);
       doc.autoTable({
         startY: y + 3,
-        head: [[this.t('report.col.date'), this.t('report.col.day'), this.t('report.col.sales'), this.t('report.col.base'), this.t('report.col.heroes'), this.t('report.col.basePctShort'), this.t('report.col.heroesPctShort'), this.t('report.col.cumulative')]],
+        head: [[this.t('report.col.date'), this.t('report.col.day'), this.t('report.col.sales'), this.t('report.col.base'), this.t('report.col.heroes'), this.t('report.col.champions'), this.t('report.col.basePctShort'), this.t('report.col.heroesPctShort'), this.t('report.col.championsPctShort'), this.t('report.col.cumulative')]],
         body: rows, theme: 'grid',
-        styles: { font: 'Amiri', fontSize: 8, halign: 'right', cellPadding: 1.2 },
+        styles: { font: 'Amiri', fontSize: 7.5, halign: 'right', cellPadding: 1.1 },
         headStyles: { fillColor: [30, 58, 95], textColor: [230, 192, 116], font: 'Amiri' },
         rtl: true,
       });
@@ -9622,52 +9842,77 @@ this.settings = {
         wsData.push(['']);
         rowHeights.push({ hpt: 8 });
 
-        wsData.push(['', '', this.t('excel.daily.title', '', { branch: branch.name }), '', '', '', '', '']);
-        merges.push({ s: { r: 1, c: 2 }, e: { r: 1, c: 5 } });
+        wsData.push(['', '', this.t('excel.daily.title', '', { branch: branch.name }), '', '', '', '', '', '', '', '']);
+        merges.push({ s: { r: 1, c: 2 }, e: { r: 1, c: 6 } });
         rowHeights.push({ hpt: 32 });
 
-        wsData.push(['', '', `${this.t('excel.code')}: ${branch.code}`, `${this.t('excel.date')}: ${this.selectedDate}`, `${this.t('excel.day')}: ${dayName}`, '', '', '']);
+        wsData.push(['', '', `${this.t('excel.code')}: ${branch.code}`, `${this.t('excel.date')}: ${this.selectedDate}`, `${this.t('excel.day')}: ${dayName}`, '', '', '', '', '', '']);
         merges.push({ s: { r: 2, c: 2 }, e: { r: 2, c: 3 } });
-        merges.push({ s: { r: 2, c: 4 }, e: { r: 2, c: 5 } });
+        merges.push({ s: { r: 2, c: 4 }, e: { r: 2, c: 6 } });
         rowHeights.push({ hpt: 24 });
 
         wsData.push(['']);
         rowHeights.push({ hpt: 8 });
 
-        wsData.push(['', this.t('excel.daily.kpi.totalSales'), this.branchSales, '', this.t('excel.daily.kpi.baseTarget'), this.dayData.baseTarget || 0, this.basePct / 100, '']);
-        wsData.push(['', this.t('excel.daily.kpi.heroesTarget'), this.dayData.heroesTarget || 0, '', this.t('excel.daily.kpi.heroesPct'), this.heroesPct / 100, '', '']);
-        wsData.push(['', this.t('excel.daily.kpi.invoices'), this.branchInvoices, '', this.t('excel.daily.kpi.pieces'), this.branchPieces, '', '']);
-        wsData.push(['', this.t('excel.daily.kpi.upt'), this.branchUPT, '', this.t('excel.daily.kpi.atv'), this.branchATV, '', '']);
-        wsData.push(['', this.t('excel.daily.kpi.attendance'), `${this.presentCount} / ${this.branchStaff.length}`, '', '', '', '', '']);
-        rowHeights.push({ hpt: 22 }, { hpt: 22 }, { hpt: 22 }, { hpt: 22 }, { hpt: 22 });
+        wsData.push(['', this.t('excel.daily.kpi.totalSales'), this.branchSales, '', this.t('excel.daily.kpi.baseTarget'), this.dayData.baseTarget || 0, this.basePct / 100, '', '', '', '']);
+        wsData.push(['', this.t('excel.daily.kpi.heroesTarget'), this.dayData.heroesTarget || 0, '', this.t('excel.daily.kpi.heroesPct'), this.heroesPct / 100, '', '', '', '', '']);
+        wsData.push(['', this.t('excel.daily.kpi.championsTarget'), this.dayData.championsTarget || 0, '', this.t('excel.daily.kpi.championsPct'), this.championsPct / 100, '', '', '', '', '']);
+        wsData.push(['', this.t('excel.daily.kpi.invoices'), this.branchInvoices, '', this.t('excel.daily.kpi.pieces'), this.branchPieces, '', '', '', '', '']);
+        wsData.push(['', this.t('excel.daily.kpi.upt'), this.branchUPT, '', this.t('excel.daily.kpi.atv'), this.branchATV, '', '', '', '', '']);
+        wsData.push(['', this.t('excel.daily.kpi.attendance'), `${this.presentCount} / ${this.branchStaff.length}`, '', '', '', '', '', '', '', '']);
+        rowHeights.push({ hpt: 22 }, { hpt: 22 }, { hpt: 22 }, { hpt: 22 }, { hpt: 22 }, { hpt: 22 });
 
         wsData.push(['']);
         rowHeights.push({ hpt: 12 });
 
         const headerRowIdx = wsData.length;
-        wsData.push([this.t('excel.daily.col.num'), this.t('excel.daily.col.employee'), this.t('excel.daily.col.jobTitle'), this.t('excel.daily.col.attendance'), this.t('excel.daily.col.target'), this.t('excel.daily.col.heroesTarget'), this.t('excel.daily.col.sales'), this.t('excel.daily.col.basePct'), this.t('excel.daily.col.heroesPct')]);
+        wsData.push([
+          this.t('excel.daily.col.num'),
+          this.t('excel.daily.col.employee'),
+          this.t('excel.daily.col.jobTitle'),
+          this.t('excel.daily.col.attendance'),
+          this.t('excel.daily.col.target'),
+          this.t('excel.daily.col.heroesTarget'),
+          this.t('excel.daily.col.championsTarget'),
+          this.t('excel.daily.col.sales'),
+          this.t('excel.daily.col.basePct'),
+          this.t('excel.daily.col.heroesPct'),
+          this.t('excel.daily.col.championsPct'),
+        ]);
         rowHeights.push({ hpt: 28 });
 
-        let totalTarget = 0, totalHeroes = 0, totalSales = 0, presentCount = 0;
+        let totalTarget = 0, totalHeroes = 0, totalChampions = 0, totalSales = 0, presentCount = 0;
         this.staffRowsComputed.forEach((s, idx) => {
-          if (s.present) { totalTarget += s.target; totalHeroes += s.heroesTarget; totalSales += s.sales; presentCount++; }
-          wsData.push([idx + 1, s.name, s.jobTitle || '-', s.present ? this.t('excel.daily.row.present') : this.t('excel.daily.row.absent'),
-            s.target || 0, s.heroesTarget || 0, s.sales || 0, s.pct / 100, s.heroesPct / 100]);
+          if (s.present) {
+            totalTarget += s.target;
+            totalHeroes += s.heroesTarget;
+            totalChampions += s.championsTarget;
+            totalSales += s.sales;
+            presentCount++;
+          }
+          wsData.push([
+            idx + 1, s.name, s.jobTitle || '-', s.present ? this.t('excel.daily.row.present') : this.t('excel.daily.row.absent'),
+            s.target || 0, s.heroesTarget || 0, s.championsTarget || 0, s.sales || 0,
+            s.pct / 100, s.heroesPct / 100, s.championsPct / 100,
+          ]);
           rowHeights.push({ hpt: 20 });
         });
 
         const totalRowIdx = wsData.length;
-        wsData.push(['', this.t('excel.daily.col.total'), this.t('excel.daily.col.presentCount', '', { count: presentCount }), '',
-          totalTarget, totalHeroes, totalSales,
+        wsData.push([
+          '', this.t('excel.daily.col.total'), this.t('excel.daily.col.presentCount', '', { count: presentCount }), '',
+          totalTarget, totalHeroes, totalChampions, totalSales,
           totalTarget > 0 ? totalSales / totalTarget : 0,
-          totalHeroes > 0 ? totalSales / totalHeroes : 0]);
+          totalHeroes > 0 ? totalSales / totalHeroes : 0,
+          totalChampions > 0 ? totalSales / totalChampions : 0,
+        ]);
         rowHeights.push({ hpt: 26 });
 
         const ws = XLSX.utils.aoa_to_sheet(wsData);
         ws['!merges'] = merges;
         ws['!cols'] = [
           { wch: 5 }, { wch: 22 }, { wch: 18 }, { wch: 10 },
-          { wch: 12 }, { wch: 12 }, { wch: 14 }, { wch: 12 }, { wch: 12 },
+          { wch: 12 }, { wch: 12 }, { wch: 12 }, { wch: 14 }, { wch: 12 }, { wch: 12 }, { wch: 12 },
         ];
         ws['!rows'] = rowHeights;
 
@@ -9677,15 +9922,15 @@ this.settings = {
             const cellAddr = XLSX.utils.encode_cell({ r: R, c: C });
             if (!ws[cellAddr]) ws[cellAddr] = { v: '', t: 's' };
 
-            if (R === 1 && C >= 2 && C <= 5) {
+            if (R === 1 && C >= 2 && C <= 6) {
               ws[cellAddr].s = styles.title;
-            } else if (R === 2 && C >= 2 && C <= 5) {
+            } else if (R === 2 && C >= 2 && C <= 6) {
               ws[cellAddr].s = {
                 font: { sz: 11, color: { rgb: '0B1220' }, name: 'Calibri' },
                 alignment: { horizontal: 'center', vertical: 'center' },
                 fill: { fgColor: { rgb: 'F3F4F6' } },
               };
-                        } else if (R >= 4 && R <= 8) {
+            } else if (R >= 4 && R <= 9) {
               ws[cellAddr].s = {
                 font: { bold: true, sz: 11, color: { rgb: '0B1220' }, name: 'Calibri' },
                 alignment: { horizontal: 'center', vertical: 'center' },
@@ -9697,47 +9942,39 @@ this.settings = {
                   right: { style: 'thin', color: { rgb: 'D4A84B' } },
                 },
               };
-              // ⭐ v23.12-FIX: تنسيق رقمي حسب نوع البيانات في كل صف
               if (R === 4) {
-                // صف 5: مبيعات(⃁) + تارجت أساسي(⃁) + نسبة(%)
                 if (C === 2 || C === 5) ws[cellAddr].z = '#,##0 "⃁"';
                 else if (C === 6) ws[cellAddr].z = '0.0%';
-              } else if (R === 5) {
-                // صف 6: تارجت أبطال(⃁) + نسبة أبطال(%)
+              } else if (R === 5 || R === 6) {
                 if (C === 2) ws[cellAddr].z = '#,##0 "⃁"';
                 else if (C === 5) ws[cellAddr].z = '0.0%';
-              } else if (R === 6) {
-                // صف 7: فواتير(عدد) + قطع(عدد)
-                if (C === 2 || C === 5) ws[cellAddr].z = '#,##0';
               } else if (R === 7) {
-                // صف 8: UPT(عشري) + ATV(⃁)
+                if (C === 2 || C === 5) ws[cellAddr].z = '#,##0';
+              } else if (R === 8) {
                 if (C === 2) ws[cellAddr].z = '0.00';
                 else if (C === 5) ws[cellAddr].z = '#,##0 "⃁"';
               }
-              // R === 8 (الحضور) — نص، لا تنسيق
-            } else if (R === headerRowIdx) {
             } else if (R === headerRowIdx) {
               ws[cellAddr].s = styles.header;
             } else if (R > headerRowIdx && R < totalRowIdx) {
               const col = C;
-              if (col === 7 || col === 8) {
+              if (col === 8 || col === 9 || col === 10) {
                 const pct = (ws[cellAddr].v || 0) * 100;
                 ws[cellAddr].s = this.getPctStyle(pct);
                 ws[cellAddr].z = '0.0%';
-              } else if (col === 4 || col === 5 || col === 6) {
+              } else if (col >= 4 && col <= 7) {
                 ws[cellAddr].s = styles.number;
-                // ⭐ v23.12: رمز الريال لخلايا المبيعات والتارجت
                 ws[cellAddr].z = '#,##0 "⃁"';
               } else {
                 ws[cellAddr].s = col === 1 || col === 2 ? styles.cellRight : styles.cell;
               }
             } else if (R === totalRowIdx) {
               ws[cellAddr].s = styles.total;
-              if (C === 7 || C === 8) ws[cellAddr].z = '0.0%';
-              else if (C >= 4 && C <= 6) ws[cellAddr].z = '#,##0 "⃁"';
+              if (C === 8 || C === 9 || C === 10) ws[cellAddr].z = '0.0%';
+              else if (C >= 4 && C <= 7) ws[cellAddr].z = '#,##0 "⃁"';
             }
-           }
           }
+        }
 
         const wb = XLSX.utils.book_new();
         XLSX.utils.book_append_sheet(wb, ws, this.t('excel.daily.sheetName'));
@@ -9754,18 +9991,20 @@ this.settings = {
       if (!this.selectedBranch) return;
       const b = this.selectedBranch;
       const lines = [this.t('csv.daily.title', '', { branch: b.name, date: this.selectedDate }), ''];
-      lines.push([this.t('report.col.employee'), this.t('report.col.jobTitle'), this.t('report.col.attendance'), this.t('report.col.target'), this.t('report.col.heroesTarget'), this.t('report.col.sales'), this.t('report.col.basePct'), this.t('report.col.heroesPct')].join(','));
+      lines.push([this.t('report.col.employee'), this.t('report.col.jobTitle'), this.t('report.col.attendance'), this.t('report.col.target'), this.t('report.col.heroesTarget'), this.t('report.col.championsTarget'), this.t('report.col.sales'), this.t('report.col.basePct'), this.t('report.col.heroesPct'), this.t('report.col.championsPct')].join(','));
       this.staffRowsComputed.forEach(s => lines.push([
         s.name, s.jobTitle || '-', s.present ? this.t('report.present') : this.t('report.absent'),
-        s.target || 0, s.heroesTarget || 0, s.sales || 0,
-        s.pct.toFixed(0) + '%', s.heroesPct.toFixed(0) + '%',
+        s.target || 0, s.heroesTarget || 0, s.championsTarget || 0, s.sales || 0,
+        s.pct.toFixed(0) + '%', s.heroesPct.toFixed(0) + '%', s.championsPct.toFixed(0) + '%',
       ].join(',')));
       lines.push('');
       lines.push(`${this.t('csv.totalSalesLine')},${this.branchSales}`);
       lines.push(`${this.t('csv.baseLine')},${this.dayData.baseTarget}`);
       lines.push(`${this.t('csv.heroesLine')},${this.dayData.heroesTarget}`);
+      lines.push(`${this.t('csv.championsLine')},${this.dayData.championsTarget || 0}`);
       lines.push(`${this.t('csv.basePctLine')},${this.basePct.toFixed(1)}%`);
       lines.push(`${this.t('csv.heroesPctLine')},${this.heroesPct.toFixed(1)}%`);
+      lines.push(`${this.t('csv.championsPctLine')},${this.championsPct.toFixed(1)}%`);
       lines.push(`${this.t('csv.invoicesLine')},${this.branchInvoices}`);
       lines.push(`${this.t('csv.piecesLine')},${this.branchPieces}`);
       lines.push(`${this.t('csv.uptLine')},${this.branchUPT.toFixed(2)}`);
@@ -9808,8 +10047,11 @@ this.settings = {
         summaryData.push(['', this.t('excel.monthly.kpi.totalSales'), this.monthlySummary.totalSales, '', '', '']);
         summaryData.push(['', this.t('excel.monthly.kpi.baseTarget'), this.monthlyBaseTarget, '', '', '']);
         summaryData.push(['', this.t('excel.monthly.kpi.heroesTarget'), this.monthlyHeroesTarget, '', '', '']);
+        summaryData.push(['', this.t('excel.monthly.kpi.championsTarget'), this.monthlyChampionsTarget, '', '', '']);
         summaryData.push(['', this.t('excel.monthly.kpi.basePct'), this.monthlySummary.basePct / 100, '', '', '']);
         summaryData.push(['', this.t('excel.monthly.kpi.heroesPct'), this.monthlySummary.heroesPct / 100, '', '', '']);
+        summaryData.push(['', this.t('excel.monthly.kpi.championsPct'), this.monthlySummary.championsPct / 100, '', '', '']);
+        const daysEnteredRowIdx = summaryData.length;
         summaryData.push(['', this.t('excel.monthly.kpi.daysEntered'), `${this.monthlyDaysWithSales} / ${this.monthlyDays.length}`, '', '', '']);
         const f = this.monthlyForecast;
         if (f.available) {
@@ -9830,7 +10072,7 @@ this.settings = {
             if (!wsSummary[addr]) wsSummary[addr] = { v: '', t: 's' };
             if (R === 1 && C >= 2 && C <= 4) {
               wsSummary[addr].s = styles.title;
-            } else if (R === 3 || R === 8) {
+            } else if (R === 3 || R === daysEnteredRowIdx) {
               if (C === 1) {
                 wsSummary[addr].s = {
                   font: { bold: true, sz: 13, color: { rgb: 'FFFFFF' }, name: 'Calibri' },
@@ -9856,7 +10098,7 @@ this.settings = {
                 wsSummary[addr].s = {
                   font: { sz: 12, color: { rgb: '1E3A5F' }, name: 'Calibri', bold: true },
                   alignment: { horizontal: 'center', vertical: 'center' },
-                  numFmt: '#,##0.00',
+                  numFmt: (R === 7 || R === 8 || R === 9) ? '0.0%' : '#,##0.00',
                 };
               }
             }
@@ -9866,22 +10108,37 @@ this.settings = {
         // الشيت 2: تفصيل يوم بيوم
         const daysData = [];
         daysData.push(['']);
-        daysData.push(['', this.t('excel.monthly.days.title'), '', '', '', '', '', '']);
+        daysData.push(['', this.t('excel.monthly.days.title'), '', '', '', '', '', '', '', '']);
         daysData.push(['']);
-        daysData.push([this.t('excel.monthly.days.col.date'), this.t('excel.monthly.days.col.day'), this.t('excel.monthly.days.col.baseTarget'), this.t('excel.monthly.days.col.heroesTarget'), this.t('excel.monthly.days.col.sales'), this.t('excel.monthly.days.col.basePct'), this.t('excel.monthly.days.col.heroesPct'), this.t('excel.monthly.days.col.cumulative')]);
+        daysData.push([
+          this.t('excel.monthly.days.col.date'),
+          this.t('excel.monthly.days.col.day'),
+          this.t('excel.monthly.days.col.baseTarget'),
+          this.t('excel.monthly.days.col.heroesTarget'),
+          this.t('excel.monthly.days.col.championsTarget'),
+          this.t('excel.monthly.days.col.sales'),
+          this.t('excel.monthly.days.col.basePct'),
+          this.t('excel.monthly.days.col.heroesPct'),
+          this.t('excel.monthly.days.col.championsPct'),
+          this.t('excel.monthly.days.col.cumulative'),
+        ]);
         let cumulative = 0;
         this.monthlyDays.forEach(d => {
           cumulative += d.sales;
-          daysData.push([d.date, d.dayName, d.baseTarget || 0, d.heroesTarget || 0, d.sales || 0,
+          daysData.push([
+            d.date, d.dayName, d.baseTarget || 0, d.heroesTarget || 0, d.championsTarget || 0, d.sales || 0,
             d.baseTarget > 0 ? d.sales / d.baseTarget : 0,
-            d.heroesTarget > 0 ? d.sales / d.heroesTarget : 0, cumulative]);
+            d.heroesTarget > 0 ? d.sales / d.heroesTarget : 0,
+            d.championsTarget > 0 ? d.sales / d.championsTarget : 0,
+            cumulative,
+          ]);
         });
         const wsDays = XLSX.utils.aoa_to_sheet(daysData);
         wsDays['!cols'] = [
-          { wch: 12 }, { wch: 10 }, { wch: 14 }, { wch: 14 },
-          { wch: 14 }, { wch: 12 }, { wch: 12 }, { wch: 14 },
+          { wch: 12 }, { wch: 10 }, { wch: 14 }, { wch: 14 }, { wch: 14 },
+          { wch: 14 }, { wch: 12 }, { wch: 12 }, { wch: 12 }, { wch: 14 },
         ];
-        wsDays['!merges'] = [{ s: { r: 1, c: 1 }, e: { r: 1, c: 6 } }];
+        wsDays['!merges'] = [{ s: { r: 1, c: 1 }, e: { r: 1, c: 8 } }];
 
         const daysRange = XLSX.utils.decode_range(wsDays['!ref']);
         for (let R = 0; R <= daysRange.e.r; R++) {
@@ -9891,11 +10148,11 @@ this.settings = {
             if (R === 1) wsDays[addr].s = styles.subtitle;
             else if (R === 3) wsDays[addr].s = styles.header;
             else if (R > 3) {
-              if (C === 5 || C === 6) {
+              if (C === 6 || C === 7 || C === 8) {
                 const pct = (wsDays[addr].v || 0) * 100;
                 wsDays[addr].s = this.getPctStyle(pct);
                 wsDays[addr].z = '0.0%';
-              } else if (C === 2 || C === 3 || C === 4 || C === 7) wsDays[addr].s = styles.number;
+              } else if (C === 2 || C === 3 || C === 4 || C === 5 || C === 9) wsDays[addr].s = styles.number;
               else wsDays[addr].s = styles.cell;
             }
           }
@@ -9917,11 +10174,12 @@ this.settings = {
       const lines = [this.t('csv.monthly.title', '', { branch: b.name, month: this.monthlyMonth }), ''];
       lines.push(`${this.t('report.kpi.baseTarget')},${this.monthlyBaseTarget}`);
       lines.push(`${this.t('report.kpi.heroesTarget')},${this.monthlyHeroesTarget}`);
+      lines.push(`${this.t('report.kpi.championsTarget')},${this.monthlyChampionsTarget}`);
       lines.push(`${this.t('report.kpi.totalSales')},${this.monthlySummary.totalSales}`, '');
-      lines.push([this.t('report.col.date'), this.t('report.col.day'), this.t('report.col.sales'), this.t('report.col.base'), this.t('report.col.heroes'), this.t('report.col.basePct'), this.t('report.col.heroesPct'), this.t('report.col.cumulative')].join(','));
+      lines.push([this.t('report.col.date'), this.t('report.col.day'), this.t('report.col.sales'), this.t('report.col.base'), this.t('report.col.heroes'), this.t('report.col.champions'), this.t('report.col.basePct'), this.t('report.col.heroesPct'), this.t('report.col.championsPct'), this.t('report.col.cumulative')].join(','));
       this.monthlyDays.forEach(d => lines.push([
-        d.date, d.dayName, d.sales, d.baseTarget, d.heroesTarget,
-        d.basePct.toFixed(0) + '%', d.heroesPct.toFixed(0) + '%', d.cumulative,
+        d.date, d.dayName, d.sales, d.baseTarget, d.heroesTarget, d.championsTarget,
+        d.basePct.toFixed(0) + '%', d.heroesPct.toFixed(0) + '%', d.championsPct.toFixed(0) + '%', d.cumulative,
       ].join(',')));
       const blob = new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
       const url = URL.createObjectURL(blob);
@@ -9944,27 +10202,39 @@ this.settings = {
         const styles = this.getExcelStyles();
         const data = [];
         data.push(['']);
-        data.push(['', this.t('excel.leaderboard.title'), '', '', '', '']);
-        data.push(['', `${this.t('excel.date')}: ${this.selectedDate}`, '', '', '', '']);
+        data.push(['', this.t('excel.leaderboard.title'), '', '', '', '', '', '', '']);
+        data.push(['', `${this.t('excel.date')}: ${this.selectedDate}`, '', '', '', '', '', '', '']);
         data.push(['']);
-        data.push([this.t('excel.leaderboard.col.num'), this.t('excel.leaderboard.col.branch'), this.t('excel.leaderboard.col.sales'), this.t('excel.leaderboard.col.target'), this.t('excel.leaderboard.col.heroesTarget'), this.t('excel.leaderboard.col.basePct'), this.t('excel.leaderboard.col.heroesPct')]);
+        data.push([
+          this.t('excel.leaderboard.col.num'),
+          this.t('excel.leaderboard.col.branch'),
+          this.t('excel.leaderboard.col.sales'),
+          this.t('excel.leaderboard.col.target'),
+          this.t('excel.leaderboard.col.heroesTarget'),
+          this.t('excel.leaderboard.col.championsTarget'),
+          this.t('excel.leaderboard.col.basePct'),
+          this.t('excel.leaderboard.col.heroesPct'),
+          this.t('excel.leaderboard.col.championsPct'),
+        ]);
         this.branchLeaderboard.forEach((row, idx) => {
-          data.push([idx + 1, row.name, row.sales, row.baseTarget, row.heroesTarget,
-            row.basePct / 100, row.heroesPct / 100]);
+          data.push([
+            idx + 1, row.name, row.sales, row.baseTarget, row.heroesTarget, row.championsTarget,
+            row.basePct / 100, row.heroesPct / 100, row.championsPct / 100,
+          ]);
         });
         const ws = XLSX.utils.aoa_to_sheet(data);
-        ws['!cols'] = [{ wch: 5 }, { wch: 25 }, { wch: 15 }, { wch: 15 }, { wch: 15 }, { wch: 12 }, { wch: 12 }];
+        ws['!cols'] = [{ wch: 5 }, { wch: 25 }, { wch: 15 }, { wch: 15 }, { wch: 15 }, { wch: 15 }, { wch: 12 }, { wch: 12 }, { wch: 12 }];
         ws['!merges'] = [
-          { s: { r: 1, c: 1 }, e: { r: 1, c: 4 } },
-          { s: { r: 2, c: 1 }, e: { r: 2, c: 4 } },
+          { s: { r: 1, c: 1 }, e: { r: 1, c: 5 } },
+          { s: { r: 2, c: 1 }, e: { r: 2, c: 5 } },
         ];
         const range = XLSX.utils.decode_range(ws['!ref']);
         for (let R = 0; R <= range.e.r; R++) {
           for (let C = 0; C <= range.e.c; C++) {
             const addr = XLSX.utils.encode_cell({ r: R, c: C });
             if (!ws[addr]) ws[addr] = { v: '', t: 's' };
-            if (R === 1 && C >= 1 && C <= 4) ws[addr].s = styles.title;
-            else if (R === 2 && C >= 1 && C <= 4) {
+            if (R === 1 && C >= 1 && C <= 5) ws[addr].s = styles.title;
+            else if (R === 2 && C >= 1 && C <= 5) {
               ws[addr].s = {
                 font: { sz: 11, color: { rgb: '0B1220' }, name: 'Calibri' },
                 alignment: { horizontal: 'center', vertical: 'center' },
@@ -9972,11 +10242,11 @@ this.settings = {
               };
             } else if (R === 4) ws[addr].s = styles.header;
             else if (R > 4) {
-              if (C === 5 || C === 6) {
+              if (C === 6 || C === 7 || C === 8) {
                 const pct = (ws[addr].v || 0) * 100;
                 ws[addr].s = this.getPctStyle(pct);
                 ws[addr].z = '0.0%';
-              } else if (C === 2 || C === 3 || C === 4) ws[addr].s = styles.number;
+              } else if (C >= 2 && C <= 5) ws[addr].s = styles.number;
               else if (C === 1) ws[addr].s = styles.cellRight;
               else ws[addr].s = styles.cell;
             }
@@ -10023,6 +10293,7 @@ this.settings = {
         branches: this.branches, staff: this.staff, daily: this.daily,
         monthlyTargets: this.monthlyTargets,
         monthlyHeroesTargets: this.monthlyHeroesTargets,
+        monthlyChampionsTargets: this.monthlyChampionsTargets,
         attendance: this.attendance, activityLog: this.activityLog,
       };
       const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
@@ -10050,6 +10321,7 @@ this.settings = {
           this.daily = data.daily || {};
           this.monthlyTargets = data.monthlyTargets || {};
           this.monthlyHeroesTargets = data.monthlyHeroesTargets || {};
+          this.monthlyChampionsTargets = data.monthlyChampionsTargets || {};
           this.attendance = data.attendance || {};
           this.normalizeAllDailyRecords();
           this.showToast(this.t('toast.backup.imported'), 'success');
@@ -10073,6 +10345,7 @@ this.settings = {
       this.daily = {};
       this.monthlyTargets = {};
       this.monthlyHeroesTargets = {};
+      this.monthlyChampionsTargets = {};
       this.attendance = {};
       this.persist();
       this.getDB().then(sdb => {

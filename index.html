@@ -44,7 +44,7 @@
 <link rel="stylesheet" href="libs/saudi-riyal-font.css">
 
 <!-- ⭐ v25.3: أنماط التطبيق المحدثة -->
-<link href="styles.css?v=25.3.4" rel="stylesheet">
+<link href="styles.css?v=25.4.0" rel="stylesheet">
 <!-- Vue 3 -->
 <script src="libs/vue.global.prod.js"></script>
 <!-- Chart.js -->
@@ -618,8 +618,12 @@
                 }"></div>
               </div>
               <div style="display:flex;justify-content:space-between;font-size:10px;color:#94a3b8;margin-top:4px;">
-                <span>{{ currentLang === 'ar' ? 'تارجت الأبطال:' : 'Heroes Target:' }} {{ formatSAR(executiveKpis.totalHeroesTarget) }}</span>
+                <span>{{ t('dashboard.target.heroesLabel') }}: {{ formatSAR(executiveKpis.totalHeroesTarget) }}</span>
                 <strong style="color:#f5cf7a;">{{ executiveKpis.overallHeroesPct.toFixed(1) }}%</strong>
+              </div>
+              <div style="display:flex;justify-content:space-between;font-size:10px;color:#94a3b8;margin-top:2px;">
+                <span>{{ t('dashboard.target.championsLabel') }}: {{ formatSAR(executiveKpis.totalChampionsTarget) }}</span>
+                <strong style="color:#c4b5fd;">{{ executiveKpis.overallChampionsPct.toFixed(1) }}%</strong>
               </div>
             </div>
 
@@ -1031,15 +1035,19 @@
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
               <h3 style="font-size:12px;font-weight:bold;color:#e6c074;margin:0;">{{ t('dashboard.target.title') }}</h3>
             </div>
-            <!-- شبكة من عمودين جنباً إلى جنب للتارجت الأساسي وتارجت الأبطال -->
-            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
-              <div class="form-group-pro" style="margin-bottom:0;">
-                <label class="form-label-pro" style="color:#60a5fa;font-size:11px;margin-bottom:3px;">{{ t('dashboard.target.baseLabel') }}</label>
+            <!-- شبكة من 3 أعمدة جنباً إلى جنب: الأساسي + التحدي + الأبطال -->
+            <div class="target-3col-grid" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;">
+              <div class="form-group-pro" style="margin-bottom:0;min-width:0;">
+                <label class="form-label-pro" style="color:#60a5fa;font-size:10px;margin-bottom:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ t('dashboard.target.baseLabel') }}</label>
                 <input type="number" min="0" inputmode="numeric" :value="branchBaseTarget === 0 ? '' : Math.round(branchBaseTarget)" @focus="$event.target.select()" @input="branchBaseTarget = Math.round(Number($event.target.value) || 0)" :disabled="!canEditTarget" class="target-input-base compact-target-input" placeholder="0">
               </div>
-              <div class="form-group-pro" style="margin-bottom:0;">
-                <label class="form-label-pro" style="color:#e6c074;font-size:11px;margin-bottom:3px;">{{ t('dashboard.target.heroesLabel') }}</label>
+              <div class="form-group-pro" style="margin-bottom:0;min-width:0;">
+                <label class="form-label-pro" style="color:#e6c074;font-size:10px;margin-bottom:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ t('dashboard.target.heroesLabel') }}</label>
                 <input type="number" min="0" inputmode="numeric" :value="branchHeroesTarget === 0 ? '' : Math.round(branchHeroesTarget)" @focus="$event.target.select()" @input="branchHeroesTarget = Math.round(Number($event.target.value) || 0)" :disabled="!canEditTarget" class="target-input-heroes compact-target-input" placeholder="0">
+              </div>
+              <div class="form-group-pro" style="margin-bottom:0;min-width:0;">
+                <label class="form-label-pro" style="color:#c4b5fd;font-size:10px;margin-bottom:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ t('dashboard.target.championsLabel') }}</label>
+                <input type="number" min="0" inputmode="numeric" :value="branchChampionsTarget === 0 ? '' : Math.round(branchChampionsTarget)" @focus="$event.target.select()" @input="branchChampionsTarget = Math.round(Number($event.target.value) || 0)" :disabled="!canEditTarget" class="target-input-champions compact-target-input" placeholder="0">
               </div>
             </div>
             <!-- حقل المبيعات العامة بدون موظف بشكل مدمج ومتناسق -->
@@ -1068,13 +1076,19 @@
                 <div class="progress-bar"><div class="progress-bar-fill" :style="{width: Math.min(basePct,100)+'%', background: basePct>=100 ? '#10b981' : basePct>=70 ? '#f59e0b' : '#ef4444'}"></div></div>
                 <p style="font-size:10px;color:#94a3b8;margin:6px 0 0;">{{ formatSAR(branchSales) }} / {{ formatSAR(dayData.baseTarget) }}</p>
               </div>
-              <div style="background:rgba(15,23,42,.5);border-radius:12px;padding:14px;border:1px solid rgba(212,168,75,.3);">
+              <div style="background:rgba(15,23,42,.5);border-radius:12px;padding:12px;border:1px solid rgba(212,168,75,.3);min-width:0;">
                 <p style="font-size:11px;color:#e6c074;margin:0 0 6px;font-weight:bold;">{{ t('dashboard.live.heroesPct') }}</p>
-                <p :class="kpiFlashClass.heroesPct" style="font-size:26px;font-weight:900;margin:0;" :style="{color: heroesPct>=100 ? '#34d399' : heroesPct>=70 ? '#fbbf24' : heroesPct>0 ? '#fb7185' : '#94a3b8'}">{{ heroesPct.toFixed(1) }}%</p>
+                <p :class="kpiFlashClass.heroesPct" style="font-size:24px;font-weight:900;margin:0;" :style="{color: heroesPct>=100 ? '#34d399' : heroesPct>=70 ? '#fbbf24' : heroesPct>0 ? '#fb7185' : '#94a3b8'}">{{ heroesPct.toFixed(1) }}%</p>
                 <div class="progress-bar"><div class="progress-bar-fill" :style="{width: Math.min(heroesPct,100)+'%', background: heroesPct>=100 ? '#10b981' : heroesPct>=70 ? '#f59e0b' : '#ef4444'}"></div></div>
-                 <p style="font-size:10px;color:#94a3b8;margin:6px 0 0;">{{ formatSAR(branchSales) }} / {{ formatSAR(dayData.heroesTarget) }}</p>
+                <p style="font-size:10px;color:#94a3b8;margin:6px 0 0;">{{ formatSAR(branchSales) }} / {{ formatSAR(dayData.heroesTarget) }}</p>
               </div>
-              <div :class="topSeller && topSeller.pct >= 100 ? 'hero-glow' : ''" style="background:linear-gradient(135deg,rgba(212,168,75,.15),transparent);border-radius:12px;padding:14px;border:1px solid rgba(212,168,75,.4);">
+              <div style="background:rgba(15,23,42,.5);border-radius:12px;padding:12px;border:1px solid rgba(139,92,246,.35);min-width:0;">
+                <p style="font-size:11px;color:#c4b5fd;margin:0 0 6px;font-weight:bold;">{{ t('dashboard.live.championsPct') }}</p>
+                <p :class="kpiFlashClass.championsPct" style="font-size:24px;font-weight:900;margin:0;" :style="{color: championsPct>=100 ? '#34d399' : championsPct>=70 ? '#fbbf24' : championsPct>0 ? '#fb7185' : '#94a3b8'}">{{ championsPct.toFixed(1) }}%</p>
+                <div class="progress-bar"><div class="progress-bar-fill" :style="{width: Math.min(championsPct,100)+'%', background: championsPct>=100 ? '#10b981' : championsPct>=70 ? '#8b5cf6' : '#ef4444'}"></div></div>
+                <p style="font-size:10px;color:#94a3b8;margin:6px 0 0;">{{ formatSAR(branchSales) }} / {{ formatSAR(dayData.championsTarget) }}</p>
+              </div>
+              <div :class="topSeller && topSeller.pct >= 100 ? 'hero-glow' : ''" style="background:linear-gradient(135deg,rgba(212,168,75,.15),transparent);border-radius:12px;padding:12px;border:1px solid rgba(212,168,75,.4);min-width:0;">
                 <p style="font-size:11px;color:#e6c074;margin:0 0 6px;font-weight:bold;">{{ t('dashboard.live.topSeller') }}</p>
                 <p style="font-size:14px;font-weight:800;color:#fff;margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">{{ topSeller ? topSeller.name : t('dashboard.live.noTopSeller') }}</p>
                 <p v-if="topSeller" style="font-size:10px;color:#94a3b8;margin:4px 0 0;">{{ t('dashboard.live.topSellerHint', '', { sales: formatSAR(topSeller.sales), pct: topSeller.pct.toFixed(0) }) }}</p>
@@ -1185,16 +1199,18 @@
             </div>
             <div v-if="branchStaff.length===0" style="text-align:center;color:#94a3b8;padding:32px;">{{ t('dashboard.staff.empty') }}</div>
             <div v-else style="overflow-x:auto;">
-              <table style="width:100%;font-size:13px;border-collapse:collapse;min-width:900px;">
+              <table style="width:100%;font-size:13px;border-collapse:collapse;min-width:1080px;">
                 <thead>
                   <tr style="color:#94a3b8;font-size:11px;border-bottom:2px solid #243356;">
                     <th style="text-align:center;padding:10px 6px;width:50px;">{{ t('dashboard.staff.table.attendance') }}</th>
-                    <th style="text-align:right;padding:10px 6px;min-width:180px;">{{ t('dashboard.staff.table.employee') }}</th>
-                    <th style="text-align:right;padding:10px 6px;min-width:100px;">{{ t('dashboard.staff.table.target') }}</th>
-                    <th style="text-align:right;padding:10px 6px;min-width:100px;">{{ t('dashboard.staff.table.heroesTarget') }}</th>
-                    <th style="text-align:right;padding:10px 6px;min-width:150px;">{{ t('dashboard.staff.table.sales') }}</th>
-                    <th style="text-align:right;padding:10px 6px;min-width:130px;">{{ t('dashboard.staff.table.basePct') }}</th>
-                    <th style="text-align:right;padding:10px 6px;min-width:130px;">{{ t('dashboard.staff.table.heroesPct') }}</th>
+                    <th style="text-align:right;padding:10px 6px;min-width:170px;">{{ t('dashboard.staff.table.employee') }}</th>
+                    <th style="text-align:right;padding:10px 6px;min-width:95px;">{{ t('dashboard.staff.table.target') }}</th>
+                    <th style="text-align:right;padding:10px 6px;min-width:95px;">{{ t('dashboard.staff.table.heroesTarget') }}</th>
+                    <th style="text-align:right;padding:10px 6px;min-width:95px;">{{ t('dashboard.staff.table.championsTarget') }}</th>
+                    <th style="text-align:right;padding:10px 6px;min-width:140px;">{{ t('dashboard.staff.table.sales') }}</th>
+                    <th style="text-align:right;padding:10px 6px;min-width:115px;">{{ t('dashboard.staff.table.basePct') }}</th>
+                    <th style="text-align:right;padding:10px 6px;min-width:115px;">{{ t('dashboard.staff.table.heroesPct') }}</th>
+                    <th style="text-align:right;padding:10px 6px;min-width:115px;">{{ t('dashboard.staff.table.championsPct') }}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -1224,8 +1240,9 @@
                         </div>
                       </div>
                     </td>
-                    <td style="padding:8px 6px;"><input type="number" min="0" inputmode="numeric" :value="s.target === 0 ? '' : Math.round(s.target)" @focus="$event.target.select()" @input="updateStaffField(s.id, 'target', $event.target.value)" :disabled="!canEditTarget" class="target-input compact-target-input" placeholder="0"></td>
-                    <td style="padding:8px 6px;"><input type="number" min="0" inputmode="numeric" :value="s.heroesTarget === 0 ? '' : Math.round(s.heroesTarget)" @focus="$event.target.select()" @input="updateStaffField(s.id, 'heroesTarget', $event.target.value)" :disabled="!canEditTarget" class="target-input compact-target-input" placeholder="0"></td>
+                    <td style="padding:8px 6px;"><input type="number" min="0" inputmode="numeric" :value="s.target === 0 ? '' : Math.round(s.target)" @focus="$event.target.select()" @input="updateStaffField(s.id, 'target', $event.target.value)" :disabled="!canEditTarget" class="target-input-base compact-target-input" placeholder="0"></td>
+                    <td style="padding:8px 6px;"><input type="number" min="0" inputmode="numeric" :value="s.heroesTarget === 0 ? '' : Math.round(s.heroesTarget)" @focus="$event.target.select()" @input="updateStaffField(s.id, 'heroesTarget', $event.target.value)" :disabled="!canEditTarget" class="target-input-heroes compact-target-input" placeholder="0"></td>
+                    <td style="padding:8px 6px;"><input type="number" min="0" inputmode="numeric" :value="s.championsTarget === 0 ? '' : Math.round(s.championsTarget)" @focus="$event.target.select()" @input="updateStaffField(s.id, 'championsTarget', $event.target.value)" :disabled="!canEditTarget" class="target-input-champions compact-target-input" placeholder="0"></td>
                     <td style="padding:8px 6px;"><input type="number" min="0" step="any" inputmode="decimal" :value="s.sales === 0 ? '' : s.sales" @focus="$event.target.select()" @input="updateStaffField(s.id, 'sales', $event.target.value)" @keydown.enter.prevent="onSalesEnter(s.id)" :data-staff-sales="s.id" :disabled="!canEnterDailySales || !s.present || isDayClosed" :readonly="isDayClosed" class="sales-input compact-sales-input" :placeholder="currentLang === 'ar' ? (isDayClosed ? '🔒 اليومية مغلقة' : 'أدخل المبيعات...') : (isDayClosed ? '🔒 Day Closed' : 'Enter sales...')" :style="{opacity: (!s.present || isDayClosed) ? 0.45 : 1, cursor: isDayClosed ? 'not-allowed' : 'text'}"></td>
                     <td style="padding:10px 6px;">
                       <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
@@ -1241,6 +1258,13 @@
                       </div>
                       <div class="progress-bar" style="height:5px;"><div class="progress-bar-fill" :style="{width: Math.min(s.heroesPct,100)+'%', background: s.heroesPct>=100 ? '#10b981' : s.heroesPct>=70 ? '#f59e0b' : '#ef4444'}"></div></div>
                     </td>
+                    <td style="padding:10px 6px;">
+                      <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+                        <span style="font-size:15px;font-weight:900;" :style="{color: s.championsPct>=100 ? '#34d399' : s.championsPct>=70 ? '#c4b5fd' : s.championsPct>0 ? '#fb7185' : '#64748b'}">{{ s.championsPct.toFixed(0) }}%</span>
+                        <span style="font-size:10px;color:#64748b;">{{ formatNum(s.championsTarget) }}</span>
+                      </div>
+                      <div class="progress-bar" style="height:5px;"><div class="progress-bar-fill" :style="{width: Math.min(s.championsPct,100)+'%', background: s.championsPct>=100 ? '#10b981' : s.championsPct>=70 ? '#8b5cf6' : '#ef4444'}"></div></div>
+                    </td>
                   </tr>
                 </tbody>
                 <tfoot>
@@ -1250,9 +1274,11 @@
                     </td>
                     <td style="padding:12px 6px;color:#60a5fa;font-size:14px;">{{ formatSAR(staffTargetTotal) }}</td>
                     <td style="padding:12px 6px;color:#e6c074;font-size:14px;">{{ formatSAR(staffHeroesTargetTotal) }}</td>
+                    <td style="padding:12px 6px;color:#c4b5fd;font-size:14px;">{{ formatSAR(staffChampionsTargetTotal) }}</td>
                     <td style="padding:12px 6px;color:#34d399;font-size:16px;font-weight:900;">{{ formatSAR(staffSalesTotal) }}</td>
                     <td style="padding:12px 6px;"><span style="font-size:14px;font-weight:900;" :style="{color: staffTargetTotal && (staffSalesTotal/staffTargetTotal*100)>=100 ? '#34d399' : staffTargetTotal && (staffSalesTotal/staffTargetTotal*100)>=70 ? '#fbbf24' : staffTargetTotal ? '#fb7185' : '#94a3b8'}">{{ staffTargetTotal ? ((staffSalesTotal/staffTargetTotal)*100).toFixed(0) : 0 }}%</span></td>
                     <td style="padding:12px 6px;"><span style="font-size:14px;font-weight:900;" :style="{color: staffHeroesTargetTotal && (staffSalesTotal/staffHeroesTargetTotal*100)>=100 ? '#34d399' : staffHeroesTargetTotal && (staffSalesTotal/staffHeroesTargetTotal*100)>=70 ? '#fbbf24' : staffHeroesTargetTotal ? '#fb7185' : '#94a3b8'}">{{ staffHeroesTargetTotal ? ((staffSalesTotal/staffHeroesTargetTotal)*100).toFixed(0) : 0 }}%</span></td>
+                    <td style="padding:12px 6px;"><span style="font-size:14px;font-weight:900;" :style="{color: staffChampionsTargetTotal && (staffSalesTotal/staffChampionsTargetTotal*100)>=100 ? '#34d399' : staffChampionsTargetTotal && (staffSalesTotal/staffChampionsTargetTotal*100)>=70 ? '#c4b5fd' : staffChampionsTargetTotal ? '#fb7185' : '#94a3b8'}">{{ staffChampionsTargetTotal ? ((staffSalesTotal/staffChampionsTargetTotal)*100).toFixed(0) : 0 }}%</span></td>
                   </tr>
                 </tfoot>
               </table>
@@ -1272,12 +1298,16 @@
                 <span class="val highlight">{{ formatSAR(branchSales) }}</span>
               </div>
               <div class="sticky-summary-item">
-                <span class="label">{{ currentLang === 'ar' ? 'أساسي:' : 'Base:' }}</span>
+                <span class="label">{{ t('summary.label.baseTarget') }}:</span>
                 <span class="val" :style="{color: basePct >= 100 ? '#34d399' : basePct >= 70 ? '#fbbf24' : '#fb7185'}">{{ basePct.toFixed(0) }}%</span>
               </div>
               <div class="sticky-summary-item">
-                <span class="label">{{ currentLang === 'ar' ? 'أبطال:' : 'Heroes:' }}</span>
+                <span class="label">{{ t('summary.label.heroesTarget') }}:</span>
                 <span class="val" :style="{color: heroesPct >= 100 ? '#34d399' : heroesPct >= 70 ? '#fbbf24' : '#fb7185'}">{{ heroesPct.toFixed(0) }}%</span>
+              </div>
+              <div class="sticky-summary-item">
+                <span class="label">{{ t('summary.label.championsTarget') }}:</span>
+                <span class="val" :style="{color: championsPct >= 100 ? '#34d399' : championsPct >= 70 ? '#c4b5fd' : '#fb7185'}">{{ championsPct.toFixed(0) }}%</span>
               </div>
               <!-- ⭐ v25.3.2: زر إغلاق / إعادة فتح اليومية المباشر للجوال -->
               <button
@@ -1320,14 +1350,18 @@
                     <p style="font-size:18px;font-weight:900;margin:0;" :style="{color: s.pct>=100 ? '#34d399' : s.pct>=70 ? '#fbbf24' : s.pct>0 ? '#fb7185' : '#64748b'}">{{ s.pct.toFixed(0) }}%</p>
                   </div>
                 </div>
-                <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
-                  <div style="background:rgba(96,165,250,.07);border:1px solid rgba(96,165,250,.2);border-radius:10px;padding:6px 10px;">
-                    <label style="display:block;font-size:11px;color:#93c5fd;margin-bottom:2px;font-weight:700;">{{ t('dashboard.staff.mobile.targetLabel') }}</label>
-                    <input type="number" min="0" inputmode="numeric" :value="s.target === 0 ? '' : Math.round(s.target)" @focus="$event.target.select()" @input="updateStaffField(s.id, 'target', $event.target.value)" :disabled="!canEditTarget" class="target-input compact-target-input" placeholder="0" style="background:transparent;border:none;font-weight:800;font-size:15px;color:#fff;width:100%;height:32px;min-height:32px;padding:0;text-align:start;">
+                <div class="target-3col-grid" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;">
+                  <div style="background:rgba(96,165,250,.07);border:1px solid rgba(96,165,250,.2);border-radius:10px;padding:5px 7px;min-width:0;">
+                    <label style="display:block;font-size:10px;color:#93c5fd;margin-bottom:2px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ t('dashboard.staff.mobile.targetLabel') }}</label>
+                    <input type="number" min="0" inputmode="numeric" :value="s.target === 0 ? '' : Math.round(s.target)" @focus="$event.target.select()" @input="updateStaffField(s.id, 'target', $event.target.value)" :disabled="!canEditTarget" class="target-input compact-target-input" placeholder="0" style="background:transparent;border:none;font-weight:800;font-size:13px;color:#fff;width:100%;height:28px;min-height:28px;padding:0;text-align:start;font-variant-numeric:tabular-nums;">
                   </div>
-                  <div style="background:rgba(230,192,116,.08);border:1px solid rgba(230,192,116,.25);border-radius:10px;padding:6px 10px;">
-                    <label style="display:block;font-size:11px;color:#fcd34d;margin-bottom:2px;font-weight:700;">{{ t('dashboard.staff.mobile.heroesLabel') }}</label>
-                    <input type="number" min="0" inputmode="numeric" :value="s.heroesTarget === 0 ? '' : Math.round(s.heroesTarget)" @focus="$event.target.select()" @input="updateStaffField(s.id, 'heroesTarget', $event.target.value)" :disabled="!canEditTarget" class="target-input compact-target-input" placeholder="0" style="background:transparent;border:none;font-weight:800;font-size:15px;color:#fff;width:100%;height:32px;min-height:32px;padding:0;text-align:start;">
+                  <div style="background:rgba(230,192,116,.08);border:1px solid rgba(230,192,116,.25);border-radius:10px;padding:5px 7px;min-width:0;">
+                    <label style="display:block;font-size:10px;color:#fcd34d;margin-bottom:2px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ t('dashboard.staff.mobile.heroesLabel') }}</label>
+                    <input type="number" min="0" inputmode="numeric" :value="s.heroesTarget === 0 ? '' : Math.round(s.heroesTarget)" @focus="$event.target.select()" @input="updateStaffField(s.id, 'heroesTarget', $event.target.value)" :disabled="!canEditTarget" class="target-input compact-target-input" placeholder="0" style="background:transparent;border:none;font-weight:800;font-size:13px;color:#fff;width:100%;height:28px;min-height:28px;padding:0;text-align:start;font-variant-numeric:tabular-nums;">
+                  </div>
+                  <div style="background:rgba(139,92,246,.08);border:1px solid rgba(139,92,246,.28);border-radius:10px;padding:5px 7px;min-width:0;">
+                    <label style="display:block;font-size:10px;color:#c4b5fd;margin-bottom:2px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ t('dashboard.staff.mobile.championsLabel') }}</label>
+                    <input type="number" min="0" inputmode="numeric" :value="s.championsTarget === 0 ? '' : Math.round(s.championsTarget)" @focus="$event.target.select()" @input="updateStaffField(s.id, 'championsTarget', $event.target.value)" :disabled="!canEditTarget" class="target-input compact-target-input" placeholder="0" style="background:transparent;border:none;font-weight:800;font-size:13px;color:#fff;width:100%;height:28px;min-height:28px;padding:0;text-align:start;font-variant-numeric:tabular-nums;">
                   </div>
                 </div>
                 <div>
@@ -1423,6 +1457,13 @@
                   <p class="target-value">{{ formatSAR(dayData.heroesTarget) }}</p>
                   <p class="target-status" :style="{color: summaryStatusColor(heroesPct)}">
                     {{ summaryStatusIcon(heroesPct) }} {{ heroesPct.toFixed(1) }}%
+                  </p>
+                </div>
+                <div class="summary-target">
+                  <p class="target-label">{{ t('summary.label.championsTarget') }}</p>
+                  <p class="target-value">{{ formatSAR(dayData.championsTarget) }}</p>
+                  <p class="target-status" :style="{color: summaryStatusColor(championsPct)}">
+                    {{ summaryStatusIcon(championsPct) }} {{ championsPct.toFixed(1) }}%
                   </p>
                 </div>
               </div>
@@ -1761,9 +1802,10 @@
                   <span :style="{fontSize:'10px',padding:'2px 6px',borderRadius:'6px',fontWeight:'bold', background:b.statusBg, color:b.statusColor}">{{ b.statusLabel }}</span>
                 </div>
               </div>
-              <div style="margin-top:10px;display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-                <div><p style="font-size:10px;color:#60a5fa;margin:0;">{{ t('admin.branch.base') }}</p><p style="font-size:15px;font-weight:900;margin:2px 0 0;" :style="{color: b.basePct>=100 ? '#34d399' : b.sales>0 ? '#fbbf24' : '#64748b'}">{{ b.basePct.toFixed(0) }}%</p></div>
-                <div><p style="font-size:10px;color:#e6c074;margin:0;">{{ t('admin.branch.heroes') }}</p><p style="font-size:15px;font-weight:900;margin:2px 0 0;" :style="{color: b.heroesPct>=100 ? '#34d399' : b.sales>0 ? '#fbbf24' : '#64748b'}">{{ b.heroesPct.toFixed(0) }}%</p></div>
+              <div style="margin-top:10px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;">
+                <div style="min-width:0;"><p style="font-size:10px;color:#60a5fa;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ t('admin.branch.base') }}</p><p style="font-size:14px;font-weight:900;margin:2px 0 0;" :style="{color: b.basePct>=100 ? '#34d399' : b.sales>0 ? '#fbbf24' : '#64748b'}">{{ b.basePct.toFixed(0) }}%</p></div>
+                <div style="min-width:0;"><p style="font-size:10px;color:#e6c074;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ t('admin.branch.heroes') }}</p><p style="font-size:14px;font-weight:900;margin:2px 0 0;" :style="{color: b.heroesPct>=100 ? '#34d399' : b.sales>0 ? '#fbbf24' : '#64748b'}">{{ b.heroesPct.toFixed(0) }}%</p></div>
+                <div style="min-width:0;"><p style="font-size:10px;color:#c4b5fd;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ t('admin.branch.champions') }}</p><p style="font-size:14px;font-weight:900;margin:2px 0 0;" :style="{color: b.championsPct>=100 ? '#34d399' : b.sales>0 ? '#c4b5fd' : '#64748b'}">{{ b.championsPct.toFixed(0) }}%</p></div>
               </div>
               <p style="font-size:11px;color:#94a3b8;margin:8px 0 0;">💰 <strong :style="{color: b.sales > 0 ? '#34d399' : '#94a3b8'}">{{ formatSAR(b.sales) }}</strong> / {{ formatSAR(b.baseTarget) }}</p>
             </div>
@@ -1784,7 +1826,7 @@
         </div>
 
         <div class="card" style="border-radius:16px;padding:16px;">
-          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;align-items:end;">
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;align-items:end;">
             <div>
               <label style="display:block;font-size:11px;color:#94a3b8;margin-bottom:4px;font-weight:600;">{{ t('monthly.filter.month') }}</label>
               <input type="month" v-model="monthlyMonth" class="input" style="width:100%;border-radius:8px;padding:10px;font-size:14px;">
@@ -1798,11 +1840,15 @@
             </div>
             <div>
               <label style="display:block;font-size:11px;color:#60a5fa;margin-bottom:4px;font-weight:bold;">{{ t('monthly.filter.baseTarget') }}</label>
-              <input type="number" min="0" v-model.number="monthlyBaseTarget" :disabled="!canEditTarget" class="sales-input">
+              <input type="number" min="0" v-model.number="monthlyBaseTarget" :disabled="!canEditTarget" class="target-input-base">
             </div>
             <div>
               <label style="display:block;font-size:11px;color:#e6c074;margin-bottom:4px;font-weight:bold;">{{ t('monthly.filter.heroesTarget') }}</label>
-              <input type="number" min="0" v-model.number="monthlyHeroesTarget" :disabled="!canEditTarget" class="sales-input">
+              <input type="number" min="0" v-model.number="monthlyHeroesTarget" :disabled="!canEditTarget" class="target-input-heroes">
+            </div>
+            <div>
+              <label style="display:block;font-size:11px;color:#c4b5fd;margin-bottom:4px;font-weight:bold;">{{ t('monthly.filter.championsTarget') }}</label>
+              <input type="number" min="0" v-model.number="monthlyChampionsTarget" :disabled="!canEditTarget" class="target-input-champions">
             </div>
           </div>
           <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap;">
@@ -1831,6 +1877,11 @@
               <p style="font-size:11px;color:#e6c074;margin:0 0 6px;font-weight:bold;">{{ t('monthly.summary.heroesPct') }}</p>
               <p style="font-size:24px;font-weight:900;margin:0;" :style="{color: monthlySummary.heroesPct>=100 ? '#34d399' : monthlySummary.heroesPct>=70 ? '#fbbf24' : '#fb7185'}">{{ monthlySummary.heroesPct.toFixed(1) }}%</p>
               <div class="progress-bar"><div class="progress-bar-fill" :style="{width: Math.min(monthlySummary.heroesPct,100)+'%', background: monthlySummary.heroesPct>=100 ? '#10b981' : monthlySummary.heroesPct>=70 ? '#f59e0b' : '#ef4444'}"></div></div>
+            </div>
+            <div class="card" style="border-radius:16px;padding:16px;border-color:rgba(139,92,246,.4);">
+              <p style="font-size:11px;color:#c4b5fd;margin:0 0 6px;font-weight:bold;">{{ t('monthly.summary.championsPct') }}</p>
+              <p style="font-size:24px;font-weight:900;margin:0;" :style="{color: monthlySummary.championsPct>=100 ? '#34d399' : monthlySummary.championsPct>=70 ? '#c4b5fd' : '#fb7185'}">{{ monthlySummary.championsPct.toFixed(1) }}%</p>
+              <div class="progress-bar"><div class="progress-bar-fill" :style="{width: Math.min(monthlySummary.championsPct,100)+'%', background: monthlySummary.championsPct>=100 ? '#10b981' : monthlySummary.championsPct>=70 ? '#8b5cf6' : '#ef4444'}"></div></div>
             </div>
             <div class="card" style="border-radius:16px;padding:16px;">
               <p style="font-size:11px;color:#94a3b8;margin:0 0 6px;">{{ t('monthly.summary.daysEntered') }}</p>
@@ -2040,12 +2091,12 @@
                   v-if="isDayExpanded(d.date)"
                   style="border-top:1px solid rgba(255,255,255,0.07);padding:12px 14px;background:rgba(15,23,42,0.4);display:flex;flex-direction:column;gap:12px;"
                 >
-                  <!-- شبكة 2x2: التارجت الأساسي وتارجت الأبطال ومؤشرات اليوم وزر الانتقال -->
-                  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;">
+                  <!-- صف أفقي من 3 أعمدة: التارجت الأساسي + تارجت التحدي + تارجت الأبطال -->
+                  <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;">
                     <!-- حقل التارجت الأساسي -->
-                    <div style="background:rgba(15,23,42,0.6);border:1px solid rgba(96,165,250,0.25);border-radius:8px;padding:8px 10px;">
-                      <label style="display:block;font-size:11px;color:#60a5fa;margin-bottom:4px;font-weight:700;">
-                        🎯 {{ t('monthly.days.colBase') }}
+                    <div style="background:rgba(15,23,42,0.6);border:1px solid rgba(96,165,250,0.25);border-radius:8px;padding:7px 8px;min-width:0;">
+                      <label style="display:block;font-size:10px;color:#60a5fa;margin-bottom:4px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+                        {{ t('monthly.days.colBase') }}
                       </label>
                       <input
                         type="number"
@@ -2056,14 +2107,14 @@
                         @input="updateDayTarget(d.date, 'baseTarget', $event.target.value)"
                         :disabled="!canEditTarget"
                         placeholder="0"
-                        style="width:100%;height:36px;background:rgba(0,0,0,0.3);border:1px solid rgba(255,255,255,0.12);border-radius:6px;padding:0 10px;color:#fff;font-size:13px;font-weight:700;direction:ltr;box-sizing:border-box;"
+                        style="width:100%;height:34px;background:rgba(0,0,0,0.3);border:1px solid rgba(255,255,255,0.12);border-radius:6px;padding:0 6px;color:#fff;font-size:13px;font-weight:700;direction:ltr;text-align:center;box-sizing:border-box;"
                       />
                     </div>
 
-                    <!-- حقل تارجت الأبطال -->
-                    <div style="background:rgba(15,23,42,0.6);border:1px solid rgba(230,192,116,0.25);border-radius:8px;padding:8px 10px;">
-                      <label style="display:block;font-size:11px;color:#e6c074;margin-bottom:4px;font-weight:700;">
-                        🏆 {{ t('monthly.days.colHeroes') }}
+                    <!-- حقل تارجت التحدي -->
+                    <div style="background:rgba(15,23,42,0.6);border:1px solid rgba(230,192,116,0.25);border-radius:8px;padding:7px 8px;min-width:0;">
+                      <label style="display:block;font-size:10px;color:#e6c074;margin-bottom:4px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+                        {{ t('monthly.days.colHeroes') }}
                       </label>
                       <input
                         type="number"
@@ -2074,9 +2125,31 @@
                         @input="updateDayTarget(d.date, 'heroesTarget', $event.target.value)"
                         :disabled="!canEditTarget"
                         placeholder="0"
-                        style="width:100%;height:36px;background:rgba(0,0,0,0.3);border:1px solid rgba(255,255,255,0.12);border-radius:6px;padding:0 10px;color:#fff;font-size:13px;font-weight:700;direction:ltr;box-sizing:border-box;"
+                        style="width:100%;height:34px;background:rgba(0,0,0,0.3);border:1px solid rgba(255,255,255,0.12);border-radius:6px;padding:0 6px;color:#fff;font-size:13px;font-weight:700;direction:ltr;text-align:center;box-sizing:border-box;"
                       />
                     </div>
+
+                    <!-- حقل تارجت الأبطال -->
+                    <div style="background:rgba(15,23,42,0.6);border:1px solid rgba(139,92,246,0.3);border-radius:8px;padding:7px 8px;min-width:0;">
+                      <label style="display:block;font-size:10px;color:#c4b5fd;margin-bottom:4px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+                        {{ t('monthly.days.colChampions') }}
+                      </label>
+                      <input
+                        type="number"
+                        min="0"
+                        inputmode="numeric"
+                        :value="d.championsTarget === 0 ? '' : Math.round(d.championsTarget)"
+                        @focus="$event.target.select()"
+                        @input="updateDayTarget(d.date, 'championsTarget', $event.target.value)"
+                        :disabled="!canEditTarget"
+                        placeholder="0"
+                        style="width:100%;height:34px;background:rgba(0,0,0,0.3);border:1px solid rgba(255,255,255,0.12);border-radius:6px;padding:0 6px;color:#fff;font-size:13px;font-weight:700;direction:ltr;text-align:center;box-sizing:border-box;"
+                      />
+                    </div>
+                  </div>
+
+                  <!-- مؤشرات اليوم الإضافية وزر الانتقال -->
+                  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;">
 
                     <!-- مؤشرات اليوم الإضافية -->
                     <div style="background:rgba(15,23,42,0.6);border:1px solid rgba(255,255,255,0.08);border-radius:8px;padding:8px 10px;display:flex;align-items:center;justify-content:space-around;gap:8px;font-size:11px;">
@@ -2306,12 +2379,13 @@
               <div :class="idx===0 ? 'btn-gold' : ''" :style="{width:'44px',height:'44px',borderRadius:'12px',display:'flex',alignItems:'center',justifyContent:'center',fontWeight:900,fontSize:'18px',flexShrink:0, background: idx===0 ? '' : idx===1 ? 'linear-gradient(135deg,#94a3b8,#cbd5e1)' : idx===2 ? 'linear-gradient(135deg,#b45309,#d97706)' : '#1a2540', color: idx<=2 ? '#0b1220' : '#cbd5e1'}">{{ idx+1 }}</div>
               <div style="flex:1;min-width:0;">
                 <p style="font-weight:700;color:#fff;margin:0;font-size:14px;">{{ row.name }}</p>
-                <p style="font-size:11px;color:#94a3b8;margin:2px 0 0;">{{ formatSAR(row.sales) }} • 🎯 {{ formatSAR(row.baseTarget) }} • 🏆 {{ formatSAR(row.heroesTarget) }}</p>
+                <p style="font-size:11px;color:#94a3b8;margin:2px 0 0;">{{ formatSAR(row.sales) }} • 🎯 {{ formatSAR(row.baseTarget) }} • 🔥 {{ formatSAR(row.heroesTarget) }} • 🏆 {{ formatSAR(row.championsTarget) }}</p>
                 <div class="progress-bar" style="height:5px;margin-top:6px;"><div class="progress-bar-fill" :style="{width: Math.min(row.basePct,100)+'%', background: row.basePct>=100 ? '#10b981' : row.basePct>=70 ? '#f59e0b' : '#ef4444'}"></div></div>
               </div>
               <div style="text-align:left;flex-shrink:0;">
                 <p style="font-size:14px;font-weight:900;margin:0;" :style="{color: row.basePct>=100 ? '#34d399' : row.basePct>=70 ? '#fbbf24' : row.basePct>0 ? '#fb7185' : '#94a3b8'}">{{ row.basePct.toFixed(0) }}%</p>
-                <p style="font-size:12px;font-weight:900;margin:2px 0 0;color:#e6c074;">{{ row.heroesPct.toFixed(0) }}%</p>
+                <p style="font-size:11px;font-weight:900;margin:2px 0 0;color:#e6c074;">{{ row.heroesPct.toFixed(0) }}%</p>
+                <p style="font-size:11px;font-weight:900;margin:2px 0 0;color:#c4b5fd;">{{ row.championsPct.toFixed(0) }}%</p>
               </div>
             </div>
           </div>
@@ -2852,8 +2926,10 @@
           <div style="background:rgba(15,23,42,.5);border:1px solid #243356;border-radius:8px;padding:12px;font-size:12px;">
             <div style="display:flex;justify-content:space-between;margin-bottom:4px;"><span style="color:#60a5fa;">{{ t('drawer.summary.baseMonthly') }}</span><span style="color:#fff;font-weight:bold;">{{ formatSAR(monthlyTargetFor(distMonth, distBranchId, 'base')) }}</span></div>
             <div style="display:flex;justify-content:space-between;margin-bottom:4px;"><span style="color:#e6c074;">{{ t('drawer.summary.heroesMonthly') }}</span><span style="color:#fff;font-weight:bold;">{{ formatSAR(monthlyTargetFor(distMonth, distBranchId, 'heroes')) }}</span></div>
+            <div style="display:flex;justify-content:space-between;margin-bottom:4px;"><span style="color:#c4b5fd;">{{ t('drawer.summary.championsMonthly') }}</span><span style="color:#fff;font-weight:bold;">{{ formatSAR(monthlyTargetFor(distMonth, distBranchId, 'champions')) }}</span></div>
             <div style="display:flex;justify-content:space-between;margin-bottom:4px;"><span style="color:#94a3b8;">{{ t('drawer.summary.baseSum') }}</span><span :style="{color: distBaseMatches ? '#34d399' : '#fb7185',fontWeight:'bold'}">{{ formatSAR(distBaseSum) }}</span></div>
-            <div style="display:flex;justify-content:space-between;"><span style="color:#94a3b8;">{{ t('drawer.summary.heroesSum') }}</span><span :style="{color: distHeroesMatches ? '#34d399' : '#fb7185',fontWeight:'bold'}">{{ formatSAR(distHeroesSum) }}</span></div>
+            <div style="display:flex;justify-content:space-between;margin-bottom:4px;"><span style="color:#94a3b8;">{{ t('drawer.summary.heroesSum') }}</span><span :style="{color: distHeroesMatches ? '#34d399' : '#fb7185',fontWeight:'bold'}">{{ formatSAR(distHeroesSum) }}</span></div>
+            <div style="display:flex;justify-content:space-between;"><span style="color:#94a3b8;">{{ t('drawer.summary.championsSum') }}</span><span :style="{color: distChampionsMatches ? '#34d399' : '#fb7185',fontWeight:'bold'}">{{ formatSAR(distChampionsSum) }}</span></div>
           </div>
           <div style="display:flex;gap:4px;">
             <button @click="distributeEvenly" class="btn-ghost" style="flex:1;border-radius:8px;padding:8px;font-size:11px;cursor:pointer;">{{ t('drawer.actions.evenly') }}</button>
@@ -2862,9 +2938,10 @@
           <div style="max-height:400px;overflow-y:auto;display:flex;flex-direction:column;gap:6px;">
             <div v-for="(d, idx) in distDays" :key="d.date" style="background:rgba(15,23,42,.5);border:1px solid #243356;border-radius:8px;padding:8px;">
               <p style="font-size:11px;font-weight:600;color:#fff;margin:0 0 6px;">{{ d.date.slice(5) }} • {{ d.dayName }}</p>
-              <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px;">
-                <input type="number" min="0" v-model.number="distDays[idx].base" class="input" style="width:100%;border-radius:6px;padding:6px;text-align:center;font-size:12px;" :placeholder="t('drawer.input.base')">
-                <input type="number" min="0" v-model.number="distDays[idx].heroes" class="input" style="width:100%;border-radius:6px;padding:6px;text-align:center;font-size:12px;" :placeholder="t('drawer.input.heroes')">
+              <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;">
+                <input type="number" min="0" v-model.number="distDays[idx].base" class="input" style="width:100%;min-width:0;border-radius:6px;padding:5px 3px;text-align:center;font-size:11px;" :placeholder="t('drawer.input.base')">
+                <input type="number" min="0" v-model.number="distDays[idx].heroes" class="input" style="width:100%;min-width:0;border-radius:6px;padding:5px 3px;text-align:center;font-size:11px;" :placeholder="t('drawer.input.heroes')">
+                <input type="number" min="0" v-model.number="distDays[idx].champions" class="input" style="width:100%;min-width:0;border-radius:6px;padding:5px 3px;text-align:center;font-size:11px;" :placeholder="t('drawer.input.champions')">
               </div>
             </div>
           </div>
@@ -2899,6 +2976,7 @@
               <p style="margin:0 0 4px;font-weight:700;">{{ t('modal.import.format.title') }}</p>
               <p style="margin:0 0 2px;">{{ t('modal.import.format.basic') }}</p>
               <p style="margin:0 0 2px;">{{ t('modal.import.format.challenge') }}</p>
+              <p style="margin:0 0 2px;">{{ t('modal.import.format.champions') }}</p>
               <p style="margin:0;">{{ t('modal.import.format.branch') }}</p>
             </div>
 
@@ -2921,9 +2999,13 @@
                   <p style="font-size:10px;color:#94a3b8;margin:0 0 2px;">{{ t('modal.import.meta.basic') }}</p>
                   <p style="font-size:14px;font-weight:900;color:#6ee7b7;margin:0;">{{ importMeta.basicFound ? t('modal.import.meta.exists') : t('modal.import.meta.missing') }}</p>
                 </div>
-                <div style="background:rgba(139,92,246,.1);border:1px solid rgba(139,92,246,.3);border-radius:8px;padding:6px 12px;">
+                <div style="background:rgba(212,168,75,.1);border:1px solid rgba(212,168,75,.3);border-radius:8px;padding:6px 12px;">
                   <p style="font-size:10px;color:#94a3b8;margin:0 0 2px;">{{ t('modal.import.meta.challenge') }}</p>
-                  <p style="font-size:14px;font-weight:900;color:#c4b5fd;margin:0;">{{ importMeta.challengeFound ? t('modal.import.meta.exists') : t('modal.import.meta.missing') }}</p>
+                  <p style="font-size:14px;font-weight:900;color:#fcd34d;margin:0;">{{ importMeta.challengeFound ? t('modal.import.meta.exists') : t('modal.import.meta.missing') }}</p>
+                </div>
+                <div style="background:rgba(139,92,246,.1);border:1px solid rgba(139,92,246,.3);border-radius:8px;padding:6px 12px;">
+                  <p style="font-size:10px;color:#94a3b8;margin:0 0 2px;">{{ t('modal.import.meta.champions') }}</p>
+                  <p style="font-size:14px;font-weight:900;color:#c4b5fd;margin:0;">{{ importMeta.championsFound ? t('modal.import.meta.exists') : t('modal.import.meta.missing') }}</p>
                 </div>
               </div>
 
@@ -2975,6 +3057,7 @@
                         <th style="text-align:start;padding:6px 8px;">{{ t('modal.import.col.name') }}</th>
                         <th style="text-align:start;padding:6px 8px;">{{ t('modal.import.col.basic') }}</th>
                         <th style="text-align:start;padding:6px 8px;">{{ t('modal.import.col.challenge') }}</th>
+                        <th style="text-align:start;padding:6px 8px;">{{ t('modal.import.col.champions') }}</th>
                         <th style="text-align:start;padding:6px 8px;">{{ t('modal.import.col.status') }}</th>
                       </tr>
                     </thead>
@@ -2989,6 +3072,10 @@
                         <td style="padding:6px 8px;color:#e6c074;font-weight:700;">
                           {{ formatSAR(row.heroesSumFromDays) }}
                           <span v-if="row.heroesMismatch" style="color:#fcd34d;font-size:10px;margin-inline-start:4px;">⚠️</span>
+                        </td>
+                        <td style="padding:6px 8px;color:#c4b5fd;font-weight:700;">
+                          {{ formatSAR(row.championsSumFromDays) }}
+                          <span v-if="row.championsMismatch" style="color:#fcd34d;font-size:10px;margin-inline-start:4px;">⚠️</span>
                         </td>
                         <td style="padding:6px 8px;">
                           <span v-if="row.matchedBranchId" style="color:#34d399;">✅</span>
@@ -3468,6 +3555,13 @@
                       <p class="target-value">{{ formatSAR(dayData.heroesTarget) }}</p>
                       <p class="target-status" :style="{color: summaryStatusColor(heroesPct)}">
                         {{ summaryStatusIcon(heroesPct) }} {{ heroesPct.toFixed(1) }}%
+                      </p>
+                    </div>
+                    <div class="summary-target">
+                      <p class="target-label">{{ t('summary.label.championsTarget') }}</p>
+                      <p class="target-value">{{ formatSAR(dayData.championsTarget) }}</p>
+                      <p class="target-status" :style="{color: summaryStatusColor(championsPct)}">
+                        {{ summaryStatusIcon(championsPct) }} {{ championsPct.toFixed(1) }}%
                       </p>
                     </div>
                   </div>
@@ -3964,13 +4058,19 @@
                       <p class="label" style="font-size:9px;">{{ t('modal.compare.target') }}</p>
                       <p class="value" style="color:#60a5fa;font-size:12px;">{{ formatSAR(emp.target) }}</p>
                     </div>
-                    <div class="compare-metric" style="padding:6px 8px;">
-                      <p class="label" style="font-size:9px;">{{ t('modal.compare.achievement') }}</p>
-                      <p class="value" :style="{color: emp.pct>=100 ? '#34d399' : emp.pct>=70 ? '#fbbf24' : '#fb7185', fontSize:'12px'}">{{ emp.pct.toFixed(0) }}%</p>
-                    </div>
-                    <div class="compare-metric" style="padding:6px 8px;">
-                      <p class="label" style="font-size:9px;">{{ t('modal.compare.heroes') }}</p>
-                      <p class="value" :style="{color: emp.heroesPct>=100 ? '#34d399' : emp.heroesPct>=70 ? '#fbbf24' : '#fb7185', fontSize:'12px'}">{{ emp.heroesPct.toFixed(0) }}%</p>
+                    <div style="grid-column:1 / -1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;">
+                      <div class="compare-metric" style="padding:6px 4px;min-width:0;">
+                        <p class="label" style="font-size:9px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ t('modal.compare.achievement') }}</p>
+                        <p class="value" :style="{color: emp.pct>=100 ? '#34d399' : emp.pct>=70 ? '#fbbf24' : '#fb7185', fontSize:'12px'}">{{ emp.pct.toFixed(0) }}%</p>
+                      </div>
+                      <div class="compare-metric" style="padding:6px 4px;min-width:0;">
+                        <p class="label" style="font-size:9px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ t('modal.compare.heroes') }}</p>
+                        <p class="value" :style="{color: emp.heroesPct>=100 ? '#34d399' : emp.heroesPct>=70 ? '#fbbf24' : '#fb7185', fontSize:'12px'}">{{ emp.heroesPct.toFixed(0) }}%</p>
+                      </div>
+                      <div class="compare-metric" style="padding:6px 4px;min-width:0;">
+                        <p class="label" style="font-size:9px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ t('modal.compare.champions') }}</p>
+                        <p class="value" :style="{color: emp.championsPct>=100 ? '#34d399' : emp.championsPct>=70 ? '#c4b5fd' : '#fb7185', fontSize:'12px'}">{{ emp.championsPct.toFixed(0) }}%</p>
+                      </div>
                     </div>
                   </div>
 
@@ -4882,7 +4982,7 @@
   </transition>
 </div>
 
-<script src="app.js?v=25.3.4"></script>
+<script src="app.js?v=25.4.0"></script>
 <script>
 // v19: تحديث شاشة التحميل بالهوية المخصصة
 (function() {

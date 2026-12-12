@@ -255,6 +255,9 @@ async function handleSync(request, env) {
       if (oldData.monthlyHeroesTargets && typeof oldData.monthlyHeroesTargets === 'object') {
         mergedPayload.monthlyHeroesTargets = { ...oldData.monthlyHeroesTargets, ...(incomingPayload.monthlyHeroesTargets || {}) };
       }
+      if (oldData.monthlyChampionsTargets && typeof oldData.monthlyChampionsTargets === 'object') {
+        mergedPayload.monthlyChampionsTargets = { ...oldData.monthlyChampionsTargets, ...(incomingPayload.monthlyChampionsTargets || {}) };
+      }
       if (oldData.attendance && typeof oldData.attendance === 'object') {
         mergedPayload.attendance = { ...oldData.attendance, ...(incomingPayload.attendance || {}) };
       }

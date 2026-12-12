@@ -963,6 +963,39 @@ html.light .target-input-heroes:focus {
   box-shadow: 0 0 0 3.5px rgba(217, 119, 6, 0.3), 0 4px 14px rgba(217, 119, 6, 0.15) !important;
 }
 
+.target-input-champions {
+  background: rgba(139, 92, 246, 0.08);
+  border: 1.5px solid rgba(139, 92, 246, 0.42);
+  color: #c4b5fd;
+  font-weight: 800;
+  font-size: 15px;
+  min-height: 40px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  width: 100%;
+  text-align: center;
+  transition: all .2s cubic-bezier(0.16, 1, 0.3, 1);
+  box-sizing: border-box;
+}
+.target-input-champions:focus {
+  outline: none;
+  border-color: #8b5cf6 !important;
+  box-shadow: 0 0 0 3.5px rgba(139, 92, 246, 0.35), 0 4px 14px rgba(139, 92, 246, 0.22) !important;
+  background: rgba(139, 92, 246, 0.2) !important;
+  color: #ffffff !important;
+}
+html.light .target-input-champions {
+  background: #f5f3ff;
+  border-color: rgba(139, 92, 246, 0.55);
+  color: #6d28d9;
+}
+html.light .target-input-champions:focus {
+  background: #ffffff !important;
+  border-color: #7c3aed !important;
+  color: #5b21b6 !important;
+  box-shadow: 0 0 0 3.5px rgba(124, 58, 237, 0.3), 0 4px 14px rgba(124, 58, 237, 0.15) !important;
+}
+
 .invoice-input {
   background: linear-gradient(135deg, rgba(59,130,246,.12), rgba(59,130,246,.04));
   border: 1.5px solid rgba(59,130,246,.45);
@@ -3868,9 +3901,9 @@ html.light .summary-big-number {
 }
 .summary-targets {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px;
-  padding: 16px 0;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  padding: 14px 0;
   border-top: 1px solid rgba(var(--theme-primary-rgb, 212,168,75), .15);
   border-bottom: 1px solid rgba(var(--theme-primary-rgb, 212,168,75), .15);
   position: relative;
@@ -3878,26 +3911,33 @@ html.light .summary-big-number {
 }
 .summary-target {
   text-align: center;
-  padding: 10px 8px;
+  padding: 8px 5px;
   background: rgba(255,255,255,.03);
   border-radius: 12px;
   border: 1px solid rgba(255,255,255,.05);
+  min-width: 0;
+  overflow: hidden;
 }
 .summary-target .target-label {
-  font-size: 10px;
+  font-size: 9.5px;
   font-weight: 700;
   color: #94a3b8;
-  margin: 0 0 6px;
+  margin: 0 0 5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .summary-target .target-value {
-  font-size: 20px;
+  font-size: 16px;
   font-weight: 900;
   color: #fff;
-  margin: 0 0 6px;
-  line-height: 1;
+  margin: 0 0 5px;
+  line-height: 1.05;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 .summary-target .target-status {
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 900;
   margin: 0;
 }
@@ -4090,14 +4130,17 @@ html.light .daily-summary-card.is-export-card {
 .daily-summary-card.is-export-card .summary-big-number {
   font-size: 54px !important;
 }
+.daily-summary-card.is-export-card .summary-target {
+  padding: 10px 6px !important;
+}
 .daily-summary-card.is-export-card .summary-target .target-label {
-  font-size: 11.5px !important;
+  font-size: 10.5px !important;
 }
 .daily-summary-card.is-export-card .summary-target .target-value {
-  font-size: 23px !important;
+  font-size: 18px !important;
 }
 .daily-summary-card.is-export-card .summary-target .target-status {
-  font-size: 14.5px !important;
+  font-size: 13px !important;
 }
 .daily-summary-card.is-export-card .summary-stat {
   padding: 10px 6px !important;
@@ -4143,12 +4186,16 @@ html.light .daily-summary-card.is-export-card {
 }
 
 @media (max-width: 420px) {
-  .daily-summary-card { padding: 16px; border-radius: 16px; }
+  .daily-summary-card { padding: 14px; border-radius: 16px; }
   .summary-big-number { font-size: 36px; }
   .summary-logo { width: 46px; height: 46px; }
   .summary-title-block h3 { font-size: 14px; }
   .summary-company { font-size: 9px; padding: 3px 7px; }
-  .summary-target .target-value { font-size: 17px; }
+  .summary-targets { gap: 6px; padding: 12px 0; }
+  .summary-target { padding: 7px 4px; border-radius: 10px; }
+  .summary-target .target-label { font-size: 9px; }
+  .summary-target .target-value { font-size: 13.5px; }
+  .summary-target .target-status { font-size: 11px; }
   .summary-stat span:last-child { font-size: 12px; }
   .staff-row { font-size: 12px; padding: 7px 8px; }
   .staff-row .rank { width: 22px; height: 22px; font-size: 10px; }
@@ -4356,12 +4403,21 @@ html.light .lang-fab:hover {
   .input,
   .target-input,
   .target-input-base,
-  .target-input-heroes {
-    padding: 6px 12px !important;
-    font-size: 15px !important;
-    min-height: 40px !important;
-    height: 40px !important;
+  .target-input-heroes,
+  .target-input-champions {
+    padding: 6px 8px !important;
+    font-size: 14px !important;
+    min-height: 38px !important;
+    height: 38px !important;
     border-radius: 10px !important;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .target-3col-grid .compact-target-input {
+    padding: 4px 4px !important;
+    font-size: 13px !important;
+    min-height: 34px !important;
+    height: 34px !important;
   }
 
   .sales-input,
@@ -5212,21 +5268,21 @@ html.light .bottom-nav-btn-primary.active::before {
   border-top: 1px dashed rgba(var(--theme-primary-rgb, 212,168,75), .22);
   border-bottom: 1px dashed rgba(var(--theme-primary-rgb, 212,168,75), .22);
   margin: 0;
-  gap: 14px;
+  gap: 10px;
 }
 .daily-summary-card.is-horizontal .summary-target {
-  padding: 10px 8px;
+  padding: 10px 6px;
 }
 .daily-summary-card.is-horizontal .summary-target .target-label {
-  font-size: 11px;
+  font-size: 10.5px;
   margin-bottom: 5px;
 }
 .daily-summary-card.is-horizontal .summary-target .target-value {
-  font-size: 24px;
+  font-size: 19px;
   margin-bottom: 5px;
 }
 .daily-summary-card.is-horizontal .summary-target .target-status {
-  font-size: 15px;
+  font-size: 13.5px;
   font-weight: 900;
 }
 
@@ -5890,12 +5946,19 @@ header {
 /* ─── 10. مؤشرات الفرع وشبكة المبيعات المباشرة (Branch Indicators & Live KPI Grid) ─── */
 .live-kpi-grid {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 12px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.live-kpi-grid > :last-child {
+  grid-column: 1 / -1;
 }
 @media (min-width: 900px) {
   .live-kpi-grid {
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .live-kpi-grid > :last-child {
+    grid-column: auto;
   }
 }
 
@@ -5926,11 +5989,13 @@ header {
   border: 1px solid rgba(212, 168, 75, 0.45);
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
   border-radius: 12px;
-  padding: 8px 12px;
+  padding: 7px 10px;
   margin-bottom: 12px;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
+  gap: 6px 10px;
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
   box-sizing: border-box;
@@ -5939,8 +6004,8 @@ header {
 .sticky-summary-item {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  font-size: 11px;
+  gap: 4px;
+  font-size: 10.5px;
 }
 
 .sticky-summary-item .label {
@@ -5954,11 +6019,12 @@ header {
   font-family: system-ui, sans-serif;
   color: #ffffff;
   white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 
 .sticky-summary-item .val.highlight {
   color: #f5cf7a;
-  font-size: 13px;
+  font-size: 12px;
 }
 
 html.light .sticky-sales-summary-bar {

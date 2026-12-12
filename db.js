@@ -300,6 +300,7 @@ export async function saveDayRecord(date, branchId, data = {}) {
     branchId: String(branchId).trim(),
     baseTarget: Number(data.baseTarget ?? existing.baseTarget ?? 0),
     heroesTarget: Number(data.heroesTarget ?? existing.heroesTarget ?? 0),
+    championsTarget: Number(data.championsTarget ?? existing.championsTarget ?? 0),
     manualExtra: Number(data.manualExtra ?? existing.manualExtra ?? 0),
     mtdSales: Number(data.mtdSales ?? existing.mtdSales ?? 0),
     invoices: Number(data.invoices ?? existing.invoices ?? 0),
@@ -323,6 +324,7 @@ export async function updateStaffSales(date, branchId, staffId, salesValue) {
     branchId: String(branchId).trim(),
     baseTarget: 0,
     heroesTarget: 0,
+    championsTarget: 0,
     manualExtra: 0,
     staffData: {},
     isClosed: false,
@@ -330,7 +332,7 @@ export async function updateStaffSales(date, branchId, staffId, salesValue) {
   const record = toRawClone(rawRecord);
 
   if (!record.staffData) record.staffData = {};
-  const currentStaffRec = record.staffData[staffId] || { sales: 0, target: 0, heroesTarget: 0 };
+  const currentStaffRec = record.staffData[staffId] || { sales: 0, target: 0, heroesTarget: 0, championsTarget: 0 };
   currentStaffRec.sales = Number(salesValue) || 0;
   record.staffData[staffId] = currentStaffRec;
   record.updatedAt = Date.now();
@@ -421,6 +423,7 @@ export async function saveMonthlyTarget(month, branchId, targetData = {}) {
     branchId: String(branchId).trim(),
     baseTarget: Number(targetData.baseTarget ?? existing.baseTarget ?? 0),
     heroesTarget: Number(targetData.heroesTarget ?? existing.heroesTarget ?? 0),
+    championsTarget: Number(targetData.championsTarget ?? existing.championsTarget ?? 0),
     updatedAt: Date.now(),
   };
 

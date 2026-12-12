@@ -205,6 +205,14 @@ window.SAMX_SEED = {
       "2026-10|id_jtjj8r0ol2qm": 144512.07,
       "2026-10|id_c8j1qjkjl2qm": 190537.89
     },
+    "monthlyChampionsTargets": {
+      "2026-10|id_g0admoq5l2qm": 129520.13,
+      "2026-10|id_o6pn6xgel2qm": 100157.06,
+      "2026-10|id_7bewqd2kl2qm": 154969.19,
+      "2026-10|id_sscauv7yl2qm": 132622.11,
+      "2026-10|id_jtjj8r0ol2qm": 154393.24,
+      "2026-10|id_c8j1qjkjl2qm": 203566.11
+    },
     "branding": {
       "companyName": "الشياكة",
       "companyDesc": "المتابعة اليومية للفروع",

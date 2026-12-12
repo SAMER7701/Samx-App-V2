@@ -259,6 +259,9 @@ app.post('/api/sync', (req, res) => {
     if (existingData.monthlyHeroesTargets && typeof existingData.monthlyHeroesTargets === 'object') {
       mergedPayload.monthlyHeroesTargets = { ...existingData.monthlyHeroesTargets, ...(incomingPayload.monthlyHeroesTargets || {}) };
     }
+    if (existingData.monthlyChampionsTargets && typeof existingData.monthlyChampionsTargets === 'object') {
+      mergedPayload.monthlyChampionsTargets = { ...existingData.monthlyChampionsTargets, ...(incomingPayload.monthlyChampionsTargets || {}) };
+    }
     if (existingData.attendance && typeof existingData.attendance === 'object') {
       mergedPayload.attendance = { ...existingData.attendance, ...(incomingPayload.attendance || {}) };
     }
