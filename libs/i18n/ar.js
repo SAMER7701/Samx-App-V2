@@ -559,6 +559,13 @@
     'yoy.compare.colMonth': 'الشهر',
     'yoy.compare.colDiff': 'الفارق',
     'yoy.compare.colGrowth': 'النمو',
+    'yoy.compare.editHint': 'اضغط على أي رقم في عمودي السنوات للتعديل اليدوي المباشر',
+    'yoy.compare.clickToEdit': 'اضغط للتعديل اليدوي',
+    'yoy.compare.manualBadge': 'معدل يدوياً',
+    'yoy.compare.saved': 'تم حفظ قيمة الشهر وتحديث المقارنة ✅',
+    'yoy.compare.cleared': 'تمت استعادة قيمة الشهر من المبيعات اليومية ↩️',
+    'yoy.compare.invalidNumber': 'يرجى إدخال رقم صحيح غير سالب ⚠️',
+    'log.yoy.edit': 'تعديل رقم شهر في المقارنة السنوية',
 
     // ─── Analytics View ───
     'analytics.title': '📈 التحليلات',

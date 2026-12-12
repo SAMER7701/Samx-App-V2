@@ -6809,4 +6809,143 @@ html.light .help-tag-pill {
   pointer-events: none;
 }
 
+/* ========================================================================
+   📆 YoY Monthly Comparison Inline Cell Editing
+   ======================================================================== */
+.yoy-edit-hint {
+  font-size: 11px;
+  color: #94a3b8;
+  font-weight: 500;
+}
+
+.yoy-editable-td {
+  padding: 4px 6px;
+  vertical-align: middle;
+  width: 155px;
+  max-width: 165px;
+}
+
+.yoy-cell-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 6px;
+  width: 100%;
+  min-height: 30px;
+  padding: 4px 8px;
+  border-radius: 7px;
+  border: 1px dashed transparent;
+  background: transparent;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  touch-action: manipulation;
+  text-align: start;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.yoy-cell-btn-current {
+  color: #ffffff;
+}
+
+.yoy-cell-btn-previous {
+  color: #94a3b8;
+}
+
+.yoy-cell-btn:hover,
+.yoy-cell-btn:focus-visible {
+  background: rgba(212, 168, 75, 0.1);
+  border-color: rgba(212, 168, 75, 0.45);
+  outline: none;
+}
+
+.yoy-cell-btn.is-manual {
+  background: rgba(212, 168, 75, 0.07);
+  border-color: rgba(212, 168, 75, 0.25);
+}
+
+.yoy-cell-val {
+  white-space: nowrap;
+}
+
+.yoy-manual-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #e6c074;
+  flex-shrink: 0;
+}
+
+.yoy-edit-icon {
+  font-size: 11px;
+  color: #e6c074;
+  opacity: 0.42;
+  margin-inline-start: auto;
+  transition: opacity 0.15s ease;
+}
+
+.yoy-cell-btn:hover .yoy-edit-icon,
+.yoy-cell-btn:focus-visible .yoy-edit-icon {
+  opacity: 1;
+}
+
+.yoy-cell-readonly {
+  display: inline-block;
+  padding: 4px 8px;
+  font-variant-numeric: tabular-nums;
+}
+
+.yoy-inline-input {
+  width: 100%;
+  min-width: 96px;
+  max-width: 150px;
+  height: 30px;
+  padding: 3px 8px;
+  border-radius: 7px;
+  border: 1.5px solid var(--theme-primary, #d4a84b);
+  background: #0e1628;
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 16px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+  box-sizing: border-box;
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(var(--theme-primary-rgb, 212, 168, 75), 0.2);
+}
+
+html.light .yoy-edit-hint {
+  color: #64748b;
+}
+
+html.light .yoy-cell-btn-current {
+  color: #0f172a;
+}
+
+html.light .yoy-cell-btn-previous {
+  color: #475569;
+}
+
+html.light .yoy-cell-btn:hover,
+html.light .yoy-cell-btn:focus-visible {
+  background: rgba(212, 168, 75, 0.14);
+  border-color: rgba(180, 132, 36, 0.5);
+}
+
+html.light .yoy-cell-btn.is-manual {
+  background: rgba(212, 168, 75, 0.1);
+  border-color: rgba(180, 132, 36, 0.35);
+}
+
+html.light .yoy-edit-icon {
+  color: #b48424;
+}
+
+html.light .yoy-inline-input {
+  background: #ffffff;
+  color: #0f172a;
+}
 

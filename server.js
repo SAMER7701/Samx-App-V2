@@ -8,7 +8,7 @@ const __dirname = path.dirname(__filename);
 
 const app = express();
 const PORT = process.env.PORT || 3000;
-const SERVER_VERSION = '25.3.0';
+const SERVER_VERSION = '25.3.4';
 
 // ================================================================
 //  CORS & Standard Security Headers
@@ -261,6 +261,9 @@ app.post('/api/sync', (req, res) => {
     }
     if (existingData.monthlyChampionsTargets && typeof existingData.monthlyChampionsTargets === 'object') {
       mergedPayload.monthlyChampionsTargets = { ...existingData.monthlyChampionsTargets, ...(incomingPayload.monthlyChampionsTargets || {}) };
+    }
+    if (existingData.yoyManualTotals && typeof existingData.yoyManualTotals === 'object') {
+      mergedPayload.yoyManualTotals = { ...existingData.yoyManualTotals, ...(incomingPayload.yoyManualTotals || {}) };
     }
     if (existingData.attendance && typeof existingData.attendance === 'object') {
       mergedPayload.attendance = { ...existingData.attendance, ...(incomingPayload.attendance || {}) };

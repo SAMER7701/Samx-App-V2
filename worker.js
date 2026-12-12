@@ -3,10 +3,10 @@
 //  المالك: Smeer.S.A | المطور: SAMX Team
 //  © 2026 SAMX - جميع الحقوق محفوظة
 //  يدمج تقديم الأصول الثابتة (Static Assets) مع نقطة مزامنة D1 (/api/sync)
-//  إصدار: v25.3.0 — ترقية وتأمين الخادم السحابي والمزامنة التراكمية
+//  إصدار: v25.3.4 — ترقية وتأمين الخادم السحابي والمزامنة التراكمية
 // ================================================================
 
-const WORKER_VERSION = '25.3.0';
+const WORKER_VERSION = '25.3.4';
 
 export default {
   async fetch(request, env, ctx) {
@@ -257,6 +257,9 @@ async function handleSync(request, env) {
       }
       if (oldData.monthlyChampionsTargets && typeof oldData.monthlyChampionsTargets === 'object') {
         mergedPayload.monthlyChampionsTargets = { ...oldData.monthlyChampionsTargets, ...(incomingPayload.monthlyChampionsTargets || {}) };
+      }
+      if (oldData.yoyManualTotals && typeof oldData.yoyManualTotals === 'object') {
+        mergedPayload.yoyManualTotals = { ...oldData.yoyManualTotals, ...(incomingPayload.yoyManualTotals || {}) };
       }
       if (oldData.attendance && typeof oldData.attendance === 'object') {
         mergedPayload.attendance = { ...oldData.attendance, ...(incomingPayload.attendance || {}) };

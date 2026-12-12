@@ -44,7 +44,7 @@
 <link rel="stylesheet" href="libs/saudi-riyal-font.css">
 
 <!-- ⭐ v25.3: أنماط التطبيق المحدثة -->
-<link href="styles.css?v=25.4.0" rel="stylesheet">
+<link href="styles.css?v=25.3.4" rel="stylesheet">
 <!-- Vue 3 -->
 <script src="libs/vue.global.prod.js"></script>
 <!-- Chart.js -->
@@ -2250,9 +2250,12 @@
             <div style="height:340px;"><canvas ref="yoyChart"></canvas></div>
           </div>
           <div class="card" style="border-radius:16px;padding:16px;">
-            <h3 style="font-size:13px;font-weight:bold;color:#e6c074;margin:0 0 12px;">{{ t('yoy.compare.title') }}</h3>
+            <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin:0 0 12px;">
+              <h3 style="font-size:13px;font-weight:bold;color:#e6c074;margin:0;">{{ t('yoy.compare.title') }}</h3>
+              <span v-if="canEditYoY" class="yoy-edit-hint">{{ t('yoy.compare.editHint') }}</span>
+            </div>
             <div class="table-responsive">
-              <table style="width:100%;font-size:13px;border-collapse:separate;border-spacing:0;min-width:540px;">
+              <table class="yoy-compare-table" style="width:100%;font-size:13px;border-collapse:separate;border-spacing:0;min-width:540px;">
                 <thead>
                   <tr style="color:#94a3b8;font-size:11px;border-bottom:2px solid #243356;">
                     <th style="text-align:right;padding:8px;">{{ t('yoy.compare.colMonth') }}</th>
@@ -2265,8 +2268,64 @@
                 <tbody>
                   <tr v-for="m in yoyMonthlyComparison" :key="m.monthNum" style="border-bottom:1px solid rgba(36,51,86,.5);">
                     <td style="padding:8px;font-weight:600;color:#fff;font-size:12px;">{{ m.monthName }}</td>
-                    <td style="padding:8px;color:#fff;">{{ formatSAR(m.current) }}</td>
-                    <td style="padding:8px;color:#94a3b8;">{{ formatSAR(m.previous) }}</td>
+                    <td class="yoy-editable-td">
+                      <input
+                        v-if="canEditYoY && isYoYEditing(yoyYear, m.monthNum)"
+                        ref="yoyInlineInput"
+                        v-model="yoyEditingValue"
+                        type="text"
+                        inputmode="decimal"
+                        dir="ltr"
+                        class="yoy-inline-input"
+                        :aria-label="m.monthName + ' ' + yoyYear"
+                        @click.stop
+                        @keydown.enter.prevent="commitYoYEdit"
+                        @keydown.esc.prevent="cancelYoYEdit"
+                        @blur="commitYoYEdit"
+                      >
+                      <button
+                        v-else-if="canEditYoY"
+                        type="button"
+                        class="yoy-cell-btn yoy-cell-btn-current"
+                        :class="{ 'is-manual': m.currentManual }"
+                        :title="m.currentManual ? t('yoy.compare.manualBadge') + ' — ' + t('yoy.compare.clickToEdit') : t('yoy.compare.clickToEdit')"
+                        @click="startYoYEdit(yoyYear, m.monthNum, m.current)"
+                      >
+                        <span class="yoy-cell-val">{{ formatSAR(m.current) }}</span>
+                        <span v-if="m.currentManual" class="yoy-manual-dot" aria-hidden="true"></span>
+                        <span class="yoy-edit-icon" aria-hidden="true">✎</span>
+                      </button>
+                      <span v-else class="yoy-cell-readonly" style="color:#fff;">{{ formatSAR(m.current) }}</span>
+                    </td>
+                    <td class="yoy-editable-td">
+                      <input
+                        v-if="canEditYoY && isYoYEditing(yoyYear - 1, m.monthNum)"
+                        ref="yoyInlineInput"
+                        v-model="yoyEditingValue"
+                        type="text"
+                        inputmode="decimal"
+                        dir="ltr"
+                        class="yoy-inline-input"
+                        :aria-label="m.monthName + ' ' + (yoyYear - 1)"
+                        @click.stop
+                        @keydown.enter.prevent="commitYoYEdit"
+                        @keydown.esc.prevent="cancelYoYEdit"
+                        @blur="commitYoYEdit"
+                      >
+                      <button
+                        v-else-if="canEditYoY"
+                        type="button"
+                        class="yoy-cell-btn yoy-cell-btn-previous"
+                        :class="{ 'is-manual': m.previousManual }"
+                        :title="m.previousManual ? t('yoy.compare.manualBadge') + ' — ' + t('yoy.compare.clickToEdit') : t('yoy.compare.clickToEdit')"
+                        @click="startYoYEdit(yoyYear - 1, m.monthNum, m.previous)"
+                      >
+                        <span class="yoy-cell-val">{{ formatSAR(m.previous) }}</span>
+                        <span v-if="m.previousManual" class="yoy-manual-dot" aria-hidden="true"></span>
+                        <span class="yoy-edit-icon" aria-hidden="true">✎</span>
+                      </button>
+                      <span v-else class="yoy-cell-readonly" style="color:#94a3b8;">{{ formatSAR(m.previous) }}</span>
+                    </td>
                     <td style="padding:8px;font-weight:700;" :style="{color: m.diff >= 0 ? '#34d399' : '#fb7185'}">{{ m.diff >= 0 ? '+' : '' }}{{ formatSAR(m.diff) }}</td>
                     <td style="padding:8px;">
                       <span :style="{fontSize:'11px',fontWeight:'bold',padding:'3px 8px',borderRadius:'5px', background: m.growth >= 0 ? 'rgba(16,185,129,.2)' : m.previous > 0 ? 'rgba(244,63,94,.2)' : 'rgba(36,51,86,.5)', color: m.growth >= 0 ? '#6ee7b7' : m.previous > 0 ? '#fda4af' : '#94a3b8'}">
@@ -4982,7 +5041,7 @@
   </transition>
 </div>
 
-<script src="app.js?v=25.4.0"></script>
+<script src="app.js?v=25.3.4"></script>
 <script>
 // v19: تحديث شاشة التحميل بالهوية المخصصة
 (function() {
