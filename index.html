@@ -44,7 +44,7 @@
 <link rel="stylesheet" href="libs/saudi-riyal-font.css">
 
 <!-- ⭐ v25.3: أنماط التطبيق المحدثة -->
-<link href="styles.css?v=25.3.10" rel="stylesheet">
+<link href="styles.css?v=25.3.11" rel="stylesheet">
 <!-- Vue 3 -->
 <script src="libs/vue.global.prod.js"></script>
 <!-- Chart.js -->
@@ -1428,19 +1428,22 @@
             <div class="daily-summary-card" :class="summaryStaffDensityClass" :dir="langDir" ref="inlineSummaryCard" v-show="showInlineSummaryCard">
               <!-- 1. Identity Header -->
               <div class="summary-header">
-                <div class="summary-brand-lockup">
-                  <div class="summary-logo">
-                    <img :src="activeLogo" :alt="activeCompanyName" onerror="this.style.display='none'">
+                <div class="summary-brand-top">
+                  <div class="summary-brand-lockup">
+                    <div class="summary-logo">
+                      <img :src="activeLogo" :alt="activeCompanyName" onerror="this.style.display='none'">
+                    </div>
+                    <div class="summary-title-block">
+                      <h3>{{ activeCompanyName }}</h3>
+                    </div>
                   </div>
-                  <div class="summary-brand-divider" aria-hidden="true"></div>
-                  <div class="summary-title-block">
-                    <h3>{{ activeCompanyName }}</h3>
-                    <p class="summary-branch-subtitle">{{ selectedBranch ? selectedBranch.name : activeCompanyDesc }}</p>
-                  </div>
+                  <p class="summary-branch-subtitle">{{ selectedBranch ? selectedBranch.name : activeCompanyDesc }}</p>
                 </div>
-                <div class="summary-report-pill">{{ t('summary.reportBadge') }}</div>
-                <div class="summary-date-line">
-                  <span>{{ summaryFullDateLabel }}</span>
+                <div class="summary-header-meta">
+                  <div class="summary-report-pill">{{ t('summary.reportBadge') }}</div>
+                  <div class="summary-date-line">
+                    <span>{{ summaryFullDateLabel }}</span>
+                  </div>
                 </div>
               </div>
 
@@ -1551,7 +1554,7 @@
                         <span v-if="currentLang === 'ar'" class="quality-period-txt">{{ t('summary.quality.month') }}</span>
                       </div>
                       <div v-if="shareOptions.showATV" class="quality-cell">
-                        <span class="quality-val">{{ summaryMonthlyQuality.monthlyATV !== null ? Number(summaryMonthlyQuality.monthlyATV).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 }) : '—' }}</span>
+                        <span class="quality-val">{{ summaryMonthlyQuality.monthlyATV !== null ? formatNum(Math.round(summaryMonthlyQuality.monthlyATV)) : '—' }}</span>
                         <span class="quality-lbl">{{ t('summary.stat.atv') }}</span>
                       </div>
                       <div v-if="shareOptions.showUPT" class="quality-cell">
@@ -3723,19 +3726,22 @@
                 <div class="daily-summary-card" :class="summaryStaffDensityClass" :dir="langDir" ref="dailySummaryCard">
                   <!-- 1. Identity Header -->
                   <div class="summary-header">
-                    <div class="summary-brand-lockup">
-                      <div class="summary-logo">
-                        <img :src="activeLogo" :alt="activeCompanyName" onerror="this.style.display='none'">
+                    <div class="summary-brand-top">
+                      <div class="summary-brand-lockup">
+                        <div class="summary-logo">
+                          <img :src="activeLogo" :alt="activeCompanyName" onerror="this.style.display='none'">
+                        </div>
+                        <div class="summary-title-block">
+                          <h3>{{ activeCompanyName }}</h3>
+                        </div>
                       </div>
-                      <div class="summary-brand-divider" aria-hidden="true"></div>
-                      <div class="summary-title-block">
-                        <h3>{{ activeCompanyName }}</h3>
-                        <p class="summary-branch-subtitle">{{ selectedBranch ? selectedBranch.name : activeCompanyDesc }}</p>
-                      </div>
+                      <p class="summary-branch-subtitle">{{ selectedBranch ? selectedBranch.name : activeCompanyDesc }}</p>
                     </div>
-                    <div class="summary-report-pill">{{ t('summary.reportBadge') }}</div>
-                    <div class="summary-date-line">
-                      <span>{{ summaryFullDateLabel }}</span>
+                    <div class="summary-header-meta">
+                      <div class="summary-report-pill">{{ t('summary.reportBadge') }}</div>
+                      <div class="summary-date-line">
+                        <span>{{ summaryFullDateLabel }}</span>
+                      </div>
                     </div>
                   </div>
 
@@ -3846,7 +3852,7 @@
                             <span v-if="currentLang === 'ar'" class="quality-period-txt">{{ t('summary.quality.month') }}</span>
                           </div>
                           <div v-if="shareOptions.showATV" class="quality-cell">
-                            <span class="quality-val">{{ summaryMonthlyQuality.monthlyATV !== null ? Number(summaryMonthlyQuality.monthlyATV).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 }) : '—' }}</span>
+                            <span class="quality-val">{{ summaryMonthlyQuality.monthlyATV !== null ? formatNum(Math.round(summaryMonthlyQuality.monthlyATV)) : '—' }}</span>
                             <span class="quality-lbl">{{ t('summary.stat.atv') }}</span>
                           </div>
                           <div v-if="shareOptions.showUPT" class="quality-cell">
@@ -3978,24 +3984,24 @@
 
   <button class="share-direct-btn share-direct-download"
           @click="generateAndDownload()"
-          :disabled="shareGenerating">
-    <span class="share-direct-icon">{{ shareGenerating ? '⏳' : '📥' }}</span>
-    <span class="share-direct-label">{{ shareGenerating ? 'جاري التوليد...' : 'تحميل الصورة' }}</span>
+          :disabled="shareGenerating || sharePrewarming">
+    <span class="share-direct-icon">{{ (shareGenerating || sharePrewarming) ? '⏳' : '📥' }}</span>
+    <span class="share-direct-label">{{ shareGenerating ? (currentLang === 'ar' ? 'جاري التوليد...' : 'Generating...') : (sharePrewarming ? t('toast.share.preparing', 'جاري تجهيز الصورة...') : t('modal.share.downloadImage', 'تحميل الصورة')) }}</span>
   </button>
 
   <button class="share-direct-btn share-direct-copy"
           @click="copySummaryText"
           :disabled="shareGenerating">
     <span class="share-direct-icon">📋</span>
-    <span class="share-direct-label">نسخ النص</span>
+    <span class="share-direct-label">{{ t('modal.share.copyText', 'نسخ النص') }}</span>
   </button>
 
   <button class="share-direct-btn share-direct-share"
           @click="shareAsImage()"
-          :disabled="shareGenerating"
+          :disabled="shareGenerating || sharePrewarming"
           style="background:linear-gradient(135deg,rgba(212,168,75,.25),rgba(212,168,75,.1));border-color:rgba(212,168,75,.6);">
-    <span class="share-direct-icon">{{ shareGenerating ? '⏳' : '📤' }}</span>
-    <span class="share-direct-label">{{ shareGenerating ? 'جاري التوليد...' : 'مشاركة' }}</span>
+    <span class="share-direct-icon">{{ (shareGenerating || sharePrewarming) ? '⏳' : '📤' }}</span>
+    <span class="share-direct-label">{{ shareGenerating ? (currentLang === 'ar' ? 'جاري التوليد...' : 'Generating...') : (sharePrewarming ? t('toast.share.preparing', 'جاري تجهيز الصورة...') : t('modal.share.shareBtn', 'مشاركة')) }}</span>
   </button>
 
 </div>
@@ -5254,7 +5260,7 @@
   </transition>
 </div>
 
-<script src="app.js?v=25.3.10"></script>
+<script src="app.js?v=25.3.11"></script>
 <script>
 // v19: تحديث شاشة التحميل بالهوية المخصصة
 (function() {

@@ -1,15 +1,17 @@
 // ================================================================
-//  SAMX — Service Worker v25.3.10
+//  SAMX — Service Worker v25.3.11
 //  المالك: Smeer.S.A | المطور: SAMX Team
 //  © 2026 SAMX - جميع الحقوق محفوظة
 //  يعمل: Network-First للتنقل مع Fallback للكاش، Offline-First للأصول
 // ================================================================
 
-const CACHE_VERSION = 'samx-v25.3.10';
+const CACHE_VERSION = 'samx-v25.3.11';
 const CACHE_STATIC = `${CACHE_VERSION}-static`;
 const CACHE_RUNTIME = `${CACHE_VERSION}-runtime`;
+const CACHE_EXPORT_TEMP = 'samx-export-temp';
+const EXPORT_FILES_MAP = new Map();
 
-// ⭐ v25.3.10: كافة أصول التشغيل الأساسية المحلية وتوليد الصور وخط الريال تُخزَّن مسبقاً عند التثبيت (Pure Offline-First)
+// ⭐ v25.3.11: كافة أصول التشغيل الأساسية المحلية وتوليد الصور وخط الريال تُخزَّن مسبقاً عند التثبيت (Pure Offline-First)
 const STATIC_ASSETS = [
   '/',
   '/index.html',
@@ -113,7 +115,8 @@ self.addEventListener('activate', (event) => {
           .filter(key =>
             (key.startsWith('samx-') || key.startsWith('shiaka-')) &&
             key !== CACHE_STATIC &&
-            key !== CACHE_RUNTIME
+            key !== CACHE_RUNTIME &&
+            key !== CACHE_EXPORT_TEMP
           )
           .map(key => {
             console.log('[SW] 🧹 Purging obsolete cache:', key);
@@ -134,6 +137,11 @@ self.addEventListener('fetch', (event) => {
   const { request } = event;
   const url = new URL(request.url);
 
+  if (url.pathname.includes('/__samx_download__/')) {
+    event.respondWith(handleExportDownload(url));
+    return;
+  }
+
   // 1. تجاوز قطعي لكافة طلبات الـ API والمزامنة لتمر مباشرة للشبكة بدون اعتراض أو كاش (Cache-Bypass)
   if (url.pathname.includes('/api/') || request.url.includes('/api/')) {
     return;
@@ -150,6 +158,35 @@ self.addEventListener('fetch', (event) => {
 
   event.respondWith(handleCrossOrigin(request));
 });
+
+async function handleExportDownload(url) {
+  try {
+    const rawPart = (url.pathname.split('/__samx_download__/')[1] || '').split('?')[0];
+    const id = decodeURIComponent(rawPart);
+    if (id && EXPORT_FILES_MAP.has(id)) {
+      const entry = EXPORT_FILES_MAP.get(id);
+      return new Response(entry.blob, {
+        status: 200,
+        headers: {
+          'Content-Type': entry.mimeType || 'image/png',
+          'Content-Disposition': `attachment; filename="${entry.filename || 'SAMX-Daily-Report.png'}"`,
+          'Cache-Control': 'no-store',
+        },
+      });
+    }
+    if (id) {
+      const cache = await caches.open(CACHE_EXPORT_TEMP);
+      const cached = await cache.match(`/__samx_download__/${id}`);
+      if (cached) return cached;
+    }
+  } catch (e) {
+    console.warn('[SW] handleExportDownload error:', e);
+  }
+  return new Response('Export file expired', {
+    status: 404,
+    headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+  });
+}
 
 // ================================================================
 //  Same-origin handler
@@ -337,7 +374,47 @@ self.addEventListener('message', (event) => {
     });
   }
 
+  if (event.data.type === 'CACHE_EXPORT_FILE') {
+    const id = String(event.data.id || `dl_${Date.now()}`).replace(/[^a-zA-Z0-9._-]/g, '_');
+    const blob = event.data.blob;
+    const rawName = String(event.data.filename || 'SAMX-Daily-Report.png');
+    const safeFilename = rawName.replace(/["\\\r\n]/g, '_').replace(/[^a-zA-Z0-9._-]/g, '_') || 'SAMX-Daily-Report.png';
+    if (!blob) {
+      event.ports[0]?.postMessage({ ok: false, error: 'Missing blob' });
+      return;
+    }
+    const mimeType = blob.type || 'image/png';
+    EXPORT_FILES_MAP.set(id, { blob, filename: safeFilename, mimeType, createdAt: Date.now() });
+
+    const persistPromise = caches.open(CACHE_EXPORT_TEMP).then(cache =>
+      cache.put(
+        `/__samx_download__/${id}`,
+        new Response(blob, {
+          status: 200,
+          headers: {
+            'Content-Type': mimeType,
+            'Content-Disposition': `attachment; filename="${safeFilename}"`,
+            'Cache-Control': 'no-store',
+          },
+        })
+      )
+    ).catch(() => {});
+
+    if (typeof event.waitUntil === 'function') {
+      event.waitUntil(persistPromise);
+    }
+
+    setTimeout(() => {
+      EXPORT_FILES_MAP.delete(id);
+      caches.open(CACHE_EXPORT_TEMP).then(cache => cache.delete(`/__samx_download__/${id}`)).catch(() => {});
+    }, 120000);
+
+    event.ports[0]?.postMessage({ ok: true, url: `./__samx_download__/${id}` });
+    return;
+  }
+
   if (event.data.type === 'CLEAR_ALL_CACHES') {
+    EXPORT_FILES_MAP.clear();
     caches.keys().then(keys => Promise.all(keys.map(k => caches.delete(k)))).then(() => {
       event.ports[0]?.postMessage({ cleared: true });
     }).catch(() => {

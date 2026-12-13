@@ -11,7 +11,7 @@ const cryptoApi = (globalThis.crypto && globalThis.crypto.subtle) ? globalThis.c
 
 const app = express();
 const PORT = process.env.PORT || 3000;
-const SERVER_VERSION = '25.3.10';
+const SERVER_VERSION = '25.3.11';
 const SESSION_TTL_DEFAULT_MS = 24 * 60 * 60 * 1000;
 const SESSION_TTL_REMEMBER_MS = 30 * 24 * 60 * 60 * 1000;
 const PBKDF2_ITERATIONS = 100000;
@@ -30,6 +30,78 @@ function normalizeDigits(str) {
   return String(str)
     .replace(/[\u0660-\u0669]/g, d => '0123456789'['٠١٢٣٤٥٦٧٨٩'.indexOf(d)])
     .replace(/[\u06F0-\u06F9]/g, d => '0123456789'['۰۱۲۳۴۵۶۷۸۹'.indexOf(d)]);
+}
+
+function normalizeDateStr(val) {
+  if (val === null || val === undefined || val === '') return null;
+  const str = normalizeDigits(val).trim();
+  if (!str) return null;
+  const ymd = str.match(/^(\d{4})[\/\-\.](\d{1,2})[\/\-\.](\d{1,2})/);
+  if (ymd) {
+    const y = Number(ymd[1]);
+    const m = Number(ymd[2]);
+    const d = Number(ymd[3]);
+    if (y >= 2000 && y <= 2100 && m >= 1 && m <= 12 && d >= 1 && d <= 31) {
+      return `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+    }
+  }
+  const dmy = str.match(/^(\d{1,2})[\/\-\.](\d{1,2})[\/\-\.](\d{2,4})/);
+  if (dmy) {
+    const a = Number(dmy[1]);
+    const b = Number(dmy[2]);
+    let y = Number(dmy[3].length === 2 ? ('20' + dmy[3]) : dmy[3]);
+    let day = a;
+    let month = b;
+    if (b > 12 && a <= 12) { day = b; month = a; }
+    if (y >= 2000 && y <= 2100 && month >= 1 && month <= 12 && day >= 1 && day <= 31) {
+      return `${y}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+    }
+  }
+  return null;
+}
+
+function parseDailyKey(key) {
+  if (typeof key !== 'string') return null;
+  const raw = key.trim();
+  if (!raw) return null;
+  const clean = normalizeDigits(raw);
+
+  const patterns = [
+    { re: /^(\d{4}-\d{2}-\d{2})\|(.+)$/, dateIdx: 1, branchIdx: 2 },
+    { re: /^(.+)\|(\d{4}-\d{2}-\d{2})$/, dateIdx: 2, branchIdx: 1 },
+    { re: /^(\d{4}-\d{2}-\d{2})_(.+)$/, dateIdx: 1, branchIdx: 2 },
+    { re: /^(.+)_(\d{4}-\d{2}-\d{2})$/, dateIdx: 2, branchIdx: 1 },
+  ];
+
+  for (const { re, dateIdx, branchIdx } of patterns) {
+    const m = clean.match(re);
+    if (m) {
+      const mOrig = raw.match(re);
+      const normDate = normalizeDateStr(m[dateIdx]);
+      const branchId = String((mOrig ? mOrig[branchIdx] : m[branchIdx]) || '').trim();
+      if (normDate && branchId) {
+        return { date: normDate, branchId, canonicalKey: `${normDate}|${branchId}` };
+      }
+    }
+  }
+
+  if (raw.includes('|')) {
+    const firstSep = raw.indexOf('|');
+    const lastSep = raw.lastIndexOf('|');
+    const candidates = [
+      [raw.slice(0, firstSep), raw.slice(firstSep + 1)],
+      [raw.slice(lastSep + 1), raw.slice(0, lastSep)],
+    ];
+    for (const [dPart, bPart] of candidates) {
+      const normDate = normalizeDateStr(dPart);
+      const branchId = String(bPart || '').trim();
+      if (normDate && branchId) {
+        return { date: normDate, branchId, canonicalKey: `${normDate}|${branchId}` };
+      }
+    }
+  }
+
+  return null;
 }
 
 function simpleHash(str) {
@@ -258,64 +330,162 @@ async function verifySessionToken(authHeader, secret) {
   }
 }
 
-function mergeDailyRecords(oldDaily = {}, incomingDaily = {}) {
-  const merged = { ...(oldDaily && typeof oldDaily === 'object' ? oldDaily : {}) };
-  if (!incomingDaily || typeof incomingDaily !== 'object') return merged;
+function scoreDailyRecordRichness(rec) {
+  if (!rec || typeof rec !== 'object') return 0;
+  const staffCount = (rec.staffData && typeof rec.staffData === 'object') ? Object.keys(rec.staffData).length : 0;
+  return (
+    staffCount * 10 +
+    (Number(rec.invoices) > 0 ? 5 : 0) +
+    (Number(rec.pieces) > 0 ? 5 : 0) +
+    (Number(rec.baseTarget) > 0 ? 2 : 0) +
+    (rec.isClosed === true ? 3 : 0)
+  );
+}
 
-  Object.entries(incomingDaily).forEach(([key, incRec]) => {
+function mergeTwoDailyRecords(existingRec, incomingRec, incomingPreferred = false) {
+  if (!existingRec || typeof existingRec !== 'object') return incomingRec;
+  if (!incomingRec || typeof incomingRec !== 'object') return existingRec;
+
+  const oldTs = Number(existingRec.updatedAt) || 0;
+  const incTs = Number(incomingRec.updatedAt) || 0;
+  let base = existingRec;
+  let top = incomingRec;
+
+  if (oldTs !== incTs) {
+    if (incTs > oldTs) {
+      base = existingRec;
+      top = incomingRec;
+    } else {
+      base = incomingRec;
+      top = existingRec;
+    }
+  } else {
+    const oldScore = scoreDailyRecordRichness(existingRec);
+    const incScore = scoreDailyRecordRichness(incomingRec);
+    if (incScore > oldScore || (incScore === oldScore && incomingPreferred)) {
+      base = existingRec;
+      top = incomingRec;
+    } else {
+      base = incomingRec;
+      top = existingRec;
+    }
+  }
+
+  const merged = { ...base, ...top };
+  const baseStaff = (base.staffData && typeof base.staffData === 'object') ? base.staffData : {};
+  const topStaff = (top.staffData && typeof top.staffData === 'object') ? top.staffData : {};
+  const mergedStaff = { ...baseStaff };
+  Object.entries(topStaff).forEach(([sId, tVal]) => {
+    if (!tVal || typeof tVal !== 'object') return;
+    const bVal = mergedStaff[sId];
+    if (!bVal) {
+      mergedStaff[sId] = { ...tVal };
+    } else {
+      mergedStaff[sId] = {
+        ...bVal,
+        ...tVal,
+        sales: Number(tVal.sales) > 0 ? Number(tVal.sales) : (Number(bVal.sales) || 0),
+        target: Number(tVal.target) > 0 ? Number(tVal.target) : (Number(bVal.target) || 0),
+      };
+    }
+  });
+  merged.staffData = mergedStaff;
+  if (!(Number(top.invoices) > 0) && Number(base.invoices) > 0 && oldTs === incTs) {
+    merged.invoices = Number(base.invoices);
+  }
+  if (!(Number(top.pieces) > 0) && Number(base.pieces) > 0 && oldTs === incTs) {
+    merged.pieces = Number(base.pieces);
+  }
+  return merged;
+}
+
+function canonicalizeDailyMap(dailyObj = {}) {
+  const clean = {};
+  if (!dailyObj || typeof dailyObj !== 'object') return clean;
+
+  const entries = Object.entries(dailyObj).sort(([kA], [kB]) => {
+    const pA = parseDailyKey(kA);
+    const pB = parseDailyKey(kB);
+    const canonA = (pA && pA.canonicalKey === kA) ? 0 : 1;
+    const canonB = (pB && pB.canonicalKey === kB) ? 0 : 1;
+    return canonA - canonB;
+  });
+
+  entries.forEach(([key, rec]) => {
+    if (!rec || typeof rec !== 'object') return;
+    const parsed = parseDailyKey(key);
+    const targetKey = parsed ? parsed.canonicalKey : key;
+    if (!clean[targetKey]) {
+      clean[targetKey] = rec;
+    } else {
+      const isCanon = parsed ? (key === parsed.canonicalKey) : false;
+      clean[targetKey] = mergeTwoDailyRecords(clean[targetKey], rec, isCanon);
+    }
+  });
+
+  return clean;
+}
+
+function canonicalizeClosedDaysMap(closedObj = {}, canonicalDaily = {}) {
+  const clean = {};
+  if (!closedObj || typeof closedObj !== 'object') return clean;
+
+  Object.entries(closedObj).forEach(([k, meta]) => {
+    if (!meta || typeof meta !== 'object') return;
+    const parsed = parseDailyKey(k);
+    const targetKey = parsed ? parsed.canonicalKey : k;
+    const existing = clean[targetKey];
+    if (!existing || (Number(meta.closedAt) || 0) >= (Number(existing.closedAt) || 0)) {
+      clean[targetKey] = meta;
+    }
+  });
+
+  if (canonicalDaily && typeof canonicalDaily === 'object') {
+    Object.keys(clean).forEach(ck => {
+      const closedAt = Number(clean[ck]?.closedAt) || 0;
+      const rec = canonicalDaily[ck];
+      if (rec && rec.isClosed === false) {
+        const reopenedAt = Number(rec.reopenedAt) || 0;
+        const recClosedAt = Number(rec.closedAt) || 0;
+        if (reopenedAt > Math.max(closedAt, recClosedAt)) {
+          delete clean[ck];
+        }
+      }
+    });
+  }
+
+  return clean;
+}
+
+function mergeDailyRecords(oldDaily = {}, incomingDaily = {}) {
+  const merged = canonicalizeDailyMap(oldDaily);
+  const cleanIncoming = canonicalizeDailyMap(incomingDaily);
+
+  Object.entries(cleanIncoming).forEach(([key, incRec]) => {
     if (!incRec || typeof incRec !== 'object') return;
     const oldRec = merged[key];
     if (!oldRec || typeof oldRec !== 'object') {
       merged[key] = incRec;
       return;
     }
-
-    const oldUpdatedAt = Number(oldRec.updatedAt) || 0;
-    const incUpdatedAt = Number(incRec.updatedAt) || 0;
-
-    if (!oldUpdatedAt || incUpdatedAt >= oldUpdatedAt) {
-      merged[key] = { ...oldRec, ...incRec };
-    }
+    merged[key] = mergeTwoDailyRecords(oldRec, incRec, true);
   });
 
   return merged;
 }
 
 function mergeClosedDays(oldClosed = {}, incomingClosed = {}, mergedDaily = {}) {
-  const merged = {
-    ...(oldClosed && typeof oldClosed === 'object' ? oldClosed : {}),
-    ...(incomingClosed && typeof incomingClosed === 'object' ? incomingClosed : {}),
-  };
-
-  Object.keys(merged).forEach(k => {
-    const closedMeta = merged[k];
-    const closedAt = Number(closedMeta?.closedAt) || 0;
-    let rec = mergedDaily[k];
-    if (!rec) {
-      const sep = k.includes('|') ? '|' : (k.includes('_') ? '_' : null);
-      if (sep) {
-        const parts = k.split(sep);
-        const a = parts[0];
-        const b = parts.slice(1).join(sep);
-        rec = mergedDaily[`${a}|${b}`] || mergedDaily[`${b}|${a}`];
-      }
-    }
-    if (rec && rec.isClosed === false) {
-      const reopenedAt = Number(rec.reopenedAt) || 0;
-      const recClosedAt = Number(rec.closedAt) || 0;
-      if (reopenedAt > Math.max(closedAt, recClosedAt)) {
-        delete merged[k];
-      }
-    }
-  });
-
-  return merged;
+  const cleanDaily = canonicalizeDailyMap(mergedDaily);
+  const cleanOld = canonicalizeClosedDaysMap(oldClosed, cleanDaily);
+  const cleanInc = canonicalizeClosedDaysMap(incomingClosed, cleanDaily);
+  return canonicalizeClosedDaysMap({ ...cleanOld, ...cleanInc }, cleanDaily);
 }
 
 function extractBranchFromDailyKey(key, rec) {
   if (rec && typeof rec === 'object' && rec.branchId) return String(rec.branchId).trim();
-  if (typeof key !== 'string') return '';
-  if (key.includes('|')) {
+  const parsed = parseDailyKey(key);
+  if (parsed && parsed.branchId) return parsed.branchId;
+  if (typeof key === 'string' && key.includes('|')) {
     const parts = key.split('|');
     return String(parts.slice(1).join('|')).trim();
   }
@@ -323,15 +493,17 @@ function extractBranchFromDailyKey(key, rec) {
 }
 
 function extractBranchFromClosedKey(key) {
+  const parsed = parseDailyKey(key);
+  if (parsed && parsed.branchId) return parsed.branchId;
   if (typeof key !== 'string') return '';
-  const sep = key.includes('|') ? '|' : (key.includes('_') ? '_' : null);
-  if (!sep) return '';
-  const parts = key.split(sep);
-  if (parts.length < 2) return '';
-  if (/^\d{4}[\/\-\.]/.test(parts[1]) || /^\d{1,2}[\/\-\.]/.test(parts[1])) {
-    return String(parts[0]).trim();
+  if (key.includes('|')) {
+    const parts = key.split('|');
+    if (/^\d{4}[\/\-\.]/.test(parts[1]) || /^\d{1,2}[\/\-\.]/.test(parts[1])) {
+      return String(parts[0]).trim();
+    }
+    return String(parts.slice(1).join('|')).trim();
   }
-  return String(parts.slice(1).join(sep)).trim();
+  return '';
 }
 
 function stripSensitiveUserFields(u) {
@@ -423,12 +595,15 @@ app.use((req, res, next) => {
 app.use(express.json({ limit: '20mb' }));
 
 function extractPartitionMonth(key, rec) {
+  const parsed = parseDailyKey(key);
+  if (parsed && parsed.date && parsed.date.length >= 7) {
+    return parsed.date.slice(0, 7);
+  }
   const candidates = [];
   if (typeof key === 'string' && key.trim()) {
     candidates.push(key.trim());
-    const sep = key.includes('|') ? '|' : (key.includes('_') ? '_' : null);
-    if (sep) {
-      key.split(sep).forEach(part => {
+    if (key.includes('|')) {
+      key.split('|').forEach(part => {
         if (part && part.trim()) candidates.push(part.trim());
       });
     }
@@ -498,24 +673,22 @@ function splitStateToPartitions(fullState) {
     return monthBuckets.get(ym);
   };
 
-  if (safeData.daily && typeof safeData.daily === 'object') {
-    Object.entries(safeData.daily).forEach(([k, val]) => {
-      const ym = extractPartitionMonth(k, val);
-      ensureBucket(ym).daily[k] = val;
-    });
-  }
+  const cleanDaily = canonicalizeDailyMap(safeData.daily);
+  Object.entries(cleanDaily).forEach(([k, val]) => {
+    const ym = extractPartitionMonth(k, val);
+    ensureBucket(ym).daily[k] = val;
+  });
   if (safeData.attendance && typeof safeData.attendance === 'object') {
     Object.entries(safeData.attendance).forEach(([k, val]) => {
       const ym = extractPartitionMonth(k, val);
       ensureBucket(ym).attendance[k] = val;
     });
   }
-  if (safeData.closedDays && typeof safeData.closedDays === 'object') {
-    Object.entries(safeData.closedDays).forEach(([k, val]) => {
-      const ym = extractPartitionMonth(k, val);
-      ensureBucket(ym).closedDays[k] = val;
-    });
-  }
+  const cleanClosed = canonicalizeClosedDaysMap(safeData.closedDays, cleanDaily);
+  Object.entries(cleanClosed).forEach(([k, val]) => {
+    const ym = extractPartitionMonth(k, val);
+    ensureBucket(ym).closedDays[k] = val;
+  });
 
   Array.from(monthBuckets.keys()).sort().forEach(ym => {
     partitions.push({
@@ -625,6 +798,8 @@ function assemblePartitionsToState(rows) {
     assembled.activityLog.push(...auditSlices.get(idx));
   });
 
+  assembled.daily = canonicalizeDailyMap(assembled.daily);
+  assembled.closedDays = canonicalizeClosedDaysMap(assembled.closedDays, assembled.daily);
   assembled.updated_at = maxUpdatedAt || Date.now();
   return { data: assembled, updatedAt: maxUpdatedAt || null, rawByKey };
 }
@@ -1162,10 +1337,10 @@ app.post('/api/sync', async (req, res) => {
     mergedPayload.daily = mergeDailyRecords(existingData.daily, scopedIncomingDaily);
     if ((existingData.closedDays && typeof existingData.closedDays === 'object') || (scopedIncomingClosed && typeof scopedIncomingClosed === 'object')) {
       if (userRole !== 'admin') {
-        mergedPayload.closedDays = {
-          ...(existingData.closedDays && typeof existingData.closedDays === 'object' ? existingData.closedDays : {}),
-          ...(scopedIncomingClosed && typeof scopedIncomingClosed === 'object' ? scopedIncomingClosed : {}),
-        };
+        mergedPayload.closedDays = canonicalizeClosedDaysMap({
+          ...canonicalizeClosedDaysMap(existingData.closedDays, mergedPayload.daily),
+          ...canonicalizeClosedDaysMap(scopedIncomingClosed, mergedPayload.daily),
+        }, mergedPayload.daily);
       } else {
         mergedPayload.closedDays = mergeClosedDays(existingData.closedDays, scopedIncomingClosed, mergedPayload.daily);
       }

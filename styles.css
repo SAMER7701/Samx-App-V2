@@ -137,7 +137,6 @@ html.light .daily-summary-card {
 html.light .daily-summary-card .summary-header {
   border-bottom-color: #e2e8f0;
 }
-html.light .daily-summary-card .summary-title-block h3,
 html.light .daily-summary-card .summary-main .summary-big-number {
   color: #0f172a;
 }
@@ -1627,14 +1626,15 @@ html.light .version-badge { background: rgba(241,245,249,.9); color: #475569; }
 /* ============ Toast ============ */
 .toast {
   position: fixed;
-  top: 80px;
+  top: auto;
+  bottom: calc(82px + env(safe-area-inset-bottom, 0px));
   left: 50%;
   transform: translateX(-50%);
   background: var(--theme-primary, #d4a84b);
   color: #0b1220;
   font-weight: bold;
-  font-size: 14px;
-  padding: 12px 20px;
+  font-size: 13px;
+  padding: 10px 18px;
   border-radius: 12px;
   z-index: 20000;
   box-shadow: 0 8px 24px rgba(0,0,0,.4);
@@ -3554,8 +3554,9 @@ html.light .share-preview-wrap { background: rgba(0,0,0,.03); }
   box-shadow: none;
 }
 .share-preview-wrap .summary-big-number { font-size: 32px; }
-.share-preview-wrap .summary-logo { width: 40px; height: 40px; padding: 5px; }
-.share-preview-wrap .summary-title-block h3 { font-size: 13px; }
+.share-preview-wrap .summary-logo { width: 28px; height: 28px; padding: 3px; }
+.share-preview-wrap .summary-title-block h3 { font-size: 12.5px; }
+.share-preview-wrap .summary-branch-subtitle { font-size: 16px; }
 .share-preview-wrap .summary-target .target-value { font-size: 16px; }
 .share-preview-wrap .summary-stat span:last-child { font-size: 12px; }
 .share-preview-wrap .staff-row { font-size: 11px; padding: 6px 8px; }
@@ -3593,24 +3594,33 @@ html.light .daily-summary-card {
   z-index: 1;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  text-align: center;
-  gap: 5px;
-  padding-bottom: 1px;
+  align-items: stretch;
+  gap: 6px;
+  padding-bottom: 2px;
+}
+.summary-brand-top {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: start;
+  gap: 4px;
+  width: 100%;
+  min-width: 0;
 }
 .summary-brand-lockup {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  justify-content: center;
-  gap: 11px;
+  justify-content: flex-start;
+  gap: 8px;
   max-width: 100%;
+  min-width: 0;
 }
 .summary-logo {
-  width: 40px;
-  height: 40px;
-  border-radius: 10px;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
   background: rgba(255, 255, 255, 0.96);
-  padding: 4px;
+  padding: 3px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -3622,36 +3632,43 @@ html.light .daily-summary-card {
   height: 100%;
   object-fit: contain;
 }
-.summary-brand-divider {
-  width: 1px;
-  height: 28px;
-  background: linear-gradient(180deg, transparent, rgba(212, 168, 75, 0.65), transparent);
-  flex-shrink: 0;
-}
 .summary-title-block {
   text-align: start;
   min-width: 0;
 }
 .summary-title-block h3,
 html.light .summary-title-block h3 {
-  font-size: 17px;
-  font-weight: 900;
+  font-size: 13.5px;
+  font-weight: 800;
   margin: 0;
-  line-height: 1.15;
-  color: #ffffff !important;
+  line-height: 1.2;
+  color: #e2e8f0 !important;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.summary-branch-subtitle,
+html.light .summary-branch-subtitle,
 .summary-title-block .summary-branch-subtitle,
 html.light .summary-title-block .summary-branch-subtitle {
-  font-size: 11px;
-  font-weight: 700;
-  color: #94a3b8 !important;
-  margin: 2px 0 0;
+  font-size: 20px;
+  font-weight: 800;
+  color: #ffffff !important;
+  margin: 0;
+  line-height: 1.25;
+  text-align: start;
+  max-width: 100%;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+.summary-header-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 4px;
+  width: 100%;
 }
 .summary-report-pill {
   display: inline-flex;
@@ -4479,6 +4496,16 @@ html.light .daily-summary-card.is-export-card {
 .daily-summary-card.is-export-card .summary-big-number {
   font-size: 40px !important;
 }
+.daily-summary-card.is-export-card .summary-logo {
+  width: 32px !important;
+  height: 32px !important;
+}
+.daily-summary-card.is-export-card .summary-title-block h3 {
+  font-size: 14px !important;
+}
+.daily-summary-card.is-export-card .summary-branch-subtitle {
+  font-size: 21px !important;
+}
 .daily-summary-card.is-export-card.staff-density-compact {
   gap: 7px !important;
   padding: 14px 17px 12px !important;
@@ -4497,6 +4524,9 @@ html.light .daily-summary-card.is-export-card {
     padding: 13px 11px 11px;
     border-radius: 16px;
     gap: 8px;
+  }
+  .daily-summary-card:not(.is-export-card) .summary-branch-subtitle {
+    font-size: 17.5px;
   }
   .daily-summary-card:not(.is-export-card) .summary-big-number,
   html.light .daily-summary-card:not(.is-export-card) .summary-big-number {
@@ -4861,9 +4891,11 @@ html.light .lang-fab:hover {
     padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px)) !important;
   }
 
-  /* 16. Toast أنحف */
+  /* 16. Toast أنحف وفي الأسفل */
   .toast {
-    padding: 8px 14px !important;
+    top: auto !important;
+    bottom: calc(82px + env(safe-area-inset-bottom, 0px)) !important;
+    padding: 9px 14px !important;
     font-size: 12px !important;
   }
 
@@ -5620,17 +5652,19 @@ html.light .image-preview-body {
   background: #f1f5f9;
 }
 
-.image-preview-img {
+.image-preview-img,
+.image-preview-modal img {
   max-width: 100%;
   max-height: 100%;
   height: auto;
   object-fit: contain;
   border-radius: 8px;
   display: block;
-  pointer-events: auto;
-  user-select: auto;
-  -webkit-user-select: auto;
-  -webkit-touch-callout: default;
+  pointer-events: auto !important;
+  touch-action: auto !important;
+  user-select: auto !important;
+  -webkit-user-select: auto !important;
+  -webkit-touch-callout: default !important;
   box-shadow: 0 4px 20px rgba(0, 0, 0, .3);
 }
 
