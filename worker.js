@@ -3,13 +3,21 @@
 //  المالك: Smeer.S.A | المطور: SAMX Team
 //  © 2026 SAMX - جميع الحقوق محفوظة
 //  يدمج تقديم الأصول الثابتة (Static Assets) مع نقاط المصادقة والمزامنة (/api/auth/login, /api/sync, /api/health)
-//  إصدار: v25.3.7 — ترقية أمنية شاملة (PBKDF2 + HMAC-SHA256 + RBAC + Strict CORS)
+//  إصدار: v25.3.8 — تخزين سحابي مجزّأ (D1 Partitioned Storage) + ترقية أمنية شاملة (PBKDF2 + HMAC-SHA256 + RBAC + Strict CORS)
 // ================================================================
 
-const WORKER_VERSION = '25.3.7';
+const WORKER_VERSION = '25.3.8';
 const SESSION_TTL_DEFAULT_MS = 24 * 60 * 60 * 1000;
 const SESSION_TTL_REMEMBER_MS = 30 * 24 * 60 * 60 * 1000;
 const PBKDF2_ITERATIONS = 100000;
+const PART_KEY_USERS = 'users';
+const PART_KEY_CORE = 'core';
+const PART_KEY_BRANDING = 'branding';
+const MAX_AUDIT_RECORDS = 1000;
+const AUDIT_CHUNK_SIZE = 250;
+const MAX_PARTITION_BYTES = 950000;
+const D1_BATCH_LIMIT = 40;
+const TEXT_ENCODER = new TextEncoder();
 
 function normalizeDigits(str) {
   if (str === null || str === undefined) return '';
@@ -430,10 +438,244 @@ async function handleHealth(request, env) {
     ok: true,
     version: WORKER_VERSION,
     bindingConfigured: Boolean(env && env.DB),
+    storageMode: 'partitioned',
   }), { status: 200, headers });
 }
 
-async function readCloudState(db) {
+function extractPartitionMonth(key, rec) {
+  const candidates = [];
+  if (typeof key === 'string' && key.trim()) {
+    candidates.push(key.trim());
+    const sep = key.includes('|') ? '|' : (key.includes('_') ? '_' : null);
+    if (sep) {
+      key.split(sep).forEach(part => {
+        if (part && part.trim()) candidates.push(part.trim());
+      });
+    }
+  }
+  if (rec && typeof rec === 'object' && typeof rec.date === 'string' && rec.date.trim()) {
+    candidates.push(rec.date.trim());
+  }
+
+  for (const raw of candidates) {
+    const clean = normalizeDigits(raw);
+    const ymd = clean.match(/(?:^|[^0-9])(\d{4})[-\/.](\d{1,2})(?:[-\/.]\d{1,2})?(?:$|[^0-9])/);
+    if (ymd) {
+      const y = Number(ymd[1]);
+      const m = Number(ymd[2]);
+      if (y >= 2000 && y <= 2100 && m >= 1 && m <= 12) {
+        return `${y}-${String(m).padStart(2, '0')}`;
+      }
+    }
+    const dmy = clean.match(/(?:^|[^0-9])\d{1,2}[-\/.](\d{1,2})[-\/.](\d{4})(?:$|[^0-9])/);
+    if (dmy) {
+      const m = Number(dmy[1]);
+      const y = Number(dmy[2]);
+      if (y >= 2000 && y <= 2100 && m >= 1 && m <= 12) {
+        return `${y}-${String(m).padStart(2, '0')}`;
+      }
+    }
+  }
+  return 'other';
+}
+
+function splitStateToPartitions(fullState) {
+  const safeData = (fullState && typeof fullState === 'object') ? fullState : {};
+  const partitions = [
+    {
+      part_key: PART_KEY_USERS,
+      part_type: 'users',
+      payload: JSON.stringify({
+        users: Array.isArray(safeData.users) ? safeData.users : [],
+      }),
+    },
+    {
+      part_key: PART_KEY_CORE,
+      part_type: 'core',
+      payload: JSON.stringify({
+        branches: Array.isArray(safeData.branches) ? safeData.branches : [],
+        staff: Array.isArray(safeData.staff) ? safeData.staff : [],
+        monthlyTargets: (safeData.monthlyTargets && typeof safeData.monthlyTargets === 'object') ? safeData.monthlyTargets : {},
+        monthlyHeroesTargets: (safeData.monthlyHeroesTargets && typeof safeData.monthlyHeroesTargets === 'object') ? safeData.monthlyHeroesTargets : {},
+        monthlyChampionsTargets: (safeData.monthlyChampionsTargets && typeof safeData.monthlyChampionsTargets === 'object') ? safeData.monthlyChampionsTargets : {},
+        yoyManualTotals: (safeData.yoyManualTotals && typeof safeData.yoyManualTotals === 'object') ? safeData.yoyManualTotals : {},
+      }),
+    },
+    {
+      part_key: PART_KEY_BRANDING,
+      part_type: 'branding',
+      payload: JSON.stringify({
+        branding: safeData.branding !== undefined ? safeData.branding : null,
+      }),
+    },
+  ];
+
+  // Monthly sharded partitions: month:YYYY-MM (or month:other for non-standard keys)
+  const monthBuckets = new Map();
+  const ensureBucket = (ym) => {
+    if (!monthBuckets.has(ym)) {
+      monthBuckets.set(ym, { daily: {}, attendance: {}, closedDays: {} });
+    }
+    return monthBuckets.get(ym);
+  };
+
+  if (safeData.daily && typeof safeData.daily === 'object') {
+    Object.entries(safeData.daily).forEach(([k, val]) => {
+      const ym = extractPartitionMonth(k, val);
+      ensureBucket(ym).daily[k] = val;
+    });
+  }
+  if (safeData.attendance && typeof safeData.attendance === 'object') {
+    Object.entries(safeData.attendance).forEach(([k, val]) => {
+      const ym = extractPartitionMonth(k, val);
+      ensureBucket(ym).attendance[k] = val;
+    });
+  }
+  if (safeData.closedDays && typeof safeData.closedDays === 'object') {
+    Object.entries(safeData.closedDays).forEach(([k, val]) => {
+      const ym = extractPartitionMonth(k, val);
+      ensureBucket(ym).closedDays[k] = val;
+    });
+  }
+
+  Array.from(monthBuckets.keys()).sort().forEach(ym => {
+    partitions.push({
+      part_key: `month:${ym}`,
+      part_type: 'month',
+      payload: JSON.stringify(monthBuckets.get(ym)),
+    });
+  });
+
+  // Audit slices: audit:0 .. audit:3 (max 1000 records, 250 per slice)
+  const auditList = Array.isArray(safeData.activityLog) ? safeData.activityLog.slice(0, MAX_AUDIT_RECORDS) : [];
+  for (let offset = 0, chunkIdx = 0; offset < auditList.length && chunkIdx < 4; offset += AUDIT_CHUNK_SIZE, chunkIdx++) {
+    partitions.push({
+      part_key: `audit:${chunkIdx}`,
+      part_type: 'audit',
+      payload: JSON.stringify({
+        activityLog: auditList.slice(offset, offset + AUDIT_CHUNK_SIZE),
+      }),
+    });
+  }
+
+  return partitions;
+}
+
+function assemblePartitionsToState(rows) {
+  if (!Array.isArray(rows) || rows.length === 0) {
+    return { data: null, updatedAt: null, rawByKey: new Map() };
+  }
+
+  const rawByKey = new Map();
+  const auditSlices = new Map();
+  const assembled = {
+    branches: [],
+    staff: [],
+    daily: {},
+    closedDays: {},
+    monthlyTargets: {},
+    monthlyHeroesTargets: {},
+    monthlyChampionsTargets: {},
+    yoyManualTotals: {},
+    attendance: {},
+    activityLog: [],
+    users: [],
+    branding: null,
+    updated_at: 0,
+  };
+  let maxUpdatedAt = 0;
+
+  for (const row of rows) {
+    if (!row || !row.part_key) continue;
+    const partKey = String(row.part_key);
+    const partType = String(row.part_type || '');
+    const rawStr = typeof row.payload === 'string' ? row.payload : JSON.stringify(row.payload || null);
+    rawByKey.set(partKey, rawStr);
+    const rowTs = Number(row.updated_at) || 0;
+    if (rowTs > maxUpdatedAt) maxUpdatedAt = rowTs;
+
+    let parsed = null;
+    try {
+      parsed = typeof row.payload === 'string' ? JSON.parse(row.payload) : row.payload;
+    } catch (e) {
+      continue;
+    }
+
+    if (partKey === PART_KEY_USERS || partType === 'users') {
+      if (parsed && Array.isArray(parsed.users)) assembled.users = parsed.users;
+      else if (Array.isArray(parsed)) assembled.users = parsed;
+    } else if (partKey === PART_KEY_CORE || partType === 'core') {
+      if (parsed && typeof parsed === 'object') {
+        if (Array.isArray(parsed.branches)) assembled.branches = parsed.branches;
+        if (Array.isArray(parsed.staff)) assembled.staff = parsed.staff;
+        if (parsed.monthlyTargets && typeof parsed.monthlyTargets === 'object') {
+          assembled.monthlyTargets = Object.assign(assembled.monthlyTargets, parsed.monthlyTargets);
+        }
+        if (parsed.monthlyHeroesTargets && typeof parsed.monthlyHeroesTargets === 'object') {
+          assembled.monthlyHeroesTargets = Object.assign(assembled.monthlyHeroesTargets, parsed.monthlyHeroesTargets);
+        }
+        if (parsed.monthlyChampionsTargets && typeof parsed.monthlyChampionsTargets === 'object') {
+          assembled.monthlyChampionsTargets = Object.assign(assembled.monthlyChampionsTargets, parsed.monthlyChampionsTargets);
+        }
+        if (parsed.yoyManualTotals && typeof parsed.yoyManualTotals === 'object') {
+          assembled.yoyManualTotals = Object.assign(assembled.yoyManualTotals, parsed.yoyManualTotals);
+        }
+      }
+    } else if (partKey === PART_KEY_BRANDING || partType === 'branding') {
+      if (parsed && typeof parsed === 'object' && Object.prototype.hasOwnProperty.call(parsed, 'branding')) {
+        assembled.branding = parsed.branding;
+      } else {
+        assembled.branding = parsed;
+      }
+    } else if (partType === 'month' || partKey.startsWith('month:')) {
+      if (parsed && typeof parsed === 'object') {
+        if (parsed.daily && typeof parsed.daily === 'object') {
+          Object.assign(assembled.daily, parsed.daily);
+        }
+        if (parsed.attendance && typeof parsed.attendance === 'object') {
+          Object.assign(assembled.attendance, parsed.attendance);
+        }
+        if (parsed.closedDays && typeof parsed.closedDays === 'object') {
+          Object.assign(assembled.closedDays, parsed.closedDays);
+        }
+      }
+    } else if (partType === 'audit' || partKey.startsWith('audit:')) {
+      const idx = Number(partKey.split(':')[1]);
+      const sliceIdx = Number.isFinite(idx) ? idx : auditSlices.size;
+      const sliceArr = Array.isArray(parsed)
+        ? parsed
+        : (parsed && Array.isArray(parsed.activityLog) ? parsed.activityLog : []);
+      auditSlices.set(sliceIdx, sliceArr);
+    }
+  }
+
+  Array.from(auditSlices.keys()).sort((a, b) => a - b).forEach(idx => {
+    assembled.activityLog.push(...auditSlices.get(idx));
+  });
+
+  assembled.updated_at = maxUpdatedAt || Date.now();
+  return {
+    data: assembled,
+    updatedAt: maxUpdatedAt || null,
+    rawByKey,
+  };
+}
+
+async function executeD1Batch(db, statements) {
+  if (!statements || statements.length === 0) return;
+  for (let i = 0; i < statements.length; i += D1_BATCH_LIMIT) {
+    const chunk = statements.slice(i, i + D1_BATCH_LIMIT);
+    if (typeof db.batch === 'function') {
+      await db.batch(chunk);
+    } else {
+      for (const stmt of chunk) {
+        await stmt.run();
+      }
+    }
+  }
+}
+
+async function readLegacyCloudState(db) {
   let row = null;
   try {
     row = await db.prepare('SELECT payload, updated_at FROM samx_cloud_state WHERE id = ?').bind('latest').first();
@@ -441,6 +683,11 @@ async function readCloudState(db) {
     try {
       row = await db.prepare('SELECT payload, updated_at FROM samx_sync WHERE id = ?').bind('latest').first();
     } catch (e2) {}
+  }
+  if (!row || !row.payload) {
+    try {
+      row = await db.prepare('SELECT payload, updated_at FROM samx_sync WHERE id = ?').bind('latest').first();
+    } catch (e3) {}
   }
   if (!row || !row.payload) return { data: null, updatedAt: null };
   let parsed = row.payload;
@@ -453,10 +700,98 @@ async function readCloudState(db) {
   };
 }
 
-async function writeCloudState(db, payloadObj, updatedAt) {
+async function ensurePartitionsInitialized(db) {
   await db.prepare(
-    "INSERT INTO samx_cloud_state (id, payload, updated_at) VALUES ('latest', ?, ?) ON CONFLICT(id) DO UPDATE SET payload = excluded.payload, updated_at = excluded.updated_at"
-  ).bind(JSON.stringify(payloadObj), updatedAt).run();
+    'CREATE TABLE IF NOT EXISTS samx_cloud_partitions (part_key TEXT PRIMARY KEY, part_type TEXT NOT NULL, payload TEXT NOT NULL, updated_at INTEGER NOT NULL)'
+  ).run();
+  await db.prepare(
+    'CREATE INDEX IF NOT EXISTS idx_samx_part_type ON samx_cloud_partitions(part_type)'
+  ).run();
+
+  const existingPartition = await db.prepare('SELECT part_key FROM samx_cloud_partitions LIMIT 1').first();
+  if (existingPartition && existingPartition.part_key) {
+    return;
+  }
+
+  // Automatic non-destructive migration from legacy samx_cloud_state (or samx_sync) — legacy table stays intact as cold backup
+  const legacy = await readLegacyCloudState(db);
+  if (legacy.data) {
+    const ts = Number(legacy.updatedAt) || Date.now();
+    const partitions = splitStateToPartitions(legacy.data);
+    const stmts = partitions.map(part =>
+      db.prepare(
+        'INSERT INTO samx_cloud_partitions (part_key, part_type, payload, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT(part_key) DO NOTHING'
+      ).bind(part.part_key, part.part_type, part.payload, ts)
+    );
+    await executeD1Batch(db, stmts);
+  }
+}
+
+async function readUsersPartition(db) {
+  const row = await db.prepare('SELECT payload, updated_at FROM samx_cloud_partitions WHERE part_key = ?').bind(PART_KEY_USERS).first();
+  if (!row || !row.payload) return { users: [], updatedAt: null };
+  let parsed = null;
+  try {
+    parsed = typeof row.payload === 'string' ? JSON.parse(row.payload) : row.payload;
+  } catch (e) {}
+  const users = (parsed && Array.isArray(parsed.users))
+    ? parsed.users
+    : (Array.isArray(parsed) ? parsed : []);
+  return { users, updatedAt: row.updated_at || null };
+}
+
+async function writeUsersPartition(db, users, updatedAt) {
+  const ts = Number(updatedAt) || Date.now();
+  const payloadStr = JSON.stringify({ users: Array.isArray(users) ? users : [] });
+  await db.prepare(
+    'INSERT INTO samx_cloud_partitions (part_key, part_type, payload, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT(part_key) DO UPDATE SET part_type = excluded.part_type, payload = excluded.payload, updated_at = excluded.updated_at'
+  ).bind(PART_KEY_USERS, 'users', payloadStr, ts).run();
+}
+
+async function readAllPartitionsState(db) {
+  const result = await db.prepare('SELECT part_key, part_type, payload, updated_at FROM samx_cloud_partitions').all();
+  const rows = (result && Array.isArray(result.results)) ? result.results : (Array.isArray(result) ? result : []);
+  return { rows, ...assemblePartitionsToState(rows) };
+}
+
+function validatePartitionsSizeLimit(partitions) {
+  for (const part of partitions) {
+    const byteLength = TEXT_ENCODER.encode(part.payload).length;
+    if (byteLength > MAX_PARTITION_BYTES) {
+      return { ok: false, part_key: part.part_key, bytes: byteLength };
+    }
+  }
+  return { ok: true };
+}
+
+async function writeDirtyPartitions(db, partitions, oldRawMap, updatedAt) {
+  const nextKeySet = new Set(partitions.map(p => p.part_key));
+  const stmts = [];
+
+  for (const part of partitions) {
+    if (!oldRawMap || oldRawMap.get(part.part_key) !== part.payload) {
+      stmts.push(
+        db.prepare(
+          'INSERT INTO samx_cloud_partitions (part_key, part_type, payload, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT(part_key) DO UPDATE SET part_type = excluded.part_type, payload = excluded.payload, updated_at = excluded.updated_at'
+        ).bind(part.part_key, part.part_type, part.payload, updatedAt)
+      );
+    }
+  }
+
+  // Delete excess audit:* slices (and any emptied month:* partitions)
+  if (oldRawMap && oldRawMap.size > 0) {
+    for (const oldKey of oldRawMap.keys()) {
+      if (!nextKeySet.has(oldKey) && (oldKey.startsWith('audit:') || oldKey.startsWith('month:'))) {
+        stmts.push(db.prepare('DELETE FROM samx_cloud_partitions WHERE part_key = ?').bind(oldKey));
+      }
+    }
+  }
+
+  await executeD1Batch(db, stmts);
+  return {
+    partitionsCount: partitions.length,
+    writtenPartitionsCount: stmts.length,
+  };
 }
 
 async function handleAuthLogin(request, env) {
@@ -479,7 +814,7 @@ async function handleAuthLogin(request, env) {
 
   const db = env.DB;
   try {
-    await db.prepare('CREATE TABLE IF NOT EXISTS samx_cloud_state (id TEXT PRIMARY KEY, payload TEXT, updated_at INTEGER)').run();
+    await ensurePartitionsInitialized(db);
 
     let body;
     try {
@@ -495,9 +830,8 @@ async function handleAuthLogin(request, env) {
       return new Response(JSON.stringify({ success: false, error: 'Invalid credentials' }), { status: 401, headers });
     }
 
-    const state = await readCloudState(db);
-    let cloudData = (state.data && typeof state.data === 'object') ? state.data : {};
-    let users = Array.isArray(cloudData.users) ? cloudData.users : [];
+    const authPart = await readUsersPartition(db);
+    let users = Array.isArray(authPart.users) ? authPart.users : [];
 
     // Empty database bootstrap (only via configured env variables — no hardcoded fallback password)
     if (users.length === 0) {
@@ -512,8 +846,9 @@ async function handleAuthLogin(request, env) {
         }), { status: 200, headers });
       }
       const bootHash = await hashPasswordPBKDF2(bootPass);
+      const now = Date.now();
       const adminUser = {
-        id: 'u_admin_' + Date.now(),
+        id: 'u_admin_' + now,
         username: bootUser,
         passwordHash: bootHash,
         fullName: 'المدير العام',
@@ -528,11 +863,10 @@ async function handleAuthLogin(request, env) {
           viewFinancialReports: true,
           editPastDays: true,
         },
-        passwordUpdatedAt: Date.now(),
+        passwordUpdatedAt: now,
       };
-      cloudData = { ...cloudData, users: [adminUser] };
-      await writeCloudState(db, cloudData, Date.now());
-      users = cloudData.users;
+      await writeUsersPartition(db, [adminUser], now);
+      users = [adminUser];
     }
 
     const userIndex = users.findIndex(u =>
@@ -548,7 +882,7 @@ async function handleAuthLogin(request, env) {
       return new Response(JSON.stringify({ success: false, error: 'Invalid credentials' }), { status: 401, headers });
     }
 
-    // Silent transparent upgrade from legacy hashes to PBKDF2 + Salt
+    // Silent transparent upgrade from legacy hashes to PBKDF2 + Salt (writes only `users` partition)
     if (check.needsUpgrade) {
       const upgradedHash = await hashPasswordPBKDF2(passwordInput);
       const upgradedUser = { ...targetUser, passwordHash: upgradedHash, passwordUpdatedAt: Date.now() };
@@ -556,7 +890,7 @@ async function handleAuthLogin(request, env) {
       delete upgradedUser.password;
       const nextUsers = [...users];
       nextUsers[userIndex] = upgradedUser;
-      await writeCloudState(db, { ...cloudData, users: nextUsers }, state.updatedAt || Date.now());
+      await writeUsersPartition(db, nextUsers, Date.now());
     }
 
     const secret = await getAuthSecret(env, db);
@@ -587,7 +921,6 @@ async function handleSync(request, env) {
   }
 
   if (!env || !env.DB) {
-    // Reject unauthenticated callers even if D1 isn't configured? Verify header presence or require Bearer auth cleanly
     const authHdr = request.headers.get('Authorization') || '';
     if (!authHdr.startsWith('Bearer ')) {
       return new Response(JSON.stringify({
@@ -612,7 +945,7 @@ async function handleSync(request, env) {
   const db = env.DB;
 
   try {
-    await db.prepare('CREATE TABLE IF NOT EXISTS samx_cloud_state (id TEXT PRIMARY KEY, payload TEXT, updated_at INTEGER)').run();
+    await ensurePartitionsInitialized(db);
     const secret = await getAuthSecret(env, db);
     const tokenPayload = await verifySessionToken(request.headers.get('Authorization') || '', secret);
     if (!tokenPayload) {
@@ -623,7 +956,7 @@ async function handleSync(request, env) {
       }), { status: 401, headers });
     }
 
-    const state = await readCloudState(db);
+    const state = await readAllPartitionsState(db);
     const oldData = (state.data && typeof state.data === 'object') ? state.data : {};
     const existingUsers = Array.isArray(oldData.users) ? oldData.users : [];
 
@@ -926,13 +1259,32 @@ async function handleSync(request, env) {
 
       const now = Date.now();
       const version = body.version || WORKER_VERSION;
-      await writeCloudState(db, mergedPayload, now);
+      const nextPartitions = splitStateToPartitions(mergedPayload);
+
+      const sizeCheck = validatePartitionsSizeLimit(nextPartitions);
+      if (!sizeCheck.ok) {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            status: 'payload_too_large',
+            part_key: sizeCheck.part_key,
+            bytes: sizeCheck.bytes,
+            error: `Payload Too Large: partition "${sizeCheck.part_key}" exceeds 950,000 bytes (${sizeCheck.bytes} bytes)`,
+          }),
+          { status: 413, headers }
+        );
+      }
+
+      const writeStats = await writeDirtyPartitions(db, nextPartitions, state.rawByKey, now);
 
       return new Response(
         JSON.stringify({
           success: true,
           status: 'saved',
           bindingConfigured: true,
+          storageMode: 'partitioned',
+          partitionsCount: writeStats.partitionsCount,
+          writtenPartitionsCount: writeStats.writtenPartitionsCount,
           updated_at: now,
           version,
           auditRecordsCount: mergedPayload.activityLog.length,
@@ -948,6 +1300,8 @@ async function handleSync(request, env) {
             success: true,
             status: 'empty',
             bindingConfigured: true,
+            storageMode: 'partitioned',
+            partitionsCount: 0,
             data: null,
             updated_at: null,
             version: WORKER_VERSION,
@@ -972,6 +1326,8 @@ async function handleSync(request, env) {
           success: true,
           status: 'ok',
           bindingConfigured: true,
+          storageMode: 'partitioned',
+          partitionsCount: state.rows ? state.rows.length : 0,
           data: parsedData,
           version: WORKER_VERSION,
           updated_at: state.updatedAt || Date.now(),

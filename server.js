@@ -11,11 +11,17 @@ const cryptoApi = (globalThis.crypto && globalThis.crypto.subtle) ? globalThis.c
 
 const app = express();
 const PORT = process.env.PORT || 3000;
-const SERVER_VERSION = '25.3.7';
+const SERVER_VERSION = '25.3.8';
 const SESSION_TTL_DEFAULT_MS = 24 * 60 * 60 * 1000;
 const SESSION_TTL_REMEMBER_MS = 30 * 24 * 60 * 60 * 1000;
 const PBKDF2_ITERATIONS = 100000;
+const MAX_AUDIT_RECORDS = 1000;
+const AUDIT_CHUNK_SIZE = 250;
+const MAX_PARTITION_BYTES = 950000;
 
+const LOCAL_DATA_DIR = path.join(__dirname, '.samx-data');
+const LOCAL_PARTITIONS_DIR = path.join(LOCAL_DATA_DIR, 'partitions');
+const LOCAL_META_FILE = path.join(LOCAL_DATA_DIR, 'meta.json');
 const LOCAL_SYNC_FILE = path.join(__dirname, '.samx-local-sync.json');
 const LOCAL_AUTH_SECRET_FILE = path.join(__dirname, '.samx-auth-secret');
 
@@ -416,17 +422,331 @@ app.use((req, res, next) => {
 
 app.use(express.json({ limit: '20mb' }));
 
-function readLocalStore() {
-  if (!fs.existsSync(LOCAL_SYNC_FILE)) return null;
+function extractPartitionMonth(key, rec) {
+  const candidates = [];
+  if (typeof key === 'string' && key.trim()) {
+    candidates.push(key.trim());
+    const sep = key.includes('|') ? '|' : (key.includes('_') ? '_' : null);
+    if (sep) {
+      key.split(sep).forEach(part => {
+        if (part && part.trim()) candidates.push(part.trim());
+      });
+    }
+  }
+  if (rec && typeof rec === 'object' && typeof rec.date === 'string' && rec.date.trim()) {
+    candidates.push(rec.date.trim());
+  }
+
+  for (const raw of candidates) {
+    const clean = normalizeDigits(raw);
+    const ymd = clean.match(/(?:^|[^0-9])(\d{4})[-\/.](\d{1,2})(?:[-\/.]\d{1,2})?(?:$|[^0-9])/);
+    if (ymd) {
+      const y = Number(ymd[1]);
+      const m = Number(ymd[2]);
+      if (y >= 2000 && y <= 2100 && m >= 1 && m <= 12) {
+        return `${y}-${String(m).padStart(2, '0')}`;
+      }
+    }
+    const dmy = clean.match(/(?:^|[^0-9])\d{1,2}[-\/.](\d{1,2})[-\/.](\d{4})(?:$|[^0-9])/);
+    if (dmy) {
+      const m = Number(dmy[1]);
+      const y = Number(dmy[2]);
+      if (y >= 2000 && y <= 2100 && m >= 1 && m <= 12) {
+        return `${y}-${String(m).padStart(2, '0')}`;
+      }
+    }
+  }
+  return 'other';
+}
+
+function splitStateToPartitions(fullState) {
+  const safeData = (fullState && typeof fullState === 'object') ? fullState : {};
+  const partitions = [
+    {
+      part_key: 'users',
+      part_type: 'users',
+      payload: JSON.stringify({
+        users: Array.isArray(safeData.users) ? safeData.users : [],
+      }),
+    },
+    {
+      part_key: 'core',
+      part_type: 'core',
+      payload: JSON.stringify({
+        branches: Array.isArray(safeData.branches) ? safeData.branches : [],
+        staff: Array.isArray(safeData.staff) ? safeData.staff : [],
+        monthlyTargets: (safeData.monthlyTargets && typeof safeData.monthlyTargets === 'object') ? safeData.monthlyTargets : {},
+        monthlyHeroesTargets: (safeData.monthlyHeroesTargets && typeof safeData.monthlyHeroesTargets === 'object') ? safeData.monthlyHeroesTargets : {},
+        monthlyChampionsTargets: (safeData.monthlyChampionsTargets && typeof safeData.monthlyChampionsTargets === 'object') ? safeData.monthlyChampionsTargets : {},
+        yoyManualTotals: (safeData.yoyManualTotals && typeof safeData.yoyManualTotals === 'object') ? safeData.yoyManualTotals : {},
+      }),
+    },
+    {
+      part_key: 'branding',
+      part_type: 'branding',
+      payload: JSON.stringify({
+        branding: safeData.branding !== undefined ? safeData.branding : null,
+      }),
+    },
+  ];
+
+  const monthBuckets = new Map();
+  const ensureBucket = (ym) => {
+    if (!monthBuckets.has(ym)) {
+      monthBuckets.set(ym, { daily: {}, attendance: {}, closedDays: {} });
+    }
+    return monthBuckets.get(ym);
+  };
+
+  if (safeData.daily && typeof safeData.daily === 'object') {
+    Object.entries(safeData.daily).forEach(([k, val]) => {
+      const ym = extractPartitionMonth(k, val);
+      ensureBucket(ym).daily[k] = val;
+    });
+  }
+  if (safeData.attendance && typeof safeData.attendance === 'object') {
+    Object.entries(safeData.attendance).forEach(([k, val]) => {
+      const ym = extractPartitionMonth(k, val);
+      ensureBucket(ym).attendance[k] = val;
+    });
+  }
+  if (safeData.closedDays && typeof safeData.closedDays === 'object') {
+    Object.entries(safeData.closedDays).forEach(([k, val]) => {
+      const ym = extractPartitionMonth(k, val);
+      ensureBucket(ym).closedDays[k] = val;
+    });
+  }
+
+  Array.from(monthBuckets.keys()).sort().forEach(ym => {
+    partitions.push({
+      part_key: `month:${ym}`,
+      part_type: 'month',
+      payload: JSON.stringify(monthBuckets.get(ym)),
+    });
+  });
+
+  const auditList = Array.isArray(safeData.activityLog) ? safeData.activityLog.slice(0, MAX_AUDIT_RECORDS) : [];
+  for (let offset = 0, chunkIdx = 0; offset < auditList.length && chunkIdx < 4; offset += AUDIT_CHUNK_SIZE, chunkIdx++) {
+    partitions.push({
+      part_key: `audit:${chunkIdx}`,
+      part_type: 'audit',
+      payload: JSON.stringify({
+        activityLog: auditList.slice(offset, offset + AUDIT_CHUNK_SIZE),
+      }),
+    });
+  }
+
+  return partitions;
+}
+
+function assemblePartitionsToState(rows) {
+  if (!Array.isArray(rows) || rows.length === 0) {
+    return { data: null, updatedAt: null, rawByKey: new Map() };
+  }
+
+  const rawByKey = new Map();
+  const auditSlices = new Map();
+  const assembled = {
+    branches: [],
+    staff: [],
+    daily: {},
+    closedDays: {},
+    monthlyTargets: {},
+    monthlyHeroesTargets: {},
+    monthlyChampionsTargets: {},
+    yoyManualTotals: {},
+    attendance: {},
+    activityLog: [],
+    users: [],
+    branding: null,
+    updated_at: 0,
+  };
+  let maxUpdatedAt = 0;
+
+  for (const row of rows) {
+    if (!row || !row.part_key) continue;
+    const partKey = String(row.part_key);
+    const partType = String(row.part_type || '');
+    const rawStr = typeof row.payload === 'string' ? row.payload : JSON.stringify(row.payload || null);
+    rawByKey.set(partKey, rawStr);
+    const rowTs = Number(row.updated_at) || 0;
+    if (rowTs > maxUpdatedAt) maxUpdatedAt = rowTs;
+
+    let parsed = null;
+    try {
+      parsed = typeof row.payload === 'string' ? JSON.parse(row.payload) : row.payload;
+    } catch (e) {
+      continue;
+    }
+
+    if (partKey === 'users' || partType === 'users') {
+      if (parsed && Array.isArray(parsed.users)) assembled.users = parsed.users;
+      else if (Array.isArray(parsed)) assembled.users = parsed;
+    } else if (partKey === 'core' || partType === 'core') {
+      if (parsed && typeof parsed === 'object') {
+        if (Array.isArray(parsed.branches)) assembled.branches = parsed.branches;
+        if (Array.isArray(parsed.staff)) assembled.staff = parsed.staff;
+        if (parsed.monthlyTargets && typeof parsed.monthlyTargets === 'object') {
+          assembled.monthlyTargets = Object.assign(assembled.monthlyTargets, parsed.monthlyTargets);
+        }
+        if (parsed.monthlyHeroesTargets && typeof parsed.monthlyHeroesTargets === 'object') {
+          assembled.monthlyHeroesTargets = Object.assign(assembled.monthlyHeroesTargets, parsed.monthlyHeroesTargets);
+        }
+        if (parsed.monthlyChampionsTargets && typeof parsed.monthlyChampionsTargets === 'object') {
+          assembled.monthlyChampionsTargets = Object.assign(assembled.monthlyChampionsTargets, parsed.monthlyChampionsTargets);
+        }
+        if (parsed.yoyManualTotals && typeof parsed.yoyManualTotals === 'object') {
+          assembled.yoyManualTotals = Object.assign(assembled.yoyManualTotals, parsed.yoyManualTotals);
+        }
+      }
+    } else if (partKey === 'branding' || partType === 'branding') {
+      if (parsed && typeof parsed === 'object' && Object.prototype.hasOwnProperty.call(parsed, 'branding')) {
+        assembled.branding = parsed.branding;
+      } else {
+        assembled.branding = parsed;
+      }
+    } else if (partType === 'month' || partKey.startsWith('month:')) {
+      if (parsed && typeof parsed === 'object') {
+        if (parsed.daily && typeof parsed.daily === 'object') Object.assign(assembled.daily, parsed.daily);
+        if (parsed.attendance && typeof parsed.attendance === 'object') Object.assign(assembled.attendance, parsed.attendance);
+        if (parsed.closedDays && typeof parsed.closedDays === 'object') Object.assign(assembled.closedDays, parsed.closedDays);
+      }
+    } else if (partType === 'audit' || partKey.startsWith('audit:')) {
+      const idx = Number(partKey.split(':')[1]);
+      const sliceIdx = Number.isFinite(idx) ? idx : auditSlices.size;
+      const sliceArr = Array.isArray(parsed)
+        ? parsed
+        : (parsed && Array.isArray(parsed.activityLog) ? parsed.activityLog : []);
+      auditSlices.set(sliceIdx, sliceArr);
+    }
+  }
+
+  Array.from(auditSlices.keys()).sort((a, b) => a - b).forEach(idx => {
+    assembled.activityLog.push(...auditSlices.get(idx));
+  });
+
+  assembled.updated_at = maxUpdatedAt || Date.now();
+  return { data: assembled, updatedAt: maxUpdatedAt || null, rawByKey };
+}
+
+function getPartitionFilePath(partKey) {
+  const safeName = String(partKey).replace(/[^a-zA-Z0-9._-]/g, '_') + '.json';
+  return path.join(LOCAL_PARTITIONS_DIR, safeName);
+}
+
+function ensureLocalPartitionsReady() {
+  fs.mkdirSync(LOCAL_PARTITIONS_DIR, { recursive: true });
+  const existingFiles = fs.readdirSync(LOCAL_PARTITIONS_DIR).filter(f => f.endsWith('.json'));
+  if (existingFiles.length > 0) return;
+
+  if (!fs.existsSync(LOCAL_SYNC_FILE)) return;
   try {
-    return JSON.parse(fs.readFileSync(LOCAL_SYNC_FILE, 'utf-8'));
+    const legacy = JSON.parse(fs.readFileSync(LOCAL_SYNC_FILE, 'utf-8'));
+    if (legacy && legacy.payload && typeof legacy.payload === 'object') {
+      const ts = Number(legacy.updated_at) || Date.now();
+      const parts = splitStateToPartitions(legacy.payload);
+      for (const part of parts) {
+        fs.writeFileSync(
+          getPartitionFilePath(part.part_key),
+          JSON.stringify({ part_key: part.part_key, part_type: part.part_type, payload: part.payload, updated_at: ts }),
+          'utf-8'
+        );
+      }
+      fs.writeFileSync(LOCAL_META_FILE, JSON.stringify({ version: legacy.version || SERVER_VERSION, updated_at: ts }), 'utf-8');
+    }
+  } catch (e) {}
+}
+
+function readLocalPartitionRows() {
+  ensureLocalPartitionsReady();
+  const files = fs.readdirSync(LOCAL_PARTITIONS_DIR).filter(f => f.endsWith('.json'));
+  const rows = [];
+  for (const file of files) {
+    try {
+      const row = JSON.parse(fs.readFileSync(path.join(LOCAL_PARTITIONS_DIR, file), 'utf-8'));
+      if (row && row.part_key) rows.push(row);
+    } catch (e) {}
+  }
+  let meta = null;
+  try {
+    if (fs.existsSync(LOCAL_META_FILE)) {
+      meta = JSON.parse(fs.readFileSync(LOCAL_META_FILE, 'utf-8'));
+    }
+  } catch (e) {}
+  return { rows, meta };
+}
+
+function readLocalUsersPartition() {
+  ensureLocalPartitionsReady();
+  const filePath = getPartitionFilePath('users');
+  if (!fs.existsSync(filePath)) return [];
+  try {
+    const row = JSON.parse(fs.readFileSync(filePath, 'utf-8'));
+    const parsed = typeof row.payload === 'string' ? JSON.parse(row.payload) : row.payload;
+    return (parsed && Array.isArray(parsed.users)) ? parsed.users : (Array.isArray(parsed) ? parsed : []);
   } catch (e) {
-    return null;
+    return [];
   }
 }
 
-function writeLocalStore(payload, version, updatedAt) {
-  fs.writeFileSync(LOCAL_SYNC_FILE, JSON.stringify({ payload, version, updated_at: updatedAt }, null, 2), 'utf-8');
+function writeLocalUsersPartition(users, updatedAt) {
+  fs.mkdirSync(LOCAL_PARTITIONS_DIR, { recursive: true });
+  const ts = Number(updatedAt) || Date.now();
+  const payload = JSON.stringify({ users: Array.isArray(users) ? users : [] });
+  fs.writeFileSync(
+    getPartitionFilePath('users'),
+    JSON.stringify({ part_key: 'users', part_type: 'users', payload, updated_at: ts }),
+    'utf-8'
+  );
+}
+
+function writeLocalPartitionedStore(partitions, oldRawMap, version, updatedAt) {
+  fs.mkdirSync(LOCAL_PARTITIONS_DIR, { recursive: true });
+  const nextKeySet = new Set(partitions.map(p => p.part_key));
+  let writtenCount = 0;
+
+  for (const part of partitions) {
+    if (!oldRawMap || oldRawMap.get(part.part_key) !== part.payload) {
+      fs.writeFileSync(
+        getPartitionFilePath(part.part_key),
+        JSON.stringify({ part_key: part.part_key, part_type: part.part_type, payload: part.payload, updated_at: updatedAt }),
+        'utf-8'
+      );
+      writtenCount++;
+    }
+  }
+
+  if (oldRawMap && oldRawMap.size > 0) {
+    for (const oldKey of oldRawMap.keys()) {
+      if (!nextKeySet.has(oldKey) && (oldKey.startsWith('audit:') || oldKey.startsWith('month:'))) {
+        const oldPath = getPartitionFilePath(oldKey);
+        if (fs.existsSync(oldPath)) {
+          fs.unlinkSync(oldPath);
+          writtenCount++;
+        }
+      }
+    }
+  }
+
+  fs.writeFileSync(LOCAL_META_FILE, JSON.stringify({ version, updated_at: updatedAt }), 'utf-8');
+  return {
+    partitionsCount: partitions.length,
+    writtenPartitionsCount: writtenCount,
+  };
+}
+
+function readLocalStore() {
+  const { rows, meta } = readLocalPartitionRows();
+  if (rows.length === 0) return null;
+  const assembled = assemblePartitionsToState(rows);
+  if (!assembled.data) return null;
+  return {
+    payload: assembled.data,
+    version: (meta && meta.version) || SERVER_VERSION,
+    updated_at: assembled.updatedAt || (meta && meta.updated_at) || Date.now(),
+    rows,
+    rawByKey: assembled.rawByKey,
+  };
 }
 
 // ================================================================
@@ -443,6 +763,7 @@ app.get('/api/health', (req, res) => {
     ok: true,
     version: SERVER_VERSION,
     bindingConfigured: true,
+    storageMode: 'local-partitioned',
   });
 });
 
@@ -466,9 +787,7 @@ app.post('/api/auth/login', async (req, res) => {
       return res.status(401).json({ success: false, error: 'Invalid credentials' });
     }
 
-    let storeContent = readLocalStore() || {};
-    let cloudData = (storeContent.payload && typeof storeContent.payload === 'object') ? storeContent.payload : {};
-    let users = Array.isArray(cloudData.users) ? cloudData.users : [];
+    let users = readLocalUsersPartition();
 
     // Empty database bootstrap (only when BOOTSTRAP_ADMIN_USER & BOOTSTRAP_ADMIN_PASS are set)
     if (users.length === 0) {
@@ -483,8 +802,9 @@ app.post('/api/auth/login', async (req, res) => {
         });
       }
       const bootHash = await hashPasswordPBKDF2(bootPass);
+      const now = Date.now();
       const adminUser = {
-        id: 'u_admin_' + Date.now(),
+        id: 'u_admin_' + now,
         username: bootUser,
         passwordHash: bootHash,
         fullName: 'المدير العام',
@@ -499,11 +819,10 @@ app.post('/api/auth/login', async (req, res) => {
           viewFinancialReports: true,
           editPastDays: true,
         },
-        passwordUpdatedAt: Date.now(),
+        passwordUpdatedAt: now,
       };
-      cloudData = { ...cloudData, users: [adminUser] };
-      writeLocalStore(cloudData, storeContent.version || SERVER_VERSION, Date.now());
-      users = cloudData.users;
+      writeLocalUsersPartition([adminUser], now);
+      users = [adminUser];
     }
 
     const userIndex = users.findIndex(u =>
@@ -526,7 +845,7 @@ app.post('/api/auth/login', async (req, res) => {
       delete upgradedUser.password;
       const nextUsers = [...users];
       nextUsers[userIndex] = upgradedUser;
-      writeLocalStore({ ...cloudData, users: nextUsers }, storeContent.version || SERVER_VERSION, storeContent.updated_at || Date.now());
+      writeLocalUsersPartition(nextUsers, Date.now());
     }
 
     const secret = getAuthSecret();
@@ -603,7 +922,16 @@ app.get('/api/sync', async (req, res) => {
 
     const { content, existingData, userRole, userId, userName } = authCtx;
     if (!content) {
-      return res.json({ success: true, status: 'empty', bindingConfigured: true, data: null, updated_at: null, version: SERVER_VERSION });
+      return res.json({
+        success: true,
+        status: 'empty',
+        bindingConfigured: true,
+        storageMode: 'local-partitioned',
+        partitionsCount: 0,
+        data: null,
+        updated_at: null,
+        version: SERVER_VERSION,
+      });
     }
 
     const responsePayload = {
@@ -617,6 +945,8 @@ app.get('/api/sync', async (req, res) => {
       success: true,
       status: 'ok',
       bindingConfigured: true,
+      storageMode: 'local-partitioned',
+      partitionsCount: content.rows ? content.rows.length : 0,
       data: responsePayload,
       version: content.version || SERVER_VERSION,
       updated_at: content.updated_at || Date.now(),
@@ -641,7 +971,7 @@ app.post('/api/sync', async (req, res) => {
     const authCtx = await authenticateSyncRequest(req, res);
     if (!authCtx) return;
 
-    const { existingData, existingUsers, userRole, userBranchId } = authCtx;
+    const { content, existingData, existingUsers, userRole, userBranchId } = authCtx;
     if (userRole === 'viewer') {
       return res.status(403).json({
         success: false,
@@ -887,11 +1217,29 @@ app.post('/api/sync', async (req, res) => {
 
     const version = body.version || SERVER_VERSION;
     const now = Date.now();
-    writeLocalStore(mergedPayload, version, now);
+    const nextPartitions = splitStateToPartitions(mergedPayload);
+
+    for (const part of nextPartitions) {
+      const byteLength = Buffer.byteLength(part.payload, 'utf8');
+      if (byteLength > MAX_PARTITION_BYTES) {
+        return res.status(413).json({
+          success: false,
+          status: 'payload_too_large',
+          part_key: part.part_key,
+          bytes: byteLength,
+          error: `Payload Too Large: partition "${part.part_key}" exceeds 950,000 bytes (${byteLength} bytes)`,
+        });
+      }
+    }
+
+    const writeStats = writeLocalPartitionedStore(nextPartitions, content ? content.rawByKey : null, version, now);
 
     return res.json({
       success: true,
       bindingConfigured: true,
+      storageMode: 'local-partitioned',
+      partitionsCount: writeStats.partitionsCount,
+      writtenPartitionsCount: writeStats.writtenPartitionsCount,
       updated_at: now,
       version,
       auditRecordsCount: mergedPayload.activityLog.length,

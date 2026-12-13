@@ -4,7 +4,7 @@
 //  © 2026 SAMX - جميع الحقوق محفوظة
 // ================================================================
 
-const APP_VERSION = '25.3.7';
+const APP_VERSION = '25.3.8';
 const APP_NAME = 'SAMX';
 
 // ================================================================
@@ -12,7 +12,7 @@ const APP_NAME = 'SAMX';
 //  (In-App Interactive Living Documentation Schema)
 // ================================================================
 const SAMX_HELP_CENTER = Object.freeze({
-  version: '25.3.7',
+  version: '25.3.8',
   categories: [
     {
       id: 'routine',
@@ -6753,6 +6753,11 @@ this.settings = {
         if (data.success) {
           this.cloudSyncStatus = 'synced';
           this.cloudSyncError = '';
+          console.info('[CloudSync] Push succeeded', {
+            storageMode: data.storageMode || 'single',
+            partitionsCount: data.partitionsCount ?? 0,
+            writtenPartitionsCount: data.writtenPartitionsCount ?? null,
+          });
           const locale = this.t ? this.t('locale.time') : 'ar-SA';
           this.lastCloudSyncTime = new Date().toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
           try { localStorage.setItem('samx_last_cloud_sync', Date.now().toString()); } catch (e) {}
@@ -6826,6 +6831,10 @@ this.settings = {
 
         if (!resJson.data || resJson.status === 'empty') {
           // السحابة فارغة — هذا أول تشغيل للنظام
+          console.info('[CloudSync] Pull succeeded (empty cloud)', {
+            storageMode: resJson.storageMode || 'single',
+            partitionsCount: resJson.partitionsCount ?? 0,
+          });
           this._cloudPulledOnce = true;
           this.cloudSyncStatus = 'synced';
           this.loginSyncMsg = this.currentLang === 'ar' ? 'تم تجهيز قاعدة البيانات السحابية بنجاح ✅' : 'Cloud database is ready ✅';
@@ -7099,6 +7108,10 @@ this.settings = {
         this._cloudPulledOnce = true;
         this.cloudSyncStatus = 'synced';
         this.cloudSyncError = '';
+        console.info('[CloudSync] Pull succeeded', {
+          storageMode: resJson.storageMode || 'single',
+          partitionsCount: resJson.partitionsCount ?? 0,
+        });
         const locale = this.t ? this.t('locale.time') : 'ar-SA';
         this.lastCloudSyncTime = new Date().toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
         try { localStorage.setItem('samx_last_cloud_sync', Date.now().toString()); } catch (e) {}

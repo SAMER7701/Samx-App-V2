@@ -1,15 +1,15 @@
 // ================================================================
-//  SAMX — Service Worker v25.3.7
+//  SAMX — Service Worker v25.3.8
 //  المالك: Smeer.S.A | المطور: SAMX Team
 //  © 2026 SAMX - جميع الحقوق محفوظة
 //  يعمل: Network-First للتنقل مع Fallback للكاش، Offline-First للأصول
 // ================================================================
 
-const CACHE_VERSION = 'samx-v25.3.7';
+const CACHE_VERSION = 'samx-v25.3.8';
 const CACHE_STATIC = `${CACHE_VERSION}-static`;
 const CACHE_RUNTIME = `${CACHE_VERSION}-runtime`;
 
-// ⭐ v25.3.7: الأصول الأساسية + مكتبات تصوير بطاقة اليوم تُخزَّن مسبقاً عند التثبيت
+// ⭐ v25.3.8: الأصول الأساسية + مكتبات تصوير بطاقة اليوم تُخزَّن مسبقاً عند التثبيت
 const STATIC_ASSETS = [
   '/',
   '/index.html',
