@@ -4,7 +4,7 @@
 //  © 2026 SAMX - جميع الحقوق محفوظة
 // ================================================================
 
-const APP_VERSION = '25.3.9';
+const APP_VERSION = '25.3.10';
 const APP_NAME = 'SAMX';
 
 // ================================================================
@@ -12,7 +12,7 @@ const APP_NAME = 'SAMX';
 //  (In-App Interactive Living Documentation Schema)
 // ================================================================
 const SAMX_HELP_CENTER = Object.freeze({
-  version: '25.3.9',
+  version: '25.3.10',
   categories: [
     {
       id: 'routine',
@@ -7276,20 +7276,23 @@ this.settings = {
                 await saveLocalVerifier(user.username || inputUsername, inputPassword);
                 saveOfflineProfile(user);
 
-                // تحديث ربط البصمة إن وُجد لنفس الحساب بالرمز الجديد
-                if (this.biometricBinding && (
-                  (user.id && this.biometricBinding.userId === user.id) ||
-                  normalizeDigits(String(this.biometricBinding.username || '')).trim().toLowerCase() === inputUsername
-                )) {
-                  try {
-                    this.biometricBinding = {
-                      ...this.biometricBinding,
+                // تحديث ربط البصمة إن وُجد لنفس الحساب بالرمز الجديد (قراءة مباشرة من localStorage)
+                try {
+                  const rawBinding = localStorage.getItem('samx_biometric_binding');
+                  const storedBinding = rawBinding ? JSON.parse(rawBinding) : this.biometricBinding;
+                  if (storedBinding && (
+                    (user.id && storedBinding.userId === user.id) ||
+                    normalizeDigits(String(storedBinding.username || '')).trim().toLowerCase() === inputUsername
+                  )) {
+                    const updatedBinding = {
+                      ...storedBinding,
                       authToken: this.authToken,
                       authTokenExpiresAt: this.authTokenExpiresAt,
                     };
-                    localStorage.setItem('samx_biometric_binding', JSON.stringify(this.biometricBinding));
-                  } catch (e) {}
-                }
+                    this.biometricBinding = updatedBinding;
+                    localStorage.setItem('samx_biometric_binding', JSON.stringify(updatedBinding));
+                  }
+                } catch (e) {}
               } else if (authRes && (authRes.bindingConfigured === false || authRes.status === 'empty_db' || authRes.status === 'unconfigured')) {
                 shouldFallbackOffline = true;
               } else {
@@ -9098,10 +9101,18 @@ this.settings = {
       }
     },
 
-    _isIOSorStandalonePWA() {
+    _isIOSDevice() {
       try {
         const ua = (typeof navigator !== 'undefined' && navigator.userAgent) ? navigator.userAgent : '';
-        const isIOS = /iPhone|iPad|iPod/i.test(ua) || (/Macintosh/i.test(ua) && (navigator.maxTouchPoints || 0) > 1);
+        return /iPhone|iPad|iPod/i.test(ua) || (/Macintosh/i.test(ua) && (navigator.maxTouchPoints || 0) > 1);
+      } catch (e) {
+        return false;
+      }
+    },
+
+    _isIOSorStandalonePWA() {
+      try {
+        const isIOS = this._isIOSDevice();
         const isStandalone = (typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(display-mode: standalone)').matches)
           || (typeof navigator !== 'undefined' && navigator.standalone === true);
         return isIOS || isStandalone;
@@ -9114,7 +9125,7 @@ this.settings = {
       const o = this.shareOptions || {};
       const br = this.selectedBranch ? this.selectedBranch.id : '';
       return [
-        'v25.3.5-navy',
+        'v25.3.10-navy',
         br,
         this.selectedDate || '',
         this.currentLang || 'ar',
@@ -9154,11 +9165,15 @@ this.settings = {
     openShareModal() {
       this.showShareModal = true;
       nextTick(() => {
-        setTimeout(() => {
-          if (this.showShareModal) {
-            this.prewarmShareImage();
-          }
-        }, 60);
+        if (this.showShareModal) {
+          this.loadHtml2Canvas()
+            .catch(() => null)
+            .finally(() => {
+              if (this.showShareModal) {
+                this.prewarmShareImage();
+              }
+            });
+        }
       });
     },
 
@@ -9267,29 +9282,57 @@ this.settings = {
       this.previewImageBlob = asset.blob || null;
       this.previewImageUrl = url;
       this.previewImageFilename = filename || `SAMX-Daily-Report-${this.selectedDate || 'today'}.png`;
+      this.showShareModal = false;
       this.showImagePreview = true;
       return true;
     },
 
     _buildNativeSharePayload(file, shareText) {
       const title = this.selectedBranch?.name ? `تقرير ${this.selectedBranch.name}` : 'تقرير SAMX';
-      if (!navigator || typeof navigator.share !== 'function') return null;
+      if (typeof navigator === 'undefined' || typeof navigator.share !== 'function') return null;
+      const payload = { files: [file], title };
       if (typeof navigator.canShare === 'function') {
         try {
+          if (!navigator.canShare({ files: [file] })) {
+            console.warn('[Share] navigator.canShare({ files }) returned false');
+            return null;
+          }
           if (shareText && navigator.canShare({ files: [file], text: shareText })) {
-            return { files: [file], title, text: shareText };
+            payload.text = shareText;
           }
-          if (navigator.canShare({ files: [file] })) {
-            return { files: [file], title };
-          }
-          console.warn('[Share] navigator.canShare({ files }) returned false');
-          return null;
+          return payload;
         } catch (e) {
           console.warn('[Share] navigator.canShare check threw:', e);
           return null;
         }
       }
-      return { files: [file], title };
+      return payload;
+    },
+
+    async _tryNativeShare(file, shareText) {
+      const sharePayload = this._buildNativeSharePayload(file, shareText);
+      if (!sharePayload) return false;
+      try {
+        await navigator.share(sharePayload);
+        return true;
+      } catch (e) {
+        if (e && (e.name === 'AbortError' || String(e).includes('abort') || String(e).includes('cancel'))) {
+          throw e;
+        }
+        // إذا فشلت المشاركة مع title/text (كما يحدث على بعض أجهزة أندرويد/واتساب)، أعد المحاولة بالملف فقط
+        if (sharePayload.text !== undefined || sharePayload.title !== undefined) {
+          try {
+            await navigator.share({ files: [file] });
+            return true;
+          } catch (e2) {
+            if (e2 && (e2.name === 'AbortError' || String(e2).includes('abort') || String(e2).includes('cancel'))) {
+              throw e2;
+            }
+            throw e2;
+          }
+        }
+        throw e;
+      }
     },
 
     // ⭐ v23.45: تنزيل ملف الكانفاس بأسلوب متوافق مع كافة المتصفحات والهواتف
@@ -9375,17 +9418,16 @@ this.settings = {
         console.error('[Share] html2canvas load error:', e);
       }
 
-      const exportWidth = 540; // @2x = 1080x1620 px ثابت (2:3)
-      const exportHeight = 810;
+      const exportWidth = 540; // عرض ثابت 540px (@2x = 1080px) وارتفاع تكيفي يمنع القص أو التداخل
       const exportContainer = document.createElement('div');
       exportContainer.style.position = 'fixed';
       exportContainer.style.top = '0';
-      exportContainer.style.left = '0';
+      exportContainer.style.left = '-10000px';
       exportContainer.style.width = `${exportWidth}px`;
-      exportContainer.style.height = `${exportHeight}px`;
-      exportContainer.style.zIndex = '-9999';
+      exportContainer.style.height = 'auto';
+      exportContainer.style.zIndex = '-1';
       exportContainer.style.pointerEvents = 'none';
-      exportContainer.style.overflow = 'hidden';
+      exportContainer.style.overflow = 'visible';
       exportContainer.style.opacity = '1';
       exportContainer.style.background = '#060d1b';
 
@@ -9395,10 +9437,10 @@ this.settings = {
       clone.style.flexDirection = 'column';
       clone.style.width = `${exportWidth}px`;
       clone.style.maxWidth = `${exportWidth}px`;
-      clone.style.height = `${exportHeight}px`;
-      clone.style.minHeight = `${exportHeight}px`;
-      clone.style.maxHeight = `${exportHeight}px`;
-      clone.style.overflow = 'hidden';
+      clone.style.height = 'auto';
+      clone.style.minHeight = '810px';
+      clone.style.maxHeight = 'none';
+      clone.style.overflow = 'visible';
       clone.style.margin = '0';
       clone.style.borderRadius = '0';
       clone.style.boxShadow = 'none';
@@ -9427,12 +9469,28 @@ this.settings = {
       document.body.appendChild(exportContainer);
 
       const isMobile = this._isMobileShareDevice();
-      // 540x810 @2x = 1080x1620 px ثابت (1.75MP)، آمن ضمن حد ذاكرة iOS Safari 16.7MP
       const scaleAttempts = [2, 1.5, 1];
       const MAX_MOBILE_PIXELS = 16000000;
       let canvas = null;
 
       try {
+        // انتظار جاهزية الخطوط (بحد أقصى 1200ms) + دورتي رسم لضبط الارتفاع الحقيقي قبل الالتقاط
+        if (typeof document !== 'undefined' && document.fonts && document.fonts.ready) {
+          try {
+            await Promise.race([
+              document.fonts.ready,
+              new Promise((resolve) => setTimeout(resolve, 1200)),
+            ]);
+          } catch (e) {}
+        }
+        await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+
+        const measuredScroll = Math.ceil(clone.scrollHeight || 0);
+        const measuredRect = Math.ceil(clone.getBoundingClientRect ? clone.getBoundingClientRect().height : 0);
+        const exportHeight = Math.max(810, measuredScroll, measuredRect);
+        clone.style.height = `${exportHeight}px`;
+        exportContainer.style.height = `${exportHeight}px`;
+
         if (typeof window.html2canvas === 'function') {
           for (const scale of scaleAttempts) {
             try {
@@ -9479,6 +9537,8 @@ this.settings = {
                   const dataUrl = await window.htmlToImage.toPng(clone, {
                     width: exportWidth,
                     height: exportHeight,
+                    windowWidth: exportWidth,
+                    windowHeight: exportHeight,
                     pixelRatio,
                     backgroundColor: '#060d1b',
                     cacheBust: false,
@@ -9592,7 +9652,7 @@ this.settings = {
           return;
         }
 
-        if (this._isIOSorStandalonePWA()) {
+        if (this._isIOSDevice()) {
           const opened = this._openImagePreviewWithAsset(asset, filename);
           if (opened) {
             this.showToast(this.t('toast.share.previewOpened', '📷 تم تجهيز الصورة — اضغط مطوّلاً لحفظها في المعرض أو اختر «مشاركة»'), 'info');
@@ -9636,10 +9696,8 @@ this.settings = {
       if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
         try {
           const file = new File([blob], filename, { type: 'image/png', lastModified: Date.now() });
-          const sharePayload = this._buildNativeSharePayload(file, shareText);
-
-          if (sharePayload) {
-            await navigator.share(sharePayload);
+          const shared = await this._tryNativeShare(file, shareText);
+          if (shared) {
             this.showToast(this.t('toast.share.success', '✅ تمت المشاركة بنجاح'), 'success');
             return;
           }
@@ -9651,7 +9709,7 @@ this.settings = {
         }
       }
 
-      if (this._isIOSorStandalonePWA()) {
+      if (this._isIOSDevice()) {
         this.showToast(this.t('toast.share.iosSaveHint', '💡 لحفظ الصورة على جهازك: اضغط مطوّلاً على الصورة أعلاه واختر «إضافة إلى الصور»'), 'info');
         return;
       }
@@ -9662,7 +9720,7 @@ this.settings = {
     // ⭐ v23.44: تنزيل مباشر من Modal المعاينة
     async downloadSummaryImage() {
       const filename = this.previewImageFilename || `SAMX-Daily-Report-${this.selectedDate || 'today'}.png`;
-      if (this._isIOSorStandalonePWA()) {
+      if (this._isIOSDevice()) {
         this.showToast(this.t('toast.share.iosSaveHint', '💡 لحفظ الصورة على جهازك: اضغط مطوّلاً على الصورة أعلاه واختر «إضافة إلى الصور»'), 'info');
         return;
       }
@@ -9800,9 +9858,8 @@ this.settings = {
         if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
           try {
             const file = new File([cachedAsset.blob], filename, { type: 'image/png', lastModified: Date.now() });
-            const sharePayload = this._buildNativeSharePayload(file, shareText);
-            if (sharePayload) {
-              await navigator.share(sharePayload);
+            const shared = await this._tryNativeShare(file, shareText);
+            if (shared) {
               this.showToast(this.t('toast.share.success', '✅ تمت المشاركة بنجاح'), 'success');
               return;
             }
@@ -9859,9 +9916,8 @@ this.settings = {
         if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
           try {
             const file = new File([asset.blob], filename, { type: 'image/png', lastModified: Date.now() });
-            const sharePayload = this._buildNativeSharePayload(file, shareText);
-            if (sharePayload) {
-              await navigator.share(sharePayload);
+            const shared = await this._tryNativeShare(file, shareText);
+            if (shared) {
               this.showToast(this.t('toast.share.success', '✅ تمت المشاركة بنجاح'), 'success');
               return;
             }

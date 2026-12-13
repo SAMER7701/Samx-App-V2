@@ -333,7 +333,7 @@
     'summary.msg.low': '⚠️ نحتاج دفعة غداً بإذن الله — باقي {remaining}',
 
     // ─── Share Modal ───
-    'modal.share.title': '📤 مشاركة بطاقة اليوم',
+    'modal.share.title': 'مشاركة بطاقة اليوم',
     'modal.share.options': '⚙️ خيارات العرض',
     'modal.share.showNames': '👤 الأسماء',
     'modal.share.showAbsolute': '🔢 أرقام المبيعات',

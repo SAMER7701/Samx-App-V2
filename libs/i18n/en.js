@@ -333,7 +333,7 @@
     'summary.msg.low': '⚠️ Need a push tomorrow — {remaining} remaining',
 
     // ─── Share Modal ───
-'modal.share.title': "📤 Share Today's Card",
+    'modal.share.title': "Share Today's Card",
     'modal.share.options': '⚙️ Display Options',
     'modal.share.showNames': '👤 Names',
     'modal.share.showAbsolute': '🔢 Sales Numbers',

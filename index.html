@@ -44,7 +44,7 @@
 <link rel="stylesheet" href="libs/saudi-riyal-font.css">
 
 <!-- ⭐ v25.3: أنماط التطبيق المحدثة -->
-<link href="styles.css?v=25.3.9" rel="stylesheet">
+<link href="styles.css?v=25.3.10" rel="stylesheet">
 <!-- Vue 3 -->
 <script src="libs/vue.global.prod.js"></script>
 <!-- Chart.js -->
@@ -592,7 +592,7 @@
                   {{ executiveKpis.recordedBranchesCount }}/{{ executiveKpis.branchesCount }} {{ currentLang === 'ar' ? 'فروع' : 'Branches' }}
                 </span>
               </div>
-              <p style="font-size:24px;font-weight:900;color:#fff;margin:2px 0 6px;font-family:system-ui,sans-serif;letter-spacing:-0.5px;">
+              <p style="font-size:24px;font-weight:900;color:#fff;margin:2px 0 6px;font-family:'SaudiRiyal',system-ui,sans-serif;letter-spacing:-0.5px;">
                 {{ formatSAR(executiveKpis.totalSales) }}
               </p>
               <div style="display:flex;justify-content:space-between;font-size:11px;color:#cbd5e1;padding-top:6px;border-top:1px dashed rgba(255,255,255,0.08);">
@@ -1142,7 +1142,7 @@
                 <p style="font-size:11px;color:#e6c074;margin:0 0 2px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
                   💰 {{ currentLang === 'ar' ? 'ATV (معدل الفاتورة)' : 'ATV (Avg Tx Val)' }}
                 </p>
-                <p style="font-size:22px;font-weight:900;color:#fff;margin:4px 0;line-height:1;font-family:system-ui,sans-serif;">{{ formatNum(branchATV) }} ﷼</p>
+                <p style="font-size:22px;font-weight:900;color:#fff;margin:4px 0;line-height:1;font-family:'SaudiRiyal',system-ui,sans-serif;">{{ formatNum(branchATV) }} ﷼</p>
                 <p style="font-size:10px;color:#94a3b8;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ currentLang === 'ar' ? 'لكل فاتورة' : 'per invoice' }}</p>
               </div>
               <div
@@ -1620,7 +1620,7 @@
                               :fill="summaryMonthlyPace.status === 'unavailable' ? '#64748b' : '#d4a84b'"
                               stroke="#060d1b" stroke-width="1.8" />
                     </svg>
-                    <div class="pace-gauge-diff" :class="'pace-' + summaryMonthlyPace.status">{{ summaryMonthlyPace.diffFormatted }}</div>
+                    <div class="pace-gauge-diff" dir="ltr" :class="'pace-' + summaryMonthlyPace.status">{{ summaryMonthlyPace.diffFormatted }}</div>
                     <div class="pace-gauge-unit">{{ summaryMonthlyPace.diffUnit }}</div>
                   </div>
                 </div>
@@ -2193,7 +2193,7 @@
 
                   <!-- وسطاً: المبيعات المحققة بالريال وتحتها التارجت الأساسي لليوم -->
                   <div style="text-align:center;min-width:0;flex:1;">
-                    <div style="font-size:13px;font-weight:800;color:#fff;white-space:nowrap;font-family:system-ui,sans-serif;">
+                    <div style="font-size:13px;font-weight:800;color:#fff;white-space:nowrap;font-family:'SaudiRiyal',system-ui,sans-serif;">
                       {{ d.sales > 0 ? Math.round(d.sales).toLocaleString('en-US') : '0' }} <span style="font-size:10px;font-weight:600;color:#e6c074;">{{ currencySymbol }}</span>
                     </div>
                     <div style="font-size:10px;color:#94a3b8;margin-top:2px;white-space:nowrap;">
@@ -3915,7 +3915,7 @@
                                   :fill="summaryMonthlyPace.status === 'unavailable' ? '#64748b' : '#d4a84b'"
                                   stroke="#060d1b" stroke-width="1.8" />
                         </svg>
-                        <div class="pace-gauge-diff" :class="'pace-' + summaryMonthlyPace.status">{{ summaryMonthlyPace.diffFormatted }}</div>
+                        <div class="pace-gauge-diff" dir="ltr" :class="'pace-' + summaryMonthlyPace.status">{{ summaryMonthlyPace.diffFormatted }}</div>
                         <div class="pace-gauge-unit">{{ summaryMonthlyPace.diffUnit }}</div>
                       </div>
                     </div>
@@ -4012,7 +4012,7 @@
          ⭐ v23.11.8: Modal معاينة الصورة
          ============================================================ -->
     <transition name="fade">
-      <div v-if="showImagePreview" class="image-preview-overlay" role="dialog" aria-modal="true" aria-label="Image Preview" @click.self="closeImagePreview" style="z-index:90;">
+      <div v-if="showImagePreview" class="image-preview-overlay" role="dialog" aria-modal="true" aria-label="Image Preview" @click.self="closeImagePreview">
         <div class="image-preview-container">
 
           <div class="image-preview-header">
@@ -5254,7 +5254,7 @@
   </transition>
 </div>
 
-<script src="app.js?v=25.3.9"></script>
+<script src="app.js?v=25.3.10"></script>
 <script>
 // v19: تحديث شاشة التحميل بالهوية المخصصة
 (function() {

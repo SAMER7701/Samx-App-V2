@@ -11,7 +11,7 @@ const cryptoApi = (globalThis.crypto && globalThis.crypto.subtle) ? globalThis.c
 
 const app = express();
 const PORT = process.env.PORT || 3000;
-const SERVER_VERSION = '25.3.9';
+const SERVER_VERSION = '25.3.10';
 const SESSION_TTL_DEFAULT_MS = 24 * 60 * 60 * 1000;
 const SESSION_TTL_REMEMBER_MS = 30 * 24 * 60 * 60 * 1000;
 const PBKDF2_ITERATIONS = 100000;

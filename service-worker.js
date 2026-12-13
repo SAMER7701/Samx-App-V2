@@ -1,15 +1,15 @@
 // ================================================================
-//  SAMX — Service Worker v25.3.9
+//  SAMX — Service Worker v25.3.10
 //  المالك: Smeer.S.A | المطور: SAMX Team
 //  © 2026 SAMX - جميع الحقوق محفوظة
 //  يعمل: Network-First للتنقل مع Fallback للكاش، Offline-First للأصول
 // ================================================================
 
-const CACHE_VERSION = 'samx-v25.3.9';
+const CACHE_VERSION = 'samx-v25.3.10';
 const CACHE_STATIC = `${CACHE_VERSION}-static`;
 const CACHE_RUNTIME = `${CACHE_VERSION}-runtime`;
 
-// ⭐ v25.3.9: كافة أصول التشغيل الأساسية المحلية تُخزَّن مسبقاً عند التثبيت (Pure Offline-First)
+// ⭐ v25.3.10: كافة أصول التشغيل الأساسية المحلية وتوليد الصور وخط الريال تُخزَّن مسبقاً عند التثبيت (Pure Offline-First)
 const STATIC_ASSETS = [
   '/',
   '/index.html',
@@ -27,8 +27,11 @@ const STATIC_ASSETS = [
   './libs/dexie.min.js',
   './libs/vue.global.prod.js',
   './libs/chart.umd.min.js',
+  './libs/html2canvas.min.js',
   './libs/cairo-base64.css',
   './libs/saudi-riyal-font.css',
+  './libs/fonts/saudi-riyal/saudi_riyal.ttf',
+  './libs/fonts/saudi-riyal/saudi_riyal_bold.ttf',
   './libs/i18n/index.js',
   './libs/i18n/ar.js',
   './libs/i18n/en.js',
@@ -37,7 +40,6 @@ const STATIC_ASSETS = [
 // مكتبات التصدير والطباعة الثقيلة المحمّلة كسولاً — تُخزَّن في الخلفية بدون حجب التثبيت
 const LAZY_ASSETS = [
   './libs/xlsx.bundle.js',
-  './libs/html2canvas.min.js',
   './libs/html-to-image.min.js',
   './libs/jspdf.umd.min.js',
   './libs/jspdf.plugin.autotable.min.js',
