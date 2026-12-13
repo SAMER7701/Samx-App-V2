@@ -293,6 +293,8 @@
     'summary.quality.title': 'مؤشرات جودة المبيعات',
     'summary.quality.today': 'اليوم',
     'summary.quality.month': 'الشهر',
+    'summary.quality.dailyTag': 'DAILY',
+    'summary.quality.monthlyTag': 'MONTHLY',
     'summary.monthly.title': 'أداء الشهر',
     'summary.monthly.mtdSales': 'المبيعات التراكمية',
     'summary.monthly.target': 'تارجت الشهر',
@@ -303,6 +305,7 @@
     'summary.pace.unavailable': 'غير متاح',
     'summary.pace.actual': 'الإنجاز الفعلي',
     'summary.pace.expected': 'الإنجاز المتوقع حسب الخطة',
+    'summary.pace.pointUnit': 'نقطة مئوية',
     'summary.pace.pointsUnit': 'نقاط مئوية',
     'summary.pace.noPlan': 'لم يُحدد تارجت الشهر بعد',
     'summary.stat.invoices': 'فواتير',
@@ -317,8 +320,8 @@
     'summary.shareBtn': '📤 مشاركة اللوحة',
 
     // ─── Summary Smart Messages ───
-    'summary.msg.noTarget': '📝 لم يتم تحديد تارجت اليوم بعد',
-    'summary.msg.noSales': '⏰ لم يتم تسجيل مبيعات اليوم بعد',
+    'summary.msg.noTarget': 'لم يتم تحديد تارجت اليوم بعد',
+    'summary.msg.noSales': 'لم يتم تسجيل مبيعات اليوم بعد',
     'summary.msg.exceededTitle': 'إنجاز رائع',
     'summary.msg.exceededBody': 'تجاوزنا التارجت الأساسي بفارق {extra} {currency}',
     'summary.msg.exceeded': '🎉 إنجاز رائع! تجاوزنا التارجت الأساسي بفارق {extra} (+{pct}%)',

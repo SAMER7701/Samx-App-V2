@@ -1549,6 +1549,9 @@ const appInstance = createApp({
       const staffData = (d && d.staffData && typeof d.staffData === 'object') ? d.staffData : {};
       const presentStaff = this.branchStaff.filter(s => this.isPresent(s.id));
       const pCount = presentStaff.length;
+      const anyExplicitBase = presentStaff.some(ps => Number(staffData[ps.id]?.target) > 0);
+      const anyExplicitHeroes = presentStaff.some(ps => Number(staffData[ps.id]?.heroesTarget) > 0);
+      const anyExplicitChampions = presentStaff.some(ps => Number(staffData[ps.id]?.championsTarget) > 0);
 
       const rows = this.branchStaff.map(s => {
         const sd = staffData[s.id] || { target: 0, heroesTarget: 0, championsTarget: 0, sales: 0 };
@@ -1557,14 +1560,14 @@ const appInstance = createApp({
         let championsTarget = Math.round(Number(sd.championsTarget) || 0);
         const present = this.isPresent(s.id);
 
-        // ⭐ ربط فوري مع تارجت الإكسل: إذا كان تارجت اليوم موجوداً ولم يوزع بعد في staffData
-        if (target === 0 && Number(d.baseTarget) > 0 && present && pCount > 0) {
+        // ⭐ ربط فوري مع تارجت اليوم فقط إذا لم يوزع بعد أي تارجت فردي على الحاضرين
+        if (!anyExplicitBase && target === 0 && Number(d.baseTarget) > 0 && present && pCount > 0) {
           target = Math.round(Number(d.baseTarget) / pCount);
         }
-        if (heroesTarget === 0 && Number(d.heroesTarget) > 0 && present && pCount > 0) {
+        if (!anyExplicitHeroes && heroesTarget === 0 && Number(d.heroesTarget) > 0 && present && pCount > 0) {
           heroesTarget = Math.round(Number(d.heroesTarget) / pCount);
         }
-        if (championsTarget === 0 && Number(d.championsTarget) > 0 && present && pCount > 0) {
+        if (!anyExplicitChampions && championsTarget === 0 && Number(d.championsTarget) > 0 && present && pCount > 0) {
           championsTarget = Math.round(Number(d.championsTarget) / pCount);
         }
 
@@ -1643,8 +1646,8 @@ const appInstance = createApp({
         // ترتيب الحضور (نفس ترتيب الإدخال الأصلي)
         return present;
       }
-      // 'best' — الأعلى مبيعاً أولاً
-      return [...present].sort((a, b) => (b.sales - a.sales) || (b.pct - a.pct));
+      // 'best' — الأعلى نسبة تحقيق لتارجته الفردي أولاً، ثم الأعلى مبيعاً
+      return [...present].sort((a, b) => (b.pct - a.pct) || (b.sales - a.sales));
     },
 
     branchInvoices() { return Number(this.dayData?.invoices) || 0; },
@@ -1778,11 +1781,12 @@ const appInstance = createApp({
       return `${dayName} | ${d} ${monthName} ${y}`;
     },
 
-    // ⭐ v25.3.4: كثافة قائمة أبطال اليوم لتناسب 1-6 موظفين داخل 1080×1620 والتمدد بأمان فوق 6
+    // ⭐ v25.3.5: كثافة قائمة أبطال اليوم لتستوعب 1-5 موظفين بسلاسة وتُنسّق 6+ داخل المقاس الثابت 1080×1620
     summaryStaffDensityClass() {
       const count = (this.summaryStaffSorted || []).length;
-      if (count >= 7) return 'staff-density-expanded';
-      if (count >= 5) return 'staff-density-compact';
+      if (count >= 6) return 'staff-density-grid';
+      if (count === 5) return 'staff-density-compact';
+      if (count <= 3) return 'staff-density-relaxed';
       return 'staff-density-normal';
     },
 
@@ -1790,12 +1794,13 @@ const appInstance = createApp({
     summaryTargetsData() {
       const d = this.dayData || {};
       const sales = Number(this.branchSales) || 0;
-      const buildTier = (key, labelKey, rawTarget, isHeroAccent) => {
+      const buildTier = (key, code, labelKey, rawTarget, isHeroAccent) => {
         const target = Math.round(Number(rawTarget) || 0);
         const hasTarget = target > 0;
         const pct = hasTarget ? (sales / target) * 100 : null;
         return {
           key,
+          code,
           label: this.t(labelKey),
           target,
           hasTarget,
@@ -1806,9 +1811,9 @@ const appInstance = createApp({
         };
       };
       return {
-        basic: buildTier('basic', 'summary.label.baseTarget', d.baseTarget, false),
-        challenge: buildTier('challenge', 'summary.label.heroesTarget', d.heroesTarget, false),
-        champions: buildTier('champions', 'summary.label.championsTarget', d.championsTarget, true),
+        basic: buildTier('basic', 'BASIC', 'summary.label.baseTarget', d.baseTarget, false),
+        challenge: buildTier('challenge', 'CHALLENGE', 'summary.label.heroesTarget', d.heroesTarget, false),
+        champions: buildTier('champions', 'CHAMPIONS', 'summary.label.championsTarget', d.championsTarget, true),
       };
     },
 
@@ -1894,7 +1899,7 @@ const appInstance = createApp({
       };
     },
 
-    // ⭐ v25.3.4: وتيرة تحقيق التارجت الشهري + حساب الأهداف اليومية الموزعة مع احتياط الأيام التقويمية وإحداثيات SVG الدقيقة
+    // ⭐ v25.3.5: وتيرة تحقيق التارجت الشهري — قراءة نقية دون تعديل الحالة + فرق بالنقاط المئوية بدون علامة %
     summaryMonthlyPace() {
       const bId = this.selectedBranchId || this.monthlyBranchId;
       const normSelectedDate = (typeof this.normalizeDateStr === 'function' ? this.normalizeDateStr(this.selectedDate) : normalizeDateStr(this.selectedDate)) || this.selectedDate || localDateStr();
@@ -1907,40 +1912,81 @@ const appInstance = createApp({
 
       const monthlyTarget = Math.max(0, Number(this.branchMonthlyTargetTotal) || 0);
       const mtdSales = Number(this.branchMtdSalesTotal) || 0;
-      const actualPct = monthlyTarget > 0 ? (mtdSales / monthlyTarget) * 100 : null;
+      const rawActualPct = monthlyTarget > 0 ? (mtdSales / monthlyTarget) * 100 : null;
 
-      let distributedToDate = 0;
-      let distributedDaysWithTarget = 0;
+      // فحص صريح لوجود تارجت شهري معتمد (بدل الاعتماد على مجموع أيام جزئي فقط)
+      let hasExplicitMonthlyTarget = false;
+      if (bId && this.monthlyTargets && Number(this.monthlyTargets[`${targetMonth}|${bId}`]) > 0) {
+        hasExplicitMonthlyTarget = true;
+      } else if (this.dayData && Number(this.dayData.monthlyTarget) > 0) {
+        hasExplicitMonthlyTarget = true;
+      }
 
+      // قراءة سجلات الأيام بدون تعديل this.daily داخل computed
+      const dailyByDate = {};
       if (bId && this.daily && typeof this.daily === 'object') {
-        for (let day = 1; day <= currentDay; day++) {
-          const dateStr = `${y}-${String(m).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-          const rec = typeof this.getDayRecord === 'function'
-            ? this.getDayRecord(dateStr, bId, false)
-            : (this.daily[`${dateStr}|${bId}`] || null);
-          const dayBase = Number(rec?.baseTarget) || 0;
-          if (dayBase > 0) {
-            distributedToDate += dayBase;
-            distributedDaysWithTarget++;
+        for (const [k, rec] of Object.entries(this.daily)) {
+          if (!rec) continue;
+          const parts = k.includes('|') ? k.split('|') : k.split('_');
+          let kDate = parts[0];
+          let kBId = parts[1];
+          if (/^\d{4}[\/\-\.]/.test(parts[1]) || /^\d{1,2}[\/\-\.]/.test(parts[1])) {
+            kDate = parts[1];
+            kBId = parts[0];
+          }
+          if (String(kBId).trim() !== String(bId).trim()) continue;
+          const normKDate = (typeof this.normalizeDateStr === 'function' ? this.normalizeDateStr(kDate) : normalizeDateStr(kDate)) || kDate;
+          const kMonth = typeof this.extractYearMonth === 'function' ? this.extractYearMonth(normKDate) : extractYearMonth(normKDate);
+          if (kMonth === targetMonth) {
+            dailyByDate[normKDate] = rec;
           }
         }
       }
 
-      let expectedPct = null;
+      let distributedToDate = 0;
+      let recordedDaysUpToCurrent = 0;
+      let distributedDaysWithTarget = 0;
+      for (let day = 1; day <= currentDay; day++) {
+        const dateStr = `${y}-${String(m).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+        const rec = dailyByDate[dateStr] || null;
+        if (rec) recordedDaysUpToCurrent++;
+        const dayBase = Number(rec?.baseTarget) || 0;
+        if (dayBase > 0) {
+          distributedToDate += dayBase;
+          distributedDaysWithTarget++;
+        }
+      }
+
+      let rawExpectedPct = null;
       let expectedSource = 'calendar';
       if (monthlyTarget > 0) {
-        const useDistributed = distributedToDate > 0 && (distributedDaysWithTarget >= 2 || (distributedDaysWithTarget === 1 && currentDay === 1));
+        const useDistributed = hasExplicitMonthlyTarget && recordedDaysUpToCurrent === currentDay && distributedToDate > 0 && distributedDaysWithTarget > 0;
         if (useDistributed) {
-          expectedPct = Math.min(100, Math.max(0, (distributedToDate / monthlyTarget) * 100));
+          rawExpectedPct = Math.min(100, Math.max(0, (distributedToDate / monthlyTarget) * 100));
           expectedSource = 'distributed';
         } else {
-          expectedPct = Math.min(100, Math.max(0, (currentDay / daysInMonth) * 100));
+          rawExpectedPct = Math.min(100, Math.max(0, (currentDay / daysInMonth) * 100));
           expectedSource = 'calendar';
         }
       }
 
-      const tolerance = Math.max(1, Math.min(20, Number(this.settings?.paceTolerance) || 3));
-      const diffPct = (actualPct !== null && expectedPct !== null) ? (actualPct - expectedPct) : null;
+      const round1 = (val) => (val === null || !Number.isFinite(val)) ? null : (Math.abs(val) < 0.05 ? 0 : Math.round(val * 10) / 10);
+      const formatPctVal = (val) => {
+        if (val === null) return '—';
+        return `${Number.isInteger(val) ? val : val.toFixed(1)}%`;
+      };
+
+      const actualPct = round1(rawActualPct);
+      const expectedPct = round1(rawExpectedPct);
+      const actualPctText = formatPctVal(actualPct);
+      const expectedPctText = formatPctVal(expectedPct);
+
+      const rawTol = Number(this.settings?.paceTolerance);
+      const tolerance = Number.isFinite(rawTol) ? Math.max(0, Math.min(20, rawTol)) : 3;
+
+      const diffPct = (actualPct !== null && expectedPct !== null)
+        ? round1(actualPct - expectedPct)
+        : null;
 
       let status = 'unavailable';
       if (diffPct !== null) {
@@ -1959,10 +2005,20 @@ const appInstance = createApp({
       const needleY = Number((cy - needleLen * Math.cos(rad)).toFixed(2));
 
       let diffFormatted = '—';
+      let diffUnit = this.t('summary.pace.pointsUnit');
       if (diffPct !== null) {
-        const rounded = Math.abs(diffPct) < 0.05 ? 0 : Number(diffPct.toFixed(1));
-        const str = Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1);
-        diffFormatted = `${rounded > 0 ? '+' : ''}${str}%`;
+        const absDiff = Math.abs(diffPct);
+        const str = Number.isInteger(diffPct) ? String(diffPct) : diffPct.toFixed(1);
+        diffFormatted = diffPct > 0 ? `+${str}` : str;
+        if (this.currentLang === 'ar') {
+          diffUnit = (absDiff >= 3 && absDiff <= 10 && Number.isInteger(absDiff))
+            ? this.t('summary.pace.pointsUnit')
+            : this.t('summary.pace.pointUnit');
+        } else {
+          diffUnit = absDiff === 1
+            ? this.t('summary.pace.pointUnit')
+            : this.t('summary.pace.pointsUnit');
+        }
       }
 
       const ringR = 33;
@@ -1974,7 +2030,7 @@ const appInstance = createApp({
         : actualPct >= 100
           ? '#10b981'
           : actualPct >= 50
-            ? '#e6c074'
+            ? '#d4a84b'
             : '#fb7185';
 
       return {
@@ -1982,9 +2038,12 @@ const appInstance = createApp({
         mtdSales,
         actualPct,
         expectedPct,
+        actualPctText,
+        expectedPctText,
         expectedSource,
         diffPct,
         diffFormatted,
+        diffUnit,
         tolerance,
         status,
         needleX,
@@ -1997,7 +2056,7 @@ const appInstance = createApp({
       };
     },
 
-    // ⭐ v25.3.4: تنسيق شريط الإنجاز المختصر أسفل بطاقة أبطال اليوم
+    // ⭐ v25.3.5: تنسيق شريط الإنجاز المختصر أسفل بطاقة أبطال اليوم (نظيف بدون رموز تعبيرية مزدحمة)
     summaryBannerData() {
       const d = this.dayData || {};
       const sales = Number(this.branchSales) || 0;
@@ -2009,7 +2068,7 @@ const appInstance = createApp({
       if (baseTarget <= 0) {
         return {
           tone: 'neutral',
-          icon: '📝',
+          icon: '',
           title: '',
           body: this.t('summary.msg.noTarget'),
         };
@@ -2017,7 +2076,7 @@ const appInstance = createApp({
       if (sales === 0) {
         return {
           tone: 'warning',
-          icon: '⏰',
+          icon: '',
           title: '',
           body: this.t('summary.msg.noSales'),
         };
@@ -2026,7 +2085,7 @@ const appInstance = createApp({
       if (pct >= 100) {
         return {
           tone: 'gold',
-          icon: '🎉',
+          icon: '',
           title: this.t('summary.msg.exceededTitle'),
           body: this.t('summary.msg.exceededBody', '', {
             extra: this.formatNum(sales - baseTarget),
@@ -2037,7 +2096,7 @@ const appInstance = createApp({
       if (pct >= 70) {
         return {
           tone: 'warning',
-          icon: '💪',
+          icon: '',
           title: this.t('summary.msg.closeTitle'),
           body: this.t('summary.msg.closeBody', '', {
             remaining: this.formatNum(baseTarget - sales),
@@ -2047,7 +2106,7 @@ const appInstance = createApp({
       }
       return {
         tone: 'danger',
-        icon: '⚠️',
+        icon: '',
         title: this.t('summary.msg.lowTitle'),
         body: this.t('summary.msg.lowBody', '', {
           remaining: this.formatNum(baseTarget - sales),
@@ -8796,7 +8855,7 @@ this.settings = {
       const o = this.shareOptions || {};
       const br = this.selectedBranch ? this.selectedBranch.id : '';
       return [
-        'v25.3.4-lux',
+        'v25.3.5-navy',
         br,
         this.selectedDate || '',
         this.currentLang || 'ar',
@@ -8808,6 +8867,7 @@ this.settings = {
         this.dayData?.baseTarget || 0,
         this.dayData?.heroesTarget || 0,
         this.dayData?.championsTarget || 0,
+        this.staffTargetTotal || 0,
         this.branchMonthlyTargetTotal || 0,
         this.branchMtdSalesTotal || 0,
         this.presentCount || 0,
@@ -9065,15 +9125,17 @@ this.settings = {
         console.error('[Share] html2canvas load error:', e);
       }
 
-      const exportWidth = 540; // @2x = 1080px عرضاً و min-height 810px => 1620px ارتفاعاً (2:3)
+      const exportWidth = 540; // @2x = 1080x1620 px ثابت (2:3)
+      const exportHeight = 810;
       const exportContainer = document.createElement('div');
       exportContainer.style.position = 'fixed';
       exportContainer.style.top = '0';
       exportContainer.style.left = '0';
       exportContainer.style.width = `${exportWidth}px`;
+      exportContainer.style.height = `${exportHeight}px`;
       exportContainer.style.zIndex = '-9999';
       exportContainer.style.pointerEvents = 'none';
-      exportContainer.style.overflow = 'visible';
+      exportContainer.style.overflow = 'hidden';
       exportContainer.style.opacity = '1';
       exportContainer.style.background = '#060d1b';
 
@@ -9083,8 +9145,9 @@ this.settings = {
       clone.style.flexDirection = 'column';
       clone.style.width = `${exportWidth}px`;
       clone.style.maxWidth = `${exportWidth}px`;
-      clone.style.minHeight = '810px';
-      clone.style.maxHeight = 'none';
+      clone.style.height = `${exportHeight}px`;
+      clone.style.minHeight = `${exportHeight}px`;
+      clone.style.maxHeight = `${exportHeight}px`;
       clone.style.overflow = 'hidden';
       clone.style.margin = '0';
       clone.style.borderRadius = '0';
@@ -9092,7 +9155,7 @@ this.settings = {
       clone.style.transform = 'none';
       clone.style.transition = 'none';
       clone.style.boxSizing = 'border-box';
-      clone.style.background = 'linear-gradient(165deg, #060d1b 0%, #0b182e 52%, #071021 100%)';
+      clone.style.background = 'linear-gradient(170deg, #060d1b 0%, #091529 55%, #060e1d 100%)';
       clone.style.color = '#ffffff';
       clone.style.letterSpacing = '0px';
       clone.setAttribute('dir', this.currentLang === 'en' ? 'ltr' : 'rtl');
@@ -9114,7 +9177,7 @@ this.settings = {
       document.body.appendChild(exportContainer);
 
       const isMobile = this._isMobileShareDevice();
-      // 540 * 2 = 1080x1620 (1.75MP)، آمن تماماً ضمن حد ذاكرة iOS Safari 16.7MP
+      // 540x810 @2x = 1080x1620 px ثابت (1.75MP)، آمن ضمن حد ذاكرة iOS Safari 16.7MP
       const scaleAttempts = [2, 1.5, 1];
       const MAX_MOBILE_PIXELS = 16000000;
       let canvas = null;
@@ -9126,6 +9189,7 @@ this.settings = {
               const candidate = await window.html2canvas(clone, {
                 scale,
                 width: exportWidth,
+                height: exportHeight,
                 useCORS: true,
                 allowTaint: false,
                 backgroundColor: '#060d1b',
@@ -9133,6 +9197,7 @@ this.settings = {
                 scrollX: 0,
                 scrollY: 0,
                 windowWidth: exportWidth,
+                windowHeight: exportHeight,
               });
               if (candidate && candidate.width > 0 && candidate.height > 0) {
                 const area = candidate.width * candidate.height;
@@ -9162,6 +9227,8 @@ this.settings = {
               for (const pixelRatio of fallbackRatios) {
                 try {
                   const dataUrl = await window.htmlToImage.toPng(clone, {
+                    width: exportWidth,
+                    height: exportHeight,
                     pixelRatio,
                     backgroundColor: '#060d1b',
                     cacheBust: false,
