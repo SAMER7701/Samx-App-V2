@@ -17,7 +17,7 @@ const COPYRIGHT = '© 2026 SAMX - جميع الحقوق محفوظة';
 //  (In-App Interactive Living Documentation Schema)
 // ================================================================
 const SAMX_HELP_CENTER = Object.freeze({
-  version: '25.3.0',
+  version: '25.3.4',
   categories: [
     {
       id: 'routine',
@@ -1114,6 +1114,7 @@ const appInstance = createApp({
         autoDistribute: true,   // ⭐ v23.9-FIX
         currencyFormat: 'symbol', // ⭐ v23.13: 'symbol' (⃁) أو 'text' (ر.س)
         uiScale: 100, // ⭐ v23.15: حجم عرض النوافذ والخطوط (90 | 100 | 115)
+        paceTolerance: 3, // ⭐ v25.3.4: هامش التفاوت الافتراضي لتصنيف الوتيرة الشهرية (± نقطة مئوية)
       },
 
       // ⭐ v19: نظام التخصيص (White-Label)
@@ -1758,6 +1759,300 @@ const appInstance = createApp({
         upt: totalInvoices > 0 ? totalPieces / totalInvoices : 0,
         atv: totalInvoices > 0 ? totalSales / totalInvoices : 0,
         daysCount,
+      };
+    },
+
+    // ⭐ v25.3.4: تنسيق التاريخ الميلادي الكامل للبطاقة اليومية (اليوم | DD الشهر YYYY)
+    summaryFullDateLabel() {
+      const norm = (typeof this.normalizeDateStr === 'function' ? this.normalizeDateStr(this.selectedDate) : normalizeDateStr(this.selectedDate)) || this.selectedDate || '';
+      const parts = norm.split('-').map(Number);
+      if (parts.length !== 3 || parts.some(n => !Number.isFinite(n))) {
+        return `${this.dayNameOfSelectedDate || ''} | ${this.selectedDate || ''}`;
+      }
+      const [y, m, d] = parts;
+      const monthName = this.t(`months.${m}`, String(m));
+      const dayName = this.dayNameOfSelectedDate || '';
+      if (this.currentLang === 'en') {
+        return `${dayName} | ${monthName} ${d}, ${y}`;
+      }
+      return `${dayName} | ${d} ${monthName} ${y}`;
+    },
+
+    // ⭐ v25.3.4: كثافة قائمة أبطال اليوم لتناسب 1-6 موظفين داخل 1080×1620 والتمدد بأمان فوق 6
+    summaryStaffDensityClass() {
+      const count = (this.summaryStaffSorted || []).length;
+      if (count >= 7) return 'staff-density-expanded';
+      if (count >= 5) return 'staff-density-compact';
+      return 'staff-density-normal';
+    },
+
+    // ⭐ v25.3.4: بيانات مستويات التارجت الثلاثة المستقلة مع التمييز الدقيق بين الصفر الحقيقي وعدم التوفر (null -> '—')
+    summaryTargetsData() {
+      const d = this.dayData || {};
+      const sales = Number(this.branchSales) || 0;
+      const buildTier = (key, labelKey, rawTarget, isHeroAccent) => {
+        const target = Math.round(Number(rawTarget) || 0);
+        const hasTarget = target > 0;
+        const pct = hasTarget ? (sales / target) * 100 : null;
+        return {
+          key,
+          label: this.t(labelKey),
+          target,
+          hasTarget,
+          pct,
+          pctText: pct === null ? '—' : `${pct.toFixed(1)}%`,
+          isHeroAccent,
+          tone: pct === null ? 'unavailable' : pct >= 100 ? 'success' : pct >= 70 ? 'warning' : 'danger',
+        };
+      };
+      return {
+        basic: buildTier('basic', 'summary.label.baseTarget', d.baseTarget, false),
+        challenge: buildTier('challenge', 'summary.label.heroesTarget', d.heroesTarget, false),
+        champions: buildTier('champions', 'summary.label.championsTarget', d.championsTarget, true),
+      };
+    },
+
+    // ⭐ v25.3.4: مؤشرات جودة المبيعات (اليوم + التراكمي الشهري حتى اليوم المختار) بدون المساس ببقية الشاشات
+    summaryMonthlyQuality() {
+      const bId = this.selectedBranchId || this.monthlyBranchId;
+      const dailyInv = Math.max(0, Number(this.branchInvoices) || 0);
+      const dailyPcs = Math.max(0, Number(this.branchPieces) || 0);
+      const dailySales = Number(this.branchSales) || 0;
+
+      const dailyATV = dailyInv > 0 ? dailySales / dailyInv : null;
+      const dailyUPT = dailyInv > 0 ? dailyPcs / dailyInv : null;
+
+      if (!bId || !this.selectedDate) {
+        return {
+          dailyInvoices: dailyInv,
+          dailyPieces: dailyPcs,
+          dailyATV,
+          dailyUPT,
+          monthlyInvoices: dailyInv,
+          monthlyPieces: dailyPcs,
+          monthlyATV: dailyATV,
+          monthlyUPT: dailyUPT,
+        };
+      }
+
+      const normSelectedDate = (typeof this.normalizeDateStr === 'function' ? this.normalizeDateStr(this.selectedDate) : normalizeDateStr(this.selectedDate)) || this.selectedDate;
+      const targetMonth = (typeof this.extractYearMonth === 'function' ? this.extractYearMonth(normSelectedDate) : extractYearMonth(normSelectedDate)) || localMonthStr();
+
+      let mtdSales = 0;
+      let mtdInvoices = 0;
+      let mtdPieces = 0;
+      let seenSelected = false;
+
+      if (this.daily && typeof this.daily === 'object') {
+        for (const [k, rec] of Object.entries(this.daily)) {
+          if (!rec) continue;
+          const parts = k.includes('|') ? k.split('|') : k.split('_');
+          let kDate = parts[0];
+          let kBId = parts[1];
+          if (/^\d{4}[\/\-\.]/.test(parts[1]) || /^\d{1,2}[\/\-\.]/.test(parts[1])) {
+            kDate = parts[1];
+            kBId = parts[0];
+          }
+          const normKDate = (typeof this.normalizeDateStr === 'function' ? this.normalizeDateStr(kDate) : normalizeDateStr(kDate)) || kDate;
+          const kMonth = typeof this.extractYearMonth === 'function' ? this.extractYearMonth(normKDate) : extractYearMonth(normKDate);
+          if (String(kBId).trim() === String(bId).trim() && kMonth === targetMonth && normKDate <= normSelectedDate) {
+            let daySales = 0;
+            if (rec.staffData && typeof rec.staffData === 'object') {
+              for (const s of Object.values(rec.staffData)) {
+                daySales += Number(s?.sales) || 0;
+              }
+            }
+            daySales += Number(rec.manualExtra) || 0;
+            if (daySales === 0 && Number(rec.sales) > 0) daySales = Number(rec.sales);
+            mtdSales += daySales;
+            mtdInvoices += Math.max(0, Number(rec.invoices) || 0);
+            mtdPieces += Math.max(0, Number(rec.pieces) || 0);
+            if (normKDate === normSelectedDate) seenSelected = true;
+          }
+        }
+      }
+
+      if (!seenSelected && (dailySales !== 0 || dailyInv > 0 || dailyPcs > 0)) {
+        mtdSales += dailySales;
+        mtdInvoices += dailyInv;
+        mtdPieces += dailyPcs;
+      }
+
+      const effectiveMtdSales = (this.dayData && Number(this.dayData.mtdSales) > 0)
+        ? Number(this.dayData.mtdSales)
+        : mtdSales;
+
+      return {
+        dailyInvoices: dailyInv,
+        dailyPieces: dailyPcs,
+        dailyATV,
+        dailyUPT,
+        monthlyInvoices: mtdInvoices,
+        monthlyPieces: mtdPieces,
+        monthlyATV: mtdInvoices > 0 ? effectiveMtdSales / mtdInvoices : null,
+        monthlyUPT: mtdInvoices > 0 ? mtdPieces / mtdInvoices : null,
+      };
+    },
+
+    // ⭐ v25.3.4: وتيرة تحقيق التارجت الشهري + حساب الأهداف اليومية الموزعة مع احتياط الأيام التقويمية وإحداثيات SVG الدقيقة
+    summaryMonthlyPace() {
+      const bId = this.selectedBranchId || this.monthlyBranchId;
+      const normSelectedDate = (typeof this.normalizeDateStr === 'function' ? this.normalizeDateStr(this.selectedDate) : normalizeDateStr(this.selectedDate)) || this.selectedDate || localDateStr();
+      const targetMonth = (typeof this.extractYearMonth === 'function' ? this.extractYearMonth(normSelectedDate) : extractYearMonth(normSelectedDate)) || localMonthStr();
+      const [yNum, mNum, dNum] = normSelectedDate.split('-').map(Number);
+      const y = Number.isFinite(yNum) ? yNum : new Date().getFullYear();
+      const m = Number.isFinite(mNum) ? mNum : (new Date().getMonth() + 1);
+      const currentDay = Math.max(1, Number.isFinite(dNum) ? dNum : 1);
+      const daysInMonth = Math.max(1, new Date(y, m, 0).getDate());
+
+      const monthlyTarget = Math.max(0, Number(this.branchMonthlyTargetTotal) || 0);
+      const mtdSales = Number(this.branchMtdSalesTotal) || 0;
+      const actualPct = monthlyTarget > 0 ? (mtdSales / monthlyTarget) * 100 : null;
+
+      let distributedToDate = 0;
+      let distributedDaysWithTarget = 0;
+
+      if (bId && this.daily && typeof this.daily === 'object') {
+        for (let day = 1; day <= currentDay; day++) {
+          const dateStr = `${y}-${String(m).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+          const rec = typeof this.getDayRecord === 'function'
+            ? this.getDayRecord(dateStr, bId, false)
+            : (this.daily[`${dateStr}|${bId}`] || null);
+          const dayBase = Number(rec?.baseTarget) || 0;
+          if (dayBase > 0) {
+            distributedToDate += dayBase;
+            distributedDaysWithTarget++;
+          }
+        }
+      }
+
+      let expectedPct = null;
+      let expectedSource = 'calendar';
+      if (monthlyTarget > 0) {
+        const useDistributed = distributedToDate > 0 && (distributedDaysWithTarget >= 2 || (distributedDaysWithTarget === 1 && currentDay === 1));
+        if (useDistributed) {
+          expectedPct = Math.min(100, Math.max(0, (distributedToDate / monthlyTarget) * 100));
+          expectedSource = 'distributed';
+        } else {
+          expectedPct = Math.min(100, Math.max(0, (currentDay / daysInMonth) * 100));
+          expectedSource = 'calendar';
+        }
+      }
+
+      const tolerance = Math.max(1, Math.min(20, Number(this.settings?.paceTolerance) || 3));
+      const diffPct = (actualPct !== null && expectedPct !== null) ? (actualPct - expectedPct) : null;
+
+      let status = 'unavailable';
+      if (diffPct !== null) {
+        if (diffPct > tolerance) status = 'ahead';
+        else if (diffPct < -tolerance) status = 'behind';
+        else status = 'on_plan';
+      }
+
+      const clampedDiff = diffPct === null ? 0 : Math.max(-25, Math.min(25, diffPct));
+      const needleDeg = (clampedDiff / 25) * 72; // 0 deg = top center (vertical)
+      const rad = (needleDeg * Math.PI) / 180;
+      const cx = 66;
+      const cy = 58;
+      const needleLen = 38;
+      const needleX = Number((cx + needleLen * Math.sin(rad)).toFixed(2));
+      const needleY = Number((cy - needleLen * Math.cos(rad)).toFixed(2));
+
+      let diffFormatted = '—';
+      if (diffPct !== null) {
+        const rounded = Math.abs(diffPct) < 0.05 ? 0 : Number(diffPct.toFixed(1));
+        const str = Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1);
+        diffFormatted = `${rounded > 0 ? '+' : ''}${str}%`;
+      }
+
+      const ringR = 33;
+      const ringCircumference = Number((2 * Math.PI * ringR).toFixed(2));
+      const ringFillPct = actualPct === null ? 0 : Math.min(100, Math.max(0, actualPct));
+      const ringDashOffset = Number((ringCircumference * (1 - ringFillPct / 100)).toFixed(2));
+      const ringColor = actualPct === null
+        ? '#475569'
+        : actualPct >= 100
+          ? '#10b981'
+          : actualPct >= 50
+            ? '#e6c074'
+            : '#fb7185';
+
+      return {
+        monthlyTarget,
+        mtdSales,
+        actualPct,
+        expectedPct,
+        expectedSource,
+        diffPct,
+        diffFormatted,
+        tolerance,
+        status,
+        needleX,
+        needleY,
+        cx,
+        cy,
+        ringCircumference,
+        ringDashOffset,
+        ringColor,
+      };
+    },
+
+    // ⭐ v25.3.4: تنسيق شريط الإنجاز المختصر أسفل بطاقة أبطال اليوم
+    summaryBannerData() {
+      const d = this.dayData || {};
+      const sales = Number(this.branchSales) || 0;
+      const baseTarget = Math.round(Number(d.baseTarget) || 0);
+      const currLabel = (this.settings && this.settings.currencyFormat === 'text')
+        ? (this.currentLang === 'ar' ? 'ريال' : 'SAR')
+        : (this.currentLang === 'ar' ? 'ريال' : (this.currencySymbol || 'SAR'));
+
+      if (baseTarget <= 0) {
+        return {
+          tone: 'neutral',
+          icon: '📝',
+          title: '',
+          body: this.t('summary.msg.noTarget'),
+        };
+      }
+      if (sales === 0) {
+        return {
+          tone: 'warning',
+          icon: '⏰',
+          title: '',
+          body: this.t('summary.msg.noSales'),
+        };
+      }
+      const pct = (sales / baseTarget) * 100;
+      if (pct >= 100) {
+        return {
+          tone: 'gold',
+          icon: '🎉',
+          title: this.t('summary.msg.exceededTitle'),
+          body: this.t('summary.msg.exceededBody', '', {
+            extra: this.formatNum(sales - baseTarget),
+            currency: currLabel,
+          }),
+        };
+      }
+      if (pct >= 70) {
+        return {
+          tone: 'warning',
+          icon: '💪',
+          title: this.t('summary.msg.closeTitle'),
+          body: this.t('summary.msg.closeBody', '', {
+            remaining: this.formatNum(baseTarget - sales),
+            currency: currLabel,
+          }),
+        };
+      }
+      return {
+        tone: 'danger',
+        icon: '⚠️',
+        title: this.t('summary.msg.lowTitle'),
+        body: this.t('summary.msg.lowBody', '', {
+          remaining: this.formatNum(baseTarget - sales),
+          currency: currLabel,
+        }),
       };
     },
 
@@ -4811,6 +5106,8 @@ const appInstance = createApp({
           }
         }
       } catch (e) {}
+      const tol = Number(this.settings?.paceTolerance);
+      this.settings.paceTolerance = Number.isFinite(tol) ? Math.max(1, Math.min(20, Math.round(tol))) : 3;
     },
     applyAllSettings() {
       this.applyFontSize();
@@ -8499,10 +8796,12 @@ this.settings = {
       const o = this.shareOptions || {};
       const br = this.selectedBranch ? this.selectedBranch.id : '';
       return [
+        'v25.3.4-lux',
         br,
         this.selectedDate || '',
         this.currentLang || 'ar',
-        this.darkMode ? 'dark' : 'light',
+        this.settings?.currencyFormat || 'symbol',
+        this.settings?.paceTolerance ?? 3,
         this.branchSales || 0,
         this.branchInvoices || 0,
         this.branchPieces || 0,
@@ -8766,31 +9065,35 @@ this.settings = {
         console.error('[Share] html2canvas load error:', e);
       }
 
+      const exportWidth = 540; // @2x = 1080px عرضاً و min-height 810px => 1620px ارتفاعاً (2:3)
       const exportContainer = document.createElement('div');
       exportContainer.style.position = 'fixed';
       exportContainer.style.top = '0';
       exportContainer.style.left = '0';
-      exportContainer.style.width = '640px';
+      exportContainer.style.width = `${exportWidth}px`;
       exportContainer.style.zIndex = '-9999';
       exportContainer.style.pointerEvents = 'none';
       exportContainer.style.overflow = 'visible';
       exportContainer.style.opacity = '1';
-      exportContainer.style.background = this.darkMode ? '#0b1120' : '#ffffff';
+      exportContainer.style.background = '#060d1b';
 
       const clone = targetEl.cloneNode(true);
       clone.classList.add('is-export-card');
-      clone.style.display = 'block';
-      clone.style.width = '600px';
-      clone.style.maxWidth = '600px';
+      clone.style.display = 'flex';
+      clone.style.flexDirection = 'column';
+      clone.style.width = `${exportWidth}px`;
+      clone.style.maxWidth = `${exportWidth}px`;
+      clone.style.minHeight = '810px';
       clone.style.maxHeight = 'none';
-      clone.style.overflow = 'visible';
-      clone.style.margin = '20px auto';
+      clone.style.overflow = 'hidden';
+      clone.style.margin = '0';
+      clone.style.borderRadius = '0';
       clone.style.boxShadow = 'none';
       clone.style.transform = 'none';
       clone.style.transition = 'none';
       clone.style.boxSizing = 'border-box';
-      clone.style.background = this.darkMode ? '#0e1628' : '#ffffff';
-      clone.style.color = this.darkMode ? '#ffffff' : '#0f172a';
+      clone.style.background = 'linear-gradient(165deg, #060d1b 0%, #0b182e 52%, #071021 100%)';
+      clone.style.color = '#ffffff';
       clone.style.letterSpacing = '0px';
       clone.setAttribute('dir', this.currentLang === 'en' ? 'ltr' : 'rtl');
 
@@ -8811,8 +9114,9 @@ this.settings = {
       document.body.appendChild(exportContainer);
 
       const isMobile = this._isMobileShareDevice();
-      const scaleAttempts = isMobile ? [1.5, 1] : [2, 1.5, 1];
-      const MAX_MOBILE_PIXELS = 16000000; // سقف iOS Safari ~16.7MP
+      // 540 * 2 = 1080x1620 (1.75MP)، آمن تماماً ضمن حد ذاكرة iOS Safari 16.7MP
+      const scaleAttempts = [2, 1.5, 1];
+      const MAX_MOBILE_PIXELS = 16000000;
       let canvas = null;
 
       try {
@@ -8821,13 +9125,14 @@ this.settings = {
             try {
               const candidate = await window.html2canvas(clone, {
                 scale,
+                width: exportWidth,
                 useCORS: true,
                 allowTaint: false,
-                backgroundColor: this.darkMode ? '#0e1628' : '#ffffff',
+                backgroundColor: '#060d1b',
                 logging: false,
                 scrollX: 0,
                 scrollY: 0,
-                windowWidth: 640,
+                windowWidth: exportWidth,
               });
               if (candidate && candidate.width > 0 && candidate.height > 0) {
                 const area = candidate.width * candidate.height;
@@ -8853,12 +9158,12 @@ this.settings = {
               await this.loadHtmlToImage();
             }
             if (window.htmlToImage && typeof window.htmlToImage.toPng === 'function') {
-              const fallbackRatios = isMobile ? [1.5, 1] : [2, 1];
+              const fallbackRatios = [2, 1.5, 1];
               for (const pixelRatio of fallbackRatios) {
                 try {
                   const dataUrl = await window.htmlToImage.toPng(clone, {
                     pixelRatio,
-                    backgroundColor: this.darkMode ? '#0e1628' : '#ffffff',
+                    backgroundColor: '#060d1b',
                     cacheBust: false,
                   });
                   if (dataUrl) {
