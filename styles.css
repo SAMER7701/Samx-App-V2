@@ -41,27 +41,6 @@
   src: url('libs/fonts/cairo/Cairo-Black.ttf') format('truetype');
 }
 
-/* ⭐ v23.13: خط الرمز الرسمي للريال السعودي مضمّن كـ Base64 لدعم الهواتف والحواسيب بدون إنترنت */
-@font-face {
-  font-family: 'SaudiRiyal';
-  src: url('data:font/woff2;base64,d09GMgABAAAAAAT0AA0AAAAAC2QAAASeAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP0ZGVE0cGhgGYACCZhEICocEhXcLGgABNgIkAzAEIAWHLgeBBRvVCSCOwnEvSojJ5ORhKiWep9/bPPc32mdnUaW+wXeJKlVIJCg8CIfcQWViVHSETJeZqNqErgZPp/28VaAy13pTkXvNQZv4IHCbHD9In+dyevP5Cfy7K+slmC3ybGwuLx2T18L1PKA2pnPbFCvQCdbLLSJq0N0AB31thACv29f9APD1k6ZUJ0tAD4aoQDO8bhmyFC1UI+oCuAO15AO2Q8G5MwSqDefwClCi9Be6wX9nQPsMEKAeA1AQUIMaLCGACzQCljAqQE+OwoCjcu0D6kv8/x/sl6sfkIpP/3/9/WpgdgoEQAeYoIR0QACkAlSghuJ31w3LAXyr/P+vAvSAOTCAzAK5B6CBQzRNhcGgGoYLL+dYrlnFKgu9iOcEj646uXaI2W3sJ9lTI4EetCRQAgulmH6SYMZBziQb1xBipCaQaS6l0vWRWr1q1aFDnTA52r1fr8fUTpXKWvLQ4KnSwb0+PppFHxtVC1at2uXrO9JOSIUWTzV+QWdXLT0K2uhG0jpJEiZs6WjSR9KuG9Zv1u+P2q1UujpcsT1L3dNzqhQszNevVtPHSYnHKlXoGEWtDpi6yX/duUgVJGGvzwIypcpt/Ni4Jly1atcq32n6zc+V4+ld7k6gz53h7vgOHLKN10L3KkUS7kouYUcPhGVony1zOi//ctkTdm/3kAqubk+P0MptoSFlXH1d5ZyIwuAyWX7+z+picypWzAjs1xCbVaGJLgqt5qqbqg/Y6ntEjm76aneF9Yjvano5HXrdrjSkllfHmVOk+o/IY8O89mBNc9Lbwcoe28z7DRmFzSmN4wbrT5X+B/E2SdMQn2S1PFaUu1OkJfIXKxVt+w1pFa2xjdll47yrvsvczl7/4ETotcmj56Zkzxs3b+7w0ZMNx9wX7srQ8rIsghhH+yj839cG7rwS/FVUQnWXgYUdjUP+HL5C8fybvBJ6ZQRWMKOhfsi7ZqHZEz4e3TZxMtEqXR8kGN0n/5/a9jk9IKKiFlmPtlWvYKy8rF34efCtxR9snP0uNWnu7Jj8kj9HHV1INdJDNT2jhozoFXwqYPLE+VjfWDBpsq7FUrJmU3brXPVwppI6gm8PCAjcX9RU3FdX8KtcJcczkIBc+4K9C8ZdxNPL/LtD9KcF19fLgOpBtODVPMNO+5d0/C2p2BEBPefddskgYA8Aa9mMABgKQwChUg9RkbGjprcJDW9v0SJ+QccrQRhDkk6Os7mYoEtPTCIZQk6xo9ALyCFMI3lIDtjnGFLlm9EzZJUcNNIoAAUACL10ULSMoCUYAkaUk2BRfgAnwm+QoZJMytlMKIQkH0pUBpAqdhjUMjIGGlTuklr2MTzoI92UJ23+wONVGmQ40WC8UgM5iCwsRBYopXLQcHEwXzrQIVosogW4IRrFwqmv4ZzGEQ2Em8tRFmff4c5x4kDgmpXdKAOJhsMnRWOAIg8/SVZ+YGXZ5ee18vMkZYbYopod2PHxMh22lbggxy4aiTp8UzunkRxGMUliNsQgyayTKk8k+l05RzpGmT7YjNb5FSWKKTxHRVTCPj0ISoRIUaJDEZowhCWctufXnHPwkJG/e0pZDQA=') format('woff2'),
-       url('libs/fonts/saudi-riyal/saudi_riyal.ttf') format('truetype');
-  font-weight: 100 500;
-  font-style: normal;
-  font-display: swap;
-  unicode-range: U+20C1, U+E900;
-}
-
-@font-face {
-  font-family: 'SaudiRiyal';
-  src: url('data:font/woff2;base64,d09GMk9UVE8AAAWoAAoAAAAADGQAAAVcAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAADYxyBmAAdAE2AiQDKD9sdGFnEgQGBYctByAbrAtRlCxOieyLA54Mb+RgxYeVCNNn6ibiVNV+Iu7SXN7DMXieH4d/7tNARoBxEVJoS0JXyFsoW1Moa0KaP3h17UL8Z0G+wBqkolCFS0d0cb3/9H9m67tCDa7gd/JWZq0/QJPsJM2HiFWr1tLePW+ILU35CMfCxNgIk9+uDhIpVNFAwkU4QgfkEqEjfCxJFyFEQJA608kHaOYTPEYwgogEzt+7MCg9+j+fFrH2vqj2xzh+xKofcfpHvFlZiXX+sfa3jQP2dSsOW6ke7uaC470xi5nB3UyAMN/6tK8HXiIqOC4pOSU1LTe7+EyoLja6TllRtXBaqpb1etfB2QghKyIRUSIlSng7vBVCM4PF4QnqUy9mzx63qH8GMALA+KHXAAKchaCqZ3+R9X/T3/FDL8bx5L4+sqOeQ/5kKShTh/Ce48012bmYEdGdKW1ZTQRI178DKPS07zm3iwTINywBSLqB/R2BAbxZi7VAsLxAPtouAHzuGJ8w3+AASnjUzhkAeTo6eFgHZ1Mq65uiO5LbR1TD+NN8bJvU620Yk8zmMK/2G0qac1hVc3NNZxEBkE+Jxnt0kTnLrLZ12DwLn9/vhJ/xPeum18lbDgD48nGcyRQmqo+3/eOHXpPN7in/xE6XHH+4VAK4GjJdBK1a/B+EZwCoF717sIcAWAKUKijRP9EyrX0Pr+X2ZhH/XGiehgi/3QS2JhDMPmtjok7o3cbtlrVcJfoX5PgLmFA1CDp+ItViuqSNoImt2dPrzJJOwC3sI5gXX3ib1xLwbVpiHJ+pkEnzRwD8UA5KrhwOyLRRrsfS0x3NFI8BSQ3ll0cgR+ghQDEhrhdXg9MdEpaIHNLxisDya2dFiWy0UNHEvPpWBUegl4TBX6omfTKiAIWSAoH6UKuXeIqi3ARnuJJHuk+albhwLVM/fKhbiF2gKx3ha3kgF77uJK2dXR24Ipz4coGvkPAVoLjYhNSoaKq4Ed0rXiHhmeQZnhGwBgBZiOZ5XkXkVolsdFFsUEJAUgglBieHxYIAphOx+ExNxn+9UbR9llsFeRWGlUc2UFxQfGB8CMWER4fHRFBseGxEQialIjlaeCw+Fh5RxMOAl6f7FrvF/58AtIQDxPb5sX272CC+hBoOF+1N20ZAO3JAhUgS8wIpNyjdI96bCiwEW+EsBcUHxPvEkV+sX6QvCODKAEiiJ9ELNyWFjIkjAJkOAAKEeEEkz58X/q6+Q3wi0/yQPV8bSQDkSgCBa40AwDUBAmSTAJDYjqKINgIUkwSAwMURAOTDAWK60UzXk6nW05/qx3ebflFGQ1JrfPMq+xvuQe4gDa0WJBoLalm1AavaQeSS7BSDNgkEb0YLNyCJ/Jz/vybInkQbBKE96MnSAeG+GEYqwgViut+pmkKl3VHi8RW+Us/8/0+3+P+R4LrUXeCSGeGFAPgqgb1jdlJlX6Q9Abi7s2atyJ5Pbq1GZeBMWH6zvhT299ZbDArMSYbMX5lgsUvtsEBqcAqhZsgb/9yNWU1Nom1LhHCIwpNw0aQ7EEOieLEoNjNdABEPFHkxPcWLeBVLvbtLfRBf8nQs9WOpP0sDJ9ESlDaLNYEllkTw4UIUhlvRhJQlhkCPYhG2xBHAhXgg5Mf0zPCKtn33wRuzQUBVdA4NAQRwEjWgRyPGa5XAIoAAAggggAACACGAAEAIIAAQAsjh83K3Si91KNF/uUlhXUsVkQf1dlBvDnQHmEtGtTejszIqISuPyBhOftilcytw+ut9M94gSbF6NydKLHAzJRInatEz1EUvX3dC/Xz86cw1U5dXVV7BcH91d3ErkDkY6MP2Lppo3ZLES+GNI8oAAAA=') format('woff2'),
-       url('libs/fonts/saudi-riyal/saudi_riyal_bold.ttf') format('truetype');
-  font-weight: 600 900;
-  font-style: normal;
-  font-display: swap;
-  unicode-range: U+20C1, U+E900;
-}
-
 /* ============ الأساسيات ============ */
 *, *::before, *::after { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 
@@ -1121,43 +1100,6 @@ html.light .staff-card {
 html.light .staff-card.present {
   border-color: rgba(16, 185, 129, 0.5);
   box-shadow: 0 4px 16px rgba(16, 185, 129, 0.08);
-}
-
-.quick-btn {
-  width: 40px;
-  height: 40px;
-  min-width: 40px;
-  min-height: 40px;
-  border-radius: 10px;
-  background: #1a2540;
-  color: #cbd5e1;
-  border: 1px solid #243356;
-  font-size: 18px;
-  font-weight: 900;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: all .15s cubic-bezier(0.16, 1, 0.3, 1);
-  flex-shrink: 0;
-  user-select: none;
-  touch-action: manipulation;
-}
-.quick-btn:hover:not(:disabled) {
-  background: #243356;
-  color: var(--theme-secondary, #e6c074);
-  border-color: rgba(var(--theme-primary-rgb, 212,168,75), .4);
-}
-.quick-btn:active:not(:disabled) {
-  transform: scale(.92);
-  background: var(--theme-primary, #d4a84b);
-  color: #0b1220;
-}
-.quick-btn:disabled { opacity: .4; cursor: not-allowed; }
-html.light .quick-btn {
-  background: #f1f5f9;
-  border-color: #cbd5e1;
-  color: #1e293b;
 }
 
 /* ============ Drawer ============ */
@@ -3058,11 +3000,6 @@ html.light .search-result-title { color: #0f172a; }
   border-radius: 6px;
   flex-shrink: 0;
 }
-.search-fab:hover { transform: scale(1.08); }
-.search-fab:active { transform: scale(.95); }
-@media (min-width: 768px) {
-  .search-fab { bottom: 30px; right: 30px; }
-}
 @media (max-width: 767px) {
   .search-modal {
     border-radius: 16px;
@@ -3516,15 +3453,6 @@ html.light .sector-template-btn p:first-child { color: #0f172a !important; }
     height: 46px;
     letter-spacing: 0.5px;
   }
-  .staff-card .quick-btn {
-    width: 44px;
-    height: 44px;
-    min-width: 44px;
-    min-height: 44px;
-    font-size: 18px;
-    border-radius: 12px;
-    touch-action: manipulation;
-  }
   .staff-card p[style*="font-size:20px"],
   .staff-card p[style*="font-size: 20px"] { font-size: 18px !important; }
   .staff-card .progress-bar { height: 6px; margin-top: 4px; border-radius: 99px; }
@@ -3638,142 +3566,6 @@ html.light .share-preview-wrap { background: rgba(0,0,0,.03); }
 .share-preview-wrap .staff-row { font-size: 11px; padding: 6px 8px; }
 .share-preview-wrap .staff-row .rank { width: 20px; height: 20px; font-size: 9px; }
 .share-preview-wrap .summary-message { font-size: 11px; padding: 8px 10px; }
-
-/* ============ مؤشر وصول التارجت الشهري في بطاقة اليوم ============ */
-.summary-monthly-progress {
-  background: linear-gradient(135deg, rgba(212,168,75,.12), rgba(15,23,42,.6));
-  border: 1.5px solid rgba(212,168,75,.45);
-  border-radius: 12px;
-  padding: 12px 14px;
-  margin: 12px 0;
-  box-shadow: 0 4px 16px rgba(0,0,0,.2);
-}
-html.light .summary-monthly-progress {
-  background: linear-gradient(135deg, rgba(212,168,75,.08), #ffffff);
-  border-color: rgba(212,168,75,.5);
-}
-.summary-monthly-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 8px;
-  gap: 8px;
-}
-.summary-monthly-title {
-  font-size: 13px;
-  font-weight: 800;
-  color: #e6c074;
-}
-html.light .summary-monthly-title {
-  color: var(--theme-primary, #b88a2e);
-}
-.summary-monthly-pct {
-  font-size: 16px;
-  font-weight: 900;
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-.summary-monthly-bar {
-  height: 8px;
-  background: rgba(15,23,42,.7);
-  border: 1px solid rgba(255,255,255,.08);
-  border-radius: 99px;
-  overflow: hidden;
-  margin-bottom: 8px;
-}
-html.light .summary-monthly-bar {
-  background: #e2e8f0;
-}
-.summary-monthly-bar-fill {
-  height: 100%;
-  border-radius: 99px;
-  transition: width .4s ease;
-}
-.summary-monthly-details {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  font-size: 12px;
-  color: #cbd5e1;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-html.light .summary-monthly-details {
-  color: #475569;
-}
-.summary-monthly-details strong {
-  color: #ffffff;
-  font-weight: 800;
-}
-html.light .summary-monthly-details strong {
-  color: #0b1220;
-}
-.share-actions-bar {
-  display: flex;
-  gap: 8px;
-  margin-top: 16px;
-}
-.share-actions-bar button {
-  border-radius: 12px;
-  padding: 12px;
-  font-size: 13px;
-  font-weight: 800;
-  cursor: pointer;
-  transition: transform .15s, filter .15s;
-  letter-spacing: .2px;
-  border: none;
-}
-.share-actions-bar button:active { transform: scale(.97); }
-.share-actions-bar button:disabled {
-  opacity: .45;
-  cursor: not-allowed;
-}
-.share-btn-image {
-  flex: 1;
-  background: linear-gradient(135deg, var(--theme-primary, #d4a84b), var(--theme-secondary, #e6c074));
-  color: #0b1220;
-}
-.share-btn-image:hover:not(:disabled) { filter: brightness(1.08); }
-.share-btn-text {
-  flex: 1;
-  background: #1a2540;
-  color: #cbd5e1;
-  border: 1px solid #243356 !important;
-}
-.share-btn-text:hover:not(:disabled) {
-  background: #243356;
-  color: var(--theme-secondary, #e6c074);
-}
-html.light .share-btn-text {
-  background: #f1f5f9;
-  color: #334155;
-  border-color: #cbd5e1 !important;
-}
-html.light .share-btn-text:hover:not(:disabled) {
-  background: #e2e8f0;
-  color: var(--theme-primary, #b88a2e);
-}
-.share-btn-copy {
-  width: 52px;
-  background: #1a2540;
-  color: #cbd5e1;
-  border: 1px solid #243356 !important;
-  font-size: 18px;
-}
-.share-btn-copy:hover:not(:disabled) {
-  background: #243356;
-  color: var(--theme-secondary, #e6c074);
-}
-html.light .share-btn-copy {
-  background: #f1f5f9;
-  color: #334155;
-  border-color: #cbd5e1 !important;
-}
-html.light .share-btn-copy:hover:not(:disabled) {
-  background: #e2e8f0;
-  color: var(--theme-primary, #b88a2e);
-}
 
 /* ========================================================================
    ⭐ v25.3.5: بطاقة ملخص اليوم التنفيذية (Dark Navy Unified Luxury — 1080×1620)
@@ -4960,17 +4752,6 @@ html.light .lang-fab:hover {
     border-radius: 10px !important;
   }
 
-  /* 8. أزرار اللمس السريعة (+ / -) */
-  .quick-btn {
-    width: 38px !important;
-    height: 38px !important;
-    min-width: 38px !important;
-    min-height: 38px !important;
-    font-size: 16px !important;
-    border-radius: 10px !important;
-    touch-action: manipulation !important;
-  }
-
   /* 9. Staff Cards أنيقة وواضحة */
   .staff-card {
     padding: 12px 10px !important;
@@ -5042,77 +4823,6 @@ html.light .lang-fab:hover {
 
   .kpi-metric-label {
     font-size: 10px !important;
-  }
-
-  /* 13. بطاقة المشاركة (Daily Summary Card) — عريضة وواضحة جداً وعالية التباين */
-  .daily-summary-card {
-    padding: 18px 16px !important;
-    border-radius: 18px !important;
-    width: 100% !important;
-    box-sizing: border-box !important;
-  }
-
-  .summary-big-number {
-    font-size: 46px !important;
-    font-weight: 900 !important;
-  }
-
-  .summary-logo {
-    width: 50px !important;
-    height: 50px !important;
-  }
-
-  .summary-title-block h3 {
-    font-size: 16px !important;
-    font-weight: 900 !important;
-  }
-
-  .summary-target .target-value {
-    font-size: 20px !important;
-    font-weight: 900 !important;
-  }
-
-  .summary-target .target-status {
-    font-size: 14px !important;
-    font-weight: 900 !important;
-  }
-
-  .summary-stat span:first-child {
-    font-size: 11px !important;
-    font-weight: 800 !important;
-  }
-
-  .summary-stat span:last-child {
-    font-size: 15px !important;
-    font-weight: 900 !important;
-  }
-
-  .staff-row {
-    font-size: 14px !important;
-    font-weight: 800 !important;
-    padding: 10px 12px !important;
-  }
-
-  .staff-row .name {
-    font-size: 14px !important;
-    font-weight: 800 !important;
-  }
-
-  .staff-row .sales {
-    font-size: 15px !important;
-    font-weight: 900 !important;
-  }
-
-  .staff-row .pct {
-    font-size: 12px !important;
-    font-weight: 900 !important;
-  }
-
-  .staff-row .rank {
-    width: 26px !important;
-    height: 26px !important;
-    font-size: 11px !important;
-    font-weight: 800 !important;
   }
 
   /* 14. Tables أصغر */
@@ -5215,10 +4925,6 @@ html.light .lang-fab:hover {
     font-size: 22px !important;
   }
 
-  .summary-big-number {
-    font-size: 28px !important;
-  }
-
   .kpi-metric-value {
     font-size: 22px !important;
   }
@@ -5232,12 +4938,12 @@ html.light .lang-fab:hover {
    ======================================================================== */
 
 /* 1) منع Zoom عند النقر المزدوج على الأزرار */
-button, .quick-btn, .sales-input, .target-input, .invoice-input, .pieces-input, .att-cb {
+button, .sales-input, .target-input, .invoice-input, .pieces-input, .att-cb {
   touch-action: manipulation;
 }
 
 /* 2) منع تحديد النص على الأزرار (يحسّن الإحساس) */
-button, .quick-btn, .back-btn, .service-card {
+button, .back-btn, .service-card {
   -webkit-user-select: none;
   user-select: none;
 }
@@ -5255,13 +4961,6 @@ button, .quick-btn, .back-btn, .service-card {
     height: 28px !important;
   }
 
-  /* أزرار + / − */
-  .quick-btn {
-    width: 38px !important;
-    height: 38px !important;
-    font-size: 16px !important;
-  }
-
   /* زر الرجوع */
   .back-btn {
     min-height: 40px !important;
@@ -5276,7 +4975,6 @@ button, .quick-btn, .back-btn, .service-card {
 /* 4) تأثير ضغط واضح للأزرار على الجوال */
 @media (hover: none) {
   button:active,
-  .quick-btn:active,
   .service-card:active {
     transform: scale(0.96);
     transition: transform 0.08s ease;
@@ -5726,164 +5424,6 @@ html.light .bottom-nav-btn-primary.active::before {
   }
 }
 /* ========================================================================
-   ⭐ v23.11.7: الوضع الأفقي لبطاقة المشاركة (1200px)
-   يُطبَّق فقط على الكلون أثناء توليد الصورة
-   ======================================================================== */
-
-.daily-summary-card.is-horizontal {
-  width: 1200px;
-  max-width: 1200px;
-  padding: 32px 40px;
-  box-sizing: border-box;
-  display: grid;
-  grid-template-columns: 1.1fr 1fr;
-  grid-template-areas:
-    "header  header"
-    "main    staff"
-    "targets staff"
-    "stats   staff"
-    "message message"
-    "footer  footer";
-  gap: 20px 36px;
-  align-items: start;
-}
-
-.daily-summary-card.is-horizontal .summary-header {
-  grid-area: header;
-  padding-bottom: 18px;
-  margin-bottom: 0;
-  border-bottom: 1px solid rgba(var(--theme-primary-rgb, 212,168,75), .25);
-}
-.daily-summary-card.is-horizontal .summary-logo {
-  width: 68px;
-  height: 68px;
-  border-radius: 16px;
-  padding: 8px;
-}
-.daily-summary-card.is-horizontal .summary-title-block h3 {
-  font-size: 22px;
-  font-weight: 900;
-}
-.daily-summary-card.is-horizontal .summary-title-block p {
-  font-size: 13px;
-  margin-top: 3px;
-}
-.daily-summary-card.is-horizontal .summary-company {
-  font-size: 11px;
-  padding: 6px 14px;
-  letter-spacing: 2px;
-}
-
-/* ─── العمود الأيسر: الرقم + التارجت ─── */
-.daily-summary-card.is-horizontal .summary-main {
-  grid-area: main;
-  padding: 8px 0 0;
-  text-align: center;
-}
-.daily-summary-card.is-horizontal .summary-label {
-  font-size: 13px;
-  margin-bottom: 12px;
-}
-.daily-summary-card.is-horizontal .summary-big-number {
-  font-size: 78px;
-  font-weight: 900;
-  letter-spacing: -3px;
-  line-height: 1;
-}
-
-.daily-summary-card.is-horizontal .summary-targets {
-  grid-area: targets;
-  padding: 14px 0;
-  border-top: 1px dashed rgba(var(--theme-primary-rgb, 212,168,75), .22);
-  border-bottom: 1px dashed rgba(var(--theme-primary-rgb, 212,168,75), .22);
-  margin: 0;
-  gap: 10px;
-}
-.daily-summary-card.is-horizontal .summary-target {
-  padding: 10px 6px;
-}
-.daily-summary-card.is-horizontal .summary-target .target-label {
-  font-size: 10.5px;
-  margin-bottom: 5px;
-}
-.daily-summary-card.is-horizontal .summary-target .target-value {
-  font-size: 19px;
-  margin-bottom: 5px;
-}
-.daily-summary-card.is-horizontal .summary-target .target-status {
-  font-size: 13.5px;
-  font-weight: 900;
-}
-
-.daily-summary-card.is-horizontal .summary-stats {
-  grid-area: stats;
-  padding: 0;
-  gap: 10px;
-  grid-template-columns: 1fr 1fr;
-}
-.daily-summary-card.is-horizontal .summary-stat {
-  padding: 10px 12px;
-}
-.daily-summary-card.is-horizontal .summary-stat span:first-child {
-  font-size: 11px;
-}
-.daily-summary-card.is-horizontal .summary-stat span:last-child {
-  font-size: 16px;
-}
-
-/* ─── العمود الأيمن: الموظفون ─── */
-.daily-summary-card.is-horizontal .summary-staff {
-  grid-area: staff;
-  padding: 0;
-  border-inline-start: 1px dashed rgba(var(--theme-primary-rgb, 212,168,75), .22);
-  padding-inline-start: 28px;
-}
-.daily-summary-card.is-horizontal .staff-list-title {
-  font-size: 14px;
-  margin-bottom: 14px;
-}
-.daily-summary-card.is-horizontal .staff-list {
-  gap: 8px;
-}
-.daily-summary-card.is-horizontal .staff-row {
-  padding: 12px 14px;
-  font-size: 15px;
-  grid-template-columns: 32px 1fr auto auto;
-  gap: 10px;
-}
-.daily-summary-card.is-horizontal .staff-row .rank {
-  width: 32px;
-  height: 32px;
-  font-size: 13px;
-}
-.daily-summary-card.is-horizontal .staff-row .name {
-  font-size: 15px;
-  font-weight: 700;
-}
-.daily-summary-card.is-horizontal .staff-row .sales {
-  font-size: 16px;
-  font-weight: 900;
-}
-.daily-summary-card.is-horizontal .staff-row .pct {
-  min-width: 54px;
-  font-size: 13px;
-  padding: 5px 10px;
-}
-
-/* ─── التذييل ─── */
-.daily-summary-card.is-horizontal .summary-message {
-  grid-area: message;
-  margin-top: 0;
-  padding: 14px 20px;
-  font-size: 14px;
-}
-.daily-summary-card.is-horizontal .summary-footer {
-  grid-area: footer;
-  margin-top: 0;
-  padding-top: 14px;
-  font-size: 10px;
-}
-/* ========================================================================
    ⭐ v23.11.7: أزرار المشاركة المباشرة
    ======================================================================== */
 
@@ -5952,22 +5492,6 @@ html.light .share-direct-title { color: var(--theme-primary, #b88a2e); }
 }
 
 /* ─── ألوان مخصصة لكل تطبيق ─── */
-.share-direct-whatsapp:not(:disabled):hover {
-  background: linear-gradient(135deg, rgba(37, 211, 102, .15), transparent);
-  border-color: rgba(37, 211, 102, .5);
-}
-.share-direct-telegram:not(:disabled):hover {
-  background: linear-gradient(135deg, rgba(41, 182, 246, .15), transparent);
-  border-color: rgba(41, 182, 246, .5);
-}
-.share-direct-twitter:not(:disabled):hover {
-  background: linear-gradient(135deg, rgba(29, 161, 242, .15), transparent);
-  border-color: rgba(29, 161, 242, .5);
-}
-.share-direct-more:not(:disabled):hover {
-  background: linear-gradient(135deg, rgba(var(--theme-primary-rgb, 212,168,75), .15), transparent);
-  border-color: rgba(var(--theme-primary-rgb, 212,168,75), .5);
-}
 .share-direct-download:not(:disabled):hover {
   background: linear-gradient(135deg, rgba(16, 185, 129, .15), transparent);
   border-color: rgba(16, 185, 129, .5);
@@ -6950,6 +6474,19 @@ html.light .branch-heatmap-chip.active {
   border-color: rgba(212, 168, 75, 0.4);
 }
 
+.matrix-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1.3;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
 .matrix-badge-top {
   background: rgba(16, 185, 129, 0.16);
   color: #34d399;
@@ -6962,6 +6499,7 @@ html.light .branch-heatmap-chip.active {
   border: 1px solid rgba(59, 130, 246, 0.45);
 }
 
+.matrix-badge-coaching,
 .matrix-badge-attention {
   background: rgba(239, 68, 68, 0.16);
   color: #fca5a5;
@@ -7000,6 +6538,25 @@ html.light .smart-insights-hub {
 html.light .forecast-kpi-card, html.light .diagnostic-box, html.light .matrix-card {
   background: #ffffff;
   border-color: #e2e8f0;
+}
+
+html.light .matrix-badge-top {
+  background: rgba(16, 185, 129, 0.12);
+  color: #047857;
+  border-color: rgba(16, 185, 129, 0.4);
+}
+
+html.light .matrix-badge-improved {
+  background: rgba(59, 130, 246, 0.12);
+  color: #1d4ed8;
+  border-color: rgba(59, 130, 246, 0.4);
+}
+
+html.light .matrix-badge-coaching,
+html.light .matrix-badge-attention {
+  background: rgba(239, 68, 68, 0.12);
+  color: #b91c1c;
+  border-color: rgba(239, 68, 68, 0.4);
 }
 
 html.light .diagnostic-recommendation-box {

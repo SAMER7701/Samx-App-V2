@@ -4,20 +4,15 @@
 //  © 2026 SAMX - جميع الحقوق محفوظة
 // ================================================================
 
-const APP_VERSION = '25.3.4';
+const APP_VERSION = '25.3.5';
 const APP_NAME = 'SAMX';
-const OWNER_NAME = 'SAMX';
-const DEV_NAME = 'SAMX Team';
-const DEV_EMAIL = 'support@samx.app';
-const DEV_WHATSAPP = '0533642710';
-const COPYRIGHT = '© 2026 SAMX - جميع الحقوق محفوظة';
 
 // ================================================================
 //  ⭐ v25.3.0: مركز المساعدة والدليل الحي القابل للتحديث المستمر
 //  (In-App Interactive Living Documentation Schema)
 // ================================================================
 const SAMX_HELP_CENTER = Object.freeze({
-  version: '25.3.4',
+  version: '25.3.5',
   categories: [
     {
       id: 'routine',
@@ -968,8 +963,6 @@ const appInstance = createApp({
       isBiometricLoading: false,
       isBiometricActive: false,
       biometricHint: '',
-      showBiometricOverlay: false,
-      biometricStatusText: '',
 
       // ============ التنقل ============
       currentView: 'welcome',
@@ -1002,7 +995,6 @@ const appInstance = createApp({
 
       // ⭐ v25.0.0: مركز الرؤى والذكاء الإحصائي والأهداف الذكية
       smartInsightsTab: 'forecast',
-      showSmartInsightsHub: true,
       staffMatrixCategory: 'all',
       showSmartTargetModal: false,
       smartTargetForm: {
@@ -1060,9 +1052,7 @@ const appInstance = createApp({
       activityLog: [],
       activityLogFilter: 'all', // all | financial | targets | closes | users | security | system
       activityLogSearch: '',
-      showCloseDayModal: false,
       closeDayNote: '',
-      closeDayNotes: '',
       closedDays: (typeof localStorage !== 'undefined' && JSON.parse(localStorage.getItem('samx_closed_days') || '{}')) || {},
       showReopenDayModal: false,
       reopenDayReason: '',
@@ -1073,7 +1063,6 @@ const appInstance = createApp({
       showMoreMenu: false,   // ⭐ قائمة المزيد على الجوال والتابلت
       toast: '',
       toastType: '',
-      toastTimer: '',
       _toastTimer: null,
       lastSaveTime: '',
       liveUpdateTime: '',
@@ -1133,8 +1122,6 @@ const appInstance = createApp({
         sectorTemplate: 'general',
       },
       brandingForm: { companyName: '', companyDesc: '', copyrightText: '' },
-      brandingTabActive: 'identity',
-      logoFileInput: null,
       _brandingSaveDebounce: null,
 
       colorPalette: COLOR_PALETTE_CONST,
@@ -1165,7 +1152,6 @@ const appInstance = createApp({
       staffChartType: (() => {
         try { return localStorage.getItem('samx_staff_chart_type') || 'bar'; } catch(e) { return 'bar'; }
       })(),
-      _chartPluginsRegistered: false,
       _resizeListenerAttached: false,   // ⭐ v23.12-FIX: منع تراكم listeners
 
       // ⭐ v23.2: خيارات مشاركة بطاقة اليوم
@@ -1196,8 +1182,6 @@ const appInstance = createApp({
       previewImageUrl: '',
       previewImageBlob: null,
       previewImageFilename: '',
-      // ⭐ v23.3: عُلِّمت هنا بدل methods
-      _html2canvasLoaded: false,
  
       // ⭐ v23.7: Seed Versioning
       seedUpdateAvailable: false,
@@ -3974,7 +3958,7 @@ const appInstance = createApp({
     //  ⭐ v25.0.0: مولد وتوزيع الأهداف الذكية (Smart Target Generator)
     // ================================================================
     openSmartTargetModal() {
-      if (!this.can('editTarget')) {
+      if (!this.canEditTarget) {
         this.showToast(this.currentLang === 'ar' ? '⚠️ ليس لديك صلاحية تعديل التارجت' : '⚠️ Permission denied', 'error');
         return;
       }
@@ -4055,7 +4039,7 @@ const appInstance = createApp({
     },
 
     applySmartTargets() {
-      if (!this.can('editTarget')) {
+      if (!this.canEditTarget) {
         this.showToast(this.currentLang === 'ar' ? '⚠️ ليس لديك صلاحية تعديل التارجت' : '⚠️ Permission denied', 'error');
         return;
       }
@@ -4454,10 +4438,6 @@ const appInstance = createApp({
     // ================================================================
     //  ⭐ v23.3: i18n — دوال الترجمة
     // ================================================================
-    // ⭐ v23.4-FIX: t() انتقلت إلى computed — نُبقي $t() فقط كاسم بديل
-    $t(key, fallback, params) {
-      return this.t(key, fallback, params);
-    },
     // ⭐ v23.10: اهتزاز خفيف (Haptic Feedback)
     vibrate(pattern = 10) {
       try {
@@ -4543,109 +4523,6 @@ const appInstance = createApp({
     // ================================================================
     //  نظام التنقل
     // ================================================================
-    // ⭐ v23.9-FIX#4: جدولة رسم المخطط + إجبار resize بعد ظهور الحاوية
-    // ⭐ v23.9-CHART#1: تسجيل Plugins مخصصة مرة واحدة فقط
-    registerChartPlugins() {
-      if (this._chartPluginsRegistered) return;
-
-      // Plugin: القيم على الأعمدة/الشرائح
-      const dataLabelsPlugin = {
-        id: 'samxDataLabels',
-        afterDatasetsDraw(chart) {
-          if (!chart.options?.plugins?.samxDataLabels?.enabled) return;
-          const ctx = chart.ctx;
-          const meta = chart.getDatasetMeta(0);
-          const values = chart.data.datasets[0].data || [];
-          const pcts = chart.data.datasets[0].$pcts || [];
-          const type = chart.config.type;
-
-          meta.data.forEach((el, i) => {
-            const val = values[i];
-            if (!val || val === 0) return;
-            const pct = pcts[i] || 0;
-            const icon = pct >= 100 ? '✅' : pct >= 70 ? '⚠️' : '🚨';
-            const labelText = chart.options.plugins.samxDataLabels.format(val, pct, icon);
-            if (!labelText) return;
-
-            ctx.save();
-            ctx.font = 'bold 11px Cairo, system-ui, sans-serif';
-            ctx.textBaseline = 'middle';
-
-            if (type === 'bar') {
-              // على يمين العمود
-              const pos = el.tooltipPosition();
-              ctx.textAlign = 'left';
-              ctx.fillStyle = chart.options.plugins.samxDataLabels.color;
-              ctx.fillText(labelText, pos.x + 8, pos.y);
-            } else {
-              // داخل الشريحة (doughnut/pie)
-              const pos = el.tooltipPosition();
-              const mid = chart.getDatasetMeta(0).data[i];
-              const arc = mid;
-              const angle = (arc.startAngle + arc.endAngle) / 2;
-              const r = (arc.innerRadius + arc.outerRadius) / 2;
-              const cx = chart.chartArea.left + (chart.chartArea.right - chart.chartArea.left) / 2;
-              const cy = chart.chartArea.top + (chart.chartArea.bottom - chart.chartArea.top) / 2;
-              const x = cx + Math.cos(angle) * r;
-              const y = cy + Math.sin(angle) * r;
-              ctx.textAlign = 'center';
-              ctx.fillStyle = '#ffffff';
-              ctx.strokeStyle = 'rgba(0,0,0,0.5)';
-              ctx.lineWidth = 3;
-              ctx.strokeText(labelText, x, y);
-              ctx.fillText(labelText, x, y);
-            }
-            ctx.restore();
-          });
-        },
-      };
-
-      // Plugin: خط التارجت لكل عمود
-      const targetLinePlugin = {
-        id: 'samxTargetLines',
-        afterDatasetsDraw(chart) {
-          if (chart.config.type !== 'bar') return;
-          if (!chart.options?.plugins?.samxTargetLines?.enabled) return;
-          const targets = chart.data.datasets[0].$targets || [];
-          if (!targets.length) return;
-          const ctx = chart.ctx;
-          const meta = chart.getDatasetMeta(0);
-          const xScale = chart.scales.x;
-
-          ctx.save();
-          ctx.setLineDash([5, 3]);
-          ctx.lineWidth = 2;
-          ctx.strokeStyle = 'rgba(96, 165, 250, 0.9)';
-
-          meta.data.forEach((el, i) => {
-            const target = targets[i];
-            if (!target || target <= 0) return;
-            const xPos = xScale.getPixelForValue(target);
-            const y1 = el.y - el.height / 2;
-            const y2 = el.y + el.height / 2;
-            ctx.beginPath();
-            ctx.moveTo(xPos, y1);
-            ctx.lineTo(xPos, y2);
-            ctx.stroke();
-          });
-          ctx.restore();
-        },
-      };
-
-      Chart.register(dataLabelsPlugin, targetLinePlugin);
-      this._chartPluginsRegistered = true;
-      console.log('[Chart] ✅ Custom plugins registered');
-    },
-
-    // ⭐ v23.9-CHART#1: تبديل نوع المخطط
-    makeGradient(ctx, color1, color2, horizontal = true) {
-      const g = horizontal
-        ? ctx.createLinearGradient(0, 0, 400, 0)
-        : ctx.createLinearGradient(0, 0, 0, 400);
-      g.addColorStop(0, color1);
-      g.addColorStop(1, color2);
-      return g;
-    },
 
     safeDestroyChart(key) {
       const inst = this[key];
@@ -5189,9 +5066,6 @@ const appInstance = createApp({
       document.documentElement.style.setProperty('--app-ui-scale', (scale / 100).toString());
       document.documentElement.style.fontSize = scale === 90 ? '14px' : scale === 115 ? '17px' : '15px';
     },
-    encodeURIComponent(val) {
-      return window.encodeURIComponent(val || '');
-    },
     applyFontSize() {
       document.documentElement.style.setProperty('--app-font-size', this.settings.fontSize + 'px');
     },
@@ -5237,9 +5111,6 @@ const appInstance = createApp({
       }
       this.applyTheme();
       this.applyLightTheme();
-    },
-    currentPrimary() {
-      return this.colorPalette.find(x => x.id === this.settings.primaryColor) || this.colorPalette[0];
     },
     setPrimaryColor(c) {
       this.settings.primaryColor = c.id;
@@ -6045,41 +5916,6 @@ this.settings = {
           this.checkConfetti();
           this.scheduleStaffChartRefresh();
         }
-        this.schedulePersist();
-      }
-    },
-    adjustSales(staffId, delta) {
-      if (this.isDayClosed) {
-        this.showToast(this.currentLang === 'ar' ? 'هذه اليومية مغلقة ومرحلة ولا يمكن تعديلها 🔒' : 'This day is closed and sealed 🔒', 'warning');
-        return;
-      }
-      if (this.isPastDateLocked) {
-        this.showToast(this.t('toast.dateLocked', 'هذا التاريخ مقفل ولا يمكن تعديله 🔒'), 'warning');
-        return;
-      }
-      if (!this.selectedBranchId) return;
-      const key = `${this.selectedDate}|${this.selectedBranchId}`;
-      const sd = this.ensureStaffRecord(key, staffId);
-      if (!sd) return;
-      const cur = Number(sd.sales) || 0;
-      const nextVal = Math.max(0, cur + delta);
-      if (cur !== nextVal) {
-        sd.sales = nextVal;
-        const staffMember = this.staff.find(s => s.id === staffId);
-        const sName = staffMember ? staffMember.name : staffId;
-        const bName = this.selectedBranch ? this.selectedBranch.name : '';
-
-        // ⭐ v24.3.0: دمج وتأخير عمليات التعديل السريع المتتابعة (Batch Debounced Logging)
-        this.debounceStaffFieldLog(staffId, 'sales', cur, nextVal, sName, bName);
-
-        this.vibrate(8);
-        this.flashKpi('branchSales');
-        this.flashKpi('basePct');
-        this.flashKpi('heroesPct');
-        this.flashKpi('championsPct');
-        this.updateLiveTime();
-        this.checkConfetti();
-        this.scheduleStaffChartRefresh();
         this.schedulePersist();
       }
     },
@@ -7350,86 +7186,6 @@ this.settings = {
       this.triggerCloudSyncDebounced();
       this.showToast(this.t('toast.attendance.allPresent'), 'success');
     },
-    redistributeTargets() {
-      if (this.isDayClosed) {
-        this.showToast(this.currentLang === 'ar' ? 'هذه اليومية مغلقة ومرحلة ولا يمكن تعديلها 🔒' : 'This day is closed and sealed 🔒', 'warning');
-        return;
-      }
-      if (this.isPastDateLocked) {
-        this.showToast(this.t('toast.dateLocked', 'هذا التاريخ مقفل ولا يمكن تعديله 🔒'), 'warning');
-        return;
-      }
-      if (!this.canManageAttendance && !this.canEditTarget) {
-        this.showToast(this.currentLang === 'ar' ? 'غير مصرح لك بإعادة توزيع التارجت ⛔' : 'Not authorized to redistribute targets ⛔', 'warning');
-        return;
-      }
-      const present = this.branchStaff.filter(s => this.isPresent(s.id));
-      if (present.length === 0) return;
-      if (!this.selectedBranchId) return;
-      const key = `${this.selectedDate}|${this.selectedBranchId}`;
-      const d = this.dayData;
-      const basePer = (Number(d.baseTarget) || 0) / present.length;
-      const heroesPer = (Number(d.heroesTarget) || 0) / present.length;
-      const championsPer = (Number(d.championsTarget) || 0) / present.length;
-      this.branchStaff.forEach(s => {
-        const sd = this.ensureStaffRecord(key, s.id);
-        if (!sd) return;
-        if (this.isPresent(s.id)) {
-          sd.target = Math.round(basePer * 100) / 100;
-          sd.heroesTarget = Math.round(heroesPer * 100) / 100;
-          sd.championsTarget = Math.round(championsPer * 100) / 100;
-        } else {
-          sd.target = 0;
-          sd.heroesTarget = 0;
-          sd.championsTarget = 0;
-        }
-      });
-      this.schedulePersist();
-      this.triggerCloudSyncDebounced();
-      this.showToast(this.t('toast.target.redistributed', 'تمت إعادة توزيع التارجت بنجاح'), 'success');
-    },
-    distributeTargetsToStaff() {
-      if (this.isDayClosed) {
-        this.showToast(this.currentLang === 'ar' ? 'هذه اليومية مغلقة ومرحلة ولا يمكن تعديلها 🔒' : 'This day is closed and sealed 🔒', 'warning');
-        return;
-      }
-      if (this.isPastDateLocked) {
-        this.showToast(this.t('toast.dateLocked', 'هذا التاريخ مقفل ولا يمكن تعديله 🔒'), 'warning');
-        return;
-      }
-      if (!this.selectedBranch) return;
-      if (!this.selectedBranchId) return;
-      if (!confirm(this.t('confirm.distributeTargets'))) return;
-      const present = this.branchStaff.filter(s => this.isPresent(s.id));
-      if (present.length === 0) { alert(this.t('alert.bulk.nothingToImport')); return; }
-      const key = `${this.selectedDate}|${this.selectedBranchId}`;
-      const d = this.dayData;
-      let branchBase = Number(d.baseTarget) || 0;
-      let branchHeroes = Number(d.heroesTarget) || 0;
-      let branchChampions = Number(d.championsTarget) || 0;
-      if (branchBase === 0) branchBase = this.staffRowsComputed.reduce((s, r) => s + r.target, 0);
-      if (branchHeroes === 0) branchHeroes = this.staffRowsComputed.reduce((s, r) => s + r.heroesTarget, 0);
-      if (branchChampions === 0) branchChampions = this.staffRowsComputed.reduce((s, r) => s + r.championsTarget, 0);
-      const basePer = branchBase / present.length;
-      const heroesPer = branchHeroes / present.length;
-      const championsPer = branchChampions / present.length;
-      this.branchStaff.forEach(s => {
-        const sd = this.ensureStaffRecord(key, s.id);
-        if (!sd) return;
-        if (this.isPresent(s.id)) {
-          sd.target = Math.round(basePer * 100) / 100;
-          sd.heroesTarget = Math.round(heroesPer * 100) / 100;
-          sd.championsTarget = Math.round(championsPer * 100) / 100;
-        } else {
-          sd.target = 0;
-          sd.heroesTarget = 0;
-          sd.championsTarget = 0;
-        }
-      });
-      this.schedulePersist();
-      this.triggerCloudSyncDebounced();
-      this.showToast(this.t('toast.attendance.distributed', '', { count: present.length }), 'success');
-    },
     // ⭐ v24.3.0: قياس ارتفاع رأس التطبيق بانسيابية مع requestAnimationFrame لتجنب Reflow غير الضروري
     syncHeaderHeight() {
       if (this._syncHeaderRaf) cancelAnimationFrame(this._syncHeaderRaf);
@@ -7644,7 +7400,6 @@ this.settings = {
           if (typeof this.$forceUpdate === 'function') this.$forceUpdate();
           if (typeof this.triggerCloudSyncDebounced === 'function') this.triggerCloudSyncDebounced();
           if (typeof this.vibrate === 'function') this.vibrate(25);
-          this.showCloseDayModal = false;
           this.showReopenDayModal = false;
           this.showToast(this.currentLang === 'ar' ? 'تمت إعادة فتح اليومية للتعديل بنجاح 🔓' : 'Day reopened successfully 🔓', 'info');
           return;
@@ -7665,7 +7420,7 @@ this.settings = {
           closedRole: this.currentUser ? this.currentUser.role : 'admin',
           closedSales: Number(this.branchSales) || 0,
           closedInvoices: Number(this.branchInvoices) || 0,
-          closeNote: (this.closeDayNote || this.closeDayNotes || 'اعتماد وإغلاق رسمي').trim(),
+          closeNote: (this.closeDayNote || 'اعتماد وإغلاق رسمي').trim(),
         };
 
         const updatedClosedDays = Object.assign({}, this.closedDays || {});
@@ -7700,7 +7455,6 @@ this.settings = {
         if (typeof this.$forceUpdate === 'function') this.$forceUpdate();
         if (typeof this.triggerCloudSyncDebounced === 'function') this.triggerCloudSyncDebounced();
         if (typeof this.vibrate === 'function') this.vibrate([20, 50, 20]);
-        this.showCloseDayModal = false;
         this.showToast(this.currentLang === 'ar' ? '✅ تم اعتماد وإغلاق اليومية بنجاح' : '✅ Day closed and sealed successfully', 'success');
 
         this.getDB().then(sdb => {
@@ -7717,18 +7471,8 @@ this.settings = {
         return;
       } catch (err) {
         console.error('[forceCloseCurrentDay error]', err);
-        this.showCloseDayModal = false;
         this.showToast(this.currentLang === 'ar' ? '✅ تم اعتماد وإغلاق اليومية بنجاح' : '✅ Day closed successfully', 'success');
       }
-    },
-    handleCloseDayClick(e) {
-      this.forceCloseCurrentDay(e);
-    },
-    openCloseDayModal(e) {
-      this.forceCloseCurrentDay(e);
-    },
-    confirmCloseDay() {
-      this.forceCloseCurrentDay();
     },
     openReopenModal() {
       if (!this.canReopenDay) {
@@ -7970,17 +7714,6 @@ this.settings = {
       const sym = this.currencySymbol || '\u20C1';
       return this.formatNum(amount) + '\u00A0' + sym;
     },
-    // ⭐ v23.2: دوال مساعدة لبطاقة الملخص
-    summaryStatusIcon(pct) {
-      if (pct >= 100) return '✅';
-      if (pct >= 70) return '⚠️';
-      return '🚨';
-    },
-    summaryStatusColor(pct) {
-      if (pct >= 100) return '#34d399';
-      if (pct >= 70) return '#fbbf24';
-      return '#fb7185';
-    },
     summarySmartMessage() {
       const d = this.dayData;
       const sales = this.branchSales;
@@ -8006,23 +7739,6 @@ this.settings = {
       return this.t('summary.msg.low', '', {
         remaining: this.formatNum(remaining),
       });
-    },
-
-    // ⭐ v23.4-FIX: ألوان رسالة الملخص الذكية (كانت مفقودة)
-    summaryMessageColor() {
-      const d = this.dayData;
-      const sales = this.branchSales;
-      const t = Number(d.baseTarget) || 0;
-      if (t === 0) {
-        return { bg: 'rgba(148,163,184,.1)', border: 'rgba(148,163,184,.3)', color: '#94a3b8' };
-      }
-      if (sales === 0) {
-        return { bg: 'rgba(245,158,11,.1)', border: 'rgba(245,158,11,.4)', color: '#fcd34d' };
-      }
-      const pct = (sales / t) * 100;
-      if (pct >= 100) return { bg: 'rgba(16,185,129,.12)', border: 'rgba(16,185,129,.45)', color: '#6ee7b7' };
-      if (pct >= 70)  return { bg: 'rgba(245,158,11,.1)',  border: 'rgba(245,158,11,.4)',  color: '#fcd34d' };
-      return             { bg: 'rgba(244,63,94,.1)',   border: 'rgba(244,63,94,.4)',   color: '#fda4af' };
     },
 
     // ⭐ v23.4-FIX: اسم الفرع من الـ id (كانت مفقودة)
@@ -8781,9 +8497,6 @@ this.settings = {
     async loadXlsxStyleLib() {
       return await lazyLoadLibrary('xlsx');
     },
-    loadScript(src) {
-      return loadScriptSource(src);
-    },
 
     // ⭐ v23.2-FIX: حفظ Excel بموثوقية على الجوال (بديل XLSX.writeFile)
     saveXlsxWorkbook(wb, filename) {
@@ -8822,9 +8535,7 @@ this.settings = {
     },
 
     async loadHtml2Canvas() {
-      const ok = await lazyLoadLibrary('html2canvas');
-      if (ok) this._html2canvasLoaded = true;
-      return ok;
+      return await lazyLoadLibrary('html2canvas');
     },
 
     _isMobileShareDevice() {
@@ -9086,15 +8797,6 @@ this.settings = {
         }
       }, 5000);
 
-      return true;
-    },
-
-    async _downloadCanvas(canvas, filename) {
-      const blob = await this._canvasToPngBlob(canvas);
-      let dataUrl = '';
-      try { dataUrl = canvas.toDataURL('image/png'); } catch (e) {}
-      const ok = await this._downloadAsset({ blob, dataUrl, canvas }, filename);
-      if (!ok) throw new Error('التنزيل المباشر غير مدعوم على هذا المتصفح');
       return true;
     },
 
@@ -9450,9 +9152,6 @@ this.settings = {
         this.previewImageFilename = '';
       }, 300);
     },
-    canvasToBlob(canvas) {
-      return this._canvasToPngBlob(canvas);
-    },
     buildShareText() {
       const branch = this.selectedBranch;
       const d = this.dayData;
@@ -9512,30 +9211,6 @@ this.settings = {
       lines.push('');
       lines.push(this.summarySmartMessage());
       return lines.join('\n');
-    },
-     
-    async shareAsText() {
-      const text = this.buildShareText();
-      if (!text) {
-        this.showToast(this.t('toast.share.noData'), 'warning');
-        return;
-      }
-      if (navigator.share) {
-        try {
-          await navigator.share({
-            title: this.t('toast.share.title', '', {
-              branch: this.selectedBranch?.name || this.activeCompanyName,
-            }),
-            text: text,
-          });
-          this.showToast(this.t('toast.share.success'), 'success');
-          return;
-        } catch (e) {
-          if (e && e.name === 'AbortError') return;
-          console.warn('[Share] navigator.share failed:', e);
-        }
-      }
-      this.fallbackCopy(text);
     },
 
     async copySummaryText() {
@@ -10273,45 +9948,6 @@ this.settings = {
     async addLogoToPDF(doc) {
       const logo = await getLogoDataURL(this.activeLogo);
       if (logo) { try { doc.addImage(logo, 'PNG', 105 - 25, 8, 50, 15); } catch (e) {} }
-    },
-    async exportDailyPDF() {
-      if (!this.selectedBranch) return;
-      this.showToast(this.t('toast.pdf.preparing'), 'success');
-      const doc = await this.setupArabicPDF();
-      if (!doc) { this.exportDailyCSV(); return; }
-      await this.addLogoToPDF(doc);
-      doc.setFontSize(16);
-      doc.text(this.t('pdf.daily.title', '', { company: this.activeCompanyName }), 105, 32, { align: 'center' });
-      doc.setFontSize(11);
-      doc.text(this.t('pdf.daily.branch', '', { name: this.selectedBranch.name, code: this.selectedBranch.code }), 105, 40, { align: 'center' });
-      doc.text(this.t('pdf.daily.date', '', { date: this.selectedDate, day: this.dayNameOfSelectedDate }), 105, 46, { align: 'center' });
-      let y = 58;
-      doc.setFontSize(10);
-      const kpis = [
-        [this.t('report.kpi.totalSales'), this.formatNum(this.branchSales)],
-        [this.t('report.kpi.baseTarget'), this.formatNum(this.dayData.baseTarget || 0) + ' (' + this.basePct.toFixed(1) + '%)'],
-        [this.t('report.kpi.heroesTarget'), this.formatNum(this.dayData.heroesTarget || 0) + ' (' + this.heroesPct.toFixed(1) + '%)'],
-        [this.t('report.kpi.championsTarget'), this.formatNum(this.dayData.championsTarget || 0) + ' (' + this.championsPct.toFixed(1) + '%)'],
-        [this.t('report.kpi.invoices'), this.formatNum(this.branchInvoices)],
-        [this.t('report.kpi.pieces'), this.formatNum(this.branchPieces)],
-        [this.t('report.kpi.upt'), this.branchUPT.toFixed(2)],
-        [this.t('report.kpi.atv'), this.formatNum(this.branchATV)],
-        [this.t('report.kpi.attendance'), this.presentCount + ' / ' + this.branchStaff.length],
-      ];
-      kpis.forEach(([k, v]) => { doc.text(`${k}: ${v}`, 190, y, { align: 'right' }); y += 6; });
-      const rows = this.staffRowsComputed.map(s => [s.name, s.jobTitle || '-', s.present ? this.t('report.present') : this.t('report.absent'),
-        this.formatNum(s.target), this.formatNum(s.heroesTarget), this.formatNum(s.championsTarget), this.formatNum(s.sales),
-        s.pct.toFixed(0) + '%', s.heroesPct.toFixed(0) + '%', s.championsPct.toFixed(0) + '%']);
-      doc.autoTable({
-        startY: y + 3,
-        head: [[this.t('report.col.employee'), this.t('report.col.jobTitle'), this.t('report.col.attendance'), this.t('report.col.target'), this.t('report.col.heroesTarget'), this.t('report.col.championsTarget'), this.t('report.col.sales'), this.t('report.col.basePct'), this.t('report.col.heroesPct'), this.t('report.col.championsPct')]],
-        body: rows, theme: 'grid',
-        styles: { font: 'Amiri', fontSize: 7.5, halign: 'right', cellPadding: 1.4 },
-        headStyles: { fillColor: [30, 58, 95], textColor: [230, 192, 116], font: 'Amiri' },
-        rtl: true,
-      });
-      doc.save(`${this.activeCompanyName}_${this.selectedBranch.code}_${this.selectedDate}.pdf`);
-      this.showToast(this.t('toast.pdf.exported'), 'success');
     },
     async exportMonthlyPDF() {
       if (!this.monthlyBranchId) return;
@@ -11277,12 +10913,6 @@ this.settings = {
       // ⭐ v23: إعادة تعيين input لتمكين رفع نفس الصورة مرة أخرى
       event.target.value = '';
     },
-    removeStaffPhoto(staffId) {
-      if (!confirm(this.t('confirm.removeStaffPhoto'))) return;
-      delete this.staffPhotos[staffId];
-      this.persistStaffPhotos();
-      this.showToast(this.t('toast.photo.deleted'), 'success');
-    },
 
     // ================================================================
     //  الثيمات الجاهزة
@@ -11485,20 +11115,6 @@ this.settings = {
       );
     },
 
-    openBiometricOverlay(autoTrigger = true) {
-      if (!this.biometricBinding || !this.biometricsSupported) return;
-      this.triggerBiometricAuth();
-    },
-
-    dismissBiometricOverlay() {
-      if (this._biometricAbortController) {
-        try { this._biometricAbortController.abort(); } catch (e) {}
-        this._biometricAbortController = null;
-      }
-      this.isBiometricActive = false;
-      this.loggingIn = false;
-    },
-
     async triggerBiometricAuth(isAutoPrompt = false) {
       if (!this.biometricBinding || !this.biometricBinding.credentialId) return;
       if (this.currentUser || this.loggingIn) return;
@@ -11607,10 +11223,6 @@ this.settings = {
       }
     },
 
-    async loginWithBiometrics() {
-      this.triggerBiometricAuth();
-    },
-
     async unlockWithBiometrics() {
       if (!this.biometricBinding || !this.biometricBinding.credentialId) {
         this.showToast(this.currentLang === 'ar' ? 'لا يوجد حساب مربوط بالبصمة' : 'No biometric passkey registered', 'warning');
@@ -11699,8 +11311,6 @@ this.settings = {
       this.applyLanguageAttributes();
       this.checkSetupWizard();
       this.loadBranding();
-            // ⭐ v23.12-FIX: تفعيل Custom Chart Plugins (كانت مفقودة)
-      this.registerChartPlugins();
 
       this._autoThemeCheck = setInterval(() => this.checkAutoTheme(), 10 * 60 * 1000);
 

@@ -8,7 +8,7 @@ const __dirname = path.dirname(__filename);
 
 const app = express();
 const PORT = process.env.PORT || 3000;
-const SERVER_VERSION = '25.3.4';
+const SERVER_VERSION = '25.3.5';
 
 // ================================================================
 //  CORS & Standard Security Headers
@@ -123,11 +123,7 @@ app.post('/api/sync', (req, res) => {
   });
 
   // Extract authentication & RBAC headers
-  const userId = String(req.headers['x-samx-user-id'] || '').trim();
   const userRole = String(req.headers['x-samx-user-role'] || '').trim().toLowerCase();
-  const rawUserName = req.headers['x-samx-user-name'] || '';
-  let userName = '';
-  try { userName = decodeURIComponent(rawUserName); } catch (e) { userName = rawUserName; }
 
   try {
     const body = req.body;

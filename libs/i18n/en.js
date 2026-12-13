@@ -369,9 +369,7 @@
     'share.text.sortBy.alphabetical': 'Alphabetical',
     'share.text.staffBrief': '{n}. {name} — {pct}% {icon}',
     'share.text.staffFull': '{n}. {name} • {sales} • {pct}% {icon}',
-'share.text.staffBrief': '{n}. {name} — {pct}% {icon}',
-'share.text.staffFull': '{n}. {name} • {sales} • {pct}% {icon}',
-'share.text.staffFullNoSales': '{n}. {name} • {pct}% {icon}',   // ⭐ v23.9-FIX
+    'share.text.staffFullNoSales': '{n}. {name} • {pct}% {icon}',   // ⭐ v23.9-FIX
 
     // ─── Share Forecast ───
     'share.forecast.title': '📊 *Month-End Forecast*',

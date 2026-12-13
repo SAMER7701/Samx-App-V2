@@ -44,7 +44,7 @@
 <link rel="stylesheet" href="libs/saudi-riyal-font.css">
 
 <!-- ⭐ v25.3: أنماط التطبيق المحدثة -->
-<link href="styles.css?v=25.3.4" rel="stylesheet">
+<link href="styles.css?v=25.3.5" rel="stylesheet">
 <!-- Vue 3 -->
 <script src="libs/vue.global.prod.js"></script>
 <!-- Chart.js -->
@@ -5188,85 +5188,6 @@
   </transition>
 
   <!-- ============================================================
-       v25.3.0: نافذة اعتماد وإغلاق اليومية المباشرة (Close Day Modal)
-       ============================================================ -->
-  <transition name="fade">
-    <div
-      v-if="showCloseDayModal"
-      class="bottom-sheet-overlay"
-      style="position: fixed !important; inset: 0 !important; display: flex !important; align-items: center !important; justify-content: center !important; background: rgba(0,0,0,0.75) !important; z-index: 99999 !important; padding: 16px;"
-      @click.self="showCloseDayModal = false"
-    >
-      <div
-        class="bottom-sheet"
-        style="max-width: 520px; width: 100%; max-height: 90vh; max-height: 90dvh; overflow-y: auto; background: #0e1628; border-radius: 18px; border: 1.5px solid rgba(212,168,75,0.45); box-shadow: 0 25px 60px rgba(0,0,0,0.9); margin: auto; display: flex; flex-direction: column;"
-      >
-        <div class="bottom-sheet-handle"></div>
-
-        <!-- Header -->
-        <div class="modal-header-pro">
-          <h3 class="modal-title-pro" style="color:#fcd34d;">
-            <span>🔒</span>
-            <span>{{ currentLang === 'ar' ? 'اعتماد وإغلاق اليومية' : 'Close & Approve Daily Shift' }}</span>
-          </h3>
-          <button @click="showCloseDayModal = false" class="modal-close-btn" aria-label="Close" type="button">✕</button>
-        </div>
-
-        <!-- Body -->
-        <div class="modal-body-pro" style="padding: 18px 20px;">
-          <div style="background: rgba(212,168,75,0.08); border: 1px solid rgba(212,168,75,0.25); border-radius: 12px; padding: 14px; margin-bottom: 16px;">
-            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; font-size: 12px;">
-              <div>
-                <span style="color: #94a3b8; display: block; margin-bottom: 2px;">{{ currentLang === 'ar' ? 'الفرع:' : 'Branch:' }}</span>
-                <strong style="color: #fff; font-size: 13px;">{{ selectedBranch ? selectedBranch.name : '—' }}</strong>
-              </div>
-              <div>
-                <span style="color: #94a3b8; display: block; margin-bottom: 2px;">{{ currentLang === 'ar' ? 'التاريخ:' : 'Date:' }}</span>
-                <strong style="color: #fff; font-size: 13px;">{{ selectedDate }}</strong>
-              </div>
-              <div>
-                <span style="color: #94a3b8; display: block; margin-bottom: 2px;">{{ currentLang === 'ar' ? 'إجمالي المبيعات:' : 'Total Sales:' }}</span>
-                <strong style="color: #34d399; font-size: 15px; font-weight: 900;">{{ formatSAR ? formatSAR(branchSales) : branchSales }}</strong>
-              </div>
-              <div>
-                <span style="color: #94a3b8; display: block; margin-bottom: 2px;">{{ currentLang === 'ar' ? 'عدد الفواتير:' : 'Invoices:' }}</span>
-                <strong style="color: #60a5fa; font-size: 15px; font-weight: 900;">{{ branchInvoices }}</strong>
-              </div>
-            </div>
-          </div>
-
-          <div style="margin-bottom: 10px;">
-            <label style="display: block; font-size: 12px; color: #cbd5e1; font-weight: 600; margin-bottom: 6px;">
-              {{ currentLang === 'ar' ? 'ملاحظة الإغلاق (اختياري):' : 'Closing Note (Optional):' }}
-            </label>
-            <input
-              v-model="closeDayNote"
-              type="text"
-              class="input"
-              style="width: 100%; font-size: 13px;"
-              :placeholder="currentLang === 'ar' ? 'اكتب أي ملاحظة تخص إغلاق اليومية...' : 'Any note about today shift...'"
-              @keyup.enter="confirmCloseDay"
-            >
-          </div>
-          <p style="font-size: 11px; color: #94a3b8; margin: 6px 0 0; line-height: 1.5;">
-            ℹ️ {{ currentLang === 'ar' ? 'اعتماد اليومية يمنع تعديل مبيعات وحضور الموظفين لهذا اليوم إلا بطلب إعادة فتح رسمي من الإدارة.' : 'Closing seals sales and attendance records from further edits unless officially reopened.' }}
-          </p>
-        </div>
-
-        <!-- Footer -->
-        <div class="modal-footer-pro">
-          <button @click="showCloseDayModal = false" class="btn-ghost btn-md" type="button">
-            {{ currentLang === 'ar' ? 'إلغاء' : 'Cancel' }}
-          </button>
-          <button @click="confirmCloseDay" class="btn-gold btn-md" style="font-weight: 800; gap: 6px;" type="button">
-            🔒 {{ currentLang === 'ar' ? 'تأكيد واعتماد الإغلاق' : 'Confirm & Close' }}
-          </button>
-        </div>
-      </div>
-    </div>
-  </transition>
-
-  <!-- ============================================================
        v25.3.0: نافذة إعادة فتح اليومية المباشرة (Reopen Day Modal)
        ============================================================ -->
   <transition name="fade">
@@ -5329,7 +5250,7 @@
   </transition>
 </div>
 
-<script src="app.js?v=25.3.4"></script>
+<script src="app.js?v=25.3.5"></script>
 <script>
 // v19: تحديث شاشة التحميل بالهوية المخصصة
 (function() {

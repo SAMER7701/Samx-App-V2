@@ -1,15 +1,15 @@
 // ================================================================
-//  SAMX — Service Worker v25.3.4
+//  SAMX — Service Worker v25.3.5
 //  المالك: Smeer.S.A | المطور: SAMX Team
 //  © 2026 SAMX - جميع الحقوق محفوظة
 //  يعمل: Network-First للتنقل مع Fallback للكاش، Offline-First للأصول
 // ================================================================
 
-const CACHE_VERSION = 'samx-v25.3.4';
+const CACHE_VERSION = 'samx-v25.3.5';
 const CACHE_STATIC = `${CACHE_VERSION}-static`;
 const CACHE_RUNTIME = `${CACHE_VERSION}-runtime`;
 
-// ⭐ v25.3.4: الأصول الأساسية + مكتبات تصوير بطاقة اليوم تُخزَّن مسبقاً عند التثبيت
+// ⭐ v25.3.5: الأصول الأساسية + مكتبات تصوير بطاقة اليوم تُخزَّن مسبقاً عند التثبيت
 const STATIC_ASSETS = [
   '/',
   '/index.html',
@@ -51,7 +51,7 @@ async function trimCache(cacheName, maxItems = 50) {
 //  INSTALL
 // ================================================================
 self.addEventListener('install', (event) => {
-  console.log('[SW] Installing SAMX v24.3.0 (Streamlined Core Pre-cache)...');
+  console.log(`[SW] Installing ${CACHE_VERSION} (Streamlined Core Pre-cache)...`);
   self.skipWaiting();
   event.waitUntil(
     (async () => {
@@ -77,7 +77,7 @@ self.addEventListener('install', (event) => {
 //  ACTIVATE
 // ================================================================
 self.addEventListener('activate', (event) => {
-  console.log('[SW] Activating SAMX v24.3.0...');
+  console.log(`[SW] Activating ${CACHE_VERSION}...`);
   event.waitUntil(
     (async () => {
       const keys = await caches.keys();
@@ -317,4 +317,4 @@ self.addEventListener('message', (event) => {
   }
 });
 
-console.log('[SW] SAMX v23.36.0 loaded ✅');
+console.log(`[SW] ${CACHE_VERSION} loaded ✅`);
