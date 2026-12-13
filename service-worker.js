@@ -1,15 +1,15 @@
 // ================================================================
-//  SAMX — Service Worker v25.3.5
+//  SAMX — Service Worker v25.3.6
 //  المالك: Smeer.S.A | المطور: SAMX Team
 //  © 2026 SAMX - جميع الحقوق محفوظة
 //  يعمل: Network-First للتنقل مع Fallback للكاش، Offline-First للأصول
 // ================================================================
 
-const CACHE_VERSION = 'samx-v25.3.5';
+const CACHE_VERSION = 'samx-v25.3.6';
 const CACHE_STATIC = `${CACHE_VERSION}-static`;
 const CACHE_RUNTIME = `${CACHE_VERSION}-runtime`;
 
-// ⭐ v25.3.5: الأصول الأساسية + مكتبات تصوير بطاقة اليوم تُخزَّن مسبقاً عند التثبيت
+// ⭐ v25.3.6: الأصول الأساسية + مكتبات تصوير بطاقة اليوم تُخزَّن مسبقاً عند التثبيت
 const STATIC_ASSETS = [
   '/',
   '/index.html',
@@ -179,14 +179,14 @@ async function handleSameOrigin(request) {
     } catch (netErr) {
       // offline — استخدام الكاش المخزن
     }
-    const cached = await caches.match(request);
+    const cached = (await caches.match(request)) || (await caches.match(request, { ignoreSearch: true }));
     if (cached) return cached;
     const fallback = await caches.match(url.pathname);
     if (fallback) return fallback;
   }
 
   // 3. باقي الأصول والملفات المحلية (Cache-First + Stale-While-Revalidate)
-  const cached = await caches.match(request);
+  const cached = (await caches.match(request)) || (await caches.match(request, { ignoreSearch: true }));
 
   if (cached) {
     fetch(request)

@@ -4,7 +4,7 @@
 //  © 2026 SAMX - جميع الحقوق محفوظة
 // ================================================================
 
-const APP_VERSION = '25.3.5';
+const APP_VERSION = '25.3.6';
 const APP_NAME = 'SAMX';
 
 // ================================================================
@@ -12,7 +12,7 @@ const APP_NAME = 'SAMX';
 //  (In-App Interactive Living Documentation Schema)
 // ================================================================
 const SAMX_HELP_CENTER = Object.freeze({
-  version: '25.3.5',
+  version: '25.3.6',
   categories: [
     {
       id: 'routine',
@@ -1276,6 +1276,7 @@ const appInstance = createApp({
         const rec = this.normalizeDayRecord(key);
         if (!rec) return;
         rec.baseTarget = Math.round(Number(val) || 0);
+        rec.updatedAt = Date.now();
         this.autoDistributeCurrentDay();
         this.schedulePersist();
       }
@@ -1289,6 +1290,7 @@ const appInstance = createApp({
         const rec = this.normalizeDayRecord(key);
         if (!rec) return;
         rec.heroesTarget = Math.round(Number(val) || 0);
+        rec.updatedAt = Date.now();
         this.autoDistributeCurrentDay();
         this.schedulePersist();
       }
@@ -1302,6 +1304,7 @@ const appInstance = createApp({
         const rec = this.normalizeDayRecord(key);
         if (!rec) return;
         rec.championsTarget = Math.round(Number(val) || 0);
+        rec.updatedAt = Date.now();
         this.autoDistributeCurrentDay();
         this.schedulePersist();
       }
@@ -1310,10 +1313,12 @@ const appInstance = createApp({
       get() { return Number(this.dayData?.manualExtra) || 0; },
       set(val) {
         if (!this.selectedBranchId) return;
-        const key = `${this.selectedDate}|${this.selectedBranchId}`;
+        const normDate = this.normalizeDateStr(this.selectedDate) || this.selectedDate;
+        const key = `${normDate}|${this.selectedBranchId}`;
         const rec = this.normalizeDayRecord(key);
         if (!rec) return;
         rec.manualExtra = Number(val) || 0;
+        rec.updatedAt = Date.now();
         this.schedulePersist();
       }
     },
@@ -1321,10 +1326,12 @@ const appInstance = createApp({
       get() { return Number(this.dayData?.invoices) || 0; },
       set(val) {
         if (!this.selectedBranchId) return;
-        const key = `${this.selectedDate}|${this.selectedBranchId}`;
+        const normDate = this.normalizeDateStr(this.selectedDate) || this.selectedDate;
+        const key = `${normDate}|${this.selectedBranchId}`;
         const rec = this.normalizeDayRecord(key);
         if (!rec) return;
         rec.invoices = Number(val) || 0;
+        rec.updatedAt = Date.now();
         this.schedulePersist();
       }
     },
@@ -1332,10 +1339,12 @@ const appInstance = createApp({
       get() { return Number(this.dayData?.pieces) || 0; },
       set(val) {
         if (!this.selectedBranchId) return;
-        const key = `${this.selectedDate}|${this.selectedBranchId}`;
+        const normDate = this.normalizeDateStr(this.selectedDate) || this.selectedDate;
+        const key = `${normDate}|${this.selectedBranchId}`;
         const rec = this.normalizeDayRecord(key);
         if (!rec) return;
         rec.pieces = Number(val) || 0;   // ⭐ إصلاح: كانت rec.invoices بالخطأ
+        rec.updatedAt = Date.now();
         this.schedulePersist();
       }
     },
@@ -1364,9 +1373,13 @@ const appInstance = createApp({
         this.monthlyTargets[monthlyKey] = numVal;
 
         // مزامنة سجل اليوم أيضاً
-        const dayKey = `${this.selectedDate}|${this.selectedBranchId}`;
+        const normDate = this.normalizeDateStr(this.selectedDate) || this.selectedDate;
+        const dayKey = `${normDate}|${this.selectedBranchId}`;
         const rec = this.normalizeDayRecord(dayKey);
-        if (rec) rec.monthlyTarget = numVal;
+        if (rec) {
+          rec.monthlyTarget = numVal;
+          rec.updatedAt = Date.now();
+        }
 
         this.schedulePersist();
       }
@@ -1382,11 +1395,13 @@ const appInstance = createApp({
       },
       set(val) {
         if (!this.selectedBranchId) return;
-        const key = `${this.selectedDate}|${this.selectedBranchId}`;
+        const normDate = this.normalizeDateStr(this.selectedDate) || this.selectedDate;
+        const key = `${normDate}|${this.selectedBranchId}`;
         const rec = this.normalizeDayRecord(key);
         if (!rec) return;
         const cleanNum = typeof val === 'string' ? val.replace(/[^\d]/g, '') : val;
         rec.mtdSales = Math.round(Number(cleanNum)) || 0;
+        rec.updatedAt = Date.now();
         this.schedulePersist();
       }
     },
@@ -1584,7 +1599,19 @@ const appInstance = createApp({
       const perPage = this.settings.staffPerPage || 20;
       return Math.max(1, Math.ceil(this.staffRowsComputed.length / perPage));
     },
-    staffSalesTotal() { return this.staffRowsComputed.filter(r => r.present).reduce((sum, r) => sum + r.sales, 0); },
+    staffSalesTotal() {
+      const currentRowsTotal = this.staffRowsComputed.reduce((sum, r) => sum + (Number(r.sales) || 0), 0);
+      const sdMap = this.dayData?.staffData;
+      if (!sdMap || typeof sdMap !== 'object') return currentRowsTotal;
+      const knownIds = new Set(this.staffRowsComputed.map(r => String(r.id)));
+      let extraStaffSales = 0;
+      for (const [sId, sd] of Object.entries(sdMap)) {
+        if (!knownIds.has(String(sId))) {
+          extraStaffSales += Number(sd?.sales) || 0;
+        }
+      }
+      return currentRowsTotal + extraStaffSales;
+    },
     staffTargetTotal() { return this.staffRowsComputed.filter(r => r.present).reduce((sum, r) => sum + r.target, 0); },
     staffHeroesTargetTotal() { return this.staffRowsComputed.filter(r => r.present).reduce((sum, r) => sum + r.heroesTarget, 0); },
     staffChampionsTargetTotal() { return this.staffRowsComputed.filter(r => r.present).reduce((sum, r) => sum + r.championsTarget, 0); },
@@ -2537,13 +2564,7 @@ const appInstance = createApp({
         if (!curData) curData = { baseTarget: 0, heroesTarget: 0, championsTarget: 0, staffData: {}, manualExtra: 0 };
 
         const staffIds = (this.staff || []).filter(s => s.branchId === b.id).map(s => s.id);
-        let curStaffSales = 0;
-        if (curData.staffData && typeof curData.staffData === 'object') {
-          Object.values(curData.staffData).forEach(item => {
-            curStaffSales += (Number(item?.sales) || 0);
-          });
-        }
-        let curSales = curStaffSales + (Number(curData.manualExtra) || 0);
+        let curSales = this.calcDayRecordSales(curData);
         if (this.selectedBranchId === b.id && typeof this.branchSales === 'number' && this.branchSales > 0) {
           curSales = Math.max(curSales, this.branchSales);
         }
@@ -2557,13 +2578,7 @@ const appInstance = createApp({
           prevData = this.daily[`${prevDate}|${b.id}`];
         }
         if (!prevData) prevData = { staffData: {}, manualExtra: 0 };
-        let prevStaffSales = 0;
-        if (prevData.staffData && typeof prevData.staffData === 'object') {
-          Object.values(prevData.staffData).forEach(item => {
-            prevStaffSales += (Number(item?.sales) || 0);
-          });
-        }
-        const prevSales = prevStaffSales + (Number(prevData.manualExtra) || 0);
+        const prevSales = this.calcDayRecordSales(prevData);
 
         // 1. انخفاض مبيعات فرع معين بشكل ملحوظ مقارنة باليوم السابق
         if (prevSales > 500 && curSales < (prevSales * 0.7)) {
@@ -2602,7 +2617,7 @@ const appInstance = createApp({
         }
 
         // 3. عدم إغلاق اليومية للأيام السابقة
-        const isClosed = curData.closed === true;
+        const isClosed = this.isDateBranchClosed(normDate, b.id);
         if (normDate < this.todayStr && !isClosed && (curSales > 0 || curTarget > 0)) {
           alerts.push({
             id: `close_${b.id}_${normDate}`,
@@ -2717,7 +2732,6 @@ const appInstance = createApp({
         }
         monthTarget += tVal;
 
-        const staffIds = (this.staff || []).filter(s => s.branchId === b.id).map(s => s.id);
         for (let d = 1; d <= currentDay; d++) {
           const dateStr = `${monthStr}-${String(d).padStart(2, '0')}`;
           let rec = null;
@@ -2727,13 +2741,7 @@ const appInstance = createApp({
             rec = this.daily[`${dateStr}|${b.id}`];
           }
           if (rec) {
-            let daySales = 0;
-            if (rec.staffData) {
-              staffIds.forEach(id => {
-                daySales += (Number(rec.staffData[id]?.sales) || 0);
-              });
-            }
-            daySales += (Number(rec.manualExtra) || 0);
+            let daySales = this.calcDayRecordSales(rec);
             if (d === currentDay && this.selectedBranchId === b.id && typeof this.branchSales === 'number' && this.branchSales > 0) {
               daySales = Math.max(daySales, this.branchSales);
             }
@@ -3476,9 +3484,10 @@ const appInstance = createApp({
                 const d = new Date();
         d.setDate(d.getDate() - i);
         const key = localDateStr(d);
-        const dayRec = this.daily[`${key}|${this.analyticsBranchId}`] || { baseTarget: 0, staffData: {}, manualExtra: 0 };
-        const staffIds = this.staff.filter(s => s.branchId === this.analyticsBranchId).map(s => s.id);
-        const sales = staffIds.reduce((sum, id) => sum + (Number(dayRec.staffData?.[id]?.sales) || 0), 0) + (Number(dayRec.manualExtra) || 0);
+        const dayRec = (typeof this.getDayRecord === 'function' ? this.getDayRecord(key, this.analyticsBranchId, false) : null) ||
+                       this.daily?.[`${key}|${this.analyticsBranchId}`] ||
+                       { baseTarget: 0, staffData: {}, manualExtra: 0 };
+        const sales = this.calcDayRecordSales(dayRec);
         arr.push({ date: key, sales, target: Number(dayRec.baseTarget) || 0 });
       }
       return arr;
@@ -3528,32 +3537,7 @@ const appInstance = createApp({
 
     // ⭐ v23.21: حوكمة إغلاق اليوميات وسجل التدقيق
     isDayClosed() {
-      if (!this.selectedDate || !this.selectedBranchId) return false;
-      const date = this.selectedDate;
-      const branchId = this.selectedBranchId;
-      const normDate = (typeof this.normalizeDateStr === 'function' ? this.normalizeDateStr(date) : (typeof normalizeDateStr === 'function' ? normalizeDateStr(date) : date)) || date;
-
-      // 1. فحص قاموس الأيام المغلقة المباشر (closedDays)
-      if (this.closedDays) {
-        if (this.closedDays[`${normDate}|${branchId}`] ||
-            this.closedDays[`${date}|${branchId}`] ||
-            this.closedDays[`${branchId}_${normDate}`] ||
-            this.closedDays[`${normDate}_${branchId}`] ||
-            this.closedDays[`${branchId}|${normDate}`]) {
-          return true;
-        }
-      }
-
-      // 2. فحص سجل اليوميات الأساسي (daily)
-      if (this.daily) {
-        const rec = this.daily[`${normDate}|${branchId}`] ||
-                    this.daily[`${date}|${branchId}`] ||
-                    this.daily[`${branchId}|${normDate}`] ||
-                    this.daily[`${branchId}_${normDate}`];
-        if (rec && rec.isClosed) return true;
-      }
-
-      return false;
+      return this.isDateBranchClosed(this.selectedDate, this.selectedBranchId);
     },
     dayCloseInfo() {
       if (!this.selectedDate || !this.selectedBranchId) return null;
@@ -3785,13 +3769,8 @@ const appInstance = createApp({
       const branchesToCheck = this.allowedBranches;
       branchesToCheck.forEach(b => {
         const key = `${yesterday}|${b.id}`;
-        const d = this.daily[key];
-        let hasSales = false;
-        if (d) {
-          const staffIds = this.staff.filter(s => s.branchId === b.id).map(s => s.id);
-          const total = staffIds.reduce((sum, id) => sum + (Number(d.staffData?.[id]?.sales) || 0), 0) + (Number(d.manualExtra) || 0);
-          hasSales = total > 0;
-        }
+        const d = (typeof this.getDayRecord === 'function' ? this.getDayRecord(yesterday, b.id, false) : null) || this.daily?.[key];
+        const hasSales = d ? this.calcDayRecordSales(d) > 0 : false;
         if (!hasSales) unrecorded.push(b.name);
       });
       if (unrecorded.length === 0) return '';
@@ -3988,17 +3967,11 @@ const appInstance = createApp({
 
       branches.forEach(b => {
         let bSales = 0;
-        const staffIds = (this.staff || []).filter(s => s.branchId === b.id).map(s => s.id);
         for (let d = 1; d <= bDays; d++) {
           const dStr = `${baseMonth}-${String(d).padStart(2, '0')}`;
-          const rec = this.daily?.[`${dStr}|${b.id}`];
+          const rec = (typeof this.getDayRecord === 'function' ? this.getDayRecord(dStr, b.id, false) : null) || this.daily?.[`${dStr}|${b.id}`];
           if (rec) {
-            if (rec.staffData) {
-              staffIds.forEach(id => {
-                bSales += (Number(rec.staffData[id]?.sales) || 0);
-              });
-            }
-            bSales += (Number(rec.manualExtra) || 0);
+            bSales += this.calcDayRecordSales(rec);
           }
         }
         if (bSales <= 0) {
@@ -5532,13 +5505,8 @@ this.settings = {
         const unrecorded = [];
         branchesToCheck.forEach(b => {
           const key = `${this.todayStr}|${b.id}`;
-          const d = this.daily[key];
-          let hasSales = false;
-          if (d) {
-            const staffIds = this.staff.filter(s => s.branchId === b.id).map(s => s.id);
-            const total = staffIds.reduce((sum, id) => sum + (Number(d.staffData?.[id]?.sales) || 0), 0) + (Number(d.manualExtra) || 0);
-            hasSales = total > 0;
-          }
+          const d = (typeof this.getDayRecord === 'function' ? this.getDayRecord(this.todayStr, b.id, false) : null) || this.daily?.[key];
+          const hasSales = d ? this.calcDayRecordSales(d) > 0 : false;
           if (!hasSales) unrecorded.push(b.name);
         });
         if (unrecorded.length > 0) {
@@ -5891,7 +5859,8 @@ this.settings = {
         return;
       }
       if (!this.selectedBranchId) return;
-      const key = `${this.selectedDate}|${this.selectedBranchId}`;
+      const normDate = (typeof this.normalizeDateStr === 'function' ? this.normalizeDateStr(this.selectedDate) : normalizeDateStr(this.selectedDate)) || this.selectedDate;
+      const key = `${normDate}|${this.selectedBranchId}`;
       const sd = this.ensureStaffRecord(key, staffId);
       if (!sd) return;
       const oldVal = sd[field] || 0;
@@ -5900,6 +5869,9 @@ this.settings = {
         : (Number(value) || 0);
       if (oldVal !== newVal) {
         sd[field] = newVal;
+        if (this.daily && this.daily[key]) {
+          this.daily[key].updatedAt = Date.now();
+        }
         this.updateLiveTime();
         const staffMember = this.staff.find(s => s.id === staffId);
         const sName = staffMember ? staffMember.name : staffId;
@@ -5931,6 +5903,7 @@ this.settings = {
       const rec = this.normalizeDayRecord(key);
       if (!rec) return;
       rec[field] = Math.round(Number(value) || 0);
+      rec.updatedAt = Date.now();
       this.autoDistributeForDate(date, branchId);
       this.schedulePersist();
     },
@@ -5938,10 +5911,12 @@ this.settings = {
     // ⭐ v23.50: استعادة الحساب التراكمي التلقائي لمبيعات الشهر (MTD Sales)
     resetManualMtdSales() {
       if (!this.selectedDate || !this.selectedBranchId) return;
-      const key = `${this.selectedDate}|${this.selectedBranchId}`;
+      const normDate = (typeof this.normalizeDateStr === 'function' ? this.normalizeDateStr(this.selectedDate) : normalizeDateStr(this.selectedDate)) || this.selectedDate;
+      const key = `${normDate}|${this.selectedBranchId}`;
       const rec = this.normalizeDayRecord(key);
       if (rec) {
         rec.mtdSales = 0;
+        rec.updatedAt = Date.now();
         this.schedulePersist();
         this.showToast(this.currentLang === 'ar' ? 'تمت العودة للحساب التراكمي التلقائي لمبيعات الشهر ↺' : 'Restored auto-calculated MTD sales ↺', 'info');
       }
@@ -5974,11 +5949,16 @@ this.settings = {
       const branchStaffList = this.staff.filter(s => s.branchId === branchId);
       if (!branchStaffList.length) return;
       const present = branchStaffList.filter(s => this.attendance[`${normDate}|${s.id}`] !== false);
+      let changed = false;
       if (present.length === 0) {
         branchStaffList.forEach(s => {
           const sd = this.ensureStaffRecord(key, s.id);
-          if (sd) { sd.target = 0; sd.heroesTarget = 0; sd.championsTarget = 0; }
+          if (sd && (sd.target !== 0 || sd.heroesTarget !== 0 || sd.championsTarget !== 0)) {
+            sd.target = 0; sd.heroesTarget = 0; sd.championsTarget = 0;
+            changed = true;
+          }
         });
+        if (changed) rec.updatedAt = Date.now();
         return;
       }
       const baseTotal = Number(rec.baseTarget) || 0;
@@ -5992,15 +5972,22 @@ this.settings = {
         if (!sd) return;
         const isPresentNow = this.attendance[`${normDate}|${s.id}`] !== false;
         if (isPresentNow) {
-          sd.target = basePer;
-          sd.heroesTarget = heroesPer;
-          sd.championsTarget = championsPer;
+          if (sd.target !== basePer || sd.heroesTarget !== heroesPer || sd.championsTarget !== championsPer) {
+            sd.target = basePer;
+            sd.heroesTarget = heroesPer;
+            sd.championsTarget = championsPer;
+            changed = true;
+          }
         } else {
-          sd.target = 0;
-          sd.heroesTarget = 0;
-          sd.championsTarget = 0;
+          if (sd.target !== 0 || sd.heroesTarget !== 0 || sd.championsTarget !== 0) {
+            sd.target = 0;
+            sd.heroesTarget = 0;
+            sd.championsTarget = 0;
+            changed = true;
+          }
         }
       });
+      if (changed) rec.updatedAt = Date.now();
     },
     autoDistributeCurrentDay() {
       if (this.settings.autoDistribute === false) return;
@@ -6111,17 +6098,39 @@ this.settings = {
         }
 
         // 🛡️ الطبقة 3: اكتب
-        localStorage.setItem('samx_branches', JSON.stringify(this.branches || []));
-        localStorage.setItem('samx_staff', JSON.stringify(this.staff || []));
-        localStorage.setItem('samx_daily', JSON.stringify(this.daily || {}));
-        localStorage.setItem('samx_monthlyTargets', JSON.stringify(this.monthlyTargets || {}));
-        localStorage.setItem('samx_monthlyHeroesTargets', JSON.stringify(this.monthlyHeroesTargets || {}));
-        localStorage.setItem('samx_monthlyChampionsTargets', JSON.stringify(this.monthlyChampionsTargets || {}));
-        localStorage.setItem('samx_yoyManualTotals', JSON.stringify(this.yoyManualTotals || {}));
-        localStorage.setItem('samx_attendance', JSON.stringify(this.attendance || {}));
-        localStorage.setItem('samx_closed_days', JSON.stringify(this.closedDays || {}));
-        localStorage.setItem('samx_theme', this.darkMode ? 'dark' : 'light');
-        try { localStorage.setItem('samx_staff_chart_type', this.staffChartType); } catch(e) {}
+        try {
+          localStorage.setItem('samx_branches', JSON.stringify(this.branches || []));
+          localStorage.setItem('samx_staff', JSON.stringify(this.staff || []));
+          localStorage.setItem('samx_daily', JSON.stringify(this.daily || {}));
+          localStorage.setItem('samx_monthlyTargets', JSON.stringify(this.monthlyTargets || {}));
+          localStorage.setItem('samx_monthlyHeroesTargets', JSON.stringify(this.monthlyHeroesTargets || {}));
+          localStorage.setItem('samx_monthlyChampionsTargets', JSON.stringify(this.monthlyChampionsTargets || {}));
+          localStorage.setItem('samx_yoyManualTotals', JSON.stringify(this.yoyManualTotals || {}));
+          localStorage.setItem('samx_attendance', JSON.stringify(this.attendance || {}));
+          localStorage.setItem('samx_closed_days', JSON.stringify(this.closedDays || {}));
+          localStorage.setItem('samx_theme', this.darkMode ? 'dark' : 'light');
+          try { localStorage.setItem('samx_staff_chart_type', this.staffChartType); } catch(e) {}
+        } catch (lsErr) {
+          console.warn('[persist] localStorage write error:', lsErr);
+          const isQuota = lsErr && (
+            lsErr.name === 'QuotaExceededError' ||
+            lsErr.name === 'NS_ERROR_DOM_QUOTA_REACHED' ||
+            lsErr.code === 22 ||
+            lsErr.code === 1014
+          );
+          if (isQuota && typeof this.showToast === 'function') {
+            const now = Date.now();
+            if (!this._lastQuotaToastAt || (now - this._lastQuotaToastAt) > 15000) {
+              this._lastQuotaToastAt = now;
+              this.showToast(
+                this.currentLang === 'ar'
+                  ? 'امتلت مساحة التخزين السريعة؛ تم الحفظ في قاعدة البيانات المحلية (IndexedDB) 💾'
+                  : 'Browser storage full; saved to IndexedDB 💾',
+                'warning'
+              );
+            }
+          }
+        }
         // ⭐ v24.0.0: حفظ تدريجي متوازي غير متزامن في IndexedDB (SamxDatabaseV24)
         this.persistToIndexedDB();
 
@@ -6209,13 +6218,16 @@ this.settings = {
           await sdb.saveStaffBatch(rawStaff);
         }
 
-        // 2. حفظ سجل اليوم المحدد وسجلات المبيعات
-        if (this.selectedDate && this.selectedBranchId && sdb.saveDayRecord) {
-          const key = `${this.selectedDate}|${this.selectedBranchId}`;
-          const currentDayRec = this.daily[key];
+        // 2. حفظ جميع سجلات المبيعات اليومية دفعة واحدة (BulkPut) مع fallback لسجل اليوم المحدد
+        const rawDaily = JSON.parse(JSON.stringify(this.daily || {}));
+        if (sdb.saveDailyBatch && Object.keys(rawDaily).length > 0) {
+          await sdb.saveDailyBatch(rawDaily);
+        } else if (this.selectedDate && this.selectedBranchId && sdb.saveDayRecord) {
+          const normDate = (typeof this.normalizeDateStr === 'function' ? this.normalizeDateStr(this.selectedDate) : normalizeDateStr(this.selectedDate)) || this.selectedDate;
+          const key = `${normDate}|${this.selectedBranchId}`;
+          const currentDayRec = rawDaily[key];
           if (currentDayRec) {
-            const rawDayRec = JSON.parse(JSON.stringify(currentDayRec));
-            await sdb.saveDayRecord(this.selectedDate, this.selectedBranchId, rawDayRec);
+            await sdb.saveDayRecord(normDate, this.selectedBranchId, currentDayRec);
           }
         }
 
@@ -6267,30 +6279,42 @@ this.settings = {
           sdb.getSettings ? sdb.getSettings('yoy_manual_totals').catch(() => null) : Promise.resolve(null),
         ]);
 
-        const hasIdbData = (idbBranches && idbBranches.length > 0) || (idbStaff && idbStaff.length > 0);
+        const hasIdbData = (idbBranches && idbBranches.length > 0) || (idbStaff && idbStaff.length > 0) || (idbDaily && idbDaily.length > 0);
 
         if (hasIdbData) {
-          if (Array.isArray(idbBranches) && idbBranches.length > 0) {
+          if ((!this.branches || this.branches.length === 0) && Array.isArray(idbBranches) && idbBranches.length > 0) {
             this.branches = idbBranches;
           }
-          if (Array.isArray(idbStaff) && idbStaff.length > 0) {
+          if ((!this.staff || this.staff.length === 0) && Array.isArray(idbStaff) && idbStaff.length > 0) {
             this.staff = idbStaff;
           }
           if (Array.isArray(idbDaily) && idbDaily.length > 0) {
+            const mergedDaily = Object.assign({}, this.daily || {});
             idbDaily.forEach(rec => {
               if (rec && rec.key) {
-                this.daily[rec.key] = rec;
+                const existing = mergedDaily[rec.key];
+                const idbTs = Number(rec.updatedAt) || 0;
+                const localTs = Number(existing?.updatedAt) || 0;
+                if (!existing || idbTs > localTs) {
+                  mergedDaily[rec.key] = rec;
+                }
               }
             });
+            this.daily = mergedDaily;
           }
           if (Array.isArray(idbMonthlyTargets) && idbMonthlyTargets.length > 0) {
+            if (!this.monthlyTargets) this.monthlyTargets = {};
+            if (!this.monthlyHeroesTargets) this.monthlyHeroesTargets = {};
+            if (!this.monthlyChampionsTargets) this.monthlyChampionsTargets = {};
             idbMonthlyTargets.forEach(mt => {
               if (mt && mt.key) {
-                this.monthlyTargets[mt.key] = mt.baseTarget || 0;
-                if (mt.heroesTarget) {
+                if (!(Number(this.monthlyTargets[mt.key]) > 0) && Number(mt.baseTarget) > 0) {
+                  this.monthlyTargets[mt.key] = mt.baseTarget;
+                }
+                if (!(Number(this.monthlyHeroesTargets[mt.key]) > 0) && Number(mt.heroesTarget) > 0) {
                   this.monthlyHeroesTargets[mt.key] = mt.heroesTarget;
                 }
-                if (mt.championsTarget) {
+                if (!(Number(this.monthlyChampionsTargets[mt.key]) > 0) && Number(mt.championsTarget) > 0) {
                   this.monthlyChampionsTargets[mt.key] = mt.championsTarget;
                 }
               }
@@ -6409,6 +6433,7 @@ this.settings = {
           branches: this.branches || [],
           staff: this.staff || [],
           daily: this.daily || {},
+          closedDays: this.closedDays || {},
           monthlyTargets: this.monthlyTargets || {},
           monthlyHeroesTargets: this.monthlyHeroesTargets || {},
           monthlyChampionsTargets: this.monthlyChampionsTargets || {},
@@ -6617,61 +6642,89 @@ this.settings = {
           this.staff = cloud.staff;
         }
 
-        // 3. ⭐ v23.28: دمج جدول التارجت اليومي المستورد من الإكسل باعتماد قيم السحابة لكافة التواريخ
+        // 3. ⭐ v25.3.6: دمج سجل اليوميات على مستوى كل سجل (Record-level updatedAt Merge)
         if (cloud.daily && typeof cloud.daily === 'object') {
           const mergedDaily = Object.assign({}, this.daily || {});
           Object.entries(cloud.daily).forEach(([k, cRec]) => {
-            if (!cRec) return;
+            if (!cRec || typeof cRec !== 'object') return;
             const parts = k.split('|');
             const rawDate = parts[0];
             const branchId = parts.slice(1).join('|');
             const normDate = (typeof this.normalizeDateStr === 'function' ? this.normalizeDateStr(rawDate) : normalizeDateStr(rawDate)) || rawDate;
             const targetKey = `${normDate}|${branchId}`;
 
+            const cloneCloudRec = () => {
+              const copy = JSON.parse(JSON.stringify(cRec));
+              copy.baseTarget = Number(cRec.baseTarget) || 0;
+              copy.heroesTarget = Number(cRec.heroesTarget) || 0;
+              copy.championsTarget = Number(cRec.championsTarget) || 0;
+              copy.manualExtra = Number(cRec.manualExtra) || 0;
+              copy.invoices = Number(cRec.invoices) || 0;
+              copy.pieces = Number(cRec.pieces) || 0;
+              copy.monthlyTarget = cRec.monthlyTarget !== undefined ? (Number(cRec.monthlyTarget) || 0) : (copy.monthlyTarget || 0);
+              copy.mtdSales = cRec.mtdSales !== undefined ? (Number(cRec.mtdSales) || 0) : (copy.mtdSales || 0);
+              copy.isClosed = Boolean(cRec.isClosed);
+              if (cRec.updatedAt !== undefined) copy.updatedAt = Number(cRec.updatedAt) || 0;
+              if (!copy.staffData || typeof copy.staffData !== 'object') copy.staffData = {};
+              return copy;
+            };
+
             if (!mergedDaily[targetKey]) {
-              mergedDaily[targetKey] = JSON.parse(JSON.stringify(cRec));
-              mergedDaily[targetKey].baseTarget = Number(cRec.baseTarget) || 0;
-              mergedDaily[targetKey].heroesTarget = Number(cRec.heroesTarget) || 0;
-              mergedDaily[targetKey].championsTarget = Number(cRec.championsTarget) || 0;
+              mergedDaily[targetKey] = cloneCloudRec();
             } else {
               const locRec = mergedDaily[targetKey];
-              // التارجت المعتمد من السحابة (الإكسل) يحدّث تارجت التاريخ فوراً
-              if (cRec.baseTarget !== undefined && cRec.baseTarget !== null) {
-                locRec.baseTarget = Number(cRec.baseTarget) || 0;
-              }
-              if (cRec.heroesTarget !== undefined && cRec.heroesTarget !== null) {
-                locRec.heroesTarget = Number(cRec.heroesTarget) || 0;
-              }
-              if (cRec.championsTarget !== undefined && cRec.championsTarget !== null) {
-                locRec.championsTarget = Number(cRec.championsTarget) || 0;
-              }
-              if (cRec.monthlyTarget !== undefined && Number(cRec.monthlyTarget) > 0) {
-                locRec.monthlyTarget = Number(cRec.monthlyTarget);
-              }
-              if (cRec.mtdSales !== undefined && Number(cRec.mtdSales) > 0) {
-                locRec.mtdSales = Number(cRec.mtdSales);
-              }
-              if (!locRec.staffData || typeof locRec.staffData !== 'object') {
-                locRec.staffData = {};
-              }
-              if (cRec.staffData && typeof cRec.staffData === 'object') {
-                Object.entries(cRec.staffData).forEach(([sId, sData]) => {
-                  if (!locRec.staffData[sId]) {
-                    locRec.staffData[sId] = { ...sData };
-                  } else {
-                    if (sData.target !== undefined) locRec.staffData[sId].target = Number(sData.target) || 0;
-                    if (sData.heroesTarget !== undefined) locRec.staffData[sId].heroesTarget = Number(sData.heroesTarget) || 0;
-                    if (sData.championsTarget !== undefined) locRec.staffData[sId].championsTarget = Number(sData.championsTarget) || 0;
-                    if (Number(sData.sales) > 0 && Number(locRec.staffData[sId].sales) === 0) {
-                      locRec.staffData[sId].sales = Number(sData.sales);
+              const localRecTs = Number(locRec.updatedAt) || 0;
+              const cloudRecTs = Number(cRec.updatedAt) || 0;
+
+              if (!localRecTs || cloudRecTs > localRecTs) {
+                const cloned = cloneCloudRec();
+                if (cloudRecTs === 0 && localRecTs === 0 && locRec.staffData && typeof locRec.staffData === 'object') {
+                  // السجلات القديمة دون طابع زمني: دمج تارجت السحابة والحفاظ على المبيعات المحلية غير الصفرية
+                  Object.entries(locRec.staffData).forEach(([sId, lsd]) => {
+                    if (!cloned.staffData[sId]) {
+                      cloned.staffData[sId] = { ...lsd };
+                    } else if (Number(lsd?.sales) > 0 && Number(cloned.staffData[sId].sales) === 0) {
+                      cloned.staffData[sId].sales = Number(lsd.sales);
                     }
-                  }
-                });
+                  });
+                }
+                mergedDaily[targetKey] = Object.assign({}, locRec, cloned);
               }
             }
           });
           this.daily = mergedDaily;
           this.normalizeAllDailyRecords();
+        }
+
+        // 3.5 ⭐ v25.3.6: دمج الأيام المغلقة (closedDays) مع احترام إعادة الفتح الأحدث (reopenedAt > closedAt)
+        {
+          const mergedClosedDays = Object.assign(
+            {},
+            this.closedDays || {},
+            (cloud.closedDays && typeof cloud.closedDays === 'object') ? cloud.closedDays : {}
+          );
+          Object.keys(mergedClosedDays).forEach(ck => {
+            const closedMeta = mergedClosedDays[ck];
+            const closedAt = Number(closedMeta?.closedAt) || 0;
+            const sep = ck.includes('|') ? '|' : (ck.includes('_') ? '_' : null);
+            const parts = sep ? ck.split(sep) : [ck];
+            let rDate = parts[0];
+            let rBranch = sep ? parts.slice(1).join(sep) : '';
+            if (parts.length >= 2 && (/^\d{4}[\/\-\.]/.test(parts[1]) || /^\d{1,2}[\/\-\.]/.test(parts[1]))) {
+              rDate = parts[1];
+              rBranch = parts[0];
+            }
+            const normRDate = (typeof this.normalizeDateStr === 'function' ? this.normalizeDateStr(rDate) : normalizeDateStr(rDate)) || rDate;
+            const dRec = (this.daily && (this.daily[`${normRDate}|${rBranch}`] || this.daily[ck])) || null;
+            if (dRec && dRec.isClosed === false) {
+              const reopenedAt = Number(dRec.reopenedAt) || 0;
+              const recClosedAt = Number(dRec.closedAt) || 0;
+              if (reopenedAt > Math.max(closedAt, recClosedAt)) {
+                delete mergedClosedDays[ck];
+              }
+            }
+          });
+          this.closedDays = mergedClosedDays;
         }
 
         // 4. ⭐ v23.28: مزامنة التارجت الشهري والتحدي والأبطال الشهري
@@ -6717,6 +6770,7 @@ this.settings = {
           localStorage.setItem('samx_branches', JSON.stringify(this.branches || []));
           localStorage.setItem('samx_staff', JSON.stringify(this.staff || []));
           localStorage.setItem('samx_daily', JSON.stringify(this.daily || {}));
+          localStorage.setItem('samx_closed_days', JSON.stringify(this.closedDays || {}));
           localStorage.setItem('samx_monthlyTargets', JSON.stringify(this.monthlyTargets || {}));
           localStorage.setItem('samx_monthlyHeroesTargets', JSON.stringify(this.monthlyHeroesTargets || {}));
           localStorage.setItem('samx_monthlyChampionsTargets', JSON.stringify(this.monthlyChampionsTargets || {}));
@@ -6728,6 +6782,8 @@ this.settings = {
         } catch (e) {
           console.warn('[Sync] LocalStorage write error:', e);
         }
+
+        await this.persistToIndexedDB();
 
         // 7. ⭐ v23.28: إعادة حساب التارجت وتوزيعه وتحديث الواجهة فوراً على الهاتف
         if (this.selectedDate && this.selectedBranchId) {
@@ -7021,7 +7077,7 @@ this.settings = {
               this.currentUser = parsed;
             }
             delete this.currentUser.passwordHash;
-            this.load();
+            if (!this._dataLoaded) this.load();
             this.setDefaultSelections();
             this.currentView = 'welcome';
           }
@@ -7315,9 +7371,15 @@ this.settings = {
         return;
       }
       if (!confirm(this.t('confirm.clearAllSales'))) return;
-      const d = this.dayData;
-      Object.values(d.staffData).forEach(sd => { sd.sales = 0; });
-      d.manualExtra = 0;
+      const normDate = (typeof this.normalizeDateStr === 'function' ? this.normalizeDateStr(this.selectedDate) : normalizeDateStr(this.selectedDate)) || this.selectedDate;
+      const d = (this.selectedBranchId && normDate) ? this.normalizeDayRecord(`${normDate}|${this.selectedBranchId}`) : this.dayData;
+      if (d && d.staffData) {
+        Object.values(d.staffData).forEach(sd => { sd.sales = 0; });
+      }
+      if (d) {
+        d.manualExtra = 0;
+        d.updatedAt = Date.now();
+      }
       this.logActivity('⚠️ مسح جميع المبيعات', `${this.selectedBranch?.name || ''} • تاريخ: ${this.selectedDate}`);
       this.showToast(this.t('toast.sales.reset'), 'success');
       this.schedulePersist();
@@ -7377,13 +7439,15 @@ this.settings = {
           });
           this.closedDays = updatedClosedDays;
 
+          const reopenNow = Date.now();
           if (this.daily) {
             const updatedDaily = Object.assign({}, this.daily);
             keys.forEach(k => {
               if (updatedDaily[k]) {
                 updatedDaily[k] = Object.assign({}, updatedDaily[k], {
                   isClosed: false,
-                  reopenedAt: Date.now(),
+                  reopenedAt: reopenNow,
+                  updatedAt: reopenNow,
                   reopenedBy: this.currentUser ? this.currentUser.fullName : 'المدير العام'
                 });
               }
@@ -7434,6 +7498,7 @@ this.settings = {
         const rec = (typeof this.normalizeDayRecord === 'function') ? this.normalizeDayRecord(primaryKey) : (this.daily[primaryKey] || {});
         rec.isClosed = true;
         rec.closedAt = closedMeta.closedAt;
+        rec.updatedAt = closedMeta.closedAt;
         rec.closedBy = closedMeta.closedBy;
         rec.closedRole = closedMeta.closedRole;
         rec.closedSales = closedMeta.closedSales;
@@ -7493,19 +7558,35 @@ this.settings = {
         return;
       }
       if (!this.selectedDate || !this.selectedBranchId) return;
+      const bId = String(this.selectedBranchId).trim();
       const normDate = (typeof this.normalizeDateStr === 'function' ? this.normalizeDateStr(this.selectedDate) : (typeof normalizeDateStr === 'function' ? normalizeDateStr(this.selectedDate) : this.selectedDate)) || this.selectedDate;
-      const key = `${normDate}|${this.selectedBranchId}`;
+      const key = `${normDate}|${bId}`;
       const rec = this.normalizeDayRecord(key);
       if (!rec) return;
 
+      const reopenNow = Date.now();
       rec.isClosed = false;
-      rec.reopenedAt = Date.now();
+      rec.reopenedAt = reopenNow;
+      rec.updatedAt = reopenNow;
       rec.reopenedBy = this.currentUser ? this.currentUser.fullName : (this.currentLang === 'ar' ? 'المدير العام' : 'General Admin');
       rec.reopenReason = this.reopenDayReason.trim();
 
+      const updatedClosedDays = Object.assign({}, this.closedDays || {});
+      [
+        `${normDate}|${bId}`,
+        `${this.selectedDate}|${bId}`,
+        `${bId}_${normDate}`,
+        `${normDate}_${bId}`,
+        `${bId}|${normDate}`,
+      ].forEach(ck => { delete updatedClosedDays[ck]; });
+      this.closedDays = updatedClosedDays;
+      try {
+        localStorage.setItem('samx_closed_days', JSON.stringify(this.closedDays || {}));
+      } catch (_) {}
+
       this.daily[key] = { ...rec };
-      if (key !== `${this.selectedDate}|${this.selectedBranchId}`) {
-        this.daily[`${this.selectedDate}|${this.selectedBranchId}`] = { ...rec };
+      if (key !== `${this.selectedDate}|${bId}`) {
+        this.daily[`${this.selectedDate}|${bId}`] = { ...rec };
       }
       this.daily = { ...this.daily };
 
@@ -7537,6 +7618,44 @@ this.settings = {
     },
     extractYearMonth(val) {
       return extractYearMonth(val);
+    },
+
+    calcDayRecordSales(rec) {
+      if (!rec || typeof rec !== 'object') return 0;
+      let staffSales = 0;
+      if (rec.staffData && typeof rec.staffData === 'object') {
+        for (const s of Object.values(rec.staffData)) {
+          staffSales += Number(s?.sales) || 0;
+        }
+      }
+      let total = staffSales + (Number(rec.manualExtra) || 0);
+      if (total === 0 && Number(rec.sales) > 0) total = Number(rec.sales);
+      return total;
+    },
+
+    isDateBranchClosed(date, branchId) {
+      if (!date || !branchId) return false;
+      const bId = String(branchId).trim();
+      const rawDate = String(date).trim();
+      const normDate = (typeof this.normalizeDateStr === 'function' ? this.normalizeDateStr(rawDate) : normalizeDateStr(rawDate)) || rawDate;
+      if (this.closedDays && (
+        this.closedDays[`${normDate}|${bId}`] ||
+        this.closedDays[`${rawDate}|${bId}`] ||
+        this.closedDays[`${bId}_${normDate}`] ||
+        this.closedDays[`${normDate}_${bId}`] ||
+        this.closedDays[`${bId}|${normDate}`]
+      )) {
+        return true;
+      }
+      if (this.daily) {
+        const rec = this.daily[`${normDate}|${bId}`] ||
+                    this.daily[`${rawDate}|${bId}`] ||
+                    this.daily[`${bId}|${normDate}`] ||
+                    this.daily[`${bId}_${normDate}`] ||
+                    (typeof this.getDayRecord === 'function' ? this.getDayRecord(normDate, bId, false) : null);
+        if (rec && rec.isClosed === true) return true;
+      }
+      return false;
     },
 
     getDayRecord(date, branchId, autoCreate = false) {
@@ -7930,6 +8049,7 @@ this.settings = {
         rec.baseTarget = Math.round(Number(d.base) || 0);
         rec.heroesTarget = Math.round(Number(d.heroes) || 0);
         rec.championsTarget = Math.round(Number(d.champions) || 0);
+        rec.updatedAt = Date.now();
         count++;
       });
       this.schedulePersist();
@@ -7946,10 +8066,11 @@ this.settings = {
       if (!confirm(this.t('confirm.clearDistribution'))) return;
       const [y, m] = this.distMonth.split('-').map(Number);
       const daysInMonth = new Date(y, m, 0).getDate();
+      const now = Date.now();
       for (let day = 1; day <= daysInMonth; day++) {
         const dateStr = `${y}-${String(m).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
         const key = `${dateStr}|${this.distBranchId}`;
-        if (this.daily[key]) { this.daily[key].baseTarget = 0; this.daily[key].heroesTarget = 0; this.daily[key].championsTarget = 0; }
+        if (this.daily[key]) { this.daily[key].baseTarget = 0; this.daily[key].heroesTarget = 0; this.daily[key].championsTarget = 0; this.daily[key].updatedAt = now; }
       }
       this.initDistDays();
       this.schedulePersist();
@@ -8162,12 +8283,14 @@ this.settings = {
       let appliedBranches = 0, appliedDays = 0;
       this.importPreview.forEach(row => {
         if (!row.matchedBranchId) return;
+        const importNow = Date.now();
         Object.entries(row.basicDays || {}).forEach(([date, value]) => {
           const normDate = normalizeDateStr(date) || date;
           const key = `${normDate}|${row.matchedBranchId}`;
           const rec = this.normalizeDayRecord(key);
           if (!rec) return;
           rec.baseTarget = Math.round(Number(value) || 0);
+          rec.updatedAt = importNow;
           appliedDays++;
         });
         Object.entries(row.heroesDays || {}).forEach(([date, value]) => {
@@ -8176,6 +8299,7 @@ this.settings = {
           const rec = this.normalizeDayRecord(key);
           if (!rec) return;
           rec.heroesTarget = Math.round(Number(value) || 0);
+          rec.updatedAt = importNow;
         });
         Object.entries(row.championsDays || {}).forEach(([date, value]) => {
           const normDate = normalizeDateStr(date) || date;
@@ -8183,6 +8307,7 @@ this.settings = {
           const rec = this.normalizeDayRecord(key);
           if (!rec) return;
           rec.championsTarget = Math.round(Number(value) || 0);
+          rec.updatedAt = importNow;
         });
         const monthlyKey = `${month}|${row.matchedBranchId}`;
         if (meta.basicFound) {
@@ -9797,12 +9922,11 @@ this.settings = {
     },
     getMonthCalculatedSales(year, month, branchId) {
       const daysInMonth = new Date(year, month, 0).getDate();
-      const staffIds = this.staff.filter(s => s.branchId === branchId).map(s => s.id);
       let total = 0;
       for (let day = 1; day <= daysInMonth; day++) {
         const dateStr = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-        const d = this.daily[`${dateStr}|${branchId}`] || {};
-        total += staffIds.reduce((s, id) => s + (Number(d.staffData?.[id]?.sales) || 0), 0) + (Number(d.manualExtra) || 0);
+        const d = (typeof this.getDayRecord === 'function' ? this.getDayRecord(dateStr, branchId, false) : null) || this.daily?.[`${dateStr}|${branchId}`];
+        if (d) total += this.calcDayRecordSales(d);
       }
       return total;
     },
@@ -10058,9 +10182,9 @@ this.settings = {
             totalTarget += s.target;
             totalHeroes += s.heroesTarget;
             totalChampions += s.championsTarget;
-            totalSales += s.sales;
             presentCount++;
           }
+          totalSales += s.sales;
           wsData.push([
             idx + 1, s.name, s.jobTitle || '-', s.present ? this.t('excel.daily.row.present') : this.t('excel.daily.row.absent'),
             s.target || 0, s.heroesTarget || 0, s.championsTarget || 0, s.sales || 0,
@@ -11304,7 +11428,7 @@ this.settings = {
       // ⭐ v23.25: تحميل البيانات وفتح بوابة _dataLoaded فورا لكافة العمليات والمزامنة
       this.load();
       await this.initUsers();
-      this.restoreSession();
+      await this.restoreSession();
       this.loadSettingsFromStorage();
       this.applyAllSettings();
       // ⭐ v23.3: تطبيق اللغة على DOM

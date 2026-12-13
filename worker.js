@@ -3,10 +3,64 @@
 //  المالك: Smeer.S.A | المطور: SAMX Team
 //  © 2026 SAMX - جميع الحقوق محفوظة
 //  يدمج تقديم الأصول الثابتة (Static Assets) مع نقطة مزامنة D1 (/api/sync)
-//  إصدار: v25.3.5 — ترقية وتأمين الخادم السحابي والمزامنة التراكمية
+//  إصدار: v25.3.6 — ترقية وتأمين الخادم السحابي والمزامنة التراكمية
 // ================================================================
 
-const WORKER_VERSION = '25.3.5';
+const WORKER_VERSION = '25.3.6';
+
+function mergeDailyRecords(oldDaily = {}, incomingDaily = {}) {
+  const merged = { ...(oldDaily && typeof oldDaily === 'object' ? oldDaily : {}) };
+  if (!incomingDaily || typeof incomingDaily !== 'object') return merged;
+
+  Object.entries(incomingDaily).forEach(([key, incRec]) => {
+    if (!incRec || typeof incRec !== 'object') return;
+    const oldRec = merged[key];
+    if (!oldRec || typeof oldRec !== 'object') {
+      merged[key] = incRec;
+      return;
+    }
+
+    const oldUpdatedAt = Number(oldRec.updatedAt) || 0;
+    const incUpdatedAt = Number(incRec.updatedAt) || 0;
+
+    if (!oldUpdatedAt || incUpdatedAt >= oldUpdatedAt) {
+      merged[key] = { ...oldRec, ...incRec };
+    }
+  });
+
+  return merged;
+}
+
+function mergeClosedDays(oldClosed = {}, incomingClosed = {}, mergedDaily = {}) {
+  const merged = {
+    ...(oldClosed && typeof oldClosed === 'object' ? oldClosed : {}),
+    ...(incomingClosed && typeof incomingClosed === 'object' ? incomingClosed : {}),
+  };
+
+  Object.keys(merged).forEach(k => {
+    const closedMeta = merged[k];
+    const closedAt = Number(closedMeta?.closedAt) || 0;
+    let rec = mergedDaily[k];
+    if (!rec) {
+      const sep = k.includes('|') ? '|' : (k.includes('_') ? '_' : null);
+      if (sep) {
+        const parts = k.split(sep);
+        const a = parts[0];
+        const b = parts.slice(1).join(sep);
+        rec = mergedDaily[`${a}|${b}`] || mergedDaily[`${b}|${a}`];
+      }
+    }
+    if (rec && rec.isClosed === false) {
+      const reopenedAt = Number(rec.reopenedAt) || 0;
+      const recClosedAt = Number(rec.closedAt) || 0;
+      if (reopenedAt > Math.max(closedAt, recClosedAt)) {
+        delete merged[k];
+      }
+    }
+  });
+
+  return merged;
+}
 
 export default {
   async fetch(request, env, ctx) {
@@ -244,9 +298,10 @@ async function handleSync(request, env) {
         mergedPayload.users = Array.from(userMap.values());
       }
 
-      // هـ. دمج التارجت واليوميات والحضور
-      if (oldData.daily && typeof oldData.daily === 'object') {
-        mergedPayload.daily = { ...oldData.daily, ...(incomingPayload.daily || {}) };
+      // هـ. دمج التارجت واليوميات (على مستوى السجل بالاعتماد على updatedAt) والأيام المغلقة والحضور
+      mergedPayload.daily = mergeDailyRecords(oldData.daily, incomingPayload.daily);
+      if ((oldData.closedDays && typeof oldData.closedDays === 'object') || (incomingPayload.closedDays && typeof incomingPayload.closedDays === 'object')) {
+        mergedPayload.closedDays = mergeClosedDays(oldData.closedDays, incomingPayload.closedDays, mergedPayload.daily);
       }
       if (oldData.monthlyTargets && typeof oldData.monthlyTargets === 'object') {
         mergedPayload.monthlyTargets = { ...oldData.monthlyTargets, ...(incomingPayload.monthlyTargets || {}) };

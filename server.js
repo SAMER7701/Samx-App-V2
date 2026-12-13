@@ -8,7 +8,61 @@ const __dirname = path.dirname(__filename);
 
 const app = express();
 const PORT = process.env.PORT || 3000;
-const SERVER_VERSION = '25.3.5';
+const SERVER_VERSION = '25.3.6';
+
+function mergeDailyRecords(oldDaily = {}, incomingDaily = {}) {
+  const merged = { ...(oldDaily && typeof oldDaily === 'object' ? oldDaily : {}) };
+  if (!incomingDaily || typeof incomingDaily !== 'object') return merged;
+
+  Object.entries(incomingDaily).forEach(([key, incRec]) => {
+    if (!incRec || typeof incRec !== 'object') return;
+    const oldRec = merged[key];
+    if (!oldRec || typeof oldRec !== 'object') {
+      merged[key] = incRec;
+      return;
+    }
+
+    const oldUpdatedAt = Number(oldRec.updatedAt) || 0;
+    const incUpdatedAt = Number(incRec.updatedAt) || 0;
+
+    if (!oldUpdatedAt || incUpdatedAt >= oldUpdatedAt) {
+      merged[key] = { ...oldRec, ...incRec };
+    }
+  });
+
+  return merged;
+}
+
+function mergeClosedDays(oldClosed = {}, incomingClosed = {}, mergedDaily = {}) {
+  const merged = {
+    ...(oldClosed && typeof oldClosed === 'object' ? oldClosed : {}),
+    ...(incomingClosed && typeof incomingClosed === 'object' ? incomingClosed : {}),
+  };
+
+  Object.keys(merged).forEach(k => {
+    const closedMeta = merged[k];
+    const closedAt = Number(closedMeta?.closedAt) || 0;
+    let rec = mergedDaily[k];
+    if (!rec) {
+      const sep = k.includes('|') ? '|' : (k.includes('_') ? '_' : null);
+      if (sep) {
+        const parts = k.split(sep);
+        const a = parts[0];
+        const b = parts.slice(1).join(sep);
+        rec = mergedDaily[`${a}|${b}`] || mergedDaily[`${b}|${a}`];
+      }
+    }
+    if (rec && rec.isClosed === false) {
+      const reopenedAt = Number(rec.reopenedAt) || 0;
+      const recClosedAt = Number(rec.closedAt) || 0;
+      if (reopenedAt > Math.max(closedAt, recClosedAt)) {
+        delete merged[k];
+      }
+    }
+  });
+
+  return merged;
+}
 
 // ================================================================
 //  CORS & Standard Security Headers
@@ -245,9 +299,10 @@ app.post('/api/sync', (req, res) => {
       mergedPayload.users = Array.from(userMap.values());
     }
 
-    // Daily and monthly targets merge
-    if (existingData.daily && typeof existingData.daily === 'object') {
-      mergedPayload.daily = { ...existingData.daily, ...(incomingPayload.daily || {}) };
+    // Daily (record-level updatedAt merge), closedDays, and monthly targets merge
+    mergedPayload.daily = mergeDailyRecords(existingData.daily, incomingPayload.daily);
+    if ((existingData.closedDays && typeof existingData.closedDays === 'object') || (incomingPayload.closedDays && typeof incomingPayload.closedDays === 'object')) {
+      mergedPayload.closedDays = mergeClosedDays(existingData.closedDays, incomingPayload.closedDays, mergedPayload.daily);
     }
     if (existingData.monthlyTargets && typeof existingData.monthlyTargets === 'object') {
       mergedPayload.monthlyTargets = { ...existingData.monthlyTargets, ...(incomingPayload.monthlyTargets || {}) };

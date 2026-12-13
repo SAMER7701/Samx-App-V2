@@ -314,6 +314,55 @@ export async function saveDayRecord(date, branchId, data = {}) {
   return record;
 }
 
+export async function saveDailyBatch(dailyMap = {}) {
+  if (!dailyMap || typeof dailyMap !== 'object') return 0;
+  const entries = Object.entries(dailyMap);
+  if (entries.length === 0) return 0;
+
+  const db = await samxDbInstance.getDb();
+  const records = [];
+  const now = Date.now();
+
+  for (const [rawKey, rawData] of entries) {
+    if (!rawKey || !rawData || typeof rawData !== 'object') continue;
+    const sep = rawKey.includes('|') ? '|' : (rawKey.includes('_') ? '_' : null);
+    if (!sep) continue;
+    const parts = rawKey.split(sep);
+    if (parts.length < 2) continue;
+
+    let datePart = String(parts[0]).trim();
+    let branchPart = String(parts.slice(1).join(sep)).trim();
+    if (/^\d{4}[\/\-\.]/.test(parts[1]) || /^\d{1,2}[\/\-\.]/.test(parts[1])) {
+      datePart = String(parts[1]).trim();
+      branchPart = String(parts[0]).trim();
+    }
+    if (!datePart || !branchPart) continue;
+
+    const key = makeDayKey(datePart, branchPart);
+    const cleanData = toRawClone(rawData);
+    records.push({
+      ...cleanData,
+      key,
+      date: datePart,
+      branchId: branchPart,
+      baseTarget: Number(cleanData.baseTarget ?? 0),
+      heroesTarget: Number(cleanData.heroesTarget ?? 0),
+      championsTarget: Number(cleanData.championsTarget ?? 0),
+      manualExtra: Number(cleanData.manualExtra ?? 0),
+      mtdSales: Number(cleanData.mtdSales ?? 0),
+      invoices: Number(cleanData.invoices ?? 0),
+      pieces: Number(cleanData.pieces ?? 0),
+      staffData: (cleanData.staffData && typeof cleanData.staffData === 'object') ? cleanData.staffData : {},
+      isClosed: Boolean(cleanData.isClosed ?? false),
+      updatedAt: Number(cleanData.updatedAt) || now,
+    });
+  }
+
+  if (records.length === 0) return 0;
+  await db.daily.bulkPut(records);
+  return records.length;
+}
+
 export async function updateStaffSales(date, branchId, staffId, salesValue) {
   if (!date || !branchId || !staffId) return null;
   const key = makeDayKey(date, branchId);
@@ -561,6 +610,7 @@ if (typeof window !== 'undefined') {
     makeDayKey,
     getDayRecord,
     saveDayRecord,
+    saveDailyBatch,
     updateStaffSales,
     getDaysByMonth,
     closeDayRecord,
