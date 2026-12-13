@@ -44,7 +44,7 @@
 <link rel="stylesheet" href="libs/saudi-riyal-font.css">
 
 <!-- ⭐ v25.3: أنماط التطبيق المحدثة -->
-<link href="styles.css?v=25.3.6" rel="stylesheet">
+<link href="styles.css?v=25.3.7" rel="stylesheet">
 <!-- Vue 3 -->
 <script src="libs/vue.global.prod.js"></script>
 <!-- Chart.js -->
@@ -245,11 +245,11 @@
           {{ loggingIn ? t('auth.loggingBtn') : t('auth.loginBtn') }}
         </button>
 
-        <!-- ⭐ v23.23: زر يدوي لتحديث وسحب البيانات من السحابة قبل الدخول -->
+        <!-- ⭐ v25.3.7: زر يدوي لفحص اتصال السحابة قبل الدخول -->
         <div style="margin-top:14px;text-align:center;">
-          <button type="button" @click="syncFromCloud(true)" :disabled="cloudSyncStatus==='syncing'" class="btn-ghost" style="display:inline-flex;align-items:center;gap:6px;font-size:12px;padding:7px 15px;border-radius:20px;border:1px solid rgba(212,168,75,0.35);color:#e6c074;background:rgba(212,168,75,0.08);cursor:pointer;transition:all 0.2s;">
+          <button type="button" @click="checkCloudHealth(true)" :disabled="cloudSyncStatus==='syncing'" class="btn-ghost" style="display:inline-flex;align-items:center;gap:6px;font-size:12px;padding:7px 15px;border-radius:20px;border:1px solid rgba(212,168,75,0.35);color:#e6c074;background:rgba(212,168,75,0.08);cursor:pointer;transition:all 0.2s;">
             <span :style="{ display:'inline-block', animation: cloudSyncStatus==='syncing' ? 'spin 1s linear infinite' : 'none' }">🔄</span>
-            <span>{{ currentLang === 'ar' ? 'تحديث البيانات من السحابة' : 'Refresh Data from Cloud' }}</span>
+            <span>{{ currentLang === 'ar' ? 'فحص اتصال السحابة' : 'Check Cloud Connection' }}</span>
           </button>
           <transition name="fade">
             <p v-if="loginSyncMsg" :style="{ color: loginSyncMsgType === 'success' ? '#4ade80' : '#fda4af', fontSize: '11px', marginTop: '10px', textAlign: 'center', lineHeight: '1.5', background: loginSyncMsgType === 'success' ? 'rgba(74,222,128,0.1)' : 'rgba(244,63,94,0.1)', border: '1px solid ' + (loginSyncMsgType === 'success' ? 'rgba(74,222,128,0.25)' : 'rgba(244,63,94,0.25)'), borderRadius: '8px', padding: '8px 12px' }">
@@ -5252,7 +5252,7 @@
   </transition>
 </div>
 
-<script src="app.js?v=25.3.6"></script>
+<script src="app.js?v=25.3.7"></script>
 <script>
 // v19: تحديث شاشة التحميل بالهوية المخصصة
 (function() {

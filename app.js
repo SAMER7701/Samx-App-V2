@@ -4,7 +4,7 @@
 //  © 2026 SAMX - جميع الحقوق محفوظة
 // ================================================================
 
-const APP_VERSION = '25.3.6';
+const APP_VERSION = '25.3.7';
 const APP_NAME = 'SAMX';
 
 // ================================================================
@@ -12,7 +12,7 @@ const APP_NAME = 'SAMX';
 //  (In-App Interactive Living Documentation Schema)
 // ================================================================
 const SAMX_HELP_CENTER = Object.freeze({
-  version: '25.3.6',
+  version: '25.3.7',
   categories: [
     {
       id: 'routine',
@@ -580,8 +580,13 @@ function extractYearMonth(val) {
 }
 
 // ================================================================
-//  Hash Functions
+//  Hash, PBKDF2 & Local Offline Verifier Functions (v25.3.7)
 // ================================================================
+const SAMX_PBKDF2_ITERATIONS = 100000;
+const SAMX_LOCAL_VERIFIERS_KEY = 'samx_local_verifiers';
+const SAMX_OFFLINE_PROFILES_KEY = 'samx_offline_profiles';
+const SAMX_AUTH_TOKEN_KEY = 'samx_auth_token';
+
 function simpleHash(str) {
   let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
   for (let i = 0; i < str.length; i++) {
@@ -606,7 +611,7 @@ function simpleHash(str) {
 
 async function sha256(text) {
   if (typeof text !== 'string') text = String(text || '');
-  if (window.crypto && window.crypto.subtle) {
+  if (typeof crypto !== 'undefined' && crypto.subtle) {
     try {
       const buf = new TextEncoder().encode(text);
       const hash = await crypto.subtle.digest('SHA-256', buf);
@@ -627,20 +632,88 @@ function normalizeDigits(str) {
 // ⭐ v24.0.0: فحص التساوي الآمن زمنياً لمنع هجمات التوقيت (Timing-Attack Resistant Equality)
 function timingSafeEqual(a, b) {
   if (typeof a !== 'string' || typeof b !== 'string') return false;
-  if (a.length !== b.length) return false;
-  let mismatch = 0;
-  for (let i = 0; i < a.length; i++) {
-    mismatch |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  const maxLen = Math.max(a.length, b.length);
+  let mismatch = a.length ^ b.length;
+  for (let i = 0; i < maxLen; i++) {
+    const ca = i < a.length ? a.charCodeAt(i) : 0;
+    const cb = i < b.length ? b.charCodeAt(i) : 0;
+    mismatch |= ca ^ cb;
   }
   return mismatch === 0;
 }
 
-// ⭐ v24.0.0: التحقق المعزز أمنياً من كلمات المرور مع دعم تطبيع الأرقام (Eastern Arabic & Western digits)
+function bytesToHex(bytes) {
+  return Array.from(bytes).map(b => b.toString(16).padStart(2, '0')).join('');
+}
+
+function hexToBytes(hex) {
+  if (typeof hex !== 'string' || hex.length % 2 !== 0 || !/^[0-9a-fA-F]+$/.test(hex)) return null;
+  const arr = new Uint8Array(hex.length / 2);
+  for (let i = 0; i < arr.length; i++) {
+    arr[i] = parseInt(hex.slice(i * 2, i * 2 + 2), 16);
+  }
+  return arr;
+}
+
+async function derivePBKDF2Hex(plain, saltBytes, iterations = SAMX_PBKDF2_ITERATIONS) {
+  if (typeof crypto === 'undefined' || !crypto.subtle) return null;
+  const keyMaterial = await crypto.subtle.importKey(
+    'raw',
+    new TextEncoder().encode(String(plain)),
+    'PBKDF2',
+    false,
+    ['deriveBits']
+  );
+  const bits = await crypto.subtle.deriveBits(
+    { name: 'PBKDF2', salt: saltBytes, iterations, hash: 'SHA-256' },
+    keyMaterial,
+    256
+  );
+  return bytesToHex(new Uint8Array(bits));
+}
+
+async function hashPasswordPBKDF2(plainPassword) {
+  const normalized = normalizeDigits(String(plainPassword || '').trim());
+  if (typeof crypto !== 'undefined' && crypto.subtle && crypto.getRandomValues) {
+    try {
+      const salt = new Uint8Array(16);
+      crypto.getRandomValues(salt);
+      const hashHex = await derivePBKDF2Hex(normalized, salt, SAMX_PBKDF2_ITERATIONS);
+      if (hashHex) {
+        return `pbkdf2$${SAMX_PBKDF2_ITERATIONS}$${bytesToHex(salt)}$${hashHex}`;
+      }
+    } catch (e) {}
+  }
+  return sha256(normalized);
+}
+
+// ⭐ v25.3.7: التحقق المعزز أمنياً مع دعم PBKDF2 + Salt والتوافق الكامل مع التجزئات القديمة
 async function verifyPassword(inputPassword, storedHash) {
   if (!inputPassword || !storedHash) return false;
   const p = String(inputPassword).trim();
   const pNorm = normalizeDigits(p);
   const targetHash = String(storedHash).trim();
+
+  // 0. فحص PBKDF2 + Salt
+  if (targetHash.startsWith('pbkdf2$')) {
+    const parts = targetHash.split('$');
+    if (parts.length !== 4) return false;
+    const iterations = parseInt(parts[1], 10);
+    const saltBytes = hexToBytes(parts[2]);
+    const expectedHex = parts[3].toLowerCase();
+    if (!Number.isFinite(iterations) || iterations < 1000 || iterations > 1000000 || !saltBytes || !expectedHex) {
+      return false;
+    }
+    try {
+      const derivedNorm = await derivePBKDF2Hex(pNorm, saltBytes, iterations);
+      if (derivedNorm && timingSafeEqual(derivedNorm, expectedHex)) return true;
+      if (pNorm !== p) {
+        const derivedRaw = await derivePBKDF2Hex(p, saltBytes, iterations);
+        if (derivedRaw && timingSafeEqual(derivedRaw, expectedHex)) return true;
+      }
+    } catch (e) {}
+    return false;
+  }
 
   // 1. فحص عبر sha256 المعزز (النص الأصلي والمطبّع)
   const h1 = await sha256(p);
@@ -651,7 +724,7 @@ async function verifyPassword(inputPassword, storedHash) {
   }
 
   // 2. فحص WebCrypto المجرد (بدون بادئة w_) ومع بادئة w_
-  if (window.crypto && window.crypto.subtle) {
+  if (typeof crypto !== 'undefined' && crypto.subtle) {
     try {
       const buf = new TextEncoder().encode(p);
       const hash = await crypto.subtle.digest('SHA-256', buf);
@@ -679,6 +752,77 @@ async function verifyPassword(inputPassword, storedHash) {
   if (timingSafeEqual(p, targetHash) || timingSafeEqual(pNorm, targetHash)) return true;
 
   return false;
+}
+
+function stripSensitiveUserObj(u) {
+  if (!u || typeof u !== 'object') return u;
+  const copy = { ...u };
+  delete copy.passwordHash;
+  delete copy.salt;
+  delete copy.password;
+  delete copy.newPassword;
+  return copy;
+}
+
+function loadLocalVerifiers() {
+  try {
+    const raw = localStorage.getItem(SAMX_LOCAL_VERIFIERS_KEY);
+    const parsed = raw ? JSON.parse(raw) : {};
+    return (parsed && typeof parsed === 'object') ? parsed : {};
+  } catch (e) {
+    return {};
+  }
+}
+
+async function saveLocalVerifier(username, plainPassword) {
+  const uname = normalizeDigits(String(username || '').trim()).toLowerCase();
+  const pass = normalizeDigits(String(plainPassword || '').trim());
+  if (!uname || !pass) return;
+  try {
+    const verifierHash = await hashPasswordPBKDF2(pass);
+    const map = loadLocalVerifiers();
+    map[uname] = { verifierHash, updatedAt: Date.now() };
+    localStorage.setItem(SAMX_LOCAL_VERIFIERS_KEY, JSON.stringify(map));
+  } catch (e) {}
+}
+
+async function verifyLocalVerifier(username, plainPassword) {
+  const uname = normalizeDigits(String(username || '').trim()).toLowerCase();
+  if (!uname || !plainPassword) return false;
+  const map = loadLocalVerifiers();
+  const entry = map[uname];
+  if (!entry || !entry.verifierHash) return false;
+  return verifyPassword(plainPassword, entry.verifierHash);
+}
+
+function loadOfflineProfiles() {
+  try {
+    const raw = localStorage.getItem(SAMX_OFFLINE_PROFILES_KEY);
+    const parsed = raw ? JSON.parse(raw) : {};
+    return (parsed && typeof parsed === 'object') ? parsed : {};
+  } catch (e) {
+    return {};
+  }
+}
+
+function saveOfflineProfile(userObj) {
+  if (!userObj || !userObj.username) return;
+  const uname = normalizeDigits(String(userObj.username).trim()).toLowerCase();
+  if (!uname) return;
+  try {
+    const map = loadOfflineProfiles();
+    const safeProfile = stripSensitiveUserObj(userObj);
+    safeProfile.updatedAt = Date.now();
+    map[uname] = safeProfile;
+    localStorage.setItem(SAMX_OFFLINE_PROFILES_KEY, JSON.stringify(map));
+  } catch (e) {}
+}
+
+function getOfflineProfile(username) {
+  const uname = normalizeDigits(String(username || '').trim()).toLowerCase();
+  if (!uname) return null;
+  const map = loadOfflineProfiles();
+  return map[uname] || null;
 }
 
 // ================================================================
@@ -949,6 +1093,8 @@ const appInstance = createApp({
 
       // ============ المستخدمين ============
       currentUser: null,
+      authToken: '',
+      authTokenExpiresAt: 0,
       users: [],
       loginForm: { username: '', password: '' },
       loginError: '',
@@ -4793,7 +4939,7 @@ const appInstance = createApp({
       console.log('[Seed] Update dismissed');
     },
 
-    // تصدير Seed (v24.0.0: صلاحية للمدير العام فقط مع تأمين بيانات الاعتماد)
+    // تصدير Seed (v25.3.7: صلاحية للمدير العام فقط دون تضمين بيانات المستخدمين أو كلمات المرور)
     exportSeed() {
       if (!this.currentUser || this.currentUser.role !== 'admin') {
         this.showToast(this.currentLang === 'ar' ? 'تصدير بيانات Seed متاح للمدير العام فقط ⛔' : 'Only Admin can export Seed ⛔', 'error');
@@ -4801,24 +4947,6 @@ const appInstance = createApp({
       }
       const version = prompt(this.t('seed.export.versionPrompt'), '1.0');
       if (!version) return;
-
-      // هل نضمّن المستخدمين؟
-      const includeUsers = confirm(
-        'هل تريد تضمين المستخدمين في Seed؟\n\n' +
-        '⚠️ تنبيه: سيتم تضمين كلمات المرور (مشفرة) في الملف.\n' +
-        'احفظ الملف في مكان آمن ولا تشاركه علناً.\n\n' +
-        'المستخدمون سيستطيعون الدخول بكلمات مرورهم الحالية.'
-      );
-
-      const seedUsers = includeUsers ? this.users.map(u => ({
-        id: u.id,
-        username: u.username,
-        passwordHash: u.passwordHash,   // ⭐ كلمة المرور الأصلية
-        fullName: u.fullName,
-        role: u.role,
-        branchId: u.branchId || '',
-        permissions: u.permissions || {},
-      })) : [];
 
       const seed = {
         version: version.trim(),
@@ -4831,14 +4959,14 @@ const appInstance = createApp({
           monthlyHeroesTargets: this.monthlyHeroesTargets,
           monthlyChampionsTargets: this.monthlyChampionsTargets,
           branding: this.branding,
-          users: seedUsers,
+          users: [],
         }
       };
 
       const content = '// ⭐ SAMX Seed Data — v' + version.trim() + '\n' +
                       '// Generated: ' + new Date().toLocaleString() + '\n' +
                       '// By: ' + (this.currentUser ? this.currentUser.fullName : 'Admin') + '\n' +
-                      (includeUsers ? '// Users included: ' + seedUsers.length + '\n' : '// Users: NOT included\n') +
+                      '// Users: NOT included\n' +
                       '\n' +
                       'window.SAMX_SEED = ' + JSON.stringify(seed, null, 2) + ';\n';
 
@@ -4851,28 +4979,7 @@ const appInstance = createApp({
       URL.revokeObjectURL(url);
 
       this.showToast(this.t('seed.export.success'), 'success');
-      this.logActivity('تصدير Seed', `v${version}${includeUsers ? ' + ' + seedUsers.length + ' users' : ''}`);
-
-      // إذا ضمّنّا المستخدمين، أظهر القائمة
-      if (includeUsers && seedUsers.length > 0) {
-        const list = seedUsers
-          .map(u => `👤 ${u.username}\n   └─ ${u.fullName} (${u.role})${u.branchId ? ' - ' + this.branchName(u.branchId) : ''}`)
-          .join('\n\n');
-
-        setTimeout(() => {
-          alert(
-            `✅ تم التصدير بنجاح\n\n` +
-            `━━━━━━━━━━━━━━━━━━━━━━━━\n` +
-            `📋 المستخدمون المُضمَّنون (${seedUsers.length})\n` +
-            `━━━━━━━━━━━━━━━━━━━━━━━━\n\n` +
-            `${list}\n\n` +
-            `━━━━━━━━━━━━━━━━━━━━━━━━\n` +
-            `⚠️ كل مستخدم يدخل بكلمة مروره الحالية.\n` +
-            `   إذا نسيها → اطلب منه تغييرها بعد الدخول.\n` +
-            `━━━━━━━━━━━━━━━━━━━━━━━━`
-          );
-        }, 500);
-      }
+      this.logActivity('تصدير Seed', `v${version} (بدون حسابات المستخدمين)`);
     },
     // إعادة تحميل Seed يدوياً
     forceReloadSeed() {
@@ -5454,12 +5561,50 @@ this.settings = {
         this.lockError = this.currentLang === 'ar' ? 'أدخل كلمة المرور' : 'Enter password';
         return;
       }
-      const user = this.users.find(u => u.id === this.currentUser.id);
-      if (!user) {
-        this.lockError = this.currentLang === 'ar' ? 'المستخدم غير موجود' : 'User not found';
-        return;
+
+      // 1. التحقق عبر محقّق الجهاز المحلي (PBKDF2)
+      let isOk = await verifyLocalVerifier(this.currentUser.username, cleanInput);
+
+      // 2. Fallback من سجل المستخدمين المحلي إن وُجدت تجزئة محلية
+      const user = (Array.isArray(this.users) ? this.users : []).find(u =>
+        u && (
+          u.id === this.currentUser.id ||
+          normalizeDigits(String(u.username || '')).trim().toLowerCase() === normalizeDigits(String(this.currentUser.username || '')).trim().toLowerCase()
+        )
+      );
+      if (!isOk && user && user.passwordHash) {
+        isOk = await verifyPassword(cleanInput, user.passwordHash);
+        if (isOk) {
+          await saveLocalVerifier(user.username || this.currentUser.username, cleanInput);
+        }
       }
-      const isOk = await verifyPassword(cleanInput, user.passwordHash);
+
+      // 3. عند الاتصال بالإنترنت: تحقق عبر الخادم وتجديد رمز الجلسة تلقائياً إن لزم
+      if (!isOk && (typeof navigator === 'undefined' || navigator.onLine)) {
+        try {
+          const res = await fetch('/api/auth/login', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              username: normalizeDigits(String(this.currentUser.username || '').trim()).toLowerCase(),
+              password: cleanInput,
+              rememberMe: Boolean(this.rememberMe),
+            }),
+          });
+          if (res.ok) {
+            const authRes = await res.json();
+            if (authRes && authRes.success && authRes.token && authRes.user) {
+              isOk = true;
+              this.authToken = authRes.token;
+              this.authTokenExpiresAt = Number(authRes.expiresAt) || 0;
+              this.saveCloudToken(this.authToken, this.authTokenExpiresAt, this.rememberMe);
+              await saveLocalVerifier(authRes.user.username, cleanInput);
+              saveOfflineProfile(authRes.user);
+            }
+          }
+        } catch (e) {}
+      }
+
       if (!isOk) {
         this.lockError = this.currentLang === 'ar' ? 'كلمة المرور غير صحيحة' : 'Incorrect password';
         this.lockPassword = '';
@@ -6400,9 +6545,114 @@ this.settings = {
     },
 
     // ================================================================
-    //  ⭐ v23.18: Cloudflare D1 Sync Engine (Offline-First)
+    //  ⭐ v23.18 / v25.3.7: Cloudflare D1 Sync Engine (Bearer Auth + Offline-First)
     // ================================================================
+    hasValidCloudToken() {
+      if (!this.authToken || typeof this.authToken !== 'string') return false;
+      if (this.authTokenExpiresAt && Number(this.authTokenExpiresAt) <= Date.now()) {
+        return false;
+      }
+      return true;
+    },
+
+    saveCloudToken(token, expiresAt, rememberMe = false) {
+      this.authToken = token || '';
+      this.authTokenExpiresAt = Number(expiresAt) || 0;
+      try {
+        localStorage.removeItem(SAMX_AUTH_TOKEN_KEY);
+        sessionStorage.removeItem(SAMX_AUTH_TOKEN_KEY);
+        if (this.authToken) {
+          const storage = rememberMe ? localStorage : sessionStorage;
+          storage.setItem(SAMX_AUTH_TOKEN_KEY, JSON.stringify({
+            token: this.authToken,
+            expiresAt: this.authTokenExpiresAt,
+          }));
+        }
+      } catch (e) {}
+    },
+
+    clearCloudToken() {
+      this.authToken = '';
+      this.authTokenExpiresAt = 0;
+      try {
+        localStorage.removeItem(SAMX_AUTH_TOKEN_KEY);
+        sessionStorage.removeItem(SAMX_AUTH_TOKEN_KEY);
+      } catch (e) {}
+    },
+
+    loadStoredCloudToken() {
+      try {
+        const raw = sessionStorage.getItem(SAMX_AUTH_TOKEN_KEY) || localStorage.getItem(SAMX_AUTH_TOKEN_KEY);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        if (!parsed || !parsed.token) return null;
+        if (parsed.expiresAt && Number(parsed.expiresAt) <= Date.now()) {
+          this.clearCloudToken();
+          return null;
+        }
+        this.authToken = parsed.token;
+        this.authTokenExpiresAt = Number(parsed.expiresAt) || 0;
+        return parsed;
+      } catch (e) {
+        return null;
+      }
+    },
+
+    async checkCloudHealth(isManual = false) {
+      if (typeof navigator !== 'undefined' && !navigator.onLine) {
+        this.cloudSyncStatus = 'offline';
+        if (isManual) this.showToast(this.t('toast.offline') || 'لا يوجد اتصال بالإنترنت', 'warning');
+        return false;
+      }
+
+      try {
+        this.cloudSyncStatus = 'syncing';
+        const res = await fetch(`/api/health?t=${Date.now()}`, {
+          method: 'GET',
+          cache: 'no-store',
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        if (data && data.bindingConfigured === false) {
+          this.cloudSyncStatus = 'unconfigured';
+          this.loginSyncMsg = this.currentLang === 'ar'
+            ? 'قاعدة بيانات السحابة (D1) غير مربوطة بعد'
+            : 'Cloud D1 binding is not configured yet';
+          this.loginSyncMsgType = 'error';
+          if (isManual) {
+            this.showToast(this.loginSyncMsg, 'info');
+          }
+          return false;
+        }
+
+        this.cloudSyncStatus = this.hasValidCloudToken() ? 'synced' : 'idle';
+        this.cloudSyncError = '';
+        this.loginSyncMsg = this.currentLang === 'ar'
+          ? 'الاتصال بالسحابة جاهز ✅'
+          : 'Cloud connection is ready ✅';
+        this.loginSyncMsgType = 'success';
+        if (this._loginSyncMsgTimer) clearTimeout(this._loginSyncMsgTimer);
+        this._loginSyncMsgTimer = setTimeout(() => {
+          if (this.loginSyncMsgType === 'success') this.loginSyncMsg = '';
+        }, 3000);
+
+        if (isManual) {
+          this.showToast(this.loginSyncMsg, 'success');
+        }
+        return true;
+      } catch (err) {
+        this.cloudSyncStatus = (typeof navigator !== 'undefined' && !navigator.onLine) ? 'offline' : 'error';
+        this.loginSyncMsg = (this.currentLang === 'ar' ? 'تعذر الاتصال بالسحابة: ' : 'Failed to connect: ') + (err.message || 'خطأ');
+        this.loginSyncMsgType = 'error';
+        if (isManual) {
+          this.showToast(this.loginSyncMsg, 'error');
+        }
+        return false;
+      }
+    },
+
     triggerCloudSyncDebounced() {
+      if (!this.currentUser || !this.hasValidCloudToken()) return;
       clearTimeout(this._cloudSyncDebounce);
       this._cloudSyncDebounce = setTimeout(() => {
         this.syncToCloud();
@@ -6415,6 +6665,14 @@ this.settings = {
         return;
       }
       if (!this._dataLoaded) return;
+      if (!this.currentUser || !this.hasValidCloudToken()) {
+        if (this.currentUser && this.authToken && this.authTokenExpiresAt && Number(this.authTokenExpiresAt) <= Date.now()) {
+          this.clearCloudToken();
+          this.cloudSyncStatus = 'error';
+          this.cloudSyncError = this.currentLang === 'ar' ? 'انتهت جلسة المزامنة السحابية — يرجى تسجيل الدخول' : 'Cloud session expired — please sign in';
+        }
+        return;
+      }
 
       // 🛡️ حماية السحابة: امنع أي جهاز لم يسحب أولاً من الكتابة فوق السحابة (Push Protection)
       if (!this._cloudPulledOnce) {
@@ -6429,6 +6687,15 @@ this.settings = {
 
       try {
         this.cloudSyncStatus = 'syncing';
+        const sanitizedPayloadUsers = (this.users || []).map(u => {
+          if (!u || typeof u !== 'object') return u;
+          const copy = { ...u };
+          delete copy.password;
+          delete copy.salt;
+          if (!copy.newPassword) delete copy.newPassword;
+          return copy;
+        });
+
         const payload = {
           branches: this.branches || [],
           staff: this.staff || [],
@@ -6440,23 +6707,29 @@ this.settings = {
           yoyManualTotals: this.yoyManualTotals || {},
           attendance: this.attendance || {},
           activityLog: this.activityLog || [],
-          users: this.users || [],
+          users: sanitizedPayloadUsers,
           branding: this.branding || null,
           updated_at: Date.now(),
         };
 
-        const userHeaders = {
-          'Content-Type': 'application/json',
-          'X-SAMX-User-Id': (this.currentUser && this.currentUser.id) ? String(this.currentUser.id) : '',
-          'X-SAMX-User-Role': (this.currentUser && this.currentUser.role) ? String(this.currentUser.role) : '',
-          'X-SAMX-User-Name': (this.currentUser && (this.currentUser.username || this.currentUser.name)) ? encodeURIComponent(this.currentUser.username || this.currentUser.name) : '',
-        };
-
         const res = await fetch('/api/sync', {
           method: 'POST',
-          headers: userHeaders,
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': 'Bearer ' + this.authToken,
+          },
           body: JSON.stringify({ payload, version: APP_VERSION }),
         });
+
+        if (res.status === 401) {
+          this.clearCloudToken();
+          this.cloudSyncStatus = 'error';
+          this.cloudSyncError = this.currentLang === 'ar'
+            ? 'انتهت جلسة المزامنة السحابية — يرجى تسجيل الدخول'
+            : 'Cloud session expired — please sign in';
+          this.showToast(this.cloudSyncError, 'warning');
+          return;
+        }
 
         if (res.status === 403) {
           const errData = await res.json().catch(() => ({}));
@@ -6500,23 +6773,37 @@ this.settings = {
         return;
       }
 
+      if (!this.currentUser || !this.hasValidCloudToken()) {
+        if (isManual) {
+          return await this.checkCloudHealth(true);
+        }
+        return;
+      }
+
       try {
         this.cloudSyncStatus = 'syncing';
-        // ⭐ v23.28 / v25.2.0: منع الكاش نهائياً وتمرير هوية المستخدم للتحقق من الصلاحيات
-        const userHeaders = {
-          'Cache-Control': 'no-cache, no-store, must-revalidate',
-          'Pragma': 'no-cache',
-          'Expires': '0',
-          'X-SAMX-User-Id': (this.currentUser && this.currentUser.id) ? String(this.currentUser.id) : '',
-          'X-SAMX-User-Role': (this.currentUser && this.currentUser.role) ? String(this.currentUser.role) : '',
-          'X-SAMX-User-Name': (this.currentUser && (this.currentUser.username || this.currentUser.name)) ? encodeURIComponent(this.currentUser.username || this.currentUser.name) : '',
-        };
-
         const res = await fetch(`/api/sync?t=${Date.now()}`, {
           method: 'GET',
           cache: 'no-store',
-          headers: userHeaders,
+          headers: {
+            'Cache-Control': 'no-cache, no-store, must-revalidate',
+            'Pragma': 'no-cache',
+            'Expires': '0',
+            'Authorization': 'Bearer ' + this.authToken,
+          },
         });
+
+        if (res.status === 401) {
+          this.clearCloudToken();
+          this.cloudSyncStatus = 'error';
+          this.cloudSyncError = this.currentLang === 'ar'
+            ? 'انتهت جلسة المزامنة السحابية — يرجى تسجيل الدخول'
+            : 'Cloud session expired — please sign in';
+          this.loginSyncMsg = this.cloudSyncError;
+          this.loginSyncMsgType = 'error';
+          if (isManual) this.showToast(this.cloudSyncError, 'warning');
+          return;
+        }
 
         if (!res.ok) {
           throw new Error(`HTTP ${res.status}`);
@@ -6561,74 +6848,86 @@ this.settings = {
         const cloud = resJson.data;
         const cloudUpdatedAt = resJson.updated_at || cloud.updated_at || 0;
 
-        // 1. ⭐ حماية وتحديث حسابات المستخدمين في المزامنة السحابية بأمان
+        // 1. ⭐ حماية وتحديث حسابات المستخدمين في المزامنة السحابية بأمان (دون تجزئات كلمات المرور)
         if (Array.isArray(cloud.users) && cloud.users.length > 0) {
           const localUsers = Array.isArray(this.users) ? this.users : [];
           const localUserMap = new Map();
           localUsers.forEach(u => {
             if (u && u.username) {
-              localUserMap.set(u.username.trim().toLowerCase(), u);
+              localUserMap.set(normalizeDigits(u.username.trim()).toLowerCase(), u);
             }
           });
 
           const mergedMap = new Map();
           cloud.users.forEach(cu => {
             if (!cu || !cu.username) return;
-            const unameKey = cu.username.trim().toLowerCase();
+            const cleanCloudUser = stripSensitiveUserObj(cu);
+            const unameKey = normalizeDigits(cleanCloudUser.username.trim()).toLowerCase();
             const existingLocal = localUserMap.get(unameKey);
 
             if (existingLocal) {
-              // الحفاظ على الصلاحيات المحلية وتجنب محوها عشوائياً
-              const mergedRole = cu.role || existingLocal.role || 'manager';
+              const mergedRole = cleanCloudUser.role || existingLocal.role || 'manager';
               const defaultRolePerms = ROLE_PERMISSIONS[mergedRole] || DEFAULT_PERMISSIONS;
               const mergedPermissions = {
                 ...defaultRolePerms,
                 ...(existingLocal.permissions || {}),
-                ...(cu.permissions || {})
+                ...(cleanCloudUser.permissions || {})
               };
 
-              mergedMap.set(unameKey, {
+              const mergedUser = stripSensitiveUserObj({
                 ...existingLocal,
-                ...cu,
-                username: cu.username.trim(),
+                ...cleanCloudUser,
+                username: cleanCloudUser.username.trim(),
                 role: mergedRole,
-                passwordHash: cu.passwordHash || existingLocal.passwordHash,
                 permissions: mergedPermissions,
               });
+              if (existingLocal.passwordHash) mergedUser.passwordHash = existingLocal.passwordHash;
+              mergedMap.set(unameKey, mergedUser);
             } else {
-              const uRole = cu.role || 'manager';
+              const uRole = cleanCloudUser.role || 'manager';
               mergedMap.set(unameKey, {
-                ...cu,
-                username: cu.username.trim(),
-                permissions: cu.permissions || { ...(ROLE_PERMISSIONS[uRole] || DEFAULT_PERMISSIONS) },
+                ...cleanCloudUser,
+                username: cleanCloudUser.username.trim(),
+                permissions: cleanCloudUser.permissions || { ...(ROLE_PERMISSIONS[uRole] || DEFAULT_PERMISSIONS) },
               });
             }
           });
 
-          // الحفاظ على أي حسابات محلية غير موجودة بالسحابة
-          localUsers.forEach(lu => {
-            if (lu && lu.username) {
-              const unameKey = lu.username.trim().toLowerCase();
-              if (!mergedMap.has(unameKey)) {
-                mergedMap.set(unameKey, lu);
+          // لغير المسؤول، احتفظ فقط بتحديث المستخدم الحالي في الذاكرة المحلية ولا تترك أي حسابات غير مصرح بها
+          if (this.currentUser && this.currentUser.role === 'admin') {
+            this.users = Array.from(mergedMap.values());
+          } else {
+            localUsers.forEach(lu => {
+              if (lu && lu.username) {
+                const unameKey = normalizeDigits(lu.username.trim()).toLowerCase();
+                if (!mergedMap.has(unameKey)) {
+                  mergedMap.set(unameKey, stripSensitiveUserObj(lu));
+                }
               }
-            }
-          });
+            });
+            this.users = Array.from(mergedMap.values());
+          }
 
-          this.users = Array.from(mergedMap.values());
           try {
-            localStorage.setItem('samx_users', JSON.stringify(this.users));
+            localStorage.setItem('samx_users', JSON.stringify(this.users.map(u => {
+              const copy = { ...u };
+              delete copy.newPassword;
+              delete copy.password;
+              delete copy.salt;
+              return copy;
+            })));
           } catch (e) {}
 
-          // الحفاظ على جلسة وصلاحيات المستخدم الحالي دون إرباك أو خروج
           if (this.currentUser && this.currentUser.username) {
-            const activeKey = this.currentUser.username.trim().toLowerCase();
+            const activeKey = normalizeDigits(this.currentUser.username.trim()).toLowerCase();
             const updatedActive = mergedMap.get(activeKey);
             if (updatedActive) {
               this.currentUser.role = updatedActive.role;
+              this.currentUser.branchId = updatedActive.branchId || '';
               this.currentUser.permissions = { ...(updatedActive.permissions || this.currentUser.permissions) };
+              saveOfflineProfile(this.currentUser);
               try {
-                localStorage.setItem('samx_current_user', JSON.stringify(this.currentUser));
+                localStorage.setItem('samx_current_user', JSON.stringify(stripSensitiveUserObj(this.currentUser)));
               } catch (e) {}
             }
           }
@@ -6679,7 +6978,6 @@ this.settings = {
               if (!localRecTs || cloudRecTs > localRecTs) {
                 const cloned = cloneCloudRec();
                 if (cloudRecTs === 0 && localRecTs === 0 && locRec.staffData && typeof locRec.staffData === 'object') {
-                  // السجلات القديمة دون طابع زمني: دمج تارجت السحابة والحفاظ على المبيعات المحلية غير الصفرية
                   Object.entries(locRec.staffData).forEach(([sId, lsd]) => {
                     if (!cloned.staffData[sId]) {
                       cloned.staffData[sId] = { ...lsd };
@@ -6776,7 +7074,13 @@ this.settings = {
           localStorage.setItem('samx_monthlyChampionsTargets', JSON.stringify(this.monthlyChampionsTargets || {}));
           localStorage.setItem('samx_yoyManualTotals', JSON.stringify(this.yoyManualTotals || {}));
           localStorage.setItem('samx_attendance', JSON.stringify(this.attendance || {}));
-          localStorage.setItem('samx_users', JSON.stringify(this.users || []));
+          localStorage.setItem('samx_users', JSON.stringify((this.users || []).map(u => {
+            const copy = { ...u };
+            delete copy.newPassword;
+            delete copy.password;
+            delete copy.salt;
+            return copy;
+          })));
           if (this.branding) localStorage.setItem('samx_branding', JSON.stringify(this.branding));
           localStorage.setItem('samx_last_cloud_sync', String(cloudUpdatedAt || Date.now()));
         } catch (e) {
@@ -6804,7 +7108,6 @@ this.settings = {
           : 'Cloud data synchronized successfully ✅';
         this.loginSyncMsgType = 'success';
 
-        // إخفاء الشريط الأخضر تلقائياً بهدوء بعد 3 ثوانٍ لتبقى الشاشة نظيفة
         if (this._loginSyncMsgTimer) clearTimeout(this._loginSyncMsgTimer);
         this._loginSyncMsgTimer = setTimeout(() => {
           if (this.loginSyncMsgType === 'success') {
@@ -6839,7 +7142,13 @@ this.settings = {
         if (sdb && sdb.getAllUsers) {
           const idbUsers = await sdb.getAllUsers();
           if (Array.isArray(idbUsers) && idbUsers.length > 0) {
-            this.users = idbUsers;
+            this.users = idbUsers.map(u => {
+              const copy = { ...u };
+              delete copy.newPassword;
+              delete copy.password;
+              delete copy.salt;
+              return copy;
+            });
             try { localStorage.setItem('samx_users', JSON.stringify(this.users)); } catch (e) {}
             return;
           }
@@ -6848,14 +7157,17 @@ this.settings = {
         console.warn('[Users] IndexedDB load attempt:', e);
       }
 
-      // 2. Fallback السريع من localStorage
+      // 2. Fallback من localStorage
       try {
         const stored = localStorage.getItem('samx_users');
         if (stored) {
           const parsed = JSON.parse(stored);
           if (Array.isArray(parsed) && parsed.length > 0) {
-            // ⭐ v23.20: تطبيع الصلاحيات ودعم editPastDays للمستخدمين القدامى
             parsed.forEach(u => {
+              if (!u) return;
+              delete u.newPassword;
+              delete u.password;
+              delete u.salt;
               if (!u.permissions) {
                 u.permissions = { ...(ROLE_PERMISSIONS[u.role] || DEFAULT_PERMISSIONS) };
               } else if (u.permissions.editPastDays === undefined) {
@@ -6863,19 +7175,6 @@ this.settings = {
               }
             });
 
-            // ⭐ v23.3: ضمان وجود مدير عام واحد على الأقل — بدون حذف أي مستخدم
-            const hasAdmin = parsed.some(u => u.role === 'admin');
-            if (!hasAdmin) {
-              const samHash = await sha256('7701');
-              parsed.unshift({
-                id: 'u_sam', username: 'sam', passwordHash: samHash,
-                fullName: 'المدير العام', role: 'admin', branchId: '',
-                permissions: { ...ROLE_PERMISSIONS.admin },
-              });
-              console.warn('[Users] ⚠️ لم يوجد أي مدير عام — تمت إضافة حساب "sam" افتراضياً');
-            }
-
-            // دمج مستخدمي Seed (مثل samg) إذا لم يكونوا مضافين بعد
             if (window.SAMX_SEED?.data?.users && Array.isArray(window.SAMX_SEED.data.users)) {
               window.SAMX_SEED.data.users.forEach(su => {
                 if (su && su.username && !parsed.some(x => (x.username || '').toLowerCase() === su.username.toLowerCase())) {
@@ -6886,7 +7185,6 @@ this.settings = {
 
             this.users = parsed;
             try { localStorage.setItem('samx_users', JSON.stringify(this.users)); } catch (e) {}
-            this.persistUsers();
             return;
           }
         }
@@ -6894,35 +7192,35 @@ this.settings = {
         console.warn('[Users] فشل تحميل المستخدمين المخزّنين:', e);
       }
 
-      // أول تشغيل: استخدام Seed Data إن وُجد
+      // أول تشغيل: استخدام Seed Data إن وُجد دون إنشاء حسابات افتراضية مكشوفة
       let initialUsers = [];
-      if (window.SAMX_SEED?.data?.users && Array.isArray(window.SAMX_SEED.data.users)) {
+      if (window.SAMX_SEED?.data?.users && Array.isArray(window.SAMX_SEED.data.users) && window.SAMX_SEED.data.users.length > 0) {
         initialUsers = JSON.parse(JSON.stringify(window.SAMX_SEED.data.users));
-      } else {
-        const samHash = await sha256('7701');
-        initialUsers = [
-          {
-            id: 'u_sam', username: 'sam', passwordHash: samHash,
-            fullName: 'المدير العام', role: 'admin', branchId: '',
-            permissions: { ...ROLE_PERMISSIONS.admin },
-          },
-        ];
       }
       this.users = initialUsers;
       try { localStorage.setItem('samx_users', JSON.stringify(this.users)); } catch (e) {}
-      this.persistUsers();
     },
     persistUsers() {
-      try { localStorage.setItem('samx_users', JSON.stringify(this.users)); } catch (e) {}
+      const sanitizedForStorage = (Array.isArray(this.users) ? this.users : []).map(u => {
+        if (!u || typeof u !== 'object') return u;
+        const copy = { ...u };
+        delete copy.newPassword;
+        delete copy.password;
+        delete copy.salt;
+        return copy;
+      });
+      try { localStorage.setItem('samx_users', JSON.stringify(sanitizedForStorage)); } catch (e) {}
       this.getDB().then(sdb => {
-        if (sdb && sdb.saveUser && Array.isArray(this.users)) {
-          const rawUsers = JSON.parse(JSON.stringify(this.users || []));
+        if (sdb && sdb.saveUser && Array.isArray(sanitizedForStorage)) {
+          const rawUsers = JSON.parse(JSON.stringify(sanitizedForStorage));
           for (const u of rawUsers) {
             if (u && u.id) sdb.saveUser(u);
           }
         }
       }).catch(() => {});
-      this.triggerCloudSyncDebounced();
+      if (this.currentUser && this.hasValidCloudToken()) {
+        this.triggerCloudSyncDebounced();
+      }
     },
     async doLogin() {
       this.loginError = '';
@@ -6935,47 +7233,110 @@ this.settings = {
       this.loggingIn = true;
       try {
         await this.initUsers();
-        let user = this.users.find(u => (u.username || '').trim().toLowerCase() === inputUsername);
-        let passwordOk = user ? await verifyPassword(inputPassword, user.passwordHash) : false;
+        let user = null;
+        let loggedInViaCloud = false;
+        let shouldFallbackOffline = (typeof navigator !== 'undefined' && !navigator.onLine);
 
-        // ⭐ v23.29: سحب فوري مباشر من السحابة إذا لم يتم العثور على المستخدم محلياً أو كلمة المرور لم تتطابق
-        if (!user || !passwordOk) {
-          if (typeof navigator === 'undefined' || navigator.onLine) {
-            try {
-              await this.syncFromCloud(false);
-              user = this.users.find(u => (u.username || '').trim().toLowerCase() === inputUsername);
-              if (user) {
-                passwordOk = await verifyPassword(inputPassword, user.passwordHash);
-              }
-            } catch (e) {
-              console.warn('[doLogin] Pre-login cloud fetch failed:', e);
+        // 1. عند الاتصال بالإنترنت: المصادقة عبر الخادم أولاً (/api/auth/login)
+        if (!shouldFallbackOffline) {
+          try {
+            const res = await fetch('/api/auth/login', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                username: inputUsername,
+                password: inputPassword,
+                rememberMe: Boolean(this.rememberMe),
+              }),
+            });
+
+            if (res.status === 401) {
+              this.loginError = this.t('users.errors.invalidCreds', 'بيانات الدخول غير صحيحة');
+              this.loggingIn = false;
+              return;
             }
+
+            if (res.ok) {
+              const authRes = await res.json();
+              if (authRes && authRes.success && authRes.token && authRes.user) {
+                loggedInViaCloud = true;
+                user = stripSensitiveUserObj(authRes.user);
+                this.saveCloudToken(authRes.token, authRes.expiresAt, this.rememberMe);
+                await saveLocalVerifier(user.username || inputUsername, inputPassword);
+                saveOfflineProfile(user);
+
+                // تحديث ربط البصمة إن وُجد لنفس الحساب بالرمز الجديد
+                if (this.biometricBinding && (
+                  (user.id && this.biometricBinding.userId === user.id) ||
+                  normalizeDigits(String(this.biometricBinding.username || '')).trim().toLowerCase() === inputUsername
+                )) {
+                  try {
+                    this.biometricBinding = {
+                      ...this.biometricBinding,
+                      authToken: this.authToken,
+                      authTokenExpiresAt: this.authTokenExpiresAt,
+                    };
+                    localStorage.setItem('samx_biometric_binding', JSON.stringify(this.biometricBinding));
+                  } catch (e) {}
+                }
+              } else if (authRes && (authRes.bindingConfigured === false || authRes.status === 'empty_db' || authRes.status === 'unconfigured')) {
+                shouldFallbackOffline = true;
+              } else {
+                this.loginError = (authRes && authRes.error) || this.t('users.errors.invalidCreds', 'بيانات الدخول غير صحيحة');
+                this.loggingIn = false;
+                return;
+              }
+            } else {
+              shouldFallbackOffline = true;
+            }
+          } catch (e) {
+            console.warn('[doLogin] Cloud auth unreachable — falling back to offline verifier:', e.message);
+            shouldFallbackOffline = true;
           }
         }
 
-        // فحص إضافي في مستخدمي Seed كخيار طوارئ أخير
-        if ((!user || !passwordOk) && window.SAMX_SEED?.data?.users) {
-          const seedUser = window.SAMX_SEED.data.users.find(u => (u.username || '').trim().toLowerCase() === inputUsername);
-          if (seedUser) {
-            const seedPassOk = await verifyPassword(inputPassword, seedUser.passwordHash);
-            if (seedPassOk) {
-              user = seedUser;
-              passwordOk = true;
-              if (!this.users.some(u => (u.username || '').toLowerCase() === user.username.toLowerCase())) {
-                this.users.push(user);
-                try { localStorage.setItem('samx_users', JSON.stringify(this.users)); } catch (e) {}
+        // 2. الوضع دون إنترنت / بيئة غير مربوطة بالسحابة: التحقق من محقّق الجهاز المحلي (PBKDF2) ثم المستخدمين المحليين
+        if (!loggedInViaCloud && shouldFallbackOffline) {
+          this.clearCloudToken();
+          let passwordOk = await verifyLocalVerifier(inputUsername, inputPassword);
+          if (passwordOk) {
+            user = getOfflineProfile(inputUsername)
+              || this.users.find(u => normalizeDigits(String(u.username || '').trim()).toLowerCase() === inputUsername)
+              || (window.SAMX_SEED?.data?.users || []).find(u => normalizeDigits(String(u.username || '').trim()).toLowerCase() === inputUsername)
+              || null;
+          }
+
+          if (!user || !passwordOk) {
+            const candidate = this.users.find(u => normalizeDigits(String(u.username || '').trim()).toLowerCase() === inputUsername)
+              || (window.SAMX_SEED?.data?.users || []).find(u => normalizeDigits(String(u.username || '').trim()).toLowerCase() === inputUsername);
+            if (candidate && candidate.passwordHash) {
+              passwordOk = await verifyPassword(inputPassword, candidate.passwordHash);
+              if (passwordOk) {
+                user = candidate;
+                await saveLocalVerifier(candidate.username || inputUsername, inputPassword);
+                saveOfflineProfile(candidate);
+                if (!this.users.some(u => normalizeDigits(String(u.username || '').trim()).toLowerCase() === inputUsername)) {
+                  this.users.push(stripSensitiveUserObj(candidate));
+                  try { localStorage.setItem('samx_users', JSON.stringify(this.users)); } catch (e) {}
+                }
               }
             }
           }
+
+          if (!user || !passwordOk) {
+            this.loginError = this.t('users.errors.invalidCreds', 'بيانات الدخول غير صحيحة');
+            this.loggingIn = false;
+            return;
+          }
         }
 
-        if (!user || !passwordOk) {
+        if (!user) {
           this.loginError = this.t('users.errors.invalidCreds', 'بيانات الدخول غير صحيحة');
           this.loggingIn = false;
           return;
         }
 
-        // ⭐ v24.0.0: عزل وتجريد بيانات الاعتماد الحساسة (passwordHash) من الجلسة النشطة
+        // ⭐ v24.0.0: عزل وتجريد بيانات الاعتماد الحساسة من الجلسة النشطة
         this.currentUser = {
           id: user.id,
           username: user.username,
@@ -6985,6 +7346,7 @@ this.settings = {
           permissions: { ...(user.permissions || ROLE_PERMISSIONS[user.role] || DEFAULT_PERMISSIONS) }
         };
         delete this.currentUser.passwordHash;
+        saveOfflineProfile(this.currentUser);
 
         const storage = this.rememberMe ? localStorage : sessionStorage;
         try { storage.setItem('samx_session', JSON.stringify(this.currentUser)); } catch (e) {}
@@ -6995,6 +7357,10 @@ this.settings = {
             sdb.saveSettings({ ...this.settings, activeSession: this.currentUser }, 'app_session');
           }
         }).catch(() => {});
+
+        if (loggedInViaCloud) {
+          await this.syncFromCloud(false);
+        }
 
         this.loginForm = { username: '', password: '' };
         this.load();
@@ -7024,6 +7390,8 @@ this.settings = {
       this.logActivity(this.t('log.logout'), this.currentUser?.fullName || '');
       this.persistNow();
       this.currentUser = null;
+      this.clearCloudToken();
+      this._cloudPulledOnce = false;
       try {
         sessionStorage.removeItem('samx_session');
         localStorage.removeItem('samx_session');
@@ -7034,7 +7402,6 @@ this.settings = {
         }
       }).catch(() => {});
       this.currentView = 'welcome';
-      // ⭐ v25.3.0: تحفيز فحص البصمة بعد تسجيل الخروج تلقائياً في الخلفية دون حجب الواجهة
       this.$nextTick(() => {
         if (this.biometricBinding && this.biometricsSupported && !this.currentUser) {
           setTimeout(() => {
@@ -7047,12 +7414,15 @@ this.settings = {
     },
     async restoreSession() {
       try {
+        this.loadStoredCloudToken();
         const s = sessionStorage.getItem('samx_session') || localStorage.getItem('samx_session');
         if (s) {
           const parsed = JSON.parse(s);
           if (parsed && parsed.id) {
             delete parsed.passwordHash;
-            // التحقق من صلاحيات المستخدم مع قاعدة البيانات المحلية IndexedDB
+            delete parsed.salt;
+            delete parsed.password;
+            delete parsed.newPassword;
             let liveUser = null;
             try {
               const sdb = await this.getDB();
@@ -7062,6 +7432,9 @@ this.settings = {
             } catch (err) {}
             if (!liveUser && Array.isArray(this.users)) {
               liveUser = this.users.find(u => u.id === parsed.id);
+            }
+            if (!liveUser && parsed.username) {
+              liveUser = getOfflineProfile(parsed.username);
             }
 
             if (liveUser) {
@@ -7093,7 +7466,12 @@ this.settings = {
       const { fullName, username, password, role, branchId, permissions } = this.userForm;
       const cleanUsername = (username || '').trim();
       const cleanFullName = (fullName || '').trim();
+      const cleanPassword = normalizeDigits(String(password || '').trim());
       if (!cleanFullName || !cleanUsername) { this.userError = this.t('users.errors.nameUser'); return; }
+
+      const isOnlineWithToken = this.hasValidCloudToken() && (typeof navigator === 'undefined' || navigator.onLine);
+      let targetUserRef = null;
+
       if (this.editingUser) {
         const u = this.users.find(x => x.id === this.editingUser);
         if (!u) return;
@@ -7102,32 +7480,67 @@ this.settings = {
         u.role = role;
         u.permissions = { ...permissions };
         u.branchId = branchId;
-        if (password) u.passwordHash = await sha256(password);
+        if (cleanPassword) {
+          if (isOnlineWithToken) {
+            u.newPassword = cleanPassword;
+          } else {
+            u.passwordHash = await hashPasswordPBKDF2(cleanPassword);
+          }
+          if (
+            u.id === this.currentUser.id ||
+            normalizeDigits(cleanUsername).toLowerCase() === normalizeDigits(String(this.currentUser.username || '')).trim().toLowerCase()
+          ) {
+            await saveLocalVerifier(cleanUsername, cleanPassword);
+          }
+        }
+        targetUserRef = u;
         this.editingUser = null;
         this.showToast(this.t('users.toast.edited'), 'success');
         this.logActivity(this.t('log.user.edit'), cleanUsername);
       } else {
-        if (!password || password.length < 4) { this.userError = this.t('users.errors.passwordShort'); return; }
-        if (this.users.some(u => (u.username || '').trim().toLowerCase() === cleanUsername.toLowerCase())) {
+        if (!cleanPassword || cleanPassword.length < 4) { this.userError = this.t('users.errors.passwordShort'); return; }
+        if (this.users.some(u => normalizeDigits((u.username || '').trim()).toLowerCase() === normalizeDigits(cleanUsername).toLowerCase())) {
           this.userError = this.t('users.errors.userExists');
           return;
         }
-        const hash = await sha256(password);
-        this.users.push({
-          id: this.uid(), username: cleanUsername, passwordHash: hash, fullName: cleanFullName, role, branchId,
+        const newUserObj = {
+          id: this.uid(),
+          username: cleanUsername,
+          fullName: cleanFullName,
+          role,
+          branchId,
           permissions: { ...permissions },
-        });
+        };
+        if (isOnlineWithToken) {
+          newUserObj.newPassword = cleanPassword;
+        } else {
+          newUserObj.passwordHash = await hashPasswordPBKDF2(cleanPassword);
+        }
+        this.users.push(newUserObj);
+        targetUserRef = newUserObj;
         this.showToast(this.t('users.toast.added'), 'success');
         this.logActivity(this.t('log.user.add'), `${cleanUsername} (${this.roleLabel(role)})`);
       }
+
+      saveOfflineProfile(targetUserRef);
       this.userForm = {
         fullName: '', username: '', password: '', role: 'manager', branchId: '',
         permissions: { ...DEFAULT_PERMISSIONS },
       };
       this.vibrate([10, 30, 10]);
-      this.persistUsers();
-      // ⭐ v23.25: رفع فوري مباشر لسحابة D1 مع انتظار الاكتمال
-      await this.syncToCloud();
+
+      try {
+        if (isOnlineWithToken) {
+          await this.syncToCloud();
+        }
+      } finally {
+        if (targetUserRef) {
+          delete targetUserRef.newPassword;
+          delete targetUserRef.password;
+          delete targetUserRef.salt;
+        }
+        this.persistUsers();
+      }
     },
     async deleteUser(id) {
       if (!this.currentUser || this.currentUser.role !== 'admin') {
@@ -7159,7 +7572,6 @@ this.settings = {
       }).catch(() => {});
       this.showToast(this.t('users.toast.deleted'), 'success');
       this.logActivity(this.t('log.user.delete'), u.username);
-      // ⭐ v23.25: رفع فوري مباشر لسحابة D1 مع انتظار الاكتمال
       await this.syncToCloud();
     },
     editUser(u) {
@@ -11180,6 +11592,8 @@ this.settings = {
           username: this.currentUser.username,
           userName: uDisplayName,
           userRole: this.currentUser.role,
+          authToken: this.authToken || '',
+          authTokenExpiresAt: Number(this.authTokenExpiresAt) || 0,
           boundAt: Date.now(),
           boundAtFormatted: typeof this.formatDateTime === 'function' ? this.formatDateTime() : new Date().toLocaleString('ar-SA'),
         };
@@ -11277,16 +11691,18 @@ this.settings = {
           throw new Error('Biometric assertion cancelled');
         }
 
-        // Credentials verified by device hardware! Now authenticate user session
+        // Credentials verified by device hardware! Now restore user profile & token cleanly
         await this.initUsers();
+        const boundUsername = normalizeDigits(String(this.biometricBinding.username || '').trim()).toLowerCase();
         let targetUser = this.users.find(u => u.id === this.biometricBinding.userId)
-          || this.users.find(u => (u.username || '').toLowerCase() === (this.biometricBinding.username || '').toLowerCase());
+          || this.users.find(u => normalizeDigits((u.username || '').trim()).toLowerCase() === boundUsername)
+          || getOfflineProfile(boundUsername);
 
         if (!targetUser) {
           if (window.SAMX_SEED?.data?.users) {
-            targetUser = window.SAMX_SEED.data.users.find(u => (u.username || '').toLowerCase() === (this.biometricBinding.username || '').toLowerCase());
-            if (targetUser && !this.users.some(u => (u.username || '').toLowerCase() === targetUser.username.toLowerCase())) {
-              this.users.push(targetUser);
+            targetUser = window.SAMX_SEED.data.users.find(u => normalizeDigits((u.username || '').trim()).toLowerCase() === boundUsername);
+            if (targetUser && !this.users.some(u => normalizeDigits((u.username || '').trim()).toLowerCase() === boundUsername)) {
+              this.users.push(stripSensitiveUserObj(targetUser));
               try { localStorage.setItem('samx_users', JSON.stringify(this.users)); } catch (e) {}
             }
           }
@@ -11316,6 +11732,17 @@ this.settings = {
           }
         }).catch(() => {});
 
+        const hasValidBoundToken = Boolean(
+          this.biometricBinding.authToken &&
+          this.biometricBinding.authTokenExpiresAt &&
+          Number(this.biometricBinding.authTokenExpiresAt) > Date.now()
+        );
+        if (hasValidBoundToken) {
+          this.saveCloudToken(this.biometricBinding.authToken, this.biometricBinding.authTokenExpiresAt, true);
+        } else {
+          this.clearCloudToken();
+        }
+
         this.isBiometricActive = false;
         this.biometricHint = '';
         this.load();
@@ -11331,6 +11758,17 @@ this.settings = {
           username: targetUser.username,
           role: targetUser.role
         });
+
+        if (hasValidBoundToken && (typeof navigator === 'undefined' || navigator.onLine)) {
+          this.syncFromCloud(false);
+        } else if (!hasValidBoundToken && (typeof navigator === 'undefined' || navigator.onLine)) {
+          this.showToast(
+            this.currentLang === 'ar'
+              ? 'تم فتح التطبيق محلياً — يرجى تسجيل الدخول بكلمة المرور لتجديد المزامنة السحابية'
+              : 'Opened locally — sign in with password to renew cloud sync',
+            'info'
+          );
+        }
       } catch (err) {
         if (err && err.name === 'AbortError') {
           return;
@@ -11458,16 +11896,24 @@ this.settings = {
       this.setupAutoLock();
       this.setupNotifications();
 
-      // ⭐ v23.18: تهيئة المزامنة السحابية Cloudflare D1
+      // ⭐ v23.18 / v25.3.7: تهيئة المزامنة السحابية Cloudflare D1 بالتحقق من الهوية
       window.addEventListener('online', () => {
-        this.cloudSyncStatus = 'syncing';
-        this.syncFromCloud();
+        if (this.currentUser && this.hasValidCloudToken()) {
+          this.cloudSyncStatus = 'syncing';
+          this.syncFromCloud(false);
+        } else {
+          this.checkCloudHealth(false);
+        }
       });
       window.addEventListener('offline', () => {
         this.cloudSyncStatus = 'offline';
       });
-      // ⭐ v23.23: السحب الفوري قبل/أثناء شاشة الدخول (Pre-Login Cloud Fetch)
-      this.syncFromCloud();
+
+      if (this.currentUser && this.hasValidCloudToken()) {
+        this.syncFromCloud(false);
+      } else {
+        this.checkCloudHealth(false);
+      }
 
       // ⭐ v23.10: Pull-to-Refresh
       this.setupPullToRefresh();

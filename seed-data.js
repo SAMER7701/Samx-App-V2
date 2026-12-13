@@ -1,7 +1,7 @@
 // ⭐ SAMX Seed Data — v1.1
 // Generated: 12‏/10‏/2026، 2:10:26 ص
 // By: المدير العام
-// Users included: 2
+// Users included: 0
 
 window.SAMX_SEED = {
   "version": "1.0",
@@ -233,56 +233,6 @@ window.SAMX_SEED = {
       },
       "sectorTemplate": "general"
     },
-    "users": [
-      {
-        "id": "u_sam",
-        "username": "sam",
-        "passwordHash": "w_680adeb360cfb15db21aa91b96914103d8ccfd464ab16b415f4fbc358eafcb39",
-        "fullName": "المدير العام",
-        "role": "admin",
-        "branchId": "",
-        "permissions": {
-          "enterDailySales": true,
-          "editTarget": true,
-          "manageBranches": true,
-          "manageStaff": true,
-          "exportReports": true,
-          "viewFinancialReports": true
-        }
-      },
-      {
-        "id": "id_v3vdx8w3lphi",
-        "username": "sama",
-        "passwordHash": "w_680adeb360cfb15db21aa91b96914103d8ccfd464ab16b415f4fbc358eafcb39",
-        "fullName": "عبدالله الموسى",
-        "role": "branch_manager",
-        "branchId": "id_sscauv7yl2qm",
-        "permissions": {
-          "enterDailySales": true,
-          "editTarget": false,
-          "manageBranches": false,
-          "manageStaff": true,
-          "exportReports": true,
-          "viewFinancialReports": true
-        }
-      },
-      {
-        "id": "u_samg",
-        "username": "samg",
-        "passwordHash": "w_680adeb360cfb15db21aa91b96914103d8ccfd464ab16b415f4fbc358eafcb39",
-        "fullName": "المشرف samg",
-        "role": "manager",
-        "branchId": "",
-        "permissions": {
-          "enterDailySales": true,
-          "editTarget": true,
-          "manageBranches": false,
-          "manageStaff": true,
-          "exportReports": true,
-          "viewFinancialReports": true,
-          "editPastDays": true
-        }
-      }
-    ]
+    "users": []
   }
 };

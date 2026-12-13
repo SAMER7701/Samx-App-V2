@@ -8,3 +8,5 @@ coverage/
 !.env.example
 .samx-data/
 .samx-local-sync.json
+.samx-auth-secret
+
