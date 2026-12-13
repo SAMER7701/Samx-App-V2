@@ -1,15 +1,15 @@
 // ================================================================
-//  SAMX — Service Worker v25.3.8
+//  SAMX — Service Worker v25.3.9
 //  المالك: Smeer.S.A | المطور: SAMX Team
 //  © 2026 SAMX - جميع الحقوق محفوظة
 //  يعمل: Network-First للتنقل مع Fallback للكاش، Offline-First للأصول
 // ================================================================
 
-const CACHE_VERSION = 'samx-v25.3.8';
+const CACHE_VERSION = 'samx-v25.3.9';
 const CACHE_STATIC = `${CACHE_VERSION}-static`;
 const CACHE_RUNTIME = `${CACHE_VERSION}-runtime`;
 
-// ⭐ v25.3.8: الأصول الأساسية + مكتبات تصوير بطاقة اليوم تُخزَّن مسبقاً عند التثبيت
+// ⭐ v25.3.9: كافة أصول التشغيل الأساسية المحلية تُخزَّن مسبقاً عند التثبيت (Pure Offline-First)
 const STATIC_ASSETS = [
   '/',
   '/index.html',
@@ -20,20 +20,45 @@ const STATIC_ASSETS = [
   './app.js',
   './db.js',
   './samx-logo.svg',
+  './seed-data.js',
   './icon-192.png',
   './icon-512.png',
   './icon-maskable-512.png',
+  './libs/dexie.min.js',
   './libs/vue.global.prod.js',
   './libs/chart.umd.min.js',
-  './libs/html2canvas.min.js',
-  './libs/html-to-image.min.js',
-  './seed-data.js',
   './libs/cairo-base64.css',
   './libs/saudi-riyal-font.css',
+  './libs/i18n/index.js',
   './libs/i18n/ar.js',
   './libs/i18n/en.js',
-  './libs/i18n/index.js',
 ];
+
+// مكتبات التصدير والطباعة الثقيلة المحمّلة كسولاً — تُخزَّن في الخلفية بدون حجب التثبيت
+const LAZY_ASSETS = [
+  './libs/xlsx.bundle.js',
+  './libs/html2canvas.min.js',
+  './libs/html-to-image.min.js',
+  './libs/jspdf.umd.min.js',
+  './libs/jspdf.plugin.autotable.min.js',
+  './libs/Amiri-Regular.ttf',
+];
+
+async function precacheLazyAssets() {
+  try {
+    const cache = await caches.open(CACHE_STATIC);
+    await Promise.allSettled(
+      LAZY_ASSETS.map(async (url) => {
+        try {
+          const existing = await cache.match(url, { ignoreSearch: true });
+          if (!existing) {
+            await cache.add(url);
+          }
+        } catch (err) {}
+      })
+    );
+  } catch (e) {}
+}
 
 // دالة حماية مساحة التخزين من التضخم (Runtime Cache Limiter)
 async function trimCache(cacheName, maxItems = 50) {
@@ -94,6 +119,8 @@ self.addEventListener('activate', (event) => {
           })
       );
       await self.clients.claim();
+      // تخزين خلفي غير حاجب لمكتبات التصدير الثقيلة لتعمل ميزة بطاقة اليوم وExcel وPDF دون إنترنت
+      precacheLazyAssets().catch(() => {});
     })()
   );
 });
@@ -162,9 +189,9 @@ async function handleSameOrigin(request) {
     return offlineFallback(request);
   }
 
-  // 2. كود التطبيق الأساسي (app.js و seed-data.js): استراتيجية Network-First صارمة
+  // 2. كود التطبيق الأساسي (app.js و db.js و seed-data.js): استراتيجية Network-First صارمة
   // يضمن حصول كافة الهواتف على أحدث كود فور نشره بدون أن يعلق في الكاش القديم
-  const isCoreScript = url.pathname.endsWith('app.js') || url.pathname.endsWith('seed-data.js');
+  const isCoreScript = url.pathname.endsWith('app.js') || url.pathname.endsWith('db.js') || url.pathname.endsWith('seed-data.js');
   if (isCoreScript) {
     try {
       const networkResponse = await fetch(request);

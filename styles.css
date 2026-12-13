@@ -4,14 +4,9 @@
    © 2026 SAMX - جميع الحقوق محفوظة
    ======================================================================== */
 
-/* ⚠️ CRITICAL: @import MUST come before any @font-face or style rules.
-   Otherwise the browser silently ignores it (per CSS spec).
-   See: https://developer.mozilla.org/en-US/docs/Web/CSS/@import */
-@import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&family=Tajawal:wght@400;500;700;800;900&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Almarai:wght@400;700;800&display=swap');
-
-/* ⭐ v23.3: خطوط Cairo محلية (offline fallback) — تُستخدم فقط إذا فشل
-   كل من Google Fonts و cairo-base64.css. على file:// هذه عادة تفشل،
-   لذلك نعتمد أساساً على cairo-base64.css الذي يُحمَّل من index.html. */
+/* ⭐ v25.3.9: خطوط محلية بالكامل (Pure Offline-First) — دون أي استدعاء لـ Google Fonts.
+   تعتمد أساساً على cairo-base64.css و saudi-riyal-font.css المضمّنين في index.html
+   مع بديل محلي مباشر لملفات TTF في libs/fonts/cairo/. */
 @font-face {
   font-family: 'Cairo';
   font-style: normal;
@@ -45,7 +40,7 @@
 *, *::before, *::after { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 
 html, body {
-  font-family: 'SaudiRiyal', 'Cairo', 'Tajawal', system-ui, -apple-system, sans-serif;
+  font-family: 'SaudiRiyal', 'Cairo', system-ui, -apple-system, 'Segoe UI', Tahoma, Arial, sans-serif;
   margin: 0;
   padding: 0;
   overflow-x: clip;
@@ -182,11 +177,11 @@ input, select, textarea { font-family: inherit; }
 ::-webkit-scrollbar-thumb { background: #243356; border-radius: 8px; }
 ::-webkit-scrollbar-thumb:hover { background: #d4a84b; }
 
-/* ============ أنواع الخطوط ============ */
-html[data-font="cairo"] body { font-family: 'SaudiRiyal', 'Cairo', 'Tajawal', sans-serif; }
-html[data-font="tajawal"] body { font-family: 'SaudiRiyal', 'Tajawal', 'Cairo', sans-serif; }
-html[data-font="ibm"] body { font-family: 'SaudiRiyal', 'IBM Plex Sans Arabic', 'Cairo', sans-serif; }
-html[data-font="almarai"] body { font-family: 'SaudiRiyal', 'Almarai', 'Cairo', sans-serif; }
+/* ============ أنواع الخطوط (محلية مضمّنة بالكامل) ============ */
+html[data-font="cairo"] body { font-family: 'SaudiRiyal', 'Cairo', system-ui, -apple-system, 'Segoe UI', Tahoma, Arial, sans-serif; }
+html[data-font="tajawal"] body { font-family: 'SaudiRiyal', 'Cairo', system-ui, -apple-system, 'Segoe UI', Tahoma, Arial, sans-serif; }
+html[data-font="ibm"] body { font-family: 'SaudiRiyal', 'Cairo', system-ui, -apple-system, 'Segoe UI', Tahoma, Arial, sans-serif; }
+html[data-font="almarai"] body { font-family: 'SaudiRiyal', 'Cairo', system-ui, -apple-system, 'Segoe UI', Tahoma, Arial, sans-serif; }
 
 /* ============ كثافة الواجهة ============ */
 html[data-density="compact"] .card { padding: 10px !important; }
@@ -5704,7 +5699,7 @@ html.light .image-preview-btn {
 
 /* ⭐ v23.13: رمز الريال في الأرقام الكبيرة — خط رسمي متوافق مع كافة الأجهزة */
 .sar-symbol-large {
-  font-family: 'SaudiRiyal', 'Cairo', 'Tajawal', system-ui, -apple-system, sans-serif;
+  font-family: 'SaudiRiyal', 'Cairo', system-ui, -apple-system, 'Segoe UI', Tahoma, Arial, sans-serif;
   font-weight: 700;
   font-size: 0.62em;
   vertical-align: baseline;

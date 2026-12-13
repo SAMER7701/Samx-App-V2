@@ -4,7 +4,7 @@
 //  © 2026 SAMX - جميع الحقوق محفوظة
 // ================================================================
 
-const APP_VERSION = '25.3.8';
+const APP_VERSION = '25.3.9';
 const APP_NAME = 'SAMX';
 
 // ================================================================
@@ -12,7 +12,7 @@ const APP_NAME = 'SAMX';
 //  (In-App Interactive Living Documentation Schema)
 // ================================================================
 const SAMX_HELP_CENTER = Object.freeze({
-  version: '25.3.8',
+  version: '25.3.9',
   categories: [
     {
       id: 'routine',
@@ -5020,15 +5020,13 @@ const appInstance = createApp({
     async preloadFontsAndAssets() {
       if (this._fontsPreloaded) return;
       try {
-        // 1. تحميل خطوط Cairo بكل الأوزان المستخدمة
+        // 1. تحميل خطوط Cairo و SaudiRiyal المحلية بكل الأوزان المضمّنة
         if (document.fonts && document.fonts.load) {
           await Promise.all([
             document.fonts.load('400 14px Cairo'),
             document.fonts.load('600 14px Cairo'),
             document.fonts.load('700 14px Cairo'),
             document.fonts.load('900 14px Cairo'),
-            document.fonts.load('400 14px Tajawal'),
-            document.fonts.load('700 14px Tajawal'),
             document.fonts.load('400 14px SaudiRiyal'),
             document.fonts.load('700 14px SaudiRiyal'),
           ]);

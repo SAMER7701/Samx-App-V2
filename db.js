@@ -7,48 +7,55 @@
  * ================================================================
  */
 
-// رابط CDN المعتمد لتحميل Dexie عند الحاجة في المتصفح
-const DEXIE_CDN_URL = 'https://cdn.jsdelivr.net/npm/dexie@4.0.11/dist/dexie.min.js';
+// المسار المحلي المعتمد لمكتبة Dexie.js (عمل كامل دون إنترنت)
+const DEXIE_LOCAL_URL = './libs/dexie.min.js';
 
 /**
- * دالة التأكد من توفر مكتبة Dexie.js في البيئة الحالية (Browser أو Node)
+ * دالة التأكد من توفر مكتبة Dexie.js محلياً بالكامل (بدون أي CDN خارجي)
  */
 async function loadDexie() {
   if (typeof window !== 'undefined' && window.Dexie) {
     return window.Dexie;
   }
+  if (typeof globalThis !== 'undefined' && globalThis.Dexie) {
+    return globalThis.Dexie;
+  }
 
-  // محاولة استيراد ديناميكي للمكتبة إذا كنا في بيئة تدعم ESM
-  try {
-    const module = await import('dexie');
-    return module.default || module.Dexie || module;
-  } catch (e) {
-    // بيئة المتصفح: تحميل السكربت عبر عنصر script إن لم يكن متاحاً
-    if (typeof document !== 'undefined') {
-      return new Promise((resolve, reject) => {
-        const existingScript = document.querySelector(`script[src="${DEXIE_CDN_URL}"]`);
-        if (existingScript) {
-          existingScript.addEventListener('load', () => resolve(window.Dexie));
-          existingScript.addEventListener('error', reject);
-          if (window.Dexie) return resolve(window.Dexie);
-          return;
+  // بيئة المتصفح: تحميل السكربت المحلي من ./libs/dexie.min.js فقط إذا لم يكن محمّلاً مسبقاً
+  if (typeof document !== 'undefined') {
+    return new Promise((resolve, reject) => {
+      const existingScript = document.querySelector('script[src*="libs/dexie.min.js"]');
+      if (existingScript) {
+        if (window.Dexie) return resolve(window.Dexie);
+        existingScript.addEventListener('load', () => {
+          if (window.Dexie) resolve(window.Dexie);
+          else reject(new Error('Local Dexie script loaded but window.Dexie is unavailable'));
+        });
+        existingScript.addEventListener('error', () => reject(new Error('Failed to load local Dexie.js from ./libs/dexie.min.js')));
+        return;
+      }
+
+      const script = document.createElement('script');
+      script.src = DEXIE_LOCAL_URL;
+      script.async = true;
+      script.onload = () => {
+        if (window.Dexie) {
+          resolve(window.Dexie);
+        } else {
+          reject(new Error('Local Dexie script loaded but window.Dexie is unavailable'));
         }
+      };
+      script.onerror = () => reject(new Error('Failed to load local Dexie.js from ./libs/dexie.min.js'));
+      document.head.appendChild(script);
+    });
+  }
 
-        const script = document.createElement('script');
-        script.src = DEXIE_CDN_URL;
-        script.async = true;
-        script.onload = () => {
-          if (window.Dexie) {
-            resolve(window.Dexie);
-          } else {
-            reject(new Error('Dexie script loaded but window.Dexie is unavailable'));
-          }
-        };
-        script.onerror = () => reject(new Error('Failed to load Dexie.js from CDN'));
-        document.head.appendChild(script);
-      });
-    }
-    throw new Error('Dexie is not available in current environment');
+  // بيئة غير متصفح: استيراد النسخة المحلية مباشرة
+  try {
+    const mod = await import('./libs/dexie.min.js');
+    return (typeof globalThis !== 'undefined' && globalThis.Dexie) || mod.default || mod.Dexie || mod;
+  } catch (e) {
+    throw new Error('Dexie is not available locally');
   }
 }
 
