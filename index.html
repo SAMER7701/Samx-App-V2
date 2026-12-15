@@ -53,8 +53,8 @@
 <!-- ⭐ v23.13: خط رمز الريال السعودي مضمّن كـ base64 — يعمل بدون إنترنت وعلى كافة الهواتف (iOS / Android) -->
 <link rel="stylesheet" href="libs/saudi-riyal-font.css">
 
-<!-- ⭐ v25.3.18: أنماط التطبيق المحدثة -->
-<link href="styles.css?v=25.3.18" rel="stylesheet">
+<!-- ⭐ v25.3.19: أنماط التطبيق المحدثة -->
+<link href="styles.css?v=25.3.19" rel="stylesheet">
 <!-- Vue 3 -->
 <script src="libs/vue.global.prod.js"></script>
 <!-- Chart.js -->
@@ -489,6 +489,13 @@
             <span class="service-card-arrow">→</span>
           </div>
 
+          <!-- SECONDARY: تقرير أداء المعرض الشامل (v25.3.19) -->
+          <div class="service-card" @click="openPeriodReport()" :data-tooltip="t('service.periodReport.tooltip')" data-testid="welcome-period-report-card">
+            <div class="service-card-icon">📑</div>
+            <p class="service-card-title">{{ t('service.periodReport.title').replace('📑 ', '') }}</p>
+            <p class="service-card-subtitle">{{ t('service.periodReport.sub') }}</p>
+          </div>
+
           <!-- SECONDARY: المتابعة الشهرية -->
           <div class="service-card" @click="openView('monthly')" :data-tooltip="t('service.monthly.tooltip')">
             <div class="service-card-icon">📅</div>
@@ -555,7 +562,7 @@
            ============================================================ -->
       <div v-show="currentView==='dashboard'" class="inner-page">
 
-        <div class="page-header">
+        <div class="page-header page-header-with-action">
           <button @click="closeView" class="back-btn tooltip-container" :data-tooltip="t('dashboard.backTooltip')">
             <span>→</span>
             <span>{{ t('common.back') }}</span>
@@ -564,6 +571,16 @@
             <h2>{{ t('dashboard.title') }}</h2>
             <p>{{ t('dashboard.subtitle') }}</p>
           </div>
+          <button
+            type="button"
+            class="pr-quick-shortcut-btn"
+            @click="openPeriodReport(selectedBranchId)"
+            :title="t('pr.quickBtnTitle')"
+            data-testid="dashboard-period-report-btn"
+          >
+            <span aria-hidden="true">📑</span>
+            <span>{{ t('pr.quickBtn') }}</span>
+          </button>
         </div>
 
         <!-- ============================================================
@@ -1918,7 +1935,7 @@
                   {{ t('exec.subtitle') }} • {{ selectedDate }}
                 </p>
               </div>
-              <!-- Heatmap Distribution Counters -->
+              <!-- Heatmap Distribution Counters + Quick Period Report Shortcut -->
               <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
                 <span class="heatmap-badge heatmap-badge-excellent" :title="t('heatmap.tip.excellent')">
                   🟢 {{ executiveKpis.excellentCount }} {{ t('heatmap.excellent') }}
@@ -1929,6 +1946,16 @@
                 <span class="heatmap-badge heatmap-badge-critical" :title="t('heatmap.tip.critical')">
                   🔴 {{ executiveKpis.criticalCount }} {{ t('heatmap.critical') }}
                 </span>
+                <button
+                  type="button"
+                  class="pr-quick-shortcut-btn pr-quick-shortcut-sm"
+                  @click="openPeriodReport(selectedBranchId)"
+                  :title="t('pr.quickBtnTitle')"
+                  data-testid="exec-period-report-btn"
+                >
+                  <span aria-hidden="true">📑</span>
+                  <span>{{ t('pr.quickBtn') }}</span>
+                </button>
               </div>
             </div>
 
@@ -2054,7 +2081,7 @@
                 <div class="sic-title-text">
                   <div class="sic-title-row">
                     <h3 class="sic-heading">{{ t('sic.title') }}</h3>
-                    <span class="sic-version-tag tabular-num">v25.3.18</span>
+                    <span class="sic-version-tag tabular-num">v25.3.19</span>
                   </div>
                   <p class="sic-subtitle">{{ t('sic.subtitle') }}</p>
                 </div>
@@ -3212,12 +3239,22 @@
            VIEW: ADMIN
            ============================================================ -->
       <div v-if="isManagement" v-show="currentView==='admin'" class="inner-page">
-        <div class="page-header">
+        <div class="page-header page-header-with-action">
           <button @click="closeView" class="back-btn"><span>→</span><span>{{ t('common.back') }}</span></button>
           <div class="page-header-title">
             <h2>{{ t('admin.title') }}</h2>
             <p>{{ t('admin.subtitle') }}</p>
           </div>
+          <button
+            type="button"
+            class="pr-quick-shortcut-btn"
+            @click="openPeriodReport(selectedBranchId)"
+            :title="t('pr.quickBtnTitle')"
+            data-testid="admin-period-report-btn"
+          >
+            <span aria-hidden="true">📑</span>
+            <span>{{ t('pr.quickBtn') }}</span>
+          </button>
         </div>
 
         <div class="card" style="border-radius:16px;padding:16px;">
@@ -3915,6 +3952,585 @@
       </div>
 
       <!-- ============================================================
+           VIEW: COMPREHENSIVE BRANCH PERFORMANCE REPORT (v25.3.19)
+           ============================================================ -->
+      <div v-show="currentView==='periodReport'" class="inner-page period-report-page" data-testid="period-report-view">
+        <div class="page-header pr-no-print">
+          <button @click="closeView" class="back-btn"><span>→</span><span>{{ t('common.back') }}</span></button>
+          <div class="page-header-title">
+            <h2>{{ t('pr.pageTitle') }}</h2>
+            <p>{{ t('pr.pageSubtitle') }}</p>
+          </div>
+        </div>
+
+        <!-- شريط التحكم والمرونة أعلى التقرير -->
+        <section class="card pr-controls-panel pr-no-print" :aria-label="t('pr.controls.presetsLabel')" data-testid="pr-controls">
+          <div class="pr-controls-top">
+            <!-- منتقي الفرع (وفق RBAC) -->
+            <div class="pr-ctrl-field pr-ctrl-branch">
+              <label class="pr-ctrl-label" for="pr-branch-select">{{ t('pr.controls.branch') }}</label>
+              <div
+                v-if="allowedBranches.length === 1 && periodReportBranchObj"
+                class="pr-fixed-branch"
+                :title="t('pr.controls.fixedBranch')"
+                data-testid="pr-fixed-branch"
+              >
+                <span aria-hidden="true">🏬</span>
+                <strong>{{ periodReportBranchObj.name }}</strong>
+                <span class="pr-fixed-branch-code">({{ periodReportBranchObj.code }})</span>
+              </div>
+              <select
+                v-else
+                id="pr-branch-select"
+                v-model="reportBranchId"
+                class="input pr-ctrl-input"
+                :aria-label="t('pr.controls.branch')"
+                data-testid="pr-branch-select"
+              >
+                <option v-for="b in allowedBranches" :key="'pr-b-' + b.id" :value="b.id">
+                  {{ b.name }} ({{ b.code }})
+                </option>
+                <option v-if="allowedBranches.length > 1" value="__all__">
+                  {{ t('pr.controls.allBranches') }}
+                </option>
+              </select>
+            </div>
+
+            <!-- حقلا التاريخ من ← إلى -->
+            <div class="pr-ctrl-dates">
+              <div class="pr-ctrl-field">
+                <label class="pr-ctrl-label" for="pr-start-date">{{ t('pr.controls.from') }}</label>
+                <input
+                  id="pr-start-date"
+                  type="date"
+                  v-model="reportStartDate"
+                  :max="maxDate"
+                  @change="onReportDateChange"
+                  class="input pr-ctrl-input"
+                  data-testid="pr-start-date"
+                >
+              </div>
+              <div class="pr-ctrl-field">
+                <label class="pr-ctrl-label" for="pr-end-date">{{ t('pr.controls.to') }}</label>
+                <input
+                  id="pr-end-date"
+                  type="date"
+                  v-model="reportEndDate"
+                  :max="maxDate"
+                  @change="onReportDateChange"
+                  class="input pr-ctrl-input"
+                  data-testid="pr-end-date"
+                >
+              </div>
+            </div>
+          </div>
+
+          <!-- أزرار الفترات السريعة (Quick Presets) -->
+          <div class="pr-presets-row" role="group" :aria-label="t('pr.controls.presetsLabel')" data-testid="pr-presets">
+            <button
+              type="button"
+              class="pr-preset-btn"
+              :class="{ active: reportPreset === 'last7' }"
+              @click="setReportPreset('last7')"
+              data-testid="pr-preset-last7"
+            >{{ t('pr.preset.last7') }}</button>
+            <button
+              type="button"
+              class="pr-preset-btn"
+              :class="{ active: reportPreset === 'thisWeek' }"
+              @click="setReportPreset('thisWeek')"
+              data-testid="pr-preset-thisWeek"
+            >{{ t('pr.preset.thisWeek') }}</button>
+            <button
+              type="button"
+              class="pr-preset-btn"
+              :class="{ active: reportPreset === 'mtd' }"
+              @click="setReportPreset('mtd')"
+              data-testid="pr-preset-mtd"
+            >{{ t('pr.preset.mtd') }}</button>
+            <button
+              type="button"
+              class="pr-preset-btn"
+              :class="{ active: reportPreset === 'lastMonth' }"
+              @click="setReportPreset('lastMonth')"
+              data-testid="pr-preset-lastMonth"
+            >{{ t('pr.preset.lastMonth') }}</button>
+            <button
+              type="button"
+              class="pr-preset-btn"
+              :class="{ active: reportPreset === 'custom' }"
+              @click="setReportPreset('custom')"
+              data-testid="pr-preset-custom"
+            >{{ t('pr.preset.custom') }}</button>
+          </div>
+
+          <!-- مفاتيح التحكم السريع في أقسام التقرير (3 Toggles) -->
+          <div class="pr-toggles-row" role="group" :aria-label="t('pr.controls.togglesLabel')" data-testid="pr-toggles">
+            <label class="pr-toggle-item" :class="{ 'is-active': reportShowGrowth }">
+              <input type="checkbox" v-model="reportShowGrowth" class="pr-toggle-input" data-testid="pr-toggle-growth">
+              <span class="pr-toggle-switch" aria-hidden="true"></span>
+              <span class="pr-toggle-label">{{ t('pr.toggle.growth') }}</span>
+            </label>
+
+            <label class="pr-toggle-item" :class="{ 'is-active': reportShowStaff }">
+              <input type="checkbox" v-model="reportShowStaff" class="pr-toggle-input" data-testid="pr-toggle-staff">
+              <span class="pr-toggle-switch" aria-hidden="true"></span>
+              <span class="pr-toggle-label">{{ t('pr.toggle.staff') }}</span>
+            </label>
+
+            <label class="pr-toggle-item" :class="{ 'is-active': reportShowStats }">
+              <input type="checkbox" v-model="reportShowStats" class="pr-toggle-input" data-testid="pr-toggle-stats">
+              <span class="pr-toggle-switch" aria-hidden="true"></span>
+              <span class="pr-toggle-label">{{ t('pr.toggle.stats') }}</span>
+            </label>
+          </div>
+        </section>
+
+        <!-- شريط أدوات التصدير والمشاركة الثلاثية -->
+        <div class="pr-export-bar pr-no-print" role="toolbar" :aria-label="t('pr.export.ariaLabel')" data-testid="pr-export-bar">
+          <button
+            type="button"
+            class="pr-export-btn pr-export-btn-primary"
+            @click="exportPeriodReportImage"
+            :disabled="reportImageGenerating || !periodReportAnalysis"
+            data-testid="pr-btn-export-image"
+          >
+            <span aria-hidden="true">{{ reportImageGenerating ? '⏳' : '🖼️' }}</span>
+            <span>{{ reportImageGenerating ? t('pr.export.generating') : t('pr.export.image') }}</span>
+          </button>
+
+          <button
+            type="button"
+            class="pr-export-btn pr-export-btn-secondary"
+            @click="previewPeriodReportImage"
+            :disabled="reportImageGenerating || !periodReportAnalysis"
+            data-testid="pr-btn-preview-image"
+          >
+            <span aria-hidden="true">{{ reportImageGenerating ? '⏳' : '👁️' }}</span>
+            <span>{{ reportImageGenerating ? t('pr.export.generating') : t('pr.export.preview') }}</span>
+          </button>
+
+          <button
+            type="button"
+            class="pr-export-btn pr-export-btn-pdf"
+            @click="printPeriodReportPdf"
+            :disabled="!periodReportAnalysis"
+            data-testid="pr-btn-export-pdf"
+          >
+            <span aria-hidden="true">📄</span>
+            <span>{{ t('pr.export.pdf') }}</span>
+          </button>
+
+          <button
+            type="button"
+            class="pr-export-btn pr-export-btn-text"
+            @click="copyPeriodReportText"
+            :disabled="!periodReportAnalysis"
+            data-testid="pr-btn-copy-text"
+          >
+            <span aria-hidden="true">📋</span>
+            <span>{{ t('pr.export.copyText') }}</span>
+          </button>
+        </div>
+
+        <!-- ============================================================
+             حاوية معاينة «تقرير أداء المعرض الشامل» (5 كتل منظمة)
+             ============================================================ -->
+        <article
+          v-if="periodReportAnalysis"
+          ref="comprehensiveReportCard"
+          class="comprehensive-report-card"
+          :dir="langDir"
+          data-testid="comprehensive-report-card"
+        >
+          <!-- الكتلة 1: الترويسة والفترة (بنفس هوية «الخيار 3») -->
+          <header class="pr-block pr-header-bar">
+            <div class="pr-header-identity">
+              <div class="pr-brand-lockup">
+                <div class="pr-logo">
+                  <img :src="activeLogo" :alt="activeCompanyName" onerror="this.style.display='none'">
+                </div>
+                <div class="pr-company-wrap">
+                  <span class="pr-company-name">{{ activeCompanyName }}</span>
+                </div>
+              </div>
+              <h3 class="pr-branch-name">
+                {{ periodReportBranchObj ? periodReportBranchObj.name : t('pr.header.allBranchesName', '', { count: allowedBranches.length }) }}
+              </h3>
+            </div>
+
+            <div class="pr-header-meta">
+              <div class="pr-report-badge">{{ t('pr.reportBadge') }}</div>
+              <div class="pr-period-range tabular-num" dir="ltr">
+                <span>{{ periodReportAnalysis.period.startDate }}</span>
+                <span class="pr-range-arrow" aria-hidden="true">{{ langDir === 'rtl' ? '←' : '→' }}</span>
+                <span>{{ periodReportAnalysis.period.endDate }}</span>
+              </div>
+              <div class="pr-days-coverage tabular-num">
+                {{ t('pr.header.daysCoverage', '', {
+                  total: periodReportAnalysis.period.totalDays,
+                  recorded: periodReportAnalysis.period.recordedDays
+                }) }}
+              </div>
+            </div>
+          </header>
+
+          <!-- الكتلة 2: الأداء العام والنمو (Executive Hero KPI & Growth) -->
+          <section class="pr-block pr-hero-section" data-testid="pr-block-hero">
+            <div class="pr-hero-top">
+              <div class="pr-hero-sales-col">
+                <span class="pr-hero-label">{{ t('pr.hero.totalSales') }}</span>
+                <div class="pr-hero-amount-row">
+                  <span class="pr-hero-amount tabular-num">{{ formatNum(periodReportAnalysis.summary.sales) }}</span>
+                  <span class="pr-hero-currency">{{ currencySymbol }}</span>
+                </div>
+                <div class="pr-hero-sub-metrics">
+                  <span class="pr-avg-daily tabular-num">
+                    {{ t('pr.hero.avgDaily') }}:
+                    <strong>{{ formatNum(periodReportAnalysis.summary.avgDailySales) }} {{ currencySymbol }}</strong>
+                  </span>
+                </div>
+                <!-- ملاحظة مرجعية خفيفة عند وقوع النطاق ضمن شهر واحد فقط -->
+                <p
+                  v-if="periodReportSingleMonthRef"
+                  class="pr-single-month-ref tabular-num"
+                  data-testid="pr-single-month-ref"
+                >
+                  {{ t('pr.hero.singleMonthRef', '', {
+                    pct: periodReportSingleMonthRef.pct.toFixed(1),
+                    target: formatSAR(periodReportSingleMonthRef.target)
+                  }) }}
+                </p>
+              </div>
+
+              <!-- مؤشر النمو / التراجع (عند تفعيل reportShowGrowth) -->
+              <div v-if="reportShowGrowth" class="pr-hero-growth-col" data-testid="pr-growth-block">
+                <template v-if="periodReportAnalysis.drivers && periodReportAnalysis.drivers.hasPrevious && periodReportAnalysis.drivers.salesGrowthPct !== null">
+                  <div
+                    class="pr-growth-pill tabular-num"
+                    :class="periodReportAnalysis.drivers.salesGrowthPct >= 0 ? 'is-up' : 'is-down'"
+                  >
+                    <span class="pr-growth-arrow" aria-hidden="true">{{ periodReportAnalysis.drivers.salesGrowthPct >= 0 ? '▲' : '▼' }}</span>
+                    <span class="pr-growth-pct">{{ formatSignedPct(periodReportAnalysis.drivers.salesGrowthPct) }}</span>
+                    <span class="pr-growth-diff">({{ formatSignedSAR(periodReportAnalysis.drivers.salesDeltaSar) }})</span>
+                  </div>
+                  <span class="pr-growth-caption tabular-num">
+                    {{ t('pr.hero.growthVsPrev', '', {
+                      start: periodReportAnalysis.period.previousStartDate,
+                      end: periodReportAnalysis.period.previousEndDate
+                    }) }}
+                  </span>
+                </template>
+                <div v-else class="pr-growth-empty">
+                  {{ t('pr.hero.noComparison') }}
+                </div>
+              </div>
+            </div>
+
+            <!-- شريط الجودة التشغيلي المضغوط -->
+            <div class="pr-quality-strip">
+              <div class="pr-quality-cell">
+                <span class="pr-q-label">{{ t('pr.hero.invoices') }}</span>
+                <strong class="pr-q-val tabular-num">{{ formatNum(periodReportAnalysis.summary.invoices) }}</strong>
+              </div>
+              <div class="pr-quality-cell">
+                <span class="pr-q-label">{{ t('pr.hero.pieces') }}</span>
+                <strong class="pr-q-val tabular-num">{{ formatNum(periodReportAnalysis.summary.pieces) }}</strong>
+              </div>
+              <div class="pr-quality-cell">
+                <span class="pr-q-label">{{ t('pr.hero.atv') }}</span>
+                <strong class="pr-q-val tabular-num">{{ formatNum(Math.round(periodReportAnalysis.summary.atv)) }} <small>{{ currencySymbol }}</small></strong>
+              </div>
+              <div class="pr-quality-cell">
+                <span class="pr-q-label">{{ t('pr.hero.upt') }}</span>
+                <strong class="pr-q-val tabular-num">{{ Number(periodReportAnalysis.summary.upt || 0).toFixed(2) }}</strong>
+              </div>
+              <div class="pr-quality-cell">
+                <span class="pr-q-label">{{ t('pr.hero.aur') }}</span>
+                <strong class="pr-q-val tabular-num">{{ formatNum(Math.round(periodReportAnalysis.summary.aur)) }} <small>{{ currencySymbol }}</small></strong>
+              </div>
+            </div>
+          </section>
+
+          <!-- الكتلة 3: «وضع التارجت» (لعدد الأيام المحددة فقط) -->
+          <section class="pr-block pr-targets-section" data-testid="pr-block-targets">
+            <div class="pr-section-head">
+              <h4 class="pr-section-title">{{ t('pr.targets.title') }}</h4>
+              <span class="pr-section-sub tabular-num">
+                {{ t('pr.targets.periodScope', '', { days: periodReportAnalysis.period.totalDays }) }}
+              </span>
+            </div>
+
+            <div class="pr-targets-grid">
+              <div
+                v-for="tier in periodReportTargetRows"
+                :key="'pr-t-' + tier.key"
+                class="pr-target-card"
+                :class="[tier.toneClass, 'status-' + tier.statusTone]"
+                :data-testid="'pr-target-' + tier.key"
+              >
+                <div class="pr-target-top">
+                  <span class="pr-target-name">{{ tier.label }}</span>
+                  <span class="pr-target-pct tabular-num" :class="'tone-' + tier.statusTone">
+                    {{ tier.hasTarget ? tier.pct.toFixed(1) + '%' : '—' }}
+                  </span>
+                </div>
+
+                <div class="pr-target-req tabular-num">
+                  <span>{{ t('pr.targets.required') }}</span>
+                  <strong>{{ tier.hasTarget ? formatSAR(tier.target) : t('pr.targets.noTarget') }}</strong>
+                </div>
+
+                <div class="pr-target-track">
+                  <div
+                    class="pr-target-fill"
+                    :class="'tone-' + tier.statusTone"
+                    :style="{ width: tier.barWidth + '%' }"
+                  ></div>
+                </div>
+
+                <div class="pr-target-diff tabular-num" :class="'tone-' + tier.statusTone">
+                  <template v-if="!tier.hasTarget">{{ t('pr.targets.noTarget') }}</template>
+                  <template v-else-if="tier.diff >= 0">
+                    {{ t('pr.targets.surplus', '', { amount: '+' + formatSAR(tier.surplus) }) }}
+                  </template>
+                  <template v-else>
+                    {{ t('pr.targets.deficit', '', { amount: '-' + formatSAR(tier.deficit) }) }}
+                  </template>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- الكتلة 4: أداء ومبيعات الموظفين والدوام (تظهر عند تفعيل reportShowStaff) -->
+          <section v-if="reportShowStaff" class="pr-block pr-staff-section" data-testid="pr-block-staff">
+            <div class="pr-section-head">
+              <h4 class="pr-section-title">{{ t('pr.staff.title') }}</h4>
+              <span class="pr-section-sub tabular-num">
+                {{ t('pr.staff.countBadge', '', {
+                  active: periodReportAnalysis.staff.activeStaff,
+                  total: periodReportAnalysis.staff.totalStaff
+                }) }}
+              </span>
+            </div>
+
+            <div v-if="periodReportStaffRows.length === 0" class="pr-empty-note">
+              {{ t('pr.staff.empty') }}
+            </div>
+
+            <template v-else>
+              <!-- جدول تنفيذي هادئ للكمبيوتر ونسخة PDF A4 -->
+              <div class="pr-staff-table-wrap">
+                <table class="pr-staff-table">
+                  <thead>
+                    <tr>
+                      <th class="col-emp">{{ t('pr.staff.col.employee') }}</th>
+                      <th class="col-att">{{ t('pr.staff.col.attendance') }}</th>
+                      <th class="col-target">{{ t('pr.staff.col.target') }}</th>
+                      <th class="col-sales">{{ t('pr.staff.col.sales') }}</th>
+                      <th class="col-ach">{{ t('pr.staff.col.achievement') }}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr v-for="row in periodReportStaffRows" :key="'pr-srow-' + row.id" :class="{ 'is-top-seller': row.isTopSeller }">
+                      <td class="col-emp">
+                        <div class="pr-emp-cell">
+                          <span class="pr-emp-rank tabular-num">{{ row.rank }}</span>
+                          <div class="pr-emp-name-wrap">
+                            <span class="pr-emp-name">{{ row.name }}</span>
+                            <span v-if="row.isTopSeller" class="pr-top-seller-tag">★ {{ t('pr.staff.topSeller') }}</span>
+                          </div>
+                        </div>
+                      </td>
+                      <td class="col-att tabular-num">
+                        <div class="pr-att-cell">
+                          <span>{{ t('pr.staff.daysRatio', '', { worked: row.workingDays, total: row.totalPeriodDays }) }}</span>
+                          <small v-if="row.absentDays > 0" class="pr-absent-note">{{ t('pr.staff.absentTag', '', { days: row.absentDays }) }}</small>
+                        </div>
+                      </td>
+                      <td class="col-target tabular-num">{{ row.target > 0 ? formatSAR(row.target) : '—' }}</td>
+                      <td class="col-sales tabular-num"><strong>{{ formatSAR(row.sales) }}</strong></td>
+                      <td class="col-ach tabular-num">
+                        <div class="pr-ach-cell" :class="'tone-' + row.statusTone">
+                          <strong>{{ row.target > 0 ? row.achievementPct.toFixed(1) + '%' : '—' }}</strong>
+                          <small v-if="row.target > 0">{{ formatSignedSAR(row.diff) }}</small>
+                        </div>
+                      </td>
+                    </tr>
+                  </tbody>
+                  <tfoot>
+                    <tr class="pr-team-total-row">
+                      <td colspan="2">
+                        <strong>{{ t('pr.staff.teamTotal') }}</strong>
+                        <small v-if="periodReportTeamTotals.unassignedExtra > 0" class="pr-extra-note">
+                          ({{ t('pr.staff.unassignedExtra', '', { amount: formatSAR(periodReportTeamTotals.unassignedExtra) }) }})
+                        </small>
+                      </td>
+                      <td class="tabular-num"><strong>{{ periodReportTeamTotals.target > 0 ? formatSAR(periodReportTeamTotals.target) : '—' }}</strong></td>
+                      <td class="tabular-num"><strong class="pr-total-sales-val">{{ formatSAR(periodReportTeamTotals.sales) }}</strong></td>
+                      <td class="tabular-num">
+                        <div class="pr-ach-cell" :class="periodReportTeamTotals.diff >= 0 ? 'tone-surplus' : (periodReportTeamTotals.pct >= 75 ? 'tone-warn' : 'tone-deficit')">
+                          <strong>{{ periodReportTeamTotals.target > 0 ? periodReportTeamTotals.pct.toFixed(1) + '%' : '—' }}</strong>
+                          <small v-if="periodReportTeamTotals.target > 0">{{ formatSignedSAR(periodReportTeamTotals.diff) }}</small>
+                        </div>
+                      </td>
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+
+              <!-- بطاقات موظفين مضغوطة للتابلت والجوال وبطاقة الواتساب -->
+              <div class="pr-staff-cards">
+                <div
+                  v-for="row in periodReportStaffRows"
+                  :key="'pr-scard-' + row.id"
+                  class="pr-staff-card"
+                  :class="{ 'is-top-seller': row.isTopSeller }"
+                >
+                  <div class="pr-sc-head">
+                    <div class="pr-emp-cell">
+                      <span class="pr-emp-rank tabular-num">{{ row.rank }}</span>
+                      <div class="pr-emp-name-wrap">
+                        <span class="pr-emp-name">{{ row.name }}</span>
+                        <span v-if="row.isTopSeller" class="pr-top-seller-tag">★ {{ t('pr.staff.topSeller') }}</span>
+                      </div>
+                    </div>
+                    <span class="pr-sc-pct tabular-num" :class="'tone-' + row.statusTone">
+                      {{ row.target > 0 ? row.achievementPct.toFixed(1) + '%' : '—' }}
+                    </span>
+                  </div>
+
+                  <div class="pr-sc-grid">
+                    <div class="pr-sc-metric">
+                      <span>{{ t('pr.staff.col.attendance') }}</span>
+                      <strong class="tabular-num">
+                        {{ t('pr.staff.daysRatio', '', { worked: row.workingDays, total: row.totalPeriodDays }) }}
+                        <small v-if="row.absentDays > 0" class="pr-absent-note">• {{ t('pr.staff.absentTag', '', { days: row.absentDays }) }}</small>
+                      </strong>
+                    </div>
+                    <div class="pr-sc-metric">
+                      <span>{{ t('pr.staff.col.target') }}</span>
+                      <strong class="tabular-num">{{ row.target > 0 ? formatSAR(row.target) : '—' }}</strong>
+                    </div>
+                    <div class="pr-sc-metric">
+                      <span>{{ t('pr.staff.col.sales') }}</span>
+                      <strong class="tabular-num pr-sc-sales">{{ formatSAR(row.sales) }}</strong>
+                    </div>
+                    <div class="pr-sc-metric">
+                      <span>{{ t('pr.staff.col.achievement') }}</span>
+                      <strong class="tabular-num" :class="'tone-' + row.statusTone">
+                        {{ row.target > 0 ? formatSignedSAR(row.diff) : '—' }}
+                      </strong>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- بطاقة إجمالي الفريق والمعرض -->
+                <div class="pr-staff-total-card">
+                  <div class="pr-st-head">
+                    <div>
+                      <strong>{{ t('pr.staff.teamTotal') }}</strong>
+                      <small v-if="periodReportTeamTotals.unassignedExtra > 0" class="pr-extra-note">
+                        {{ t('pr.staff.unassignedExtra', '', { amount: formatSAR(periodReportTeamTotals.unassignedExtra) }) }}
+                      </small>
+                    </div>
+                    <strong class="pr-total-sales-val tabular-num">{{ formatSAR(periodReportTeamTotals.sales) }}</strong>
+                  </div>
+                  <div class="pr-st-meta tabular-num">
+                    <span>{{ t('pr.staff.col.target') }}: <strong>{{ periodReportTeamTotals.target > 0 ? formatSAR(periodReportTeamTotals.target) : '—' }}</strong></span>
+                    <span :class="periodReportTeamTotals.diff >= 0 ? 'tone-surplus' : (periodReportTeamTotals.pct >= 75 ? 'tone-warn' : 'tone-deficit')">
+                      <strong>{{ periodReportTeamTotals.target > 0 ? periodReportTeamTotals.pct.toFixed(1) + '%' : '—' }}</strong>
+                      <template v-if="periodReportTeamTotals.target > 0"> ({{ formatSignedSAR(periodReportTeamTotals.diff) }})</template>
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </template>
+          </section>
+
+          <!-- الكتلة 5: خلاصة «مركز الذكاء الإحصائي» (تظهر عند تفعيل reportShowStats) -->
+          <section v-if="reportShowStats" class="pr-block pr-stats-section" data-testid="pr-block-stats">
+            <div class="pr-section-head">
+              <h4 class="pr-section-title">{{ t('pr.stats.title') }}</h4>
+              <div class="pr-health-badge" :class="'grade-' + (periodReportAnalysis.health.hasData ? periodReportAnalysis.health.grade : 'neutral')">
+                <span class="pr-health-score tabular-num">{{ periodReportAnalysis.health.score }} / 100</span>
+                <span class="pr-health-sep" aria-hidden="true">•</span>
+                <span class="pr-health-grade">
+                  {{ periodReportAnalysis.health.hasData ? t('sic.health.grade.' + periodReportAnalysis.health.grade) : t('sic.health.noData') }}
+                </span>
+              </div>
+            </div>
+
+            <!-- سطر التشخيص الثلاثي لمحرك النمو / التراجع -->
+            <div class="pr-driver-box">
+              <div class="pr-driver-top">
+                <span class="pr-driver-kicker">{{ t('pr.stats.driverTitle') }}</span>
+                <div v-if="periodReportAnalysis.drivers && periodReportAnalysis.drivers.hasPrevious" class="pr-driver-impacts tabular-num">
+                  <span :class="periodReportAnalysis.drivers.decomposition.invoicesSar >= 0 ? 'tone-surplus' : 'tone-deficit'">
+                    {{ t('pr.stats.driverInvoices') }}: {{ formatSignedSAR(periodReportAnalysis.drivers.decomposition.invoicesSar) }}
+                  </span>
+                  <span aria-hidden="true">·</span>
+                  <span :class="periodReportAnalysis.drivers.decomposition.uptSar >= 0 ? 'tone-surplus' : 'tone-deficit'">
+                    {{ t('pr.stats.driverUpt') }}: {{ formatSignedSAR(periodReportAnalysis.drivers.decomposition.uptSar) }}
+                  </span>
+                  <span aria-hidden="true">·</span>
+                  <span :class="periodReportAnalysis.drivers.decomposition.aurSar >= 0 ? 'tone-surplus' : 'tone-deficit'">
+                    {{ t('pr.stats.driverAur') }}: {{ formatSignedSAR(periodReportAnalysis.drivers.decomposition.aurSar) }}
+                  </span>
+                </div>
+              </div>
+              <p class="pr-driver-text">
+                {{ t('sic.drivers.diag.' + (periodReportAnalysis.drivers ? periodReportAnalysis.drivers.diagnosticKey : 'no_comparison')) }}
+              </p>
+            </div>
+
+            <!-- تنبيهات التباطؤ المبكر أو التركّز > 50% إن وُجدت -->
+            <div
+              v-if="(periodReportAnalysis.momentum && periodReportAnalysis.momentum.earlySlowdownWarning) || (periodReportAnalysis.staff && periodReportAnalysis.staff.concentrationRisk)"
+              class="pr-alerts-inline"
+            >
+              <div v-if="periodReportAnalysis.momentum && periodReportAnalysis.momentum.earlySlowdownWarning" class="pr-inline-alert is-danger">
+                <span aria-hidden="true">📉</span>
+                <span>{{ t('pr.stats.slowdownBadge', '', { dropPct: periodReportAnalysis.momentum.slowdownDropPct }) }}</span>
+              </div>
+              <div v-if="periodReportAnalysis.staff && periodReportAnalysis.staff.concentrationRisk" class="pr-inline-alert is-warning">
+                <span aria-hidden="true">⚖️</span>
+                <span>{{ t('pr.stats.concentrationBadge', '', { name: periodReportAnalysis.staff.topSellerName, pct: periodReportAnalysis.staff.concentrationTop1Pct }) }}</span>
+              </div>
+            </div>
+
+            <!-- أبرز 3 إلى 4 توصيات كمّية مرتّبة حسب الأولوية -->
+            <div v-if="periodReportTopRecs.length > 0" class="pr-recs-wrap">
+              <p class="pr-recs-heading">{{ t('pr.stats.recsTitle') }}</p>
+              <div class="pr-recs-list">
+                <div
+                  v-for="rec in periodReportTopRecs"
+                  :key="'pr-rec-' + rec.id"
+                  class="pr-rec-item"
+                  :class="'prio-' + rec.priority"
+                >
+                  <span class="pr-rec-icon" aria-hidden="true">{{ rec.icon }}</span>
+                  <div class="pr-rec-body">
+                    <div class="pr-rec-title-row">
+                      <strong class="pr-rec-title">{{ formatSicRecText(rec.titleKey, rec.params) }}</strong>
+                      <span class="pr-rec-prio" :class="'prio-' + rec.priority">{{ t('sic.diag.priority.' + rec.priority) }}</span>
+                    </div>
+                    <p class="pr-rec-desc">{{ formatSicRecText(rec.descKey, rec.params) }}</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- تذييل التقرير -->
+          <footer class="pr-card-footer tabular-num">
+            <span>{{ activeCompanyName }} • SAMX v{{ appVersion }}</span>
+            <span>{{ t('pr.footer.generatedAt', '', { date: todayStr }) }}</span>
+          </footer>
+        </article>
+      </div>
+
+      <!-- ============================================================
            VIEW: BRANCHES
            ============================================================ -->
       <div v-if="canManageBranches" v-show="currentView==='branches'" class="inner-page">
@@ -4335,6 +4951,13 @@
 
         <div class="modal-body-pro" style="padding-bottom: calc(env(safe-area-inset-bottom, 24px) + 36px);">
           <div class="mobile-more-grid">
+            <!-- Comprehensive Branch Performance Report (v25.3.19) -->
+            <button @click="openPeriodReport()" class="mobile-more-item" :class="{ active: currentView === 'periodReport' }" data-testid="more-period-report-btn">
+              <span class="mobile-more-icon">📑</span>
+              <span class="mobile-more-title">{{ t('service.periodReport.title').replace('📑 ', '') }}</span>
+              <span class="mobile-more-sub">{{ t('service.periodReport.sub') }}</span>
+            </button>
+
             <!-- Leaderboard -->
             <button @click="openView('leaderboard')" class="mobile-more-item" :class="{ active: currentView === 'leaderboard' }">
               <span class="mobile-more-icon">🏆</span>
@@ -6801,8 +7424,8 @@
   </transition>
 </div>
 
-<script src="libs/stats-engine.js?v=25.3.18"></script>
-<script src="app.js?v=25.3.18"></script>
+<script src="libs/stats-engine.js?v=25.3.19"></script>
+<script src="app.js?v=25.3.19"></script>
 <script>
 // v19: تحديث شاشة التحميل بالهوية المخصصة
 (function() {

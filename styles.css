@@ -12347,3 +12347,1808 @@ html.light .sic-team-table td { border-bottom-color: rgba(15, 23, 42, 0.06); }
   }
 }
 
+/* ========================================================================
+   📑 v25.3.19: COMPREHENSIVE BRANCH PERFORMANCE REPORT (تقرير أداء المعرض الشامل)
+   Calm Dark UI + html.light + RTL/LTR + Responsive + WhatsApp 540px Export + A4 Print
+   ======================================================================== */
+
+.page-header-with-action {
+  flex-wrap: wrap;
+}
+
+.pr-quick-shortcut-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 42px;
+  padding: 9px 15px;
+  border-radius: 12px;
+  border: 1px solid rgba(212, 168, 75, 0.36);
+  background: rgba(212, 168, 75, 0.12);
+  color: var(--theme-secondary, #e6c074);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 800;
+  white-space: nowrap;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 0.16s ease, border-color 0.16s ease, transform 0.14s ease, color 0.16s ease;
+}
+
+.pr-quick-shortcut-btn:hover {
+  background: rgba(212, 168, 75, 0.22);
+  border-color: rgba(230, 192, 116, 0.65);
+  color: #fff8e7;
+}
+
+.pr-quick-shortcut-btn:active {
+  transform: scale(0.97);
+}
+
+.pr-quick-shortcut-btn.pr-quick-shortcut-sm {
+  min-height: 36px;
+  padding: 6px 12px;
+  font-size: 12px;
+  border-radius: 10px;
+}
+
+html.light .pr-quick-shortcut-btn {
+  background: rgba(180, 134, 41, 0.1);
+  border-color: rgba(180, 134, 41, 0.38);
+  color: #855a0e;
+}
+
+html.light .pr-quick-shortcut-btn:hover {
+  background: rgba(180, 134, 41, 0.18);
+  border-color: #b48629;
+  color: #5c3c06;
+}
+
+/* ---------- Page Container & Controls Panel ---------- */
+.period-report-page {
+  max-width: 1080px;
+  margin-inline: auto;
+  padding-bottom: 36px;
+}
+
+.pr-controls-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px 18px;
+  margin-bottom: 14px;
+  background: linear-gradient(180deg, #111b31 0%, #0d1527 100%);
+  border: 1px solid #1e2d4d;
+  border-radius: 16px;
+}
+
+.pr-controls-top {
+  display: grid;
+  grid-template-columns: minmax(220px, 1.15fr) minmax(0, 1.85fr);
+  gap: 12px;
+  align-items: end;
+}
+
+.pr-ctrl-dates {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.pr-ctrl-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.pr-ctrl-label {
+  font-size: 12px;
+  font-weight: 700;
+  color: #94a3b8;
+}
+
+.pr-ctrl-input {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  border-radius: 11px;
+  background: #0a1222;
+  border: 1px solid #24355a;
+  color: #f8fafc;
+  font-size: 13.5px;
+  font-weight: 700;
+}
+
+.pr-ctrl-input:focus {
+  outline: none;
+  border-color: var(--theme-primary, #d4a84b);
+  box-shadow: 0 0 0 3px rgba(212, 168, 75, 0.16);
+}
+
+.pr-fixed-branch {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 10px 14px;
+  border-radius: 11px;
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid rgba(212, 168, 75, 0.3);
+  color: #f8fafc;
+  font-size: 13.5px;
+}
+
+.pr-fixed-branch-code {
+  color: #94a3b8;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* Quick Presets */
+.pr-presets-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.pr-preset-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  padding: 8px 14px;
+  border-radius: 10px;
+  border: 1px solid #24355a;
+  background: #101b32;
+  color: #cbd5e1;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.pr-preset-btn:hover {
+  border-color: rgba(212, 168, 75, 0.45);
+  color: #f8fafc;
+}
+
+.pr-preset-btn.active {
+  background: rgba(212, 168, 75, 0.18);
+  border-color: var(--theme-primary, #d4a84b);
+  color: var(--theme-secondary, #f0cf88);
+  box-shadow: inset 0 0 0 1px rgba(212, 168, 75, 0.25);
+}
+
+/* 3 Visibility Toggles */
+.pr-toggles-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(148, 163, 184, 0.14);
+}
+
+.pr-toggle-item {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  padding: 7px 13px;
+  border-radius: 11px;
+  border: 1px solid #203052;
+  background: #0b1426;
+  color: #94a3b8;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  user-select: none;
+  transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
+}
+
+.pr-toggle-item.is-active {
+  border-color: rgba(16, 185, 129, 0.36);
+  background: rgba(16, 185, 129, 0.08);
+  color: #e2e8f0;
+}
+
+.pr-toggle-input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+  pointer-events: none;
+}
+
+.pr-toggle-switch {
+  position: relative;
+  width: 34px;
+  height: 20px;
+  border-radius: 999px;
+  background: #233354;
+  flex-shrink: 0;
+  transition: background 0.18s ease;
+}
+
+.pr-toggle-switch::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  inset-inline-start: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #cbd5e1;
+  transition: transform 0.18s ease, background 0.18s ease;
+}
+
+.pr-toggle-input:checked + .pr-toggle-switch {
+  background: #10b981;
+}
+
+[dir="ltr"] .pr-toggle-input:checked + .pr-toggle-switch::after {
+  transform: translateX(14px);
+  background: #ffffff;
+}
+
+[dir="rtl"] .pr-toggle-input:checked + .pr-toggle-switch::after {
+  transform: translateX(-14px);
+  background: #ffffff;
+}
+
+.pr-toggle-input:focus-visible + .pr-toggle-switch {
+  box-shadow: 0 0 0 3px rgba(212, 168, 75, 0.4);
+}
+
+/* ---------- Export Action Bar ---------- */
+.pr-export-bar {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.pr-export-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  border: 1px solid #26385e;
+  background: #121e38;
+  color: #e2e8f0;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: transform 0.14s ease, background 0.16s ease, border-color 0.16s ease, opacity 0.16s ease;
+}
+
+.pr-export-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  border-color: rgba(212, 168, 75, 0.55);
+}
+
+.pr-export-btn:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.pr-export-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.pr-export-btn-primary {
+  background: linear-gradient(135deg, #c69635 0%, #dfb75f 100%);
+  border-color: #e6c477;
+  color: #091224;
+}
+
+.pr-export-btn-primary:hover:not(:disabled) {
+  background: linear-gradient(135deg, #d4a542 0%, #ecc774 100%);
+  color: #070e1d;
+}
+
+.pr-export-btn-secondary {
+  background: #13213e;
+  border-color: #2b406c;
+  color: #e2e8f0;
+}
+
+.pr-export-btn-pdf {
+  background: rgba(56, 189, 248, 0.12);
+  border-color: rgba(56, 189, 248, 0.36);
+  color: #bae6fd;
+}
+
+.pr-export-btn-pdf:hover:not(:disabled) {
+  background: rgba(56, 189, 248, 0.2);
+  border-color: rgba(56, 189, 248, 0.6);
+}
+
+.pr-export-btn-text {
+  background: rgba(16, 185, 129, 0.12);
+  border-color: rgba(16, 185, 129, 0.36);
+  color: #a7f3d0;
+}
+
+.pr-export-btn-text:hover:not(:disabled) {
+  background: rgba(16, 185, 129, 0.2);
+  border-color: rgba(16, 185, 129, 0.6);
+}
+
+/* ========================================================================
+   REPORT PREVIEW CARD (5 Blocks) — Calm Dark UI
+   ======================================================================== */
+.comprehensive-report-card {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 20px;
+  border-radius: 18px;
+  background: linear-gradient(180deg, #0c162b 0%, #091121 100%);
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  box-shadow: 0 18px 44px rgba(2, 6, 23, 0.45);
+  color: #f1f5f9;
+  font-family: 'SaudiRiyal', 'Cairo', 'Tajawal', system-ui, -apple-system, sans-serif;
+  overflow: hidden;
+}
+
+.pr-block {
+  border-radius: 14px;
+  background: rgba(15, 26, 48, 0.72);
+  border: 1px solid rgba(148, 163, 184, 0.15);
+  padding: 16px 18px;
+}
+
+/* ---------- Block 1: Header & Period (Option 3 Identity) ---------- */
+.pr-header-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px 18px;
+  background: linear-gradient(135deg, #0a172b 0%, #10203d 100%);
+  border: 1px solid rgba(212, 168, 75, 0.28);
+}
+
+.pr-header-identity {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.pr-brand-lockup {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.pr-logo {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: #ffffff;
+  border: 1.5px solid rgba(212, 168, 75, 0.55);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px;
+  flex-shrink: 0;
+  overflow: hidden;
+}
+
+.pr-logo img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.pr-company-name {
+  font-size: 13px;
+  font-weight: 800;
+  color: #e6c074;
+  letter-spacing: 0;
+}
+
+.pr-branch-name {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 900;
+  line-height: 1.25;
+  color: #ffffff;
+  word-break: normal;
+  overflow-wrap: break-word;
+}
+
+.pr-header-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+  text-align: end;
+  flex-shrink: 0;
+}
+
+.pr-report-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: rgba(212, 168, 75, 0.14);
+  border: 1px solid rgba(212, 168, 75, 0.45);
+  color: #f0cf88;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.pr-period-range {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 14px;
+  font-weight: 800;
+  color: #f8fafc;
+}
+
+.pr-range-arrow {
+  color: #d4a84b;
+  font-weight: 900;
+}
+
+.pr-days-coverage {
+  font-size: 12px;
+  font-weight: 700;
+  color: #94a3b8;
+}
+
+/* ---------- Block 2: Executive Hero KPI & Growth ---------- */
+.pr-hero-section {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.pr-hero-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.pr-hero-sales-col {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.pr-hero-label {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #94a3b8;
+}
+
+.pr-hero-amount-row {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.pr-hero-amount {
+  font-size: 36px;
+  font-weight: 900;
+  line-height: 1.1;
+  color: #ffffff;
+  letter-spacing: -0.02em;
+}
+
+.pr-hero-currency {
+  font-family: 'SaudiRiyal', 'Cairo', sans-serif;
+  font-size: 22px;
+  font-weight: 800;
+  color: #e6c074;
+}
+
+.pr-hero-sub-metrics {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  font-size: 13px;
+  color: #cbd5e1;
+}
+
+.pr-avg-daily strong {
+  color: #f8fafc;
+  font-weight: 800;
+}
+
+.pr-single-month-ref {
+  margin: 2px 0 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: #94a3b8;
+}
+
+.pr-hero-growth-col {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+  text-align: end;
+}
+
+.pr-growth-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 13px;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 800;
+  border: 1px solid transparent;
+}
+
+.pr-growth-pill.is-up {
+  background: rgba(16, 185, 129, 0.14);
+  border-color: rgba(16, 185, 129, 0.36);
+  color: #34d399;
+}
+
+.pr-growth-pill.is-down {
+  background: rgba(239, 68, 68, 0.14);
+  border-color: rgba(239, 68, 68, 0.36);
+  color: #f87171;
+}
+
+.pr-growth-diff {
+  font-weight: 700;
+  opacity: 0.92;
+}
+
+.pr-growth-caption {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #94a3b8;
+}
+
+.pr-growth-empty {
+  padding: 7px 12px;
+  border-radius: 10px;
+  background: rgba(148, 163, 184, 0.1);
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  color: #94a3b8;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+/* Compact Operational Quality Strip */
+.pr-quality-strip {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px;
+  padding-top: 14px;
+  border-top: 1px solid rgba(148, 163, 184, 0.14);
+}
+
+.pr-quality-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px;
+  border-radius: 11px;
+  background: rgba(9, 17, 33, 0.65);
+  border: 1px solid rgba(148, 163, 184, 0.12);
+}
+
+.pr-q-label {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #94a3b8;
+}
+
+.pr-q-val {
+  font-size: 16px;
+  font-weight: 800;
+  color: #f8fafc;
+}
+
+.pr-q-val small {
+  font-family: 'SaudiRiyal', 'Cairo', sans-serif;
+  font-size: 12px;
+  color: #e6c074;
+  font-weight: 700;
+}
+
+/* ---------- Shared Section Header & Semantic Tones ---------- */
+.pr-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+
+.pr-section-title {
+  margin: 0;
+  font-size: 15.5px;
+  font-weight: 800;
+  color: #f8fafc;
+}
+
+.pr-section-sub {
+  font-size: 12px;
+  font-weight: 700;
+  color: #94a3b8;
+}
+
+.tone-surplus { color: #34d399; }
+.tone-warn { color: #fbbf24; }
+.tone-deficit { color: #f87171; }
+.tone-muted { color: #94a3b8; }
+
+/* ---------- Block 3: Target Status (Selected Days Only) ---------- */
+.pr-targets-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.pr-target-card {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 14px;
+  border-radius: 12px;
+  background: rgba(9, 17, 33, 0.72);
+  border: 1px solid rgba(148, 163, 184, 0.16);
+}
+
+.pr-target-card.status-surplus {
+  border-color: rgba(16, 185, 129, 0.34);
+}
+
+.pr-target-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.pr-target-name {
+  font-size: 13.5px;
+  font-weight: 800;
+  color: #e2e8f0;
+}
+
+.pr-target-pct {
+  font-size: 16px;
+  font-weight: 900;
+}
+
+.pr-target-req {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  color: #94a3b8;
+}
+
+.pr-target-req strong {
+  color: #f1f5f9;
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.pr-target-track {
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.16);
+  overflow: hidden;
+}
+
+.pr-target-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.25s ease;
+}
+
+.pr-target-fill.tone-surplus { background: #10b981; }
+.pr-target-fill.tone-warn { background: #f59e0b; }
+.pr-target-fill.tone-deficit { background: #ef4444; }
+.pr-target-fill.tone-muted { background: #64748b; }
+
+.pr-target-diff {
+  font-size: 12.5px;
+  font-weight: 800;
+}
+
+/* ---------- Block 4: Staff Sales & Attendance ---------- */
+.pr-empty-note {
+  padding: 16px;
+  border-radius: 10px;
+  background: rgba(9, 17, 33, 0.55);
+  color: #94a3b8;
+  font-size: 13px;
+  text-align: center;
+}
+
+.pr-staff-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.pr-staff-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.pr-staff-table th {
+  padding: 10px 10px;
+  text-align: start;
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #94a3b8;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.2);
+  white-space: nowrap;
+}
+
+.pr-staff-table td {
+  padding: 11px 10px;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.1);
+  color: #e2e8f0;
+  vertical-align: middle;
+}
+
+.pr-staff-table tbody tr.is-top-seller {
+  background: rgba(212, 168, 75, 0.07);
+}
+
+.pr-emp-cell {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+
+.pr-emp-rank {
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  background: rgba(148, 163, 184, 0.14);
+  color: #cbd5e1;
+  font-size: 12px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.is-top-seller .pr-emp-rank {
+  background: rgba(212, 168, 75, 0.24);
+  color: #f0cf88;
+}
+
+.pr-emp-name-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.pr-emp-name {
+  font-weight: 800;
+  color: #f8fafc;
+}
+
+.pr-top-seller-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: rgba(212, 168, 75, 0.18);
+  border: 1px solid rgba(212, 168, 75, 0.42);
+  color: #f0cf88;
+  font-size: 10.5px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.pr-att-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.pr-absent-note {
+  color: #fbbf24;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.pr-ach-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  line-height: 1.25;
+}
+
+.pr-ach-cell small {
+  font-size: 11.5px;
+  font-weight: 700;
+  opacity: 0.9;
+}
+
+.pr-team-total-row td {
+  padding-top: 13px;
+  padding-bottom: 11px;
+  border-top: 1.5px solid rgba(212, 168, 75, 0.35);
+  border-bottom: none;
+  background: rgba(212, 168, 75, 0.06);
+  color: #ffffff;
+}
+
+.pr-total-sales-val {
+  color: #f0cf88;
+  font-size: 14.5px;
+}
+
+.pr-extra-note {
+  display: inline-block;
+  margin-inline-start: 6px;
+  color: #94a3b8;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+/* Mobile / Tablet / WhatsApp Export Stacked Staff Cards */
+.pr-staff-cards {
+  display: none;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.pr-staff-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 13px;
+  border-radius: 12px;
+  background: rgba(9, 17, 33, 0.72);
+  border: 1px solid rgba(148, 163, 184, 0.16);
+}
+
+.pr-staff-card.is-top-seller {
+  border-color: rgba(212, 168, 75, 0.42);
+  background: rgba(212, 168, 75, 0.07);
+}
+
+.pr-sc-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.pr-sc-pct {
+  font-size: 15px;
+  font-weight: 900;
+  flex-shrink: 0;
+}
+
+.pr-sc-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 12px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(148, 163, 184, 0.12);
+}
+
+.pr-sc-metric {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.pr-sc-metric > span {
+  font-size: 11px;
+  font-weight: 700;
+  color: #94a3b8;
+}
+
+.pr-sc-metric > strong {
+  font-size: 13px;
+  font-weight: 800;
+  color: #f1f5f9;
+}
+
+.pr-sc-sales {
+  color: #ffffff;
+}
+
+.pr-staff-total-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: rgba(212, 168, 75, 0.1);
+  border: 1px solid rgba(212, 168, 75, 0.36);
+}
+
+.pr-st-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.pr-st-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  color: #cbd5e1;
+}
+
+/* ---------- Block 5: Statistical Intelligence Center Summary ---------- */
+.pr-health-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 800;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  background: rgba(148, 163, 184, 0.12);
+  color: #e2e8f0;
+}
+
+.pr-health-badge.grade-excellent {
+  background: rgba(16, 185, 129, 0.16);
+  border-color: rgba(16, 185, 129, 0.42);
+  color: #34d399;
+}
+
+.pr-health-badge.grade-good {
+  background: rgba(56, 189, 248, 0.16);
+  border-color: rgba(56, 189, 248, 0.42);
+  color: #7dd3fc;
+}
+
+.pr-health-badge.grade-watch {
+  background: rgba(245, 158, 11, 0.16);
+  border-color: rgba(245, 158, 11, 0.42);
+  color: #fbbf24;
+}
+
+.pr-health-badge.grade-critical {
+  background: rgba(239, 68, 68, 0.16);
+  border-color: rgba(239, 68, 68, 0.42);
+  color: #f87171;
+}
+
+.pr-driver-box {
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: rgba(9, 17, 33, 0.72);
+  border: 1px solid rgba(148, 163, 184, 0.14);
+  margin-bottom: 12px;
+}
+
+.pr-driver-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 6px;
+}
+
+.pr-driver-kicker {
+  font-size: 12px;
+  font-weight: 800;
+  color: #e6c074;
+}
+
+.pr-driver-impacts {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #94a3b8;
+}
+
+.pr-driver-text {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.55;
+  color: #e2e8f0;
+}
+
+.pr-alerts-inline {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.pr-inline-alert {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.pr-inline-alert.is-danger {
+  background: rgba(239, 68, 68, 0.14);
+  border: 1px solid rgba(239, 68, 68, 0.35);
+  color: #fca5a5;
+}
+
+.pr-inline-alert.is-warning {
+  background: rgba(245, 158, 11, 0.14);
+  border: 1px solid rgba(245, 158, 11, 0.35);
+  color: #fcd34d;
+}
+
+.pr-recs-heading {
+  margin: 0 0 9px;
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #cbd5e1;
+}
+
+.pr-recs-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.pr-rec-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 11px;
+  background: rgba(9, 17, 33, 0.72);
+  border: 1px solid rgba(148, 163, 184, 0.14);
+  border-inline-start: 3px solid #64748b;
+}
+
+.pr-rec-item.prio-critical { border-inline-start-color: #ef4444; }
+.pr-rec-item.prio-high { border-inline-start-color: #f59e0b; }
+.pr-rec-item.prio-medium { border-inline-start-color: #38bdf8; }
+.pr-rec-item.prio-low,
+.pr-rec-item.prio-positive { border-inline-start-color: #10b981; }
+
+.pr-rec-icon {
+  font-size: 15px;
+  line-height: 1.4;
+  flex-shrink: 0;
+}
+
+.pr-rec-body {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  flex: 1;
+}
+
+.pr-rec-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.pr-rec-title {
+  font-size: 13px;
+  font-weight: 800;
+  color: #f8fafc;
+}
+
+.pr-rec-prio {
+  font-size: 10.5px;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: rgba(148, 163, 184, 0.14);
+  color: #cbd5e1;
+}
+
+.pr-rec-prio.prio-critical { background: rgba(239, 68, 68, 0.18); color: #fca5a5; }
+.pr-rec-prio.prio-high { background: rgba(245, 158, 11, 0.18); color: #fcd34d; }
+.pr-rec-prio.prio-medium { background: rgba(56, 189, 248, 0.18); color: #7dd3fc; }
+.pr-rec-prio.prio-positive { background: rgba(16, 185, 129, 0.18); color: #6ee7b7; }
+
+.pr-rec-desc {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #94a3b8;
+}
+
+/* Footer */
+.pr-card-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding-top: 10px;
+  border-top: 1px solid rgba(148, 163, 184, 0.15);
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #94a3b8;
+}
+
+/* ========================================================================
+   LIGHT MODE (html.light) — High-Contrast Executive Paper Look
+   ======================================================================== */
+html.light .pr-controls-panel {
+  background: #ffffff;
+  border-color: #dbe3ee;
+  box-shadow: 0 6px 20px rgba(15, 23, 42, 0.05);
+}
+
+html.light .pr-ctrl-label { color: #475569; }
+
+html.light .pr-ctrl-input {
+  background: #f8fafc;
+  border-color: #cbd5e1;
+  color: #0f172a;
+}
+
+html.light .pr-fixed-branch {
+  background: #f8fafc;
+  border-color: rgba(180, 134, 41, 0.35);
+  color: #0f172a;
+}
+
+html.light .pr-fixed-branch-code { color: #64748b; }
+
+html.light .pr-preset-btn {
+  background: #f8fafc;
+  border-color: #cbd5e1;
+  color: #334155;
+}
+
+html.light .pr-preset-btn:hover {
+  background: #f1f5f9;
+  color: #0f172a;
+}
+
+html.light .pr-preset-btn.active {
+  background: rgba(180, 134, 41, 0.14);
+  border-color: #b48629;
+  color: #7c520a;
+}
+
+html.light .pr-toggles-row {
+  border-top-color: #e2e8f0;
+}
+
+html.light .pr-toggle-item {
+  background: #f8fafc;
+  border-color: #cbd5e1;
+  color: #475569;
+}
+
+html.light .pr-toggle-item.is-active {
+  background: #ecfdf5;
+  border-color: rgba(16, 185, 129, 0.45);
+  color: #0f172a;
+}
+
+html.light .pr-toggle-switch {
+  background: #cbd5e1;
+}
+
+html.light .pr-export-btn-secondary {
+  background: #ffffff;
+  border-color: #cbd5e1;
+  color: #1e293b;
+}
+
+html.light .pr-export-btn-pdf {
+  background: #eff6ff;
+  border-color: #93c5fd;
+  color: #1d4ed8;
+}
+
+html.light .pr-export-btn-text {
+  background: #ecfdf5;
+  border-color: #6ee7b7;
+  color: #047857;
+}
+
+html.light .comprehensive-report-card:not(.is-export-card) {
+  background: #ffffff;
+  border-color: #d5dfec;
+  box-shadow: 0 10px 30px rgba(15, 23, 42, 0.08);
+  color: #0f172a;
+}
+
+html.light .comprehensive-report-card:not(.is-export-card) .pr-block {
+  background: #f8fafc;
+  border-color: #e2e8f0;
+}
+
+html.light .comprehensive-report-card:not(.is-export-card) .pr-header-bar {
+  background: linear-gradient(135deg, #0d1b34 0%, #15294d 100%);
+  border-color: rgba(180, 134, 41, 0.45);
+  color: #ffffff;
+}
+
+html.light .comprehensive-report-card:not(.is-export-card) .pr-header-bar .pr-branch-name,
+html.light .comprehensive-report-card:not(.is-export-card) .pr-header-bar .pr-period-range {
+  color: #ffffff;
+}
+
+html.light .comprehensive-report-card:not(.is-export-card) .pr-header-bar .pr-days-coverage {
+  color: #cbd5e1;
+}
+
+html.light .comprehensive-report-card:not(.is-export-card) .pr-header-bar .pr-company-name,
+html.light .comprehensive-report-card:not(.is-export-card) .pr-header-bar .pr-report-badge {
+  color: #f0cf88;
+}
+
+html.light .comprehensive-report-card:not(.is-export-card) .pr-hero-label,
+html.light .comprehensive-report-card:not(.is-export-card) .pr-section-sub,
+html.light .comprehensive-report-card:not(.is-export-card) .pr-q-label,
+html.light .comprehensive-report-card:not(.is-export-card) .pr-target-req,
+html.light .comprehensive-report-card:not(.is-export-card) .pr-growth-caption,
+html.light .comprehensive-report-card:not(.is-export-card) .pr-single-month-ref,
+html.light .comprehensive-report-card:not(.is-export-card) .pr-sc-metric > span,
+html.light .comprehensive-report-card:not(.is-export-card) .pr-rec-desc,
+html.light .comprehensive-report-card:not(.is-export-card) .pr-card-footer {
+  color: #475569;
+}
+
+html.light .comprehensive-report-card:not(.is-export-card) .pr-hero-amount,
+html.light .comprehensive-report-card:not(.is-export-card) .pr-section-title,
+html.light .comprehensive-report-card:not(.is-export-card) .pr-avg-daily strong,
+html.light .comprehensive-report-card:not(.is-export-card) .pr-q-val,
+html.light .comprehensive-report-card:not(.is-export-card) .pr-target-name,
+html.light .comprehensive-report-card:not(.is-export-card) .pr-target-req strong,
+html.light .comprehensive-report-card:not(.is-export-card) .pr-emp-name,
+html.light .comprehensive-report-card:not(.is-export-card) .pr-sc-metric > strong,
+html.light .comprehensive-report-card:not(.is-export-card) .pr-rec-title,
+html.light .comprehensive-report-card:not(.is-export-card) .pr-driver-text {
+  color: #0f172a;
+}
+
+html.light .comprehensive-report-card:not(.is-export-card) .pr-hero-currency,
+html.light .comprehensive-report-card:not(.is-export-card) .pr-q-val small,
+html.light .comprehensive-report-card:not(.is-export-card) .pr-driver-kicker,
+html.light .comprehensive-report-card:not(.is-export-card) .pr-total-sales-val {
+  color: #9a6c12;
+}
+
+html.light .comprehensive-report-card:not(.is-export-card) .pr-hero-sub-metrics,
+html.light .comprehensive-report-card:not(.is-export-card) .pr-st-meta,
+html.light .comprehensive-report-card:not(.is-export-card) .pr-recs-heading {
+  color: #334155;
+}
+
+html.light .comprehensive-report-card:not(.is-export-card) .pr-quality-cell,
+html.light .comprehensive-report-card:not(.is-export-card) .pr-target-card,
+html.light .comprehensive-report-card:not(.is-export-card) .pr-staff-card,
+html.light .comprehensive-report-card:not(.is-export-card) .pr-driver-box,
+html.light .comprehensive-report-card:not(.is-export-card) .pr-rec-item,
+html.light .comprehensive-report-card:not(.is-export-card) .pr-empty-note {
+  background: #ffffff;
+  border-color: #dbe3ee;
+}
+
+html.light .comprehensive-report-card:not(.is-export-card) .pr-staff-table th {
+  color: #475569;
+  border-bottom-color: #cbd5e1;
+}
+
+html.light .comprehensive-report-card:not(.is-export-card) .pr-staff-table td {
+  color: #1e293b;
+  border-bottom-color: #e2e8f0;
+}
+
+html.light .comprehensive-report-card:not(.is-export-card) .pr-emp-rank {
+  background: #e2e8f0;
+  color: #334155;
+}
+
+html.light .comprehensive-report-card:not(.is-export-card) .pr-top-seller-tag {
+  background: #fef3c7;
+  border-color: #f59e0b;
+  color: #92400e;
+}
+
+html.light .comprehensive-report-card:not(.is-export-card) .pr-absent-note {
+  color: #b45309;
+}
+
+html.light .comprehensive-report-card:not(.is-export-card) .pr-team-total-row td {
+  background: #fef9ec;
+  border-top-color: #d4a84b;
+  color: #0f172a;
+}
+
+html.light .comprehensive-report-card:not(.is-export-card) .pr-staff-total-card {
+  background: #fef9ec;
+  border-color: #d4a84b;
+}
+
+html.light .comprehensive-report-card:not(.is-export-card) .tone-surplus { color: #047857; }
+html.light .comprehensive-report-card:not(.is-export-card) .tone-warn { color: #b45309; }
+html.light .comprehensive-report-card:not(.is-export-card) .tone-deficit { color: #b91c1c; }
+html.light .comprehensive-report-card:not(.is-export-card) .tone-muted,
+html.light .comprehensive-report-card:not(.is-export-card) .tone-inactive,
+html.light .comprehensive-report-card:not(.is-export-card) .tone-neutral { color: #64748b; }
+
+html.light .comprehensive-report-card:not(.is-export-card) .pr-growth-pill.is-up {
+  background: #ecfdf5;
+  border-color: #6ee7b7;
+  color: #047857;
+}
+
+html.light .comprehensive-report-card:not(.is-export-card) .pr-growth-pill.is-down {
+  background: #fef2f2;
+  border-color: #fca5a5;
+  color: #b91c1c;
+}
+
+html.light .comprehensive-report-card:not(.is-export-card) .pr-growth-empty {
+  background: #f1f5f9;
+  border-color: #cbd5e1;
+  color: #475569;
+}
+
+html.light .comprehensive-report-card:not(.is-export-card) .pr-health-badge.grade-excellent {
+  background: #ecfdf5; border-color: #6ee7b7; color: #047857;
+}
+html.light .comprehensive-report-card:not(.is-export-card) .pr-health-badge.grade-good {
+  background: #eff6ff; border-color: #93c5fd; color: #1d4ed8;
+}
+html.light .comprehensive-report-card:not(.is-export-card) .pr-health-badge.grade-watch {
+  background: #fffbeb; border-color: #fcd34d; color: #b45309;
+}
+html.light .comprehensive-report-card:not(.is-export-card) .pr-health-badge.grade-critical {
+  background: #fef2f2; border-color: #fca5a5; color: #b91c1c;
+}
+
+html.light .comprehensive-report-card:not(.is-export-card) .pr-inline-alert.is-danger {
+  background: #fef2f2; border-color: #fca5a5; color: #991b1b;
+}
+
+html.light .comprehensive-report-card:not(.is-export-card) .pr-inline-alert.is-warning {
+  background: #fffbeb; border-color: #fcd34d; color: #92400e;
+}
+
+html.light .comprehensive-report-card:not(.is-export-card) .pr-rec-prio.prio-critical { background: #fee2e2; color: #991b1b; }
+html.light .comprehensive-report-card:not(.is-export-card) .pr-rec-prio.prio-high { background: #fef3c7; color: #92400e; }
+html.light .comprehensive-report-card:not(.is-export-card) .pr-rec-prio.prio-medium { background: #e0f2fe; color: #075985; }
+html.light .comprehensive-report-card:not(.is-export-card) .pr-rec-prio.prio-positive { background: #d1fae5; color: #065f46; }
+
+/* ========================================================================
+   WHATSAPP EXPORT CARD (540px @2x = 1080px) — Always Crisp Luxury Dark
+   ======================================================================== */
+.comprehensive-report-card.is-export-card,
+.comprehensive-report-card.is-export-card * {
+  letter-spacing: 0 !important;
+}
+
+.comprehensive-report-card.is-export-card {
+  width: 540px !important;
+  max-width: 540px !important;
+  padding: 18px !important;
+  gap: 12px !important;
+  border-radius: 18px !important;
+  background: #0b1427 !important;
+  border: 1.5px solid rgba(212, 168, 75, 0.38) !important;
+  color: #f1f5f9 !important;
+  box-shadow: none !important;
+}
+
+.comprehensive-report-card.is-export-card .pr-block {
+  padding: 13px 14px !important;
+  background: #101d36 !important;
+  border: 1px solid rgba(148, 163, 184, 0.18) !important;
+}
+
+.comprehensive-report-card.is-export-card .pr-header-bar {
+  background: #0a172b !important;
+  border-color: rgba(212, 168, 75, 0.42) !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 12px !important;
+}
+
+.comprehensive-report-card.is-export-card .pr-header-identity {
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+  width: auto !important;
+}
+
+.comprehensive-report-card.is-export-card .pr-header-meta {
+  flex: 0 0 auto !important;
+  width: auto !important;
+  max-width: 52% !important;
+  align-items: flex-end !important;
+  text-align: end !important;
+  padding-top: 0 !important;
+  border-top: none !important;
+}
+
+.comprehensive-report-card.is-export-card .pr-branch-name {
+  font-size: 18px !important;
+  color: #ffffff !important;
+  word-break: normal !important;
+  overflow-wrap: break-word !important;
+}
+
+.comprehensive-report-card.is-export-card .pr-hero-top {
+  flex-direction: row !important;
+  align-items: flex-start !important;
+  justify-content: space-between !important;
+  flex-wrap: nowrap !important;
+  gap: 10px !important;
+}
+
+.comprehensive-report-card.is-export-card .pr-hero-growth-col {
+  width: auto !important;
+  align-items: flex-end !important;
+  text-align: end !important;
+  flex-shrink: 0 !important;
+}
+
+.comprehensive-report-card.is-export-card .pr-hero-amount {
+  font-size: 28px !important;
+}
+
+.comprehensive-report-card.is-export-card .pr-quality-strip {
+  grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+  gap: 6px !important;
+}
+
+.comprehensive-report-card.is-export-card .pr-quality-cell {
+  padding: 7px 6px !important;
+  text-align: center;
+  grid-column: auto !important;
+}
+
+.comprehensive-report-card.is-export-card .pr-q-label {
+  font-size: 10px !important;
+}
+
+.comprehensive-report-card.is-export-card .pr-q-val {
+  font-size: 13px !important;
+}
+
+.comprehensive-report-card.is-export-card .pr-targets-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  gap: 8px !important;
+}
+
+.comprehensive-report-card.is-export-card .pr-target-card {
+  padding: 10px !important;
+}
+
+/* Use stacked staff cards inside 540px WhatsApp export so zero columns ever clip */
+.comprehensive-report-card.is-export-card .pr-staff-table-wrap {
+  display: none !important;
+}
+
+.comprehensive-report-card.is-export-card .pr-staff-cards {
+  display: flex !important;
+  gap: 8px !important;
+}
+
+/* ========================================================================
+   RESPONSIVE BREAKPOINTS (Tablet <= 1023px & Mobile <= 640px)
+   ======================================================================== */
+@media (max-width: 1023px) {
+  .pr-controls-top {
+    grid-template-columns: 1fr;
+  }
+
+  .pr-export-bar {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .pr-staff-table-wrap {
+    display: none;
+  }
+
+  .pr-staff-cards {
+    display: flex;
+  }
+}
+
+@media (max-width: 640px) {
+  .page-header-with-action .pr-quick-shortcut-btn {
+    width: 100%;
+    min-height: 44px;
+  }
+
+  .pr-controls-panel {
+    padding: 14px 12px;
+  }
+
+  .pr-ctrl-dates {
+    grid-template-columns: 1fr;
+  }
+
+  .pr-presets-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .pr-presets-row .pr-preset-btn:last-child {
+    grid-column: 1 / -1;
+  }
+
+  .pr-preset-btn,
+  .pr-toggle-item,
+  .pr-export-btn {
+    min-height: 44px;
+  }
+
+  .pr-toggles-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .pr-export-bar {
+    grid-template-columns: 1fr;
+  }
+
+  .comprehensive-report-card {
+    padding: 13px;
+    gap: 12px;
+    border-radius: 14px;
+  }
+
+  .pr-block {
+    padding: 13px 12px;
+  }
+
+  .pr-header-bar {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .pr-header-meta {
+    align-items: flex-start;
+    text-align: start;
+    width: 100%;
+    padding-top: 8px;
+    border-top: 1px solid rgba(148, 163, 184, 0.16);
+  }
+
+  .pr-branch-name {
+    font-size: 18px;
+  }
+
+  .pr-hero-amount {
+    font-size: 28px;
+  }
+
+  .pr-hero-growth-col {
+    align-items: flex-start;
+    text-align: start;
+    width: 100%;
+  }
+
+  .pr-quality-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .pr-quality-strip .pr-quality-cell:last-child {
+    grid-column: 1 / -1;
+  }
+
+  .pr-targets-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .pr-sc-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* ========================================================================
+   🖨️ OFFICIAL A4 PDF PRINT LAYOUT (Isolated via body.printing-period-report)
+   ======================================================================== */
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 12mm;
+  }
+
+  body.printing-period-report {
+    background: #ffffff !important;
+    color: #0f172a !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  body.printing-period-report .app-header,
+  body.printing-period-report .mobile-bottom-nav,
+  body.printing-period-report .bottom-nav,
+  body.printing-period-report .dashboard-floating-dock,
+  body.printing-period-report .alerts-drawer-backdrop,
+  body.printing-period-report .bottom-sheet-overlay,
+  body.printing-period-report .modal-overlay,
+  body.printing-period-report .toast-host,
+  body.printing-period-report .welcome-screen,
+  body.printing-period-report .inner-page:not(.period-report-page),
+  body.printing-period-report .pr-no-print {
+    display: none !important;
+  }
+
+  body.printing-period-report .period-report-page {
+    display: block !important;
+    max-width: 100% !important;
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  body.printing-period-report .comprehensive-report-card {
+    background: #ffffff !important;
+    color: #0f172a !important;
+    border: 1px solid #cbd5e1 !important;
+    border-radius: 10px !important;
+    box-shadow: none !important;
+    padding: 14px !important;
+    gap: 12px !important;
+    font-family: 'SaudiRiyal', 'Cairo', 'Tajawal', sans-serif !important;
+  }
+
+  body.printing-period-report .pr-block {
+    background: #ffffff !important;
+    border: 1px solid #cbd5e1 !important;
+    border-radius: 8px !important;
+    padding: 12px 14px !important;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  body.printing-period-report .pr-header-bar {
+    background: #f8fafc !important;
+    border: 1.5px solid #94a3b8 !important;
+    color: #0f172a !important;
+  }
+
+  body.printing-period-report .pr-company-name,
+  body.printing-period-report .pr-hero-currency,
+  body.printing-period-report .pr-q-val small,
+  body.printing-period-report .pr-driver-kicker,
+  body.printing-period-report .pr-total-sales-val {
+    color: #92400e !important;
+  }
+
+  body.printing-period-report .pr-branch-name,
+  body.printing-period-report .pr-period-range,
+  body.printing-period-report .pr-hero-amount,
+  body.printing-period-report .pr-section-title,
+  body.printing-period-report .pr-q-val,
+  body.printing-period-report .pr-target-name,
+  body.printing-period-report .pr-target-req strong,
+  body.printing-period-report .pr-emp-name,
+  body.printing-period-report .pr-rec-title,
+  body.printing-period-report .pr-driver-text {
+    color: #0f172a !important;
+  }
+
+  body.printing-period-report .pr-report-badge {
+    background: #fef3c7 !important;
+    border-color: #d97706 !important;
+    color: #92400e !important;
+  }
+
+  body.printing-period-report .pr-days-coverage,
+  body.printing-period-report .pr-hero-label,
+  body.printing-period-report .pr-hero-sub-metrics,
+  body.printing-period-report .pr-single-month-ref,
+  body.printing-period-report .pr-growth-caption,
+  body.printing-period-report .pr-q-label,
+  body.printing-period-report .pr-section-sub,
+  body.printing-period-report .pr-target-req,
+  body.printing-period-report .pr-rec-desc,
+  body.printing-period-report .pr-card-footer {
+    color: #475569 !important;
+  }
+
+  body.printing-period-report .pr-quality-cell,
+  body.printing-period-report .pr-target-card,
+  body.printing-period-report .pr-driver-box,
+  body.printing-period-report .pr-rec-item {
+    background: #f8fafc !important;
+    border: 1px solid #cbd5e1 !important;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  body.printing-period-report .pr-targets-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  }
+
+  body.printing-period-report .pr-quality-strip {
+    grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+  }
+
+  body.printing-period-report .pr-staff-table-wrap {
+    display: block !important;
+    overflow: visible !important;
+  }
+
+  body.printing-period-report .pr-staff-cards {
+    display: none !important;
+  }
+
+  body.printing-period-report .pr-staff-table th {
+    background: #f1f5f9 !important;
+    color: #0f172a !important;
+    border-bottom: 1.5px solid #94a3b8 !important;
+  }
+
+  body.printing-period-report .pr-staff-table td {
+    color: #0f172a !important;
+    border-bottom: 1px solid #cbd5e1 !important;
+  }
+
+  body.printing-period-report .pr-staff-table tr {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  body.printing-period-report .pr-team-total-row td {
+    background: #fef9ec !important;
+    border-top: 1.5px solid #b45309 !important;
+    color: #0f172a !important;
+  }
+
+  body.printing-period-report .tone-surplus { color: #047857 !important; }
+  body.printing-period-report .tone-warn { color: #b45309 !important; }
+  body.printing-period-report .tone-deficit { color: #b91c1c !important; }
+
+  body.printing-period-report .pr-growth-pill.is-up {
+    background: #ecfdf5 !important; border-color: #6ee7b7 !important; color: #047857 !important;
+  }
+  body.printing-period-report .pr-growth-pill.is-down {
+    background: #fef2f2 !important; border-color: #fca5a5 !important; color: #b91c1c !important;
+  }
+}
+
+

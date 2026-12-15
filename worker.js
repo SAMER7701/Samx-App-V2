@@ -6,7 +6,7 @@
 //  إصدار: v25.3.13 — إصلاح تنزيل ومشاركة بطاقة التقرير على هواتف هواوي عبر نقطة تصدير HTTPS معدومة الحالة + تخزين D1 مجزّأ
 // ================================================================
 
-const WORKER_VERSION = '25.3.18';
+const WORKER_VERSION = '25.3.19';
 const MAX_EXPORT_IMAGE_DATA_CHARS = 4500000;
 const MAX_EXPORT_REQUEST_CHARS = 7000000;
 const SESSION_TTL_DEFAULT_MS = 24 * 60 * 60 * 1000;

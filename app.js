@@ -4,7 +4,7 @@
 //  © 2026 SAMX - جميع الحقوق محفوظة
 // ================================================================
 
-const APP_VERSION = '25.3.18';
+const APP_VERSION = '25.3.19';
 const APP_NAME = 'SAMX';
 
 // ================================================================
@@ -12,7 +12,7 @@ const APP_NAME = 'SAMX';
 //  (In-App Interactive Living Documentation Schema)
 // ================================================================
 const SAMX_HELP_CENTER = Object.freeze({
-  version: '25.3.18',
+  version: '25.3.19',
   categories: [
     {
       id: 'routine',
@@ -1258,6 +1258,16 @@ const appInstance = createApp({
         uptDelta: 0,
         aurDelta: 0,
       },
+      // ⭐ v25.3.19: تقرير أداء المعرض الشامل (Comprehensive Branch Performance Report)
+      reportBranchId: '',
+      reportPreset: 'mtd', // 'last7' | 'thisWeek' | 'mtd' | 'lastMonth' | 'custom'
+      reportStartDate: '',
+      reportEndDate: '',
+      reportShowGrowth: true,
+      reportShowStaff: true,
+      reportShowStats: true,
+      reportImageGenerating: false,
+      isPrintingPeriodReport: false,
       showSmartTargetModal: false,
       smartTargetForm: {
         targetMonth: '',
@@ -1450,6 +1460,7 @@ const appInstance = createApp({
       previewImageJpegBlob: null,
       previewImageJpegDataUrl: '',
       previewImageFilename: '',
+      previewImageSource: 'daily', // 'daily' | 'periodReport'
  
       // ⭐ v23.7: Seed Versioning
       seedUpdateAvailable: false,
@@ -3661,6 +3672,203 @@ const appInstance = createApp({
     },
 
     // ================================================================
+    //  ⭐ v25.3.19: تقرير أداء المعرض الشامل (Single Source: SAMXStatsEngine)
+    // ================================================================
+    periodReportResolvedBranchId() {
+      const allowed = this.allowedBranches || [];
+      if (allowed.length === 1) {
+        return allowed[0].id;
+      }
+      if (this.reportBranchId && allowed.some(b => b.id === this.reportBranchId)) {
+        return this.reportBranchId;
+      }
+      if (this.reportBranchId === '__all__' && allowed.length > 1) {
+        return '';
+      }
+      if (this.selectedBranchId && allowed.some(b => b.id === this.selectedBranchId)) {
+        return this.selectedBranchId;
+      }
+      return allowed.length > 0 ? allowed[0].id : '';
+    },
+
+    periodReportBranchObj() {
+      const bId = this.periodReportResolvedBranchId;
+      if (!bId) return null;
+      return (this.allowedBranches || []).find(b => b.id === bId) || null;
+    },
+
+    periodReportDateRange() {
+      const engine = typeof window !== 'undefined' ? window.SAMXStatsEngine : null;
+      const anchor = (typeof this.normalizeDateStr === 'function' ? this.normalizeDateStr(this.selectedDate) : normalizeDateStr(this.selectedDate)) || this.todayStr;
+      const def = engine ? engine.getPresetRange('mtd', anchor) : { startDate: anchor, endDate: anchor };
+
+      let s = this.reportStartDate || def.startDate;
+      let e = this.reportEndDate || def.endDate;
+      if (s && e && s > e) {
+        return { startDate: e, endDate: s };
+      }
+      return { startDate: s || anchor, endDate: e || anchor };
+    },
+
+    periodReportAnalysis() {
+      const engine = typeof window !== 'undefined' ? window.SAMXStatsEngine : null;
+      if (!engine || typeof engine.analyzePeriod !== 'function') return null;
+
+      const range = this.periodReportDateRange;
+      const _branchId = this.periodReportResolvedBranchId;
+      const _branches = this.allowedBranches || [];
+      const _staff = this.staff;
+      const _daily = this.daily;
+      const _mBase = this.monthlyTargets;
+      const _mHero = this.monthlyHeroesTargets;
+      const _mChamp = this.monthlyChampionsTargets;
+      const _attendance = this.attendance;
+      const _today = this.selectedDate || this.todayStr;
+
+      return engine.analyzePeriod({
+        startDate: range.startDate,
+        endDate: range.endDate,
+        branchId: _branchId,
+        branches: _branches,
+        staff: _staff,
+        daily: _daily,
+        monthlyTargets: _mBase,
+        monthlyHeroesTargets: _mHero,
+        monthlyChampionsTargets: _mChamp,
+        attendance: _attendance,
+        preset: this.reportPreset,
+        todayStr: _today,
+      });
+    },
+
+    periodReportSingleMonthRef() {
+      const analysis = this.periodReportAnalysis;
+      if (!analysis || !analysis.period) return null;
+      const start = analysis.period.startDate || '';
+      const end = analysis.period.endDate || '';
+      if (!start || !end || start.slice(0, 7) !== end.slice(0, 7)) return null;
+
+      const monthKey = start.slice(0, 7);
+      const allowed = this.allowedBranches || [];
+      const branchId = this.periodReportResolvedBranchId;
+      const branchIds = branchId ? [branchId] : allowed.map(b => b.id).filter(Boolean);
+      const mt = this.monthlyTargets || {};
+      let fullMonthBasicTarget = 0;
+
+      for (const bId of branchIds) {
+        let v = Number(mt[`${monthKey}|${bId}`]) || 0;
+        if (v <= 0) v = Number(mt[`${bId}|${monthKey}`]) || 0;
+        if (v <= 0) {
+          for (const k of Object.keys(mt)) {
+            if (k.includes(monthKey) && k.includes(bId)) {
+              const cand = Number(mt[k]) || 0;
+              if (cand > 0) { v = cand; break; }
+            }
+          }
+        }
+        fullMonthBasicTarget += v;
+      }
+
+      if (fullMonthBasicTarget <= 0) return null;
+      const pct = Math.round((analysis.summary.sales / fullMonthBasicTarget) * 1000) / 10;
+      return {
+        monthKey,
+        target: Math.round(fullMonthBasicTarget),
+        pct,
+      };
+    },
+
+    periodReportTargetRows() {
+      const analysis = this.periodReportAnalysis;
+      if (!analysis || !analysis.targets) return [];
+      const tiers = [
+        { key: 'basic', labelKey: 'pr.targets.basic', toneClass: 'tier-basic', data: analysis.targets.basic },
+        { key: 'challenge', labelKey: 'pr.targets.challenge', toneClass: 'tier-challenge', data: analysis.targets.challenge },
+        { key: 'champions', labelKey: 'pr.targets.champions', toneClass: 'tier-champions', data: analysis.targets.champions },
+      ];
+      return tiers.map((item) => {
+        const d = item.data || { target: 0, actual: 0, diff: 0, deficit: 0, surplus: 0, achievementPct: 0, reached: false };
+        const hasTarget = d.target > 0;
+        const pct = hasTarget ? Number(d.achievementPct || 0) : 0;
+        const statusTone = !hasTarget ? 'muted' : (d.diff >= 0 ? 'surplus' : (pct >= 75 ? 'warn' : 'deficit'));
+        return {
+          key: item.key,
+          label: this.t(item.labelKey),
+          toneClass: item.toneClass,
+          hasTarget,
+          target: d.target,
+          actual: d.actual,
+          diff: d.diff,
+          surplus: d.surplus,
+          deficit: d.deficit,
+          pct,
+          barWidth: hasTarget ? Math.min(100, Math.max(0, pct)) : 0,
+          statusTone,
+        };
+      });
+    },
+
+    periodReportStaffRows() {
+      const analysis = this.periodReportAnalysis;
+      if (!analysis || !analysis.staff) return [];
+      const members = Array.isArray(analysis.staff.members) ? analysis.staff.members : [];
+      const totalDays = analysis.period?.totalDays || 0;
+      const dailySeries = Array.isArray(analysis.dailySeries) ? analysis.dailySeries : [];
+      const activeDates = dailySeries.filter(d => d.recorded).map(d => d.date);
+      const att = this.attendance || {};
+
+      return members.map((m, idx) => {
+        let absentDays = 0;
+        for (let i = 0; i < activeDates.length; i++) {
+          if (att[`${activeDates[i]}|${m.id}`] === false) {
+            absentDays++;
+          }
+        }
+        const isTopSeller = idx === 0 && m.sales > 0;
+        const pct = Number(m.achievementPct || 0);
+        const statusTone = m.workingDays === 0 && m.sales === 0
+          ? 'inactive'
+          : (m.target > 0 ? (m.diff >= 0 ? 'surplus' : (pct >= 80 ? 'warn' : 'deficit')) : 'neutral');
+        return {
+          ...m,
+          rank: idx + 1,
+          totalPeriodDays: totalDays,
+          absentDays,
+          isTopSeller,
+          statusTone,
+        };
+      });
+    },
+
+    periodReportTeamTotals() {
+      const analysis = this.periodReportAnalysis;
+      if (!analysis) {
+        return { sales: 0, target: 0, diff: 0, pct: 0, unassignedExtra: 0 };
+      }
+      const branchSales = analysis.summary.sales || 0;
+      const staffSales = analysis.staff?.totalStaffSales || 0;
+      const unassignedExtra = Math.max(0, branchSales - staffSales);
+      const basicTarget = analysis.targets?.basic?.target || 0;
+      const sumStaffTarget = (analysis.staff?.members || []).reduce((s, m) => s + (Number(m.target) || 0), 0);
+      const effectiveTarget = basicTarget > 0 ? basicTarget : sumStaffTarget;
+      const diff = branchSales - effectiveTarget;
+      const pct = effectiveTarget > 0 ? Math.round((branchSales / effectiveTarget) * 1000) / 10 : 0;
+      return {
+        sales: branchSales,
+        target: Math.round(effectiveTarget),
+        diff: Math.round(diff),
+        pct,
+        unassignedExtra: Math.round(unassignedExtra),
+      };
+    },
+
+    periodReportTopRecs() {
+      const analysis = this.periodReportAnalysis;
+      if (!analysis || !Array.isArray(analysis.recommendations)) return [];
+      return analysis.recommendations.slice(0, 4);
+    },
+
+    // ================================================================
     //  ⭐ v25.1.0: مركز المساعدة والدليل الحي التفاعلي (Computed Properties)
     // ================================================================
     hasUnreadHelpUpdate() {
@@ -5145,6 +5353,572 @@ const appInstance = createApp({
       return (circ * (1 - pct)).toFixed(2);
     },
 
+    // ================================================================
+    //  ⭐ v25.3.19: منظومة تقرير أداء المعرض الشامل + التصدير الثلاثي
+    // ================================================================
+    _computeReportPresetDates(preset) {
+      const engine = typeof window !== 'undefined' ? window.SAMXStatsEngine : null;
+      const anchor = (typeof this.normalizeDateStr === 'function' ? this.normalizeDateStr(this.selectedDate) : normalizeDateStr(this.selectedDate)) || this.todayStr;
+      if (!engine) return { startDate: anchor, endDate: anchor };
+
+      if (preset === 'thisWeek') {
+        // Saudi / GCC business week starts Sunday (dow = 0)
+        const dow = engine.getDayOfWeek(anchor);
+        const startDate = engine.shiftDate(anchor, -dow) || anchor;
+        return { startDate, endDate: anchor };
+      }
+      if (preset === 'last7' || preset === 'lastMonth' || preset === 'mtd') {
+        return engine.getPresetRange(preset, anchor);
+      }
+      return engine.getPresetRange('mtd', anchor);
+    },
+
+    openPeriodReport(branchId = '') {
+      const allowed = this.allowedBranches || [];
+      if (allowed.length === 1) {
+        this.reportBranchId = allowed[0].id;
+      } else if (branchId && allowed.some(b => b.id === branchId)) {
+        this.reportBranchId = branchId;
+      } else if (this.selectedBranchId && allowed.some(b => b.id === this.selectedBranchId)) {
+        this.reportBranchId = this.selectedBranchId;
+      } else if (allowed.length > 0) {
+        this.reportBranchId = allowed[0].id;
+      } else {
+        this.reportBranchId = '';
+      }
+
+      this.reportPreset = 'mtd';
+      const range = this._computeReportPresetDates('mtd');
+      this.reportStartDate = range.startDate;
+      this.reportEndDate = range.endDate;
+      this.openView('periodReport');
+    },
+
+    setReportPreset(preset) {
+      this.reportPreset = preset;
+      if (preset === 'custom') {
+        if (!this.reportStartDate || !this.reportEndDate) {
+          const def = this._computeReportPresetDates('mtd');
+          this.reportStartDate = def.startDate;
+          this.reportEndDate = def.endDate;
+        }
+        return;
+      }
+      const range = this._computeReportPresetDates(preset);
+      this.reportStartDate = range.startDate;
+      this.reportEndDate = range.endDate;
+    },
+
+    onReportDateChange() {
+      this.reportPreset = 'custom';
+      if (this.reportStartDate && this.reportEndDate && this.reportStartDate > this.reportEndDate) {
+        const tmp = this.reportStartDate;
+        this.reportStartDate = this.reportEndDate;
+        this.reportEndDate = tmp;
+        this.showToast(this.t('pr.controls.dateSwapped'), 'info');
+      }
+    },
+
+    _formatReportPlainMoney(amount) {
+      const val = Math.round(Number(amount) || 0);
+      const unit = this.currentLang === 'en' ? 'SAR' : 'ر.س';
+      return `${this.formatNum(val)} ${unit}`;
+    },
+
+    _formatReportSignedPlainMoney(amount) {
+      const val = Math.round(Number(amount) || 0);
+      const sign = val > 0 ? '+' : (val < 0 ? '-' : '');
+      return `${sign}${this._formatReportPlainMoney(Math.abs(val))}`;
+    },
+
+    buildPeriodReportText() {
+      const analysis = this.periodReportAnalysis;
+      if (!analysis) return '';
+
+      const isEn = this.currentLang === 'en';
+      const branchLabel = this.periodReportBranchObj
+        ? this.periodReportBranchObj.name
+        : this.t('pr.header.allBranchesName', '', { count: (this.allowedBranches || []).length });
+      const p = analysis.period;
+      const s = analysis.summary;
+      const sep = '━━━━━━━━━━━━━━';
+      const lines = [];
+
+      lines.push(this.t('pr.text.title', '', { company: this.activeCompanyName }));
+      lines.push(this.t('pr.text.branch', '', { branch: branchLabel }));
+      lines.push(this.t('pr.text.period', '', {
+        start: p.startDate,
+        end: p.endDate,
+        total: p.totalDays,
+        recorded: p.recordedDays,
+      }));
+      lines.push(sep);
+
+      // Performance & Quality
+      lines.push(this.t('pr.text.sectionPerf'));
+      lines.push(this.t('pr.text.totalSales', '', { sales: this._formatReportPlainMoney(s.sales) }));
+      lines.push(this.t('pr.text.avgDaily', '', { avg: this._formatReportPlainMoney(s.avgDailySales) }));
+
+      const singleMonth = this.periodReportSingleMonthRef;
+      if (singleMonth) {
+        lines.push(this.t('pr.text.monthRef', '', {
+          pct: singleMonth.pct.toFixed(1),
+          target: this._formatReportPlainMoney(singleMonth.target),
+        }));
+      }
+
+      if (this.reportShowGrowth) {
+        const dr = analysis.drivers;
+        if (dr && dr.hasPrevious && dr.salesGrowthPct !== null) {
+          const sign = dr.salesGrowthPct > 0 ? '+' : '';
+          lines.push(this.t('pr.text.growth', '', {
+            sign,
+            pct: Number(dr.salesGrowthPct).toFixed(1),
+            diff: this._formatReportSignedPlainMoney(dr.salesDeltaSar),
+          }));
+        } else {
+          lines.push(this.t('pr.text.noGrowth'));
+        }
+      }
+
+      lines.push(this.t('pr.text.quality', '', {
+        invoices: this.formatNum(s.invoices),
+        pieces: this.formatNum(s.pieces),
+        atv: this.formatNum(Math.round(s.atv)),
+        upt: Number(s.upt || 0).toFixed(2),
+        aur: this.formatNum(Math.round(s.aur)),
+      }));
+
+      // Target Status (Selected Days Only)
+      lines.push(sep);
+      lines.push(this.t('pr.text.sectionTargets'));
+      for (const tier of this.periodReportTargetRows) {
+        const icon = !tier.hasTarget ? '⚪' : (tier.diff >= 0 ? '🟢' : (tier.pct >= 75 ? '🟡' : '🔴'));
+        const statusStr = !tier.hasTarget
+          ? this.t('pr.targets.noTarget')
+          : (tier.diff >= 0
+            ? this.t('pr.targets.surplus', '', { amount: '+' + this._formatReportPlainMoney(tier.surplus) })
+            : this.t('pr.targets.deficit', '', { amount: '-' + this._formatReportPlainMoney(tier.deficit) }));
+        lines.push(this.t('pr.text.targetLine', '', {
+          icon,
+          label: tier.label,
+          pct: tier.hasTarget ? tier.pct.toFixed(1) : '0.0',
+          target: tier.hasTarget ? this._formatReportPlainMoney(tier.target) : '—',
+          status: statusStr,
+        }));
+      }
+
+      // Staff Performance (if enabled)
+      if (this.reportShowStaff && this.periodReportStaffRows.length > 0) {
+        lines.push(sep);
+        lines.push(this.t('pr.text.sectionStaff'));
+        for (const row of this.periodReportStaffRows) {
+          const crown = row.isTopSeller ? ' 👑' : '';
+          const absent = row.absentDays > 0
+            ? (isEn ? ` (${row.absentDays}d off)` : ` (غياب ${row.absentDays} ي)`)
+            : '';
+          lines.push(this.t('pr.text.staffLine', '', {
+            rank: row.rank,
+            name: row.name,
+            crown,
+            worked: row.workingDays,
+            total: row.totalPeriodDays,
+            absent,
+            sales: this._formatReportPlainMoney(row.sales),
+            pct: Number(row.achievementPct || 0).toFixed(0),
+          }));
+        }
+        lines.push(this.t('pr.text.staffTotal', '', {
+          sales: this._formatReportPlainMoney(this.periodReportTeamTotals.sales),
+        }));
+      }
+
+      // Statistical Intelligence Summary (if enabled)
+      if (this.reportShowStats) {
+        lines.push(sep);
+        lines.push(this.t('pr.text.sectionStats'));
+        const gradeLabel = analysis.health?.hasData
+          ? this.t('sic.health.grade.' + analysis.health.grade)
+          : this.t('sic.health.noData');
+        lines.push(this.t('pr.text.healthLine', '', {
+          score: analysis.health?.score || 0,
+          grade: gradeLabel,
+        }));
+        const diagKey = analysis.drivers?.diagnosticKey || 'no_comparison';
+        lines.push(this.t('pr.text.driverLine', '', {
+          diag: this.t('sic.drivers.diag.' + diagKey),
+        }));
+
+        const recs = (this.periodReportTopRecs || []).slice(0, 3);
+        if (recs.length > 0) {
+          lines.push(this.t('pr.text.recsHeader'));
+          for (const rec of recs) {
+            const title = this.formatSicRecText(rec.titleKey, rec.params);
+            const desc = this.formatSicRecText(rec.descKey, rec.params);
+            lines.push(this.t('pr.text.recItem', '', { title, desc }));
+          }
+        }
+      }
+
+      return lines.join('\n');
+    },
+
+    async copyPeriodReportText() {
+      const text = this.buildPeriodReportText();
+      if (!text) {
+        this.showToast(this.t('pr.export.noData'), 'warning');
+        return;
+      }
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(text);
+          this.showToast(this.t('pr.export.textCopied'), 'success');
+          this.vibrate(10);
+          return;
+        }
+      } catch (e) {
+        console.warn('[PeriodReport] clipboard API failed, using fallbackCopy:', e);
+      }
+      this.fallbackCopy(text);
+      this.showToast(this.t('pr.export.textCopied'), 'success');
+      this.vibrate(10);
+    },
+
+    _buildPeriodReportFilenames() {
+      const range = this.periodReportDateRange;
+      const safeStart = String(range.startDate || 'start').replace(/[^A-Za-z0-9-]/g, '');
+      const safeEnd = String(range.endDate || 'end').replace(/[^A-Za-z0-9-]/g, '');
+      const brCode = this.periodReportBranchObj?.code
+        ? String(this.periodReportBranchObj.code).replace(/[^A-Za-z0-9_-]/g, '')
+        : 'ALL';
+      const stem = `SAMX-Branch-Report-${brCode}-${safeStart}-to-${safeEnd}`;
+      return {
+        png: `${stem}.png`,
+        jpg: `${stem}.jpg`,
+      };
+    },
+
+    async generatePeriodReportCanvas() {
+      const targetEl = this.$refs.comprehensiveReportCard || document.querySelector('.comprehensive-report-card');
+      if (!targetEl) {
+        console.error('[PeriodReport] comprehensive-report-card DOM element not found');
+        return null;
+      }
+
+      try {
+        if (typeof window.html2canvas !== 'function') {
+          await this.loadHtml2Canvas();
+        }
+      } catch (e) {
+        console.error('[PeriodReport] html2canvas load error:', e);
+      }
+
+      const exportWidth = 540; // 540px @2x = 1080px WhatsApp HD width, dynamic height with zero clipping
+      const exportContainer = document.createElement('div');
+      exportContainer.style.position = 'fixed';
+      exportContainer.style.top = '0';
+      exportContainer.style.left = '-10000px';
+      exportContainer.style.width = `${exportWidth}px`;
+      exportContainer.style.height = 'auto';
+      exportContainer.style.zIndex = '-1';
+      exportContainer.style.pointerEvents = 'none';
+      exportContainer.style.overflow = 'visible';
+      exportContainer.style.opacity = '1';
+      exportContainer.style.background = '#060d1b';
+
+      const clone = targetEl.cloneNode(true);
+      clone.classList.add('is-export-card');
+      clone.style.display = 'flex';
+      clone.style.flexDirection = 'column';
+      clone.style.width = `${exportWidth}px`;
+      clone.style.maxWidth = `${exportWidth}px`;
+      clone.style.height = 'auto';
+      clone.style.minHeight = '760px';
+      clone.style.maxHeight = 'none';
+      clone.style.overflow = 'visible';
+      clone.style.margin = '0';
+      clone.style.borderRadius = '0';
+      clone.style.boxShadow = 'none';
+      clone.style.transform = 'none';
+      clone.style.transition = 'none';
+      clone.style.boxSizing = 'border-box';
+      clone.style.background = 'linear-gradient(170deg, #060d1b 0%, #091529 55%, #060e1d 100%)';
+      clone.style.color = '#ffffff';
+      clone.style.letterSpacing = '0px';
+      clone.setAttribute('dir', this.currentLang === 'en' ? 'ltr' : 'rtl');
+
+      const logoImg = clone.querySelector('.pr-logo img');
+      if (logoImg) {
+        try {
+          const logoData = await getLogoDataURL(this.activeLogo);
+          if (logoData) logoImg.src = logoData;
+        } catch (e) {
+          console.warn('[PeriodReport] Logo rasterization warning:', e);
+        }
+      }
+
+      exportContainer.appendChild(clone);
+      document.body.appendChild(exportContainer);
+
+      const isMobile = this._isMobileShareDevice();
+      const scaleAttempts = [2, 1.5, 1];
+      const MAX_MOBILE_PIXELS = 16000000;
+      let canvas = null;
+
+      try {
+        if (typeof document !== 'undefined' && document.fonts && document.fonts.ready) {
+          try {
+            await Promise.race([
+              document.fonts.ready,
+              new Promise((resolve) => setTimeout(resolve, 1200)),
+            ]);
+          } catch (e) {}
+        }
+        await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+
+        const measuredScroll = Math.ceil(clone.scrollHeight || 0);
+        const measuredRect = Math.ceil(clone.getBoundingClientRect ? clone.getBoundingClientRect().height : 0);
+        const exportHeight = Math.max(760, measuredScroll, measuredRect) + 8;
+        clone.style.height = `${exportHeight}px`;
+        exportContainer.style.height = `${exportHeight}px`;
+
+        if (typeof window.html2canvas === 'function') {
+          for (const scale of scaleAttempts) {
+            try {
+              const candidate = await window.html2canvas(clone, {
+                scale,
+                width: exportWidth,
+                height: exportHeight,
+                useCORS: true,
+                allowTaint: false,
+                backgroundColor: '#060d1b',
+                logging: false,
+                scrollX: 0,
+                scrollY: 0,
+                windowWidth: exportWidth,
+                windowHeight: exportHeight,
+              });
+              if (candidate && candidate.width > 0 && candidate.height > 0) {
+                const area = candidate.width * candidate.height;
+                if (isMobile && area > MAX_MOBILE_PIXELS && scale > 1) {
+                  continue;
+                }
+                canvas = candidate;
+                break;
+              }
+            } catch (e) {
+              console.warn(`[PeriodReport] html2canvas failed at scale ${scale}:`, e);
+            }
+          }
+        }
+
+        if (!canvas || !canvas.width || !canvas.height) {
+          try {
+            if (!window.htmlToImage || typeof window.htmlToImage.toPng !== 'function') {
+              await this.loadHtmlToImage();
+            }
+            if (window.htmlToImage && typeof window.htmlToImage.toPng === 'function') {
+              for (const pixelRatio of [2, 1.5, 1]) {
+                try {
+                  const dataUrl = await window.htmlToImage.toPng(clone, {
+                    width: exportWidth,
+                    height: exportHeight,
+                    windowWidth: exportWidth,
+                    windowHeight: exportHeight,
+                    pixelRatio,
+                    backgroundColor: '#060d1b',
+                    cacheBust: false,
+                  });
+                  if (dataUrl) {
+                    const loadedCanvas = await new Promise((resolve, reject) => {
+                      const img = new Image();
+                      img.onload = () => {
+                        const cvs = document.createElement('canvas');
+                        cvs.width = img.naturalWidth || img.width;
+                        cvs.height = img.naturalHeight || img.height;
+                        const ctx = cvs.getContext('2d');
+                        ctx.drawImage(img, 0, 0);
+                        resolve(cvs);
+                      };
+                      img.onerror = reject;
+                      img.src = dataUrl;
+                    });
+                    if (loadedCanvas && loadedCanvas.width > 0 && loadedCanvas.height > 0) {
+                      canvas = loadedCanvas;
+                      break;
+                    }
+                  }
+                } catch (eRatio) {
+                  console.warn(`[PeriodReport] html-to-image failed at ratio ${pixelRatio}:`, eRatio);
+                }
+              }
+            }
+          } catch (e2) {
+            console.error('[PeriodReport] html-to-image fallback failed:', e2);
+          }
+        }
+      } finally {
+        if (exportContainer && exportContainer.parentNode) {
+          exportContainer.parentNode.removeChild(exportContainer);
+        }
+      }
+
+      return canvas && canvas.width > 0 && canvas.height > 0 ? canvas : null;
+    },
+
+    async _getOrCreatePeriodReportImageAsset() {
+      const canvas = await this.generatePeriodReportCanvas();
+      if (!canvas) return null;
+
+      const names = this._buildPeriodReportFilenames();
+      let dataUrl = '';
+      let jpegDataUrl = '';
+      try { dataUrl = canvas.toDataURL('image/png'); } catch (e) {}
+      try { jpegDataUrl = canvas.toDataURL('image/jpeg', 0.94); } catch (e) {}
+
+      const blob = await this._canvasToPngBlob(canvas);
+      if (!blob) return null;
+
+      let jpegBlob = this._dataUrlToBlob(jpegDataUrl, 'image/jpeg');
+      if (!jpegBlob && typeof canvas.toBlob === 'function') {
+        try {
+          jpegBlob = await new Promise((resolve) => canvas.toBlob((b) => resolve(b || null), 'image/jpeg', 0.94));
+        } catch (e) {}
+      }
+
+      const previewDataUrl = (jpegDataUrl && jpegDataUrl.startsWith('data:image/jpeg;base64,'))
+        ? jpegDataUrl
+        : dataUrl;
+
+      let file = null;
+      let jpegFile = null;
+      if (typeof File !== 'undefined') {
+        try { file = new File([blob], names.png, { type: 'image/png', lastModified: Date.now() }); } catch (e) {}
+        if (jpegBlob) {
+          try { jpegFile = new File([jpegBlob], names.jpg, { type: 'image/jpeg', lastModified: Date.now() }); } catch (e) {}
+        }
+      }
+
+      return { blob, file, dataUrl, jpegBlob, jpegFile, jpegDataUrl, previewDataUrl, canvas, names };
+    },
+
+    async previewPeriodReportImage() {
+      if (!this.periodReportAnalysis) {
+        this.showToast(this.t('pr.export.noData'), 'warning');
+        return;
+      }
+      if (this.reportImageGenerating) return;
+      this.reportImageGenerating = true;
+      this.vibrate(10);
+      try {
+        const asset = await this._getOrCreatePeriodReportImageAsset();
+        if (!asset || (!asset.previewDataUrl && !asset.jpegDataUrl && !asset.dataUrl)) {
+          this.showToast(this.t('pr.export.imageFailed'), 'error');
+          return;
+        }
+        this._openImagePreviewWithAsset(asset, asset.names.png, 'periodReport');
+      } catch (e) {
+        console.error('[PeriodReport] previewPeriodReportImage failed:', e);
+        this.showToast(this.t('pr.export.imageFailed'), 'error');
+      } finally {
+        this.reportImageGenerating = false;
+      }
+    },
+
+    async exportPeriodReportImage() {
+      if (!this.periodReportAnalysis) {
+        this.showToast(this.t('pr.export.noData'), 'warning');
+        return;
+      }
+      if (this.reportImageGenerating) return;
+      this.reportImageGenerating = true;
+      this.vibrate(15);
+      const safetyTimer = setTimeout(() => {
+        if (this.reportImageGenerating) {
+          this.reportImageGenerating = false;
+          this.showToast(this.t('toast.share.timeout'), 'error');
+        }
+      }, 15000);
+
+      try {
+        const asset = await this._getOrCreatePeriodReportImageAsset();
+        if (!asset || !asset.blob) {
+          this.showToast(this.t('pr.export.imageFailed'), 'error');
+          return;
+        }
+        const filename = asset.names.png;
+
+        if (this._isIOSDevice()) {
+          if (this._openImagePreviewWithAsset(asset, filename, 'periodReport')) {
+            this.showToast(this.t('toast.share.previewOpened'), 'info');
+            this.vibrate([10, 30, 10]);
+            return;
+          }
+        }
+
+        const result = await this._downloadAsset(asset, filename);
+        if (!result || !result.ok) {
+          if (this._openImagePreviewWithAsset(asset, filename, 'periodReport')) {
+            this.showToast(this.t('toast.share.previewOpened'), 'info');
+            return;
+          }
+          this.showToast(this.t('pr.export.imageFailed'), 'error');
+          return;
+        }
+
+        if (result.mode === 'server') {
+          this.showToast(this.t('toast.share.huaweiDownloaded'), 'success');
+          this.vibrate([10, 30, 10]);
+          return;
+        }
+        if (result.mode === 'offline_fallback') {
+          this._openImagePreviewWithAsset(asset, filename, 'periodReport');
+          this.showToast(this.t('toast.share.offlineDownloadFallback'), 'info');
+          this.vibrate([10, 30, 10]);
+          return;
+        }
+
+        this.showToast(this.t('toast.share.imageDownloaded'), 'success');
+        this.vibrate([10, 30, 10]);
+      } catch (e) {
+        console.error('[PeriodReport] exportPeriodReportImage failed:', e);
+        this.showToast(this.t('pr.export.imageFailed'), 'error');
+      } finally {
+        clearTimeout(safetyTimer);
+        this.reportImageGenerating = false;
+      }
+    },
+
+    printPeriodReportPdf() {
+      if (!this.periodReportAnalysis) {
+        this.showToast(this.t('pr.export.noData'), 'warning');
+        return;
+      }
+      this.vibrate(10);
+      this.isPrintingPeriodReport = true;
+      document.body.classList.add('printing-period-report');
+
+      const cleanup = () => {
+        this.isPrintingPeriodReport = false;
+        document.body.classList.remove('printing-period-report');
+        window.removeEventListener('afterprint', cleanup);
+      };
+      window.addEventListener('afterprint', cleanup, { once: true });
+
+      nextTick(() => {
+        setTimeout(() => {
+          try {
+            window.print();
+          } catch (e) {
+            console.warn('[PeriodReport] window.print failed:', e);
+            cleanup();
+          }
+          // Safety fallback cleanup in case browser skips afterprint
+          setTimeout(cleanup, 3000);
+        }, 80);
+      });
+    },
+
     // ⭐ v23.4-FIX: showToast — كانت مفقودة! تُستدعى من 30+ مكان
     showToast(msg, type = '') {
       this.toast = msg || '';
@@ -5284,6 +6058,22 @@ const appInstance = createApp({
       }
       if (viewName === 'dashboard') {
         this.dashboardTab = 'daily';
+      }
+      if (viewName === 'periodReport') {
+        const allowed = this.allowedBranches || [];
+        if (allowed.length === 1) {
+          this.reportBranchId = allowed[0].id;
+        } else if (!this.reportBranchId || (this.reportBranchId !== '__all__' && !allowed.some(b => b.id === this.reportBranchId))) {
+          this.reportBranchId = (this.selectedBranchId && allowed.some(b => b.id === this.selectedBranchId))
+            ? this.selectedBranchId
+            : (allowed[0]?.id || '');
+        }
+        if (!this.reportStartDate || !this.reportEndDate) {
+          this.reportPreset = 'mtd';
+          const def = this._computeReportPresetDates('mtd');
+          this.reportStartDate = def.startDate;
+          this.reportEndDate = def.endDate;
+        }
       }
       this.previousView = this.currentView;
       this.currentView = viewName;
@@ -10076,7 +10866,7 @@ this.settings = {
       return null;
     },
 
-    _openImagePreviewWithAsset(asset, filename) {
+    _openImagePreviewWithAsset(asset, filename, source = 'daily') {
       if (!asset) return false;
       if (this._previewObjectUrl) {
         try { (window.URL || window.webkitURL).revokeObjectURL(this._previewObjectUrl); } catch (e) {}
@@ -10102,6 +10892,7 @@ this.settings = {
         : (url.startsWith('data:image/jpeg;base64,') ? url : '');
       this.previewImageUrl = url;
       this.previewImageFilename = filename || names.png;
+      this.previewImageSource = source || 'daily';
       this.showShareModal = false;
       this.showImagePreview = true;
 
@@ -10672,7 +11463,9 @@ this.settings = {
 
     // ⭐ v25.3.13: مشاركة مباشرة من Modal المعاينة (0-await مع أولوية JPEG ثم PNG)
     async shareImageDirect(target = 'native') {
-      const shareText = this.buildShareText ? this.buildShareText() : '';
+      const shareText = this.previewImageSource === 'periodReport'
+        ? this.buildPeriodReportText()
+        : (this.buildShareText ? this.buildShareText() : '');
       const asset = {
         blob: this.previewImageBlob,
         jpegBlob: this.previewImageJpegBlob,
@@ -13070,7 +13863,7 @@ this.settings = {
 
       // ⭐ v23.19: حارس أمني للتنقل عبر الهاش (Hash Navigation Guard)
       const hash = window.location.hash.slice(1);
-      if (hash && ['dashboard', 'kpi', 'admin', 'monthly', 'yoy', 'analytics', 'leaderboard', 'branches', 'staff', 'users'].includes(hash)) {
+      if (hash && ['dashboard', 'kpi', 'admin', 'monthly', 'yoy', 'analytics', 'leaderboard', 'periodReport', 'branches', 'staff', 'users'].includes(hash)) {
         if (this.canAccessView(hash)) {
           this.currentView = hash;
         } else {
