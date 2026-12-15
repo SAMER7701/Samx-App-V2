@@ -1624,27 +1624,37 @@ html.light .update-toast-close:hover {
 }
 html.light .version-badge { background: rgba(241,245,249,.9); color: #475569; }
 
-/* ============ Toast ============ */
-.toast {
+/* ============ Toast (v25.3.17: Top-Center Zero-Obstruction Host) ============ */
+.toast-host {
   position: fixed;
-  top: auto;
-  bottom: calc(82px + env(safe-area-inset-bottom, 0px));
+  top: calc(var(--app-header-height, 64px) + 12px);
+  bottom: auto;
   left: 50%;
   transform: translateX(-50%);
+  z-index: 20000;
+  pointer-events: none;
+  width: min(92vw, 480px);
+  display: flex;
+  justify-content: center;
+}
+.toast {
+  position: relative;
+  pointer-events: auto;
   background: var(--theme-primary, #d4a84b);
   color: #0b1220;
-  font-weight: bold;
+  font-weight: 700;
   font-size: 13px;
+  line-height: 1.45;
   padding: 10px 18px;
   border-radius: 12px;
-  z-index: 20000;
-  box-shadow: 0 8px 24px rgba(0,0,0,.4);
-  max-width: 90vw;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, .38);
+  max-width: 100%;
   text-align: center;
 }
 .toast.success { background: linear-gradient(135deg, #10b981, #34d399); color: #fff; }
 .toast.error { background: linear-gradient(135deg, #ef4444, #f87171); color: #fff; }
 .toast.warning { background: linear-gradient(135deg, #f59e0b, #fbbf24); color: #0b1220; }
+.toast.info { background: linear-gradient(135deg, #1e293b, #334155); color: #f8fafc; border: 1px solid rgba(255, 255, 255, 0.12); }
 
 /* ============ Notifications ============ */
 .notification-item {
@@ -5038,10 +5048,12 @@ html.light .lang-fab:hover {
     padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px)) !important;
   }
 
-  /* 16. Toast أنحف وفي الأسفل */
+  /* 16. Toast أعلى منتصف الشاشة أسفل الهيدر (لا يغطي المعاينة أو الشريط العائم) */
+  .toast-host {
+    top: calc(env(safe-area-inset-top, 0px) + 68px) !important;
+    bottom: auto !important;
+  }
   .toast {
-    top: auto !important;
-    bottom: calc(82px + env(safe-area-inset-bottom, 0px)) !important;
     padding: 9px 14px !important;
     font-size: 12px !important;
   }
@@ -5784,11 +5796,16 @@ html.light .image-preview-header h3 {
 
 .image-preview-body {
   flex: 1;
-  overflow: auto;
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y pinch-zoom;
+  overscroll-behavior: contain;
   border-radius: 12px;
   background: #0b1220;
+  border: 1px solid rgba(255, 255, 255, 0.06);
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: center;
   padding: 12px;
   min-height: 200px;
@@ -5797,18 +5814,21 @@ html.light .image-preview-header h3 {
 }
 html.light .image-preview-body {
   background: #f1f5f9;
+  border-color: rgba(15, 23, 42, 0.08);
 }
 
 .image-preview-img,
 .image-preview-modal img {
-  max-width: 100%;
-  max-height: 100%;
+  max-width: min(100%, 480px);
+  width: auto;
+  max-height: none;
   height: auto;
+  flex-shrink: 0;
   object-fit: contain;
   border-radius: 8px;
   display: block;
   pointer-events: auto !important;
-  touch-action: auto !important;
+  touch-action: pan-y pinch-zoom;
   user-select: auto !important;
   -webkit-user-select: auto !important;
   -webkit-touch-callout: default !important;
@@ -5819,8 +5839,8 @@ html.light .image-preview-body {
   text-align: center;
   font-size: 11px;
   color: #94a3b8;
-  background: rgba(59, 130, 246, .1);
-  border: 1px solid rgba(59, 130, 246, .3);
+  background: rgba(59, 130, 246, .08);
+  border: 1px solid rgba(59, 130, 246, .22);
   border-radius: 10px;
   padding: 10px 14px;
   line-height: 1.5;
@@ -5828,8 +5848,12 @@ html.light .image-preview-body {
 
 .image-preview-actions {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 8px;
+}
+
+.image-preview-actions.no-share-mode {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
 .image-preview-btn {
@@ -5840,14 +5864,14 @@ html.light .image-preview-body {
   gap: 6px;
   padding: 12px 6px;
   border-radius: 12px;
-  border: 1.5px solid #243356;
-  background: rgba(15, 23, 42, .5);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  background: rgba(15, 23, 42, .55);
   color: #cbd5e1;
   font-family: inherit;
   font-size: 11.5px;
   font-weight: 700;
   cursor: pointer;
-  transition: all .18s;
+  transition: background .18s ease, border-color .18s ease, box-shadow .18s ease, transform .14s ease;
   min-height: 64px;
   text-align: center;
   line-height: 1.25;
@@ -5864,46 +5888,59 @@ html.light .image-preview-body {
 }
 
 .image-preview-btn-share {
-  background: linear-gradient(135deg, rgba(var(--theme-primary-rgb, 212,168,75), .2), rgba(var(--theme-primary-rgb, 212,168,75), .05));
-  border-color: rgba(var(--theme-primary-rgb, 212,168,75), .5);
+  background: linear-gradient(135deg, rgba(var(--theme-primary-rgb, 212,168,75), .2), rgba(var(--theme-primary-rgb, 212,168,75), .06));
+  border-color: rgba(var(--theme-primary-rgb, 212,168,75), .45);
   color: #e6c074;
 }
 .image-preview-btn-share:hover {
   border-color: var(--theme-primary, #d4a84b);
-  box-shadow: 0 4px 16px rgba(var(--theme-primary-rgb, 212,168,75), .3);
+  box-shadow: 0 4px 14px rgba(var(--theme-primary-rgb, 212,168,75), .24);
 }
 
 .image-preview-btn-download {
-  background: linear-gradient(135deg, rgba(16, 185, 129, .18), transparent);
-  border-color: rgba(16, 185, 129, .5);
+  background: linear-gradient(135deg, rgba(16, 185, 129, .16), rgba(16, 185, 129, .04));
+  border-color: rgba(16, 185, 129, .42);
   color: #6ee7b7;
 }
 .image-preview-btn-download:hover {
   border-color: #10b981;
-  box-shadow: 0 4px 16px rgba(16, 185, 129, .3);
+  box-shadow: 0 4px 14px rgba(16, 185, 129, .22);
 }
 
 .image-preview-btn-open {
-  background: linear-gradient(135deg, rgba(59, 130, 246, .18), transparent);
-  border-color: rgba(59, 130, 246, .5);
+  background: linear-gradient(135deg, rgba(59, 130, 246, .16), rgba(59, 130, 246, .04));
+  border-color: rgba(59, 130, 246, .42);
   color: #93c5fd;
 }
 .image-preview-btn-open:hover {
   border-color: #3b82f6;
-  box-shadow: 0 4px 16px rgba(59, 130, 246, .3);
+  box-shadow: 0 4px 14px rgba(59, 130, 246, .22);
+}
+
+/* ⭐ v25.3.17: إبراز «فتح بحجم كامل» كزر رئيسي عند غياب دعم مشاركة الملفات (هواوي Web) */
+.image-preview-btn-open.is-primary-action {
+  background: linear-gradient(135deg, var(--theme-primary, #d4a84b) 0%, var(--theme-secondary, #e6c074) 100%);
+  border-color: rgba(230, 192, 116, 0.85);
+  color: #0b1220;
+  font-weight: 800;
+  box-shadow: 0 6px 18px rgba(212, 168, 75, 0.28);
+}
+.image-preview-btn-open.is-primary-action:hover {
+  filter: brightness(1.05);
+  box-shadow: 0 8px 22px rgba(212, 168, 75, 0.36);
 }
 
 .image-preview-btn-close {
-  background: rgba(148, 163, 184, .1);
+  background: rgba(148, 163, 184, .09);
 }
 .image-preview-btn-close:hover {
-  background: rgba(148, 163, 184, .2);
+  background: rgba(148, 163, 184, .18);
 }
 
 .image-preview-diag {
   text-align: center;
   font-size: 11px;
-  opacity: 0.65;
+  opacity: 0.72;
   color: #94a3b8;
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   letter-spacing: 0.2px;
@@ -5915,9 +5952,20 @@ html.light .image-preview-btn {
   border-color: #cbd5e1;
   color: #334155;
 }
+html.light .image-preview-btn-download {
+  background: rgba(16, 185, 129, 0.1);
+  border-color: rgba(16, 185, 129, 0.4);
+  color: #047857;
+}
 html.light .image-preview-btn-open {
-  border-color: rgba(37, 99, 235, .45);
+  background: rgba(37, 99, 235, 0.08);
+  border-color: rgba(37, 99, 235, .4);
   color: #1d4ed8;
+}
+html.light .image-preview-btn-open.is-primary-action {
+  background: linear-gradient(135deg, var(--theme-primary, #d4a84b) 0%, var(--theme-secondary, #e6c074) 100%);
+  border-color: rgba(180, 132, 36, 0.65);
+  color: #0b1220;
 }
 html.light .image-preview-diag {
   color: #475569;
@@ -5926,7 +5974,15 @@ html.light .image-preview-diag {
 @media (max-width: 440px) {
   .image-preview-container { padding: 12px; border-radius: 16px; }
   .image-preview-header h3 { font-size: 13px; }
-  .image-preview-actions { grid-template-columns: repeat(2, 1fr); gap: 8px; }
+  .image-preview-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .image-preview-actions.no-share-mode { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .image-preview-actions.no-share-mode .image-preview-btn-open.is-primary-action {
+    grid-column: 1 / -1;
+    flex-direction: row;
+    min-height: 48px;
+    font-size: 13px;
+    padding: 10px 14px;
+  }
   .image-preview-btn { font-size: 11.5px; padding: 10px 6px; min-height: 58px; }
   .image-preview-btn span:first-child { font-size: 19px; }
 }
@@ -10278,5 +10334,483 @@ html.light .staff-chart-empty {
   color: #475569;
 }
 
+/* ========================================================================
+   ⭐ v25.3.17: Dashboard Phase 3 Redesign
+   (Calm Dark UI, Light Mode Polish, Tabular Numerals & Floating Action Dock)
+   ======================================================================== */
 
+/* 1. Calm Surface Elevation & Subdued Borders across Daily, Executive & Insights */
+.dash-tab-panel {
+  gap: 16px;
+}
 
+.dash-segmented-tabs {
+  background: rgba(13, 21, 38, 0.94);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 14px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
+}
+
+.dash-tab-btn {
+  border-radius: 10px;
+  transition: background 170ms ease, color 170ms ease, box-shadow 170ms ease, transform 150ms ease;
+}
+
+.dash-tab-btn.active {
+  box-shadow: 0 3px 10px rgba(212, 168, 75, 0.24);
+}
+
+.dash-context-bar {
+  background: rgba(15, 23, 42, 0.9);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 14px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.22);
+  transition: border-color 180ms ease, background 180ms ease;
+}
+
+.hero-kpi-card {
+  background: linear-gradient(170deg, #131e36 0%, #0e172a 100%);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 16px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.24);
+  transition: border-color 180ms ease, box-shadow 180ms ease;
+}
+
+.hero-target-cell,
+.hero-ops-field,
+.hero-ops-metric,
+.hero-ops-mtd {
+  background: rgba(11, 18, 32, 0.56);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 12px;
+  transition: border-color 160ms ease, background 160ms ease;
+}
+
+.staff-ops-section,
+.staff-chart-section {
+  background: linear-gradient(170deg, #131e36 0%, #0f182c 100%);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 16px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.2);
+}
+
+.staff-compact-card {
+  border-color: rgba(255, 255, 255, 0.07);
+  border-radius: 12px;
+  transition: border-color 160ms ease, background 160ms ease;
+}
+
+/* Calm Dark UI for Executive Overview & Smart Insights Hub */
+.dash-tab-executive .executive-dashboard-card,
+.dash-tab-insights .smart-insights-hub {
+  background: linear-gradient(170deg, #131e36 0%, #0e172a 100%);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 16px;
+  padding: 18px 20px;
+  margin-bottom: 0;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.24);
+  transition: border-color 180ms ease, box-shadow 180ms ease;
+}
+
+.dash-tab-executive .executive-dashboard-card::before,
+.dash-tab-insights .smart-insights-hub::before {
+  height: 1px;
+  opacity: 0.35;
+  background: linear-gradient(90deg, transparent 0%, rgba(212, 168, 75, 0.6) 50%, transparent 100%);
+}
+
+.dash-tab-executive .executive-kpi-box,
+.dash-tab-insights .forecast-kpi-card,
+.dash-tab-insights .diagnostic-box,
+.dash-tab-insights .matrix-card {
+  background: rgba(11, 18, 32, 0.56);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 12px;
+  transition: transform 160ms ease, border-color 160ms ease, background 160ms ease;
+}
+
+.dash-tab-executive .executive-kpi-box:hover,
+.dash-tab-insights .forecast-kpi-card:hover,
+.dash-tab-insights .matrix-card:hover {
+  transform: translateY(-1px);
+  border-color: rgba(255, 255, 255, 0.14);
+}
+
+.dash-tab-executive .branch-heatmap-chip {
+  background: rgba(11, 18, 32, 0.62);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 12px;
+  transition: transform 160ms ease, border-color 160ms ease, background 160ms ease;
+}
+
+.dash-tab-executive .branch-heatmap-chip:hover {
+  background: rgba(24, 35, 58, 0.85);
+  border-color: rgba(255, 255, 255, 0.18);
+  transform: translateY(-1px);
+}
+
+.dash-tab-executive .branch-heatmap-chip.active {
+  background: rgba(212, 168, 75, 0.14);
+  border-color: rgba(212, 168, 75, 0.72);
+  box-shadow: 0 2px 10px rgba(212, 168, 75, 0.16);
+}
+
+.dash-tab-insights .smart-tab-btn {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 10px;
+  transition: background 160ms ease, border-color 160ms ease, color 160ms ease;
+}
+
+.dash-tab-insights .smart-tab-btn.active {
+  background: rgba(212, 168, 75, 0.16);
+  border-color: rgba(212, 168, 75, 0.62);
+  color: #f5cf7a;
+  box-shadow: none;
+}
+
+.dash-tab-insights .diagnostic-recommendation-box {
+  background: rgba(212, 168, 75, 0.09);
+  border: 1px solid rgba(212, 168, 75, 0.28);
+  border-radius: 12px;
+}
+
+/* 2. Tabular Numerals across Executive & Insights Tabs (matching Daily) */
+.dash-tab-executive,
+.dash-tab-insights,
+.dash-tab-executive .executive-kpi-box,
+.dash-tab-executive .branch-heatmap-chip,
+.dash-tab-executive .heatmap-badge,
+.dash-tab-insights .forecast-kpi-card,
+.dash-tab-insights .diagnostic-box,
+.dash-tab-insights .matrix-card,
+.dash-tab-insights .smart-target-table,
+.dash-tab-insights .heatmap-badge {
+  font-variant-numeric: tabular-nums;
+}
+
+/* 3. Light Mode High-Contrast Calm Surface Polish */
+html.light .dash-segmented-tabs {
+  background: #f1f5f9;
+  border-color: rgba(15, 23, 42, 0.09);
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.05);
+}
+
+html.light .dash-context-bar {
+  background: rgba(255, 255, 255, 0.94);
+  border-color: rgba(15, 23, 42, 0.09);
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.06);
+}
+
+html.light .hero-kpi-card,
+html.light .staff-ops-section,
+html.light .staff-chart-section,
+html.light .dash-tab-executive .executive-dashboard-card,
+html.light .dash-tab-insights .smart-insights-hub {
+  background: #ffffff;
+  border: 1px solid rgba(15, 23, 42, 0.09);
+  box-shadow: 0 4px 18px rgba(15, 23, 42, 0.05);
+}
+
+html.light .hero-target-cell,
+html.light .hero-ops-field,
+html.light .hero-ops-metric,
+html.light .hero-ops-mtd,
+html.light .dash-tab-executive .executive-kpi-box,
+html.light .dash-tab-insights .forecast-kpi-card,
+html.light .dash-tab-insights .diagnostic-box,
+html.light .dash-tab-insights .matrix-card {
+  background: #f8fafc;
+  border-color: rgba(15, 23, 42, 0.08);
+}
+
+html.light .dash-tab-executive .branch-heatmap-chip {
+  background: #f8fafc;
+  border-color: rgba(15, 23, 42, 0.1);
+}
+
+html.light .dash-tab-executive .branch-heatmap-chip:hover {
+  background: #f1f5f9;
+  border-color: rgba(15, 23, 42, 0.18);
+}
+
+html.light .dash-tab-executive .branch-heatmap-chip.active {
+  background: rgba(212, 168, 75, 0.12);
+  border-color: #b88a2e;
+  box-shadow: 0 2px 8px rgba(180, 132, 36, 0.14);
+}
+
+html.light .dash-tab-executive [style*="color:#fff"],
+html.light .dash-tab-executive [style*="color: #fff"],
+html.light .dash-tab-insights [style*="color:#fff"],
+html.light .dash-tab-insights [style*="color: #fff"] {
+  color: #0f172a !important;
+}
+
+html.light .dash-tab-executive [style*="color:#cbd5e1"],
+html.light .dash-tab-executive [style*="color: #cbd5e1"],
+html.light .dash-tab-insights [style*="color:#cbd5e1"],
+html.light .dash-tab-insights [style*="color: #cbd5e1"] {
+  color: #334155 !important;
+}
+
+html.light .dash-tab-executive [style*="color:#94a3b8"],
+html.light .dash-tab-executive [style*="color: #94a3b8"],
+html.light .dash-tab-insights [style*="color:#94a3b8"],
+html.light .dash-tab-insights [style*="color: #94a3b8"] {
+  color: #64748b !important;
+}
+
+html.light .dash-tab-executive [style*="color:#f5cf7a"],
+html.light .dash-tab-executive [style*="color:#e6c074"],
+html.light .dash-tab-insights [style*="color:#f5cf7a"],
+html.light .dash-tab-insights [style*="color:#e6c074"] {
+  color: #926615 !important;
+}
+
+html.light .dash-tab-executive [style*="color:#34d399"],
+html.light .dash-tab-insights [style*="color:#34d399"] {
+  color: #047857 !important;
+}
+
+html.light .dash-tab-insights [style*="color:#60a5fa"],
+html.light .dash-tab-insights [style*="color:#93c5fd"] {
+  color: #1d4ed8 !important;
+}
+
+html.light .dash-tab-insights .smart-tab-btn {
+  background: #f1f5f9;
+  border-color: #e2e8f0;
+  color: #475569;
+}
+
+html.light .dash-tab-insights .smart-tab-btn:hover {
+  background: #e2e8f0;
+  color: #0f172a;
+}
+
+html.light .dash-tab-insights .smart-tab-btn.active {
+  background: rgba(212, 168, 75, 0.14);
+  border-color: rgba(180, 132, 36, 0.55);
+  color: #855b10;
+}
+
+html.light .dash-tab-insights .diagnostic-recommendation-box {
+  background: rgba(212, 168, 75, 0.1);
+  border-color: rgba(180, 132, 36, 0.35);
+  color: #78350f;
+}
+
+html.light .dash-tab-insights .matrix-card [style*="background:rgba(0,0,0,0.2)"] {
+  background: #eef2f7 !important;
+}
+
+/* 4. Zero-Obstruction Bottom Padding for Daily Tab */
+.dash-tab-daily {
+  padding-bottom: 96px;
+}
+
+/* 5. Floating Action Dock (Daily Tab Only) */
+.dashboard-floating-dock {
+  position: fixed;
+  left: 50%;
+  bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  z-index: 60;
+  width: min(calc(100% - 24px), 540px);
+  max-width: 540px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px;
+  border-radius: 16px;
+  background: rgba(13, 21, 38, 0.84);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-top-color: rgba(255, 255, 255, 0.14);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.44), 0 2px 8px rgba(0, 0, 0, 0.25);
+  box-sizing: border-box;
+}
+
+.dock-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 44px;
+  padding: 8px 14px;
+  border-radius: 11px;
+  border: 1px solid transparent;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: manipulation;
+  user-select: none;
+  transition: background 170ms ease, border-color 170ms ease, color 170ms ease, transform 150ms ease, box-shadow 170ms ease;
+  min-width: 0;
+}
+
+.dock-btn:active:not(:disabled) {
+  transform: scale(0.975);
+}
+
+.dock-btn:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.dock-btn-icon {
+  font-size: 15px;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+.dock-btn-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dock-btn-primary {
+  flex: 1.25 1 0;
+  background: linear-gradient(135deg, var(--theme-primary, #d4a84b) 0%, var(--theme-secondary, #e6c074) 100%);
+  color: #0b1220;
+  box-shadow: 0 4px 14px rgba(212, 168, 75, 0.28);
+}
+
+.dock-btn-primary:hover:not(:disabled) {
+  filter: brightness(1.05);
+  box-shadow: 0 6px 18px rgba(212, 168, 75, 0.36);
+}
+
+.dock-btn-secondary {
+  flex: 0.85 1 0;
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.09);
+  color: #e2e8f0;
+}
+
+.dock-btn-secondary:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.11);
+  border-color: rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+}
+
+.dock-btn-status {
+  flex: 1 1 0;
+}
+
+.dock-btn-status.is-open {
+  background: rgba(212, 168, 75, 0.12);
+  border-color: rgba(212, 168, 75, 0.36);
+  color: #f5cf7a;
+}
+
+.dock-btn-status.is-open:hover:not(:disabled) {
+  background: rgba(212, 168, 75, 0.2);
+  border-color: rgba(212, 168, 75, 0.55);
+}
+
+.dock-btn-status.is-closed {
+  background: rgba(16, 185, 129, 0.14);
+  border-color: rgba(16, 185, 129, 0.42);
+  color: #34d399;
+}
+
+.dock-btn-status.is-closed:hover:not(:disabled) {
+  background: rgba(16, 185, 129, 0.22);
+  border-color: rgba(16, 185, 129, 0.6);
+}
+
+/* Light Mode Floating Dock */
+html.light .dashboard-floating-dock {
+  background: rgba(255, 255, 255, 0.88);
+  border-color: rgba(15, 23, 42, 0.1);
+  border-top-color: rgba(15, 23, 42, 0.14);
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.14), 0 2px 8px rgba(15, 23, 42, 0.06);
+}
+
+html.light .dock-btn-secondary {
+  background: #f1f5f9;
+  border-color: rgba(15, 23, 42, 0.1);
+  color: #1e293b;
+}
+
+html.light .dock-btn-secondary:hover:not(:disabled) {
+  background: #e2e8f0;
+  color: #0f172a;
+}
+
+html.light .dock-btn-status.is-open {
+  background: rgba(212, 168, 75, 0.14);
+  border-color: rgba(180, 132, 36, 0.42);
+  color: #855b10;
+}
+
+html.light .dock-btn-status.is-closed {
+  background: rgba(16, 185, 129, 0.12);
+  border-color: rgba(16, 185, 129, 0.4);
+  color: #047857;
+}
+
+/* Smooth Dock Show/Hide Transition */
+.dock-slide-enter-active,
+.dock-slide-leave-active {
+  transition: opacity 180ms ease, transform 200ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.dock-slide-enter-from,
+.dock-slide-leave-to {
+  opacity: 0;
+  transform: translateX(-50%) translateY(18px);
+}
+
+/* Mobile Layout (<= 767px): Sit cleanly above .bottom-nav + safe bottom clearance */
+@media (max-width: 767px) {
+  .dash-tab-daily {
+    padding-bottom: calc(156px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .dashboard-floating-dock {
+    width: calc(100% - 20px);
+    bottom: calc(70px + env(safe-area-inset-bottom, 0px));
+    padding: 6px;
+    gap: 6px;
+    border-radius: 14px;
+  }
+
+  .dock-btn {
+    min-height: 42px;
+    padding: 7px 10px;
+    font-size: 12px;
+    gap: 5px;
+    border-radius: 10px;
+  }
+
+  .dock-btn-icon {
+    font-size: 14px;
+  }
+}
+
+@media (max-width: 390px) {
+  .dock-btn {
+    padding: 7px 7px;
+    font-size: 11.5px;
+    gap: 4px;
+  }
+}
+
+/* Share Modal Mobile No-Share Primary Action */
+.share-direct-btn-open-primary {
+  background: linear-gradient(135deg, var(--theme-primary, #d4a84b) 0%, var(--theme-secondary, #e6c074) 100%) !important;
+  border-color: rgba(230, 192, 116, 0.85) !important;
+  color: #0b1220 !important;
+}
+.share-direct-btn-open-primary .share-direct-label {
+  color: #0b1220 !important;
+  font-weight: 800;
+}

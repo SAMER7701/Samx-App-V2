@@ -1948,5 +1948,14 @@
     'staffChart.typeBar': 'أعمدة',
     'staffChart.typeDoughnut': 'دائري مفرّغ',
     'staffChart.typePie': 'دائري مصمت',
+
+    // ─── v25.3.17: Dashboard Phase 3 (Floating Action Dock & Preview Polish) ───
+    'dock.ariaLabel': 'إجراءات التشغيل اليومي السريعة',
+    'dock.dayCard': 'بطاقة اليوم',
+    'dock.preview': 'معاينة',
+    'dock.previewLoading': 'جارٍ التجهيز...',
+    'dock.closeDay': 'إغلاق اليومية',
+    'dock.reopenDay': 'إعادة فتح اليومية',
+    'modal.imagePreview.download': 'تحميل الصورة',
   };
 })();

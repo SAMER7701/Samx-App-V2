@@ -53,8 +53,8 @@
 <!-- ⭐ v23.13: خط رمز الريال السعودي مضمّن كـ base64 — يعمل بدون إنترنت وعلى كافة الهواتف (iOS / Android) -->
 <link rel="stylesheet" href="libs/saudi-riyal-font.css">
 
-<!-- ⭐ v25.3.16: أنماط التطبيق المحدثة -->
-<link href="styles.css?v=25.3.16" rel="stylesheet">
+<!-- ⭐ v25.3.17: أنماط التطبيق المحدثة -->
+<link href="styles.css?v=25.3.17" rel="stylesheet">
 <!-- Vue 3 -->
 <script src="libs/vue.global.prod.js"></script>
 <!-- Chart.js -->
@@ -168,9 +168,11 @@
   <!-- ============================================================
        GLOBAL TOAST (Available on Login, Lock screen & Main App)
        ============================================================ -->
-  <transition name="scale">
-    <div v-if="toast" :class="['toast', toastType]">{{ toast }}</div>
-  </transition>
+  <div class="toast-host" aria-live="polite" aria-atomic="true">
+    <transition name="scale">
+      <div v-if="toast" :class="['toast', toastType]" role="status">{{ toast }}</div>
+    </transition>
+  </div>
 
   <!-- ============ Lock Screen ============ -->
   <transition name="fade">
@@ -1573,18 +1575,7 @@
                ⭐ v23.2: بطاقة ملخص اليوم (Daily Summary Card)
                ============================================================ -->
           <div class="daily-summary-wrapper">
-            <!-- شريط أزرار المشاركة والمعاينة (يظهر دائماً بشكل بارز وأنيق) -->
-            <div class="summary-actions" style="margin-bottom:14px;display:flex;gap:10px;justify-content:center;flex-wrap:wrap;align-items:center;">
-              <button @click="openShareModal()" class="btn-gold" style="padding:10px 24px;min-height:44px;font-size:14px;font-weight:800;display:inline-flex;align-items:center;gap:8px;box-shadow:0 4px 14px rgba(212,168,75,0.25);">
-                <span>📤</span>
-                <span>{{ t('monitor.shareDayCard') }}</span>
-              </button>
-              <button @click="showInlineSummaryCard = !showInlineSummaryCard" class="btn-ghost" style="padding:10px 18px;min-height:44px;font-size:13px;font-weight:700;display:inline-flex;align-items:center;gap:6px;">
-                <span>👁️</span>
-                <span>{{ showInlineSummaryCard ? t('monitor.hidePreview') : t('monitor.showPreview') }}</span>
-              </button>
-            </div>
-
+            <!-- ⭐ v25.3.17: تم نقل أزرار بطاقة اليوم والمعاينة إلى شريط الإجراءات العائم لمنع التكرار -->
             <div class="daily-summary-card" :class="summaryStaffDensityClass" :dir="langDir" ref="inlineSummaryCard" v-show="showInlineSummaryCard">
               <!-- 1. Identity Header (Dashboard Header Bar) -->
               <div class="summary-header summary-header-bar">
@@ -4599,12 +4590,21 @@
     <span class="share-direct-label">{{ t('modal.share.copyText', 'نسخ النص') }}</span>
   </button>
 
-  <button class="share-direct-btn share-direct-share"
+  <button v-if="!isMobileDevice || canShareFiles"
+          class="share-direct-btn share-direct-share"
           @click="shareAsImage()"
           :disabled="shareGenerating || sharePrewarming"
           style="background:linear-gradient(135deg,rgba(212,168,75,.25),rgba(212,168,75,.1));border-color:rgba(212,168,75,.6);">
     <span class="share-direct-icon">{{ (shareGenerating || sharePrewarming) ? '⏳' : '📤' }}</span>
     <span class="share-direct-label">{{ shareGenerating ? t('modal.share.generating') : (sharePrewarming ? t('toast.share.preparing', 'جاري تجهيز الصورة...') : t('modal.share.shareBtn', 'مشاركة')) }}</span>
+  </button>
+
+  <button v-else
+          class="share-direct-btn share-direct-btn-open-primary"
+          @click="openDailyCardPreview()"
+          :disabled="shareGenerating || sharePrewarming || previewLoading">
+    <span class="share-direct-icon">{{ (shareGenerating || sharePrewarming || previewLoading) ? '⏳' : '🖼️' }}</span>
+    <span class="share-direct-label">{{ (shareGenerating || previewLoading) ? t('modal.share.generating') : t('modal.imagePreview.openFull', 'فتح بحجم كامل') }}</span>
   </button>
 
 </div>
@@ -4618,7 +4618,7 @@
       </div>
     </transition>
     <!-- ============================================================
-         ⭐ v23.11.8 / v25.3.13: Modal معاينة الصورة (مع زر فتح بحجم كامل وتشخيص الجوال)
+         ⭐ v23.11.8 / v25.3.17: Modal معاينة الصورة (تكيّف ذكي لزر المشاركة + تمرير لمسي سلس من أعلى البطاقة)
          ============================================================ -->
     <transition name="fade">
       <div v-if="showImagePreview" class="image-preview-overlay" role="dialog" aria-modal="true" :aria-label="t('modal.imagePreview.title', 'Image Preview')" @click.self="closeImagePreview">
@@ -4629,7 +4629,7 @@
             <button @click="closeImagePreview" class="image-preview-close" :aria-label="t('modal.imagePreview.close', 'Close')">✕</button>
           </div>
 
-          <div class="image-preview-body">
+          <div class="image-preview-body" ref="imagePreviewBody">
             <img :src="previewImageUrl"
                  :alt="t('modal.imagePreview.standaloneTitle', 'Daily Report Preview')"
                  class="image-preview-img">
@@ -4639,26 +4639,26 @@
             {{ t('modal.imagePreview.hint', '💡 اضغط مطوّلاً على الصورة لحفظها في المعرض، أو اختر «فتح بحجم كامل»') }}
           </div>
 
-          <div class="image-preview-actions">
-            <button @click="shareImageDirect('native')" class="image-preview-btn image-preview-btn-share">
+          <div class="image-preview-actions" :class="{ 'no-share-mode': !canShareFiles }">
+            <button v-if="canShareFiles" @click="shareImageDirect('native')" class="image-preview-btn image-preview-btn-share" data-testid="preview-btn-share">
               <span>📤</span>
               <span>{{ t('modal.imagePreview.share', 'مشاركة') }}</span>
             </button>
-            <button @click="downloadSummaryImage()" class="image-preview-btn image-preview-btn-download">
-              <span>📥</span>
-              <span>{{ t('modal.imagePreview.save', 'حفظ') }}</span>
-            </button>
-            <button @click="openPreviewImageStandalone()" class="image-preview-btn image-preview-btn-open">
+            <button @click="openPreviewImageStandalone()" class="image-preview-btn image-preview-btn-open" :class="{ 'is-primary-action': !canShareFiles }" data-testid="preview-btn-open-full">
               <span>🖼️</span>
               <span>{{ t('modal.imagePreview.openFull', 'فتح بحجم كامل') }}</span>
             </button>
-            <button @click="closeImagePreview" class="image-preview-btn image-preview-btn-close">
+            <button @click="downloadSummaryImage()" class="image-preview-btn image-preview-btn-download" data-testid="preview-btn-download">
+              <span>📥</span>
+              <span>{{ t('modal.imagePreview.download', 'تحميل الصورة') }}</span>
+            </button>
+            <button @click="closeImagePreview" class="image-preview-btn image-preview-btn-close" data-testid="preview-btn-close">
               <span>✕</span>
               <span>{{ t('modal.imagePreview.close', 'إغلاق') }}</span>
             </button>
           </div>
 
-          <div v-if="isMobileDevice" class="image-preview-diag" dir="ltr">
+          <div v-if="isMobileDevice" class="image-preview-diag" dir="ltr" data-testid="preview-diag">
             {{ previewDeviceDiagText }}
           </div>
 
@@ -6024,9 +6024,55 @@
       </aside>
     </div>
   </transition>
+
+  <!-- ⭐ v25.3.17: شريط الإجراءات السفلي العائم لتبويب التشغيل اليومي (Floating Action Dock) -->
+  <transition name="dock-slide">
+    <div
+      v-if="floatingDockVisible"
+      class="dashboard-floating-dock"
+      role="toolbar"
+      :aria-label="t('dock.ariaLabel')"
+      data-testid="dashboard-floating-dock"
+    >
+      <button
+        type="button"
+        class="dock-btn dock-btn-primary"
+        @click="openShareModal()"
+        data-testid="dock-day-card"
+      >
+        <span class="dock-btn-icon" aria-hidden="true">📤</span>
+        <span class="dock-btn-label">{{ t('dock.dayCard') }}</span>
+      </button>
+
+      <button
+        type="button"
+        class="dock-btn dock-btn-secondary"
+        @click="openDailyCardPreview()"
+        :disabled="previewLoading || shareGenerating"
+        data-testid="dock-preview"
+      >
+        <span class="dock-btn-icon" aria-hidden="true">{{ (previewLoading || shareGenerating) ? '⏳' : '👁️' }}</span>
+        <span class="dock-btn-label">{{ (previewLoading || shareGenerating) ? t('dock.previewLoading') : t('dock.preview') }}</span>
+      </button>
+
+      <button
+        v-if="(!isDayClosed && canCloseDay) || (isDayClosed && canReopenDay)"
+        type="button"
+        data-action="close-day"
+        @click.stop="forceCloseCurrentDay($event)"
+        class="dock-btn dock-btn-status"
+        :class="isDayClosed ? 'is-closed' : 'is-open'"
+        :title="isDayClosed ? t('dayClose.tooltipClosedAdmin') : t('dayClose.tooltipOpen')"
+        data-testid="dock-day-status"
+      >
+        <span class="dock-btn-icon" aria-hidden="true">{{ isDayClosed ? '🔓' : '🔒' }}</span>
+        <span class="dock-btn-label">{{ isDayClosed ? t('dock.reopenDay') : t('dock.closeDay') }}</span>
+      </button>
+    </div>
+  </transition>
 </div>
 
-<script src="app.js?v=25.3.16"></script>
+<script src="app.js?v=25.3.17"></script>
 <script>
 // v19: تحديث شاشة التحميل بالهوية المخصصة
 (function() {

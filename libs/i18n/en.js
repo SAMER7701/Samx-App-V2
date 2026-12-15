@@ -1948,5 +1948,14 @@
     'staffChart.typeBar': 'Bar chart',
     'staffChart.typeDoughnut': 'Doughnut chart',
     'staffChart.typePie': 'Pie chart',
+
+    // ─── v25.3.17: Dashboard Phase 3 (Floating Action Dock & Preview Polish) ───
+    'dock.ariaLabel': 'Daily operations quick actions',
+    'dock.dayCard': 'Daily Card',
+    'dock.preview': 'Preview',
+    'dock.previewLoading': 'Preparing...',
+    'dock.closeDay': 'Close Day',
+    'dock.reopenDay': 'Reopen Day',
+    'modal.imagePreview.download': 'Download Image',
   };
 })();

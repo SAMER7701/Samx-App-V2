@@ -4,7 +4,7 @@
 //  © 2026 SAMX - جميع الحقوق محفوظة
 // ================================================================
 
-const APP_VERSION = '25.3.16';
+const APP_VERSION = '25.3.17';
 const APP_NAME = 'SAMX';
 
 // ================================================================
@@ -12,7 +12,7 @@ const APP_NAME = 'SAMX';
 //  (In-App Interactive Living Documentation Schema)
 // ================================================================
 const SAMX_HELP_CENTER = Object.freeze({
-  version: '25.3.16',
+  version: '25.3.17',
   categories: [
     {
       id: 'routine',
@@ -1235,11 +1235,16 @@ const appInstance = createApp({
       analyticsBranchId: '',
       analyticsRange: 7,
 
-      // ⭐ v25.3.15 / v25.3.16: تبويبات لوحة المتابعة + درج التنبيهات + فلتر الموظفين البصري
+      // ⭐ v25.3.15 / v25.3.16 / v25.3.17: تبويبات لوحة المتابعة + درج التنبيهات + فلتر الموظفين + الشريط العائم
       dashboardTab: 'daily',
       alertsDrawerOpen: false,
       alertsDrawerFilter: 'all',
       staffSalesFilter: 'all', // 'all' | 'achieved' | 'remaining' — بصري فقط ولا يؤثر على الإجماليات
+      previewServerReachable: null, // null | true | false — فحص اتصال فعلي عبر /api/health
+      _shareCapabilitiesVersion: 0,
+      mobileKeyboardVisible: false,
+      _dockInputFocused: false,
+      previewLoading: false,
 
       // ⭐ v25.0.0: مركز الرؤى والذكاء الإحصائي والأهداف الذكية
       smartInsightsTab: 'forecast',
@@ -1483,28 +1488,74 @@ const appInstance = createApp({
              (typeof document !== 'undefined' && document.referrer && document.referrer.includes('android-app://'));
     },
 
-    // ⭐ v25.3.13: مؤشر تشخيصي خفيف للجوال داخل نافذة المعاينة
+    // ⭐ v25.3.13 / v25.3.17: مؤشر تشخيصي خفيف للجوال وقدرة مشاركة الملفات + حالة الشريط العائم
     isMobileDevice() {
+      // eslint-disable-next-line no-unused-expressions
+      this._shareCapabilitiesVersion;
       return this._isMobileDevice();
     },
 
-    previewDeviceDiagText() {
-      const mode = this._isStandalonePWA() ? 'PWA' : 'Web';
-      let canShareFiles = false;
+    canShareFiles() {
+      // eslint-disable-next-line no-unused-expressions
+      this._shareCapabilitiesVersion;
       try {
         if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
           if (typeof navigator.canShare === 'function') {
             const probe = new File([new Uint8Array([0xff, 0xd8, 0xff])], 'probe.jpg', { type: 'image/jpeg' });
-            canShareFiles = Boolean(navigator.canShare({ files: [probe] }));
-          } else {
-            canShareFiles = true;
+            return Boolean(navigator.canShare({ files: [probe] }));
           }
+          return true;
         }
       } catch (e) {
-        canShareFiles = false;
+        return false;
       }
-      const net = this.isOnline ? 'Online' : 'Offline';
-      return `Mode: ${mode} | ShareFiles: ${canShareFiles ? '✓' : '✗'} | ${net}`;
+      return false;
+    },
+
+    isAnyModalOrDrawerOpen() {
+      return Boolean(
+        this.alertsDrawerOpen ||
+        this.showImagePreview ||
+        this.showShareModal ||
+        this.showSettings ||
+        this.showHelpCenter ||
+        this.showAppAlertModal ||
+        this.showReopenDayModal ||
+        this.showBackupModal ||
+        this.showImportModal ||
+        this.showBulkImportModal ||
+        this.showSmartTargetModal ||
+        this.showActivityLog ||
+        this.showCompareModal ||
+        this.showSearchModal ||
+        this.showMoreMenu ||
+        this.showNotificationsPanel ||
+        this.drawerOpen ||
+        this.isLocked ||
+        (this.setupWizard && this.setupWizard.active)
+      );
+    },
+
+    floatingDockVisible() {
+      return Boolean(
+        this.currentUser &&
+        this.currentView === 'dashboard' &&
+        this.dashboardTab === 'daily' &&
+        this.selectedBranch &&
+        !this.isAnyModalOrDrawerOpen &&
+        !this.mobileKeyboardVisible &&
+        !this._dockInputFocused
+      );
+    },
+
+    previewDeviceDiagText() {
+      const mode = this._isStandalonePWA() ? 'PWA' : 'Web';
+      const shareSupported = this.canShareFiles;
+      const isOnlineEffective = this.previewServerReachable !== null
+        ? Boolean(this.previewServerReachable)
+        : Boolean(this.onlineStatus);
+      const net = isOnlineEffective ? 'Online' : 'Offline';
+      return `Mode: ${mode} | ShareFiles: ${shareSupported ? '✓' : '✗'} | ${net}`;
     },
 
     todayStr() { return localDateStr(); },
@@ -9594,6 +9645,37 @@ this.settings = {
       }
     },
 
+    // ⭐ v25.3.17: فحص اتصال فعلي سريع بالخادم (يتجاوز قيمة navigator.onLine العالقة أحياناً على متصفح هواوي)
+    async _checkServerReachable(timeoutMs = 2500) {
+      if (typeof fetch !== 'function') {
+        const fallback = Boolean(this.onlineStatus);
+        this.previewServerReachable = fallback;
+        return fallback;
+      }
+      let controller = null;
+      let timer = null;
+      try {
+        if (typeof AbortController !== 'undefined') {
+          controller = new AbortController();
+          timer = setTimeout(() => {
+            try { controller.abort(); } catch (e) {}
+          }, Math.max(400, Number(timeoutMs) || 2500));
+        }
+        const fetchOpts = { method: 'GET', cache: 'no-store' };
+        if (controller) fetchOpts.signal = controller.signal;
+        const res = await fetch('/api/health', fetchOpts);
+        const ok = Boolean(res && res.ok);
+        this.previewServerReachable = ok;
+        if (ok) this.onlineStatus = true;
+        return ok;
+      } catch (e) {
+        this.previewServerReachable = false;
+        return false;
+      } finally {
+        if (timer) clearTimeout(timer);
+      }
+    },
+
     // ⭐ v25.3.13: إرسال الصورة عبر نموذج POST مخفي إلى /api/export-image (يتجاوز حجب blob/SW في DownloadManager على هواوي)
     _submitServerImageDownload(dataUrl, filename) {
       if (!dataUrl || typeof dataUrl !== 'string') return false;
@@ -9760,6 +9842,7 @@ this.settings = {
     },
 
     openShareModal() {
+      this._shareCapabilitiesVersion = (this._shareCapabilitiesVersion || 0) + 1;
       this.showShareModal = true;
       nextTick(() => {
         if (this.showShareModal) {
@@ -9868,6 +9951,7 @@ this.settings = {
       if (!url) return false;
 
       const names = this._buildReportFilenames();
+      this._shareCapabilitiesVersion = (this._shareCapabilitiesVersion || 0) + 1;
       this.previewImageBlob = asset.blob || null;
       this.previewImageJpegBlob = asset.jpegBlob || (asset.jpegDataUrl ? this._dataUrlToBlob(asset.jpegDataUrl, 'image/jpeg') : null);
       this.previewImageJpegDataUrl = (asset.jpegDataUrl && asset.jpegDataUrl.startsWith('data:image/jpeg;base64,'))
@@ -9877,7 +9961,59 @@ this.settings = {
       this.previewImageFilename = filename || names.png;
       this.showShareModal = false;
       this.showImagePreview = true;
+
+      // ⭐ v25.3.17: إعادة التمرير لأعلى الصورة لإظهار كامل الترويسة دون قص + فحص الاتصال الفعلي على الجوال
+      nextTick(() => {
+        const bodyEl = this.$refs.imagePreviewBody || document.querySelector('.image-preview-body');
+        if (bodyEl) {
+          bodyEl.scrollTop = 0;
+          requestAnimationFrame(() => {
+            if (bodyEl) bodyEl.scrollTop = 0;
+          });
+        }
+      });
+      if (this._isMobileDevice()) {
+        this._checkServerReachable(2500).catch(() => false);
+      }
       return true;
+    },
+
+    // ⭐ v25.3.17: فتح معاينة بطاقة اليوم مباشرة من شريط الإجراءات العائم (أو نافذة المشاركة)
+    async openDailyCardPreview() {
+      if (!this.selectedBranch) {
+        this.showToast(this.t('toast.share.noBranch', '⚠️ اختر فرعاً أولاً'), 'warning');
+        return;
+      }
+      if (this.previewLoading || this.shareGenerating) return;
+      this.previewLoading = true;
+      this.vibrate(10);
+      try {
+        const cacheKey = this._getShareCacheKey();
+        const names = this._buildReportFilenames();
+        let asset = this._getCachedShareAsset(cacheKey);
+        if (!asset) {
+          if (this._sharePrewarmPromise) {
+            try { await this._sharePrewarmPromise; } catch (e) {}
+          }
+          asset = this._getCachedShareAsset(cacheKey);
+          if (!asset) {
+            asset = await this._getOrCreateImageBlob();
+            if (asset && asset.blob) {
+              this._cacheShareAsset(asset, cacheKey);
+            }
+          }
+        }
+        if (!asset || (!asset.previewDataUrl && !asset.jpegDataUrl && !asset.dataUrl)) {
+          this.showToast(this.t('toast.share.imageFailed', '❌ تعذر إنشاء صورة التقرير — يرجى المحاولة مرة أخرى'), 'error');
+          return;
+        }
+        this._openImagePreviewWithAsset(asset, names.png);
+      } catch (e) {
+        console.error('[Preview] openDailyCardPreview failed:', e);
+        this.showToast(this.t('toast.share.imageFailed', '❌ تعذر إنشاء صورة التقرير — يرجى المحاولة مرة أخرى'), 'error');
+      } finally {
+        this.previewLoading = false;
+      }
     },
 
     _buildCandidateShareFiles(assetOrFile) {
@@ -10032,21 +10168,20 @@ this.settings = {
           : ((asset?.previewDataUrl && asset.previewDataUrl.startsWith('data:image/'))
             ? asset.previewDataUrl
             : (asset?.dataUrl || ''));
-        const isOnlineNow = (typeof navigator === 'undefined' || navigator.onLine !== false) && this.isOnline !== false;
 
-        // 1. عند الاتصال وتوفر توكن سحابي صالح: نقطة HTTPS حقيقية /api/export-image عبر iframe مخفي
-        if (isOnlineNow && this.hasValidCloudToken() && exportDataUrl) {
-          const targetName = exportDataUrl.startsWith('data:image/jpeg;base64,') ? jpgFilename : pngFilename;
-          const submitted = this._submitServerImageDownload(exportDataUrl, targetName);
-          if (submitted) {
-            return { ok: true, mode: 'server' };
+        // ⭐ v25.3.17: تجاوز navigator.onLine غير الموثوق على هواوي بفحص فعلي سريع عبر /api/health
+        if (this.hasValidCloudToken() && exportDataUrl) {
+          const reachable = await this._checkServerReachable(2500);
+          if (reachable) {
+            const targetName = exportDataUrl.startsWith('data:image/jpeg;base64,') ? jpgFilename : pngFilename;
+            const submitted = this._submitServerImageDownload(exportDataUrl, targetName);
+            if (submitted) {
+              return { ok: true, mode: 'server' };
+            }
           }
         }
 
-        // 2. وضع بدون إنترنت أو بدون جلسة سحابية: تنزيل محلي + إرجاع إشارة فتح المعاينة للحفظ المضمون
-        const localBlob = asset?.jpegBlob || asset?.blob || (asset?.canvas ? await this._canvasToPngBlob(asset.canvas) : null);
-        const localName = asset?.jpegBlob ? jpgFilename : pngFilename;
-        this._triggerLocalAnchorDownload(localBlob, exportDataUrl, localName);
+        // 2. وضع بدون إنترنت حقيقي أو بدون جلسة سحابية: فتح المعاينة بصورة data:image/jpeg;base64
         return { ok: true, mode: 'offline_fallback' };
       }
 
@@ -12819,12 +12954,61 @@ this.settings = {
         if (e.key === 'Escape') {
           if (this.showAppAlertModal) {
             this.closeAlertDialog();
+          } else if (this.showImagePreview) {
+            this.closeImagePreview();
           } else if (this.alertsDrawerOpen) {
             this.closeAlertsDrawer();
           }
         }
       };
       document.addEventListener('keydown', this._globalKeydownHandler);
+
+      // ⭐ v25.3.17: إخفاء الشريط العائم تلقائياً على الجوال والتابلت عند التركيز في حقل إدخال أو فتح لوحة المفاتيح
+      const isEditableField = (el) => {
+        if (!el || el.nodeType !== 1) return false;
+        const tag = String(el.tagName || '').toUpperCase();
+        if (tag === 'TEXTAREA' || tag === 'SELECT') return true;
+        if (tag === 'INPUT') {
+          const type = String(el.type || 'text').toLowerCase();
+          return !['button', 'submit', 'reset', 'checkbox', 'radio', 'file', 'hidden'].includes(type);
+        }
+        return Boolean(el.isContentEditable);
+      };
+      this._dockBlurTimer = null;
+      this._dockFocusInHandler = (e) => {
+        if (window.innerWidth <= 768 && isEditableField(e.target)) {
+          if (this._dockBlurTimer) {
+            clearTimeout(this._dockBlurTimer);
+            this._dockBlurTimer = null;
+          }
+          this._dockInputFocused = true;
+        }
+      };
+      this._dockFocusOutHandler = () => {
+        if (this._dockBlurTimer) clearTimeout(this._dockBlurTimer);
+        this._dockBlurTimer = setTimeout(() => {
+          this._dockBlurTimer = null;
+          const active = document.activeElement;
+          this._dockInputFocused = Boolean(window.innerWidth <= 768 && isEditableField(active));
+        }, 120);
+      };
+      this._dockViewportHandler = () => {
+        if (window.innerWidth > 768) {
+          this.mobileKeyboardVisible = false;
+          this._dockInputFocused = false;
+          return;
+        }
+        if (window.visualViewport) {
+          const ratio = window.visualViewport.height / (window.innerHeight || window.visualViewport.height || 1);
+          this.mobileKeyboardVisible = ratio < 0.78;
+        }
+      };
+      document.addEventListener('focusin', this._dockFocusInHandler, true);
+      document.addEventListener('focusout', this._dockFocusOutHandler, true);
+      window.addEventListener('resize', this._dockViewportHandler);
+      if (window.visualViewport) {
+        window.visualViewport.addEventListener('resize', this._dockViewportHandler);
+      }
 
       // ⭐ تشخيص: فعّل الوصول للتطبيق من Console
       window.__samx = this;
@@ -12856,6 +13040,25 @@ this.settings = {
     if (this._globalKeydownHandler) {
       document.removeEventListener('keydown', this._globalKeydownHandler);
       this._globalKeydownHandler = null;
+    }
+    if (this._dockFocusInHandler) {
+      document.removeEventListener('focusin', this._dockFocusInHandler, true);
+      this._dockFocusInHandler = null;
+    }
+    if (this._dockFocusOutHandler) {
+      document.removeEventListener('focusout', this._dockFocusOutHandler, true);
+      this._dockFocusOutHandler = null;
+    }
+    if (this._dockViewportHandler) {
+      window.removeEventListener('resize', this._dockViewportHandler);
+      if (window.visualViewport) {
+        window.visualViewport.removeEventListener('resize', this._dockViewportHandler);
+      }
+      this._dockViewportHandler = null;
+    }
+    if (this._dockBlurTimer) {
+      clearTimeout(this._dockBlurTimer);
+      this._dockBlurTimer = null;
     }
     if (this._autoThemeCheck) {
       clearInterval(this._autoThemeCheck);
