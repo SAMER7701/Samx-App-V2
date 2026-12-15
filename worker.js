@@ -3,10 +3,10 @@
 //  المالك: Smeer.S.A | المطور: SAMX Team
 //  © 2026 SAMX - جميع الحقوق محفوظة
 //  يدمج تقديم الأصول الثابتة (Static Assets) مع نقاط المصادقة والمزامنة (/api/auth/login, /api/sync, /api/health)
-//  إصدار: v25.3.11 — تخزين سحابي مجزّأ (D1 Partitioned Storage) + استقلالية كاملة دون إنترنت + تنظيف المفاتيح المكررة
+//  إصدار: v25.3.12 — تخزين سحابي مجزّأ (D1 Partitioned Storage) + استقلالية كاملة دون إنترنت + تنظيف المفاتيح المكررة + توحيد الترجمة
 // ================================================================
 
-const WORKER_VERSION = '25.3.11';
+const WORKER_VERSION = '25.3.12';
 const SESSION_TTL_DEFAULT_MS = 24 * 60 * 60 * 1000;
 const SESSION_TTL_REMEMBER_MS = 30 * 24 * 60 * 60 * 1000;
 const PBKDF2_ITERATIONS = 100000;

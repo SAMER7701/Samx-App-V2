@@ -4,7 +4,7 @@
 //  © 2026 SAMX - جميع الحقوق محفوظة
 // ================================================================
 
-const APP_VERSION = '25.3.11';
+const APP_VERSION = '25.3.12';
 const APP_NAME = 'SAMX';
 
 // ================================================================
@@ -12,7 +12,7 @@ const APP_NAME = 'SAMX';
 //  (In-App Interactive Living Documentation Schema)
 // ================================================================
 const SAMX_HELP_CENTER = Object.freeze({
-  version: '25.3.11',
+  version: '25.3.12',
   categories: [
     {
       id: 'routine',
@@ -1447,6 +1447,10 @@ const appInstance = createApp({
       loginSyncMsg: '',
       loginSyncMsgType: 'info',
       isUpdatingApp: false,
+      // ⭐ v25.3.12: نافذة التنبيه الداخلية للرسائل الطويلة ومتعددة الأسطر
+      showAppAlertModal: false,
+      appAlertTitle: '',
+      appAlertMessage: '',
     };
   },
 
@@ -1487,10 +1491,14 @@ const appInstance = createApp({
     t() {
       // سطر واحد يكفي — لكن نصرّح بالمتغير لتوضيح النية
       const _currentLang = this.currentLang; // ← Vue يسجّل هذا كـ dependency
-      // نُرجع دالة (closure) — تُستدعى بـ t('key') أو t('key', '', { params })
+      // نُرجع دالة (closure) — تُستدعى بـ t('key') أو t('key', { params }) أو t('key', fallback, { params })
       return (key, fallback, params) => {
         // تجاهل المتغير المحلي — موجود فقط لضمان التتبع
         void _currentLang;
+        if (fallback && typeof fallback === 'object' && params === undefined) {
+          params = fallback;
+          fallback = undefined;
+        }
         if (!key) return fallback !== undefined ? fallback : '';
         if (window.SAMX_i18n && typeof window.SAMX_i18n.t === 'function') {
           return window.SAMX_i18n.t(key, fallback, params);
@@ -2595,17 +2603,17 @@ const appInstance = createApp({
 
         let statusLabel, statusColor, statusBg, borderColor;
         if (isLate) {
-          statusLabel = this.currentLang === 'ar' ? '🚨 متأخر' : '🚨 Late';
+          statusLabel = this.t('exec.status.late');
           statusColor = '#fb7185';
           statusBg = 'rgba(244,63,94,.18)';
           borderColor = 'rgba(244,63,94,.5)';
         } else if (baseTarget > 0 && basePct >= 100) {
-          statusLabel = this.currentLang === 'ar' ? '✅ محقق' : '✅ Achieved';
+          statusLabel = this.t('exec.status.achieved');
           statusColor = '#34d399';
           statusBg = 'rgba(16,185,129,.18)';
           borderColor = 'rgba(16,185,129,.5)';
         } else {
-          statusLabel = this.currentLang === 'ar' ? '✅ تم الرصد' : '✅ Recorded';
+          statusLabel = this.t('exec.status.recorded');
           statusColor = '#fcd34d';
           statusBg = 'rgba(245,158,11,.18)';
           borderColor = 'rgba(245,158,11,.5)';
@@ -2616,21 +2624,21 @@ const appInstance = createApp({
         let heatmapStatus, heatmapLabel, heatmapIcon, heatmapColor, heatmapBg, heatmapBorder;
         if (basePct >= 90) {
           heatmapStatus = 'excellent';
-          heatmapLabel = this.currentLang === 'ar' ? 'ممتاز' : 'Excellent';
+          heatmapLabel = this.t('heatmap.excellent');
           heatmapIcon = '🟢';
           heatmapColor = '#10b981';
           heatmapBg = 'rgba(16,185,129,.16)';
           heatmapBorder = 'rgba(16,185,129,.4)';
         } else if (basePct >= 70) {
           heatmapStatus = 'good';
-          heatmapLabel = this.currentLang === 'ar' ? 'جيد' : 'Good';
+          heatmapLabel = this.t('heatmap.good');
           heatmapIcon = '🟡';
           heatmapColor = '#f59e0b';
           heatmapBg = 'rgba(245,158,11,.16)';
           heatmapBorder = 'rgba(245,158,11,.4)';
         } else {
           heatmapStatus = 'critical';
-          heatmapLabel = this.currentLang === 'ar' ? 'يحتاج تدخل سريع' : 'Needs Action';
+          heatmapLabel = this.t('heatmap.critical');
           heatmapIcon = '🔴';
           heatmapColor = '#ef4444';
           heatmapBg = 'rgba(239,68,68,.16)';
@@ -2729,7 +2737,6 @@ const appInstance = createApp({
     // ================================================================
     branchHeatmapMap() {
       const map = {};
-      const isAr = this.currentLang === 'ar';
       (this.adminBranchStatus || []).forEach(b => {
         const pct = Number(b.basePct) || 0;
         const sales = Number(b.sales) || 0;
@@ -2737,7 +2744,7 @@ const appInstance = createApp({
         if (pct >= 90) {
           map[b.id] = {
             status: 'excellent',
-            badgeText: isAr ? 'ممتاز' : 'Excellent',
+            badgeText: this.t('heatmap.excellent'),
             icon: '🟢',
             dotColor: '#10b981',
             textColor: '#34d399',
@@ -2750,7 +2757,7 @@ const appInstance = createApp({
         } else if (pct >= 70) {
           map[b.id] = {
             status: 'good',
-            badgeText: isAr ? 'جيد' : 'Good',
+            badgeText: this.t('heatmap.good'),
             icon: '🟡',
             dotColor: '#f59e0b',
             textColor: '#fbbf24',
@@ -2763,7 +2770,7 @@ const appInstance = createApp({
         } else {
           map[b.id] = {
             status: 'critical',
-            badgeText: isAr ? 'يحتاج تدخل سريع' : 'Needs Action',
+            badgeText: this.t('heatmap.critical'),
             icon: '🔴',
             dotColor: '#ef4444',
             textColor: '#f87171',
@@ -2783,7 +2790,6 @@ const appInstance = createApp({
     // ================================================================
     smartExecutiveAlerts() {
       const alerts = [];
-      const isAr = this.currentLang === 'ar';
       const branches = this.allowedBranches || [];
       const normDate = (typeof this.normalizeDateStr === 'function' ? this.normalizeDateStr(this.selectedDate) : normalizeDateStr(this.selectedDate)) || this.selectedDate;
 
@@ -2827,11 +2833,13 @@ const appInstance = createApp({
             type: 'warning',
             category: 'sales_drop',
             icon: '📉',
-            title: isAr ? `انخفاض مبيعات ${b.name}` : `Sales Drop in ${b.name}`,
-            text: isAr
-              ? `انخفضت المبيعات بنسبة ${dropPct}% مقارنة بأمس (${this.formatSAR(curSales)} مقابل ${this.formatSAR(prevSales)}).`
-              : `Sales dropped by ${dropPct}% vs yesterday (${this.formatSAR(curSales)} vs ${this.formatSAR(prevSales)}).`,
-            actionLabel: isAr ? 'معاينة الفرع' : 'View Branch',
+            title: this.t('execAlerts.salesDrop.title', { branch: b.name }),
+            text: this.t('execAlerts.salesDrop.text', {
+              percent: dropPct,
+              current: this.formatSAR(curSales),
+              previous: this.formatSAR(prevSales),
+            }),
+            actionLabel: this.t('execAlerts.salesDrop.action'),
           });
         }
 
@@ -2845,11 +2853,9 @@ const appInstance = createApp({
             type: 'danger',
             category: 'missing_attendance',
             icon: '👥',
-            title: isAr ? `غياب تسجيل الحضور في ${b.name}` : `No Attendance Logged in ${b.name}`,
-            text: isAr
-              ? `يوجد ${staffIds.length} موظف مسجل ولم يتم رصد حضور أي موظف حتى الآن.`
-              : `${staffIds.length} employees registered but no attendance logged.`,
-            actionLabel: isAr ? 'تسجيل الحضور' : 'Log Attendance',
+            title: this.t('execAlerts.missingAtt.title', { branch: b.name }),
+            text: this.t('execAlerts.missingAtt.text', { count: staffIds.length }),
+            actionLabel: this.t('execAlerts.missingAtt.action'),
           });
         }
 
@@ -2863,11 +2869,9 @@ const appInstance = createApp({
             type: 'info',
             category: 'unclosed_day',
             icon: '🔒',
-            title: isAr ? `اليومية لم تُغلق في ${b.name}` : `Day Register Not Closed in ${b.name}`,
-            text: isAr
-              ? `يومية تاريخ (${normDate}) لفرع ${b.name} لم يتم إغلاقها واعتمادها حتى الآن.`
-              : `Daily register (${normDate}) is still unclosed and pending seal.`,
-            actionLabel: isAr ? 'إغلاق اليومية' : 'Close Day',
+            title: this.t('execAlerts.unclosedDay.title', { branch: b.name }),
+            text: this.t('execAlerts.unclosedDay.text', { date: normDate, branch: b.name }),
+            actionLabel: this.t('execAlerts.unclosedDay.action'),
           });
         }
 
@@ -2880,11 +2884,13 @@ const appInstance = createApp({
             type: 'critical',
             category: 'target_lag',
             icon: '🎯',
-            title: isAr ? `تعثر تارجت فرع ${b.name}` : `Target Behind in ${b.name}`,
-            text: isAr
-              ? `نسبة الإنجاز ${curPct.toFixed(1)}% فقط (${this.formatSAR(curSales)} من ${this.formatSAR(curTarget)}).`
-              : `Achievement is only ${curPct.toFixed(1)}% (${this.formatSAR(curSales)} of ${this.formatSAR(curTarget)}).`,
-            actionLabel: isAr ? 'متابعة الفرع' : 'Inspect',
+            title: this.t('execAlerts.targetLag.title', { branch: b.name }),
+            text: this.t('execAlerts.targetLag.text', {
+              percent: curPct.toFixed(1),
+              current: this.formatSAR(curSales),
+              target: this.formatSAR(curTarget),
+            }),
+            actionLabel: this.t('execAlerts.targetLag.action'),
           });
         }
       });
@@ -2941,7 +2947,6 @@ const appInstance = createApp({
     //  ⭐ v25.0.0: محرك توقع المبيعات الذكي (Sales Forecasting Engine)
     // ================================================================
     smartSalesForecast() {
-      const isAr = this.currentLang === 'ar';
       const normDate = (typeof this.normalizeDateStr === 'function' ? this.normalizeDateStr(this.selectedDate) : normalizeDateStr(this.selectedDate)) || this.selectedDate;
       const parts = normDate.split('-');
       const y = Number(parts[0]) || new Date().getFullYear();
@@ -3026,32 +3031,32 @@ const appInstance = createApp({
       const projectedPct = monthTarget > 0 ? (projectedMonthEnd / monthTarget) * 100 : (monthActual > 0 ? 100 : 0);
 
       let status = 'ontrack';
-      let statusText = isAr ? 'على المسار الصحيح' : 'On Track';
+      let statusText = this.t('insights.forecast.status.ontrack');
       let statusIcon = '✅';
       let probability = 85;
       let statusClass = 'status-ontrack';
 
       if (projectedPct >= 105) {
         status = 'exceeding';
-        statusText = isAr ? 'متفوق / تجاوز التارجت' : 'Exceeding Target';
+        statusText = this.t('insights.forecast.status.exceeding');
         statusIcon = '🚀';
         probability = 95;
         statusClass = 'status-exceeding';
       } else if (projectedPct >= 95) {
         status = 'ontrack';
-        statusText = isAr ? 'على المسار الصحيح' : 'On Track';
+        statusText = this.t('insights.forecast.status.ontrack');
         statusIcon = '✅';
         probability = 85;
         statusClass = 'status-ontrack';
       } else if (projectedPct >= 80) {
         status = 'needspush';
-        statusText = isAr ? 'يحتاج تكثيف جهود' : 'Needs Push';
+        statusText = this.t('insights.forecast.status.needspush');
         statusIcon = '⚡';
         probability = 62;
         statusClass = 'status-needspush';
       } else {
         status = 'atrisk';
-        statusText = isAr ? 'خطر تعثر التارجت' : 'At Risk';
+        statusText = this.t('insights.forecast.status.atrisk');
         statusIcon = '⚠️';
         probability = 35;
         statusClass = 'status-atrisk';
@@ -3063,7 +3068,7 @@ const appInstance = createApp({
       const runRateGap = requiredDailyRate - currentDailyAvg;
 
       return {
-        scopeName: isSingleBranch && branch ? branch.name : (isAr ? 'كافة الفروع' : 'All Branches'),
+        scopeName: isSingleBranch && branch ? branch.name : this.t('insights.forecast.allBranches'),
         monthName: monthStr,
         currentDay,
         daysInMonth,
@@ -3090,9 +3095,8 @@ const appInstance = createApp({
     //  ⭐ v25.0.0: المساعد التشخيصي الذكي (Instant AI Diagnostics Assistant)
     // ================================================================
     smartAIDiagnostics() {
-      const isAr = this.currentLang === 'ar';
       const branch = this.selectedBranch;
-      const branchName = branch ? branch.name : (isAr ? 'المنشأة بشكل عام' : 'Entire Company');
+      const branchName = branch ? branch.name : this.t('insights.diag.entireCompany');
       const forecast = this.smartSalesForecast;
 
       const normDate = (typeof this.normalizeDateStr === 'function' ? this.normalizeDateStr(this.selectedDate) : normalizeDateStr(this.selectedDate)) || this.selectedDate;
@@ -3120,22 +3124,16 @@ const appInstance = createApp({
         observations.push({
           icon: '👥',
           type: 'warning',
-          title: isAr ? 'تأثير الغياب والقوة العاملة' : 'Staff Attendance Impact',
-          text: isAr
-            ? `غياب ${absentStaff.length} من أصل ${totalStaff} بائعين (${absPct}% نقص بالقوة البيعية) أثر مباشرة على الطاقة التشغيلية وتغطية المعرض.`
-            : `Absence of ${absentStaff.length} of ${totalStaff} sellers (${absPct}% staff gap) constrained store operational coverage.`
+          title: this.t('insights.diag.obs.absenceTitle'),
+          text: this.t('insights.diag.obs.absenceText', { absent: absentStaff.length, total: totalStaff, percent: absPct })
         });
-        recommendations.push(isAr
-          ? 'إعادة جدولة ورديات البدلاء أو توزيع ساعات الذروة لتعويض نقص البائعين.'
-          : 'Reschedule shift coverage to protect peak traffic hours.');
+        recommendations.push(this.t('insights.diag.rec.absence'));
       } else if (totalStaff > 0 && presentStaff.length === totalStaff) {
         observations.push({
           icon: '✅',
           type: 'success',
-          title: isAr ? 'انضباط الحضور مكتمل' : 'Full Staff Attendance',
-          text: isAr
-            ? `حضور كامل الفريق بنسبة 100% (${presentStaff.length} بائعين) مما يتيح التغطية الكاملة لخدمة العملاء.`
-            : `100% staff attendance (${presentStaff.length} sellers) provides maximum floor coverage.`
+          title: this.t('insights.diag.obs.fullAttTitle'),
+          text: this.t('insights.diag.obs.fullAttText', { count: presentStaff.length })
         });
       }
 
@@ -3145,22 +3143,16 @@ const appInstance = createApp({
           observations.push({
             icon: '🛍️',
             type: 'warning',
-            title: isAr ? 'انخفاض معدل القطع لكل فاتورة (UPT)' : 'Low Basket Size (UPT)',
-            text: isAr
-              ? `معدل القطع يبلغ (${upt}) قطعة لكل فاتورة، ما يشير لغلبة الفواتير أحادية السلعة وضعف عروض البيع التكميلي.`
-              : `UPT is at (${upt}) units/invoice, indicating high single-item purchases and missed cross-selling.`
+            title: this.t('insights.diag.obs.lowUptTitle'),
+            text: this.t('insights.diag.obs.lowUptText', { upt })
           });
-          recommendations.push(isAr
-            ? 'توجيه البائعين لتفعيل استراتيجيات البيع المتقاطع (Cross-selling / Add-on items) لرفع UPT إلى 1.8+.'
-            : 'Train sales staff on cross-selling bundles to boost UPT above 1.8.');
+          recommendations.push(this.t('insights.diag.rec.lowUpt'));
         } else if (upt >= 1.7) {
           observations.push({
             icon: '🌟',
             type: 'success',
-            title: isAr ? 'عمق سلة شرائية متميز' : 'Strong Basket Depth (UPT)',
-            text: isAr
-              ? `معدل القطع (${upt}) يعكس كفاءة عالية للبائعين في تقديم منتجات إضافية مكملة.`
-              : `UPT of (${upt}) demonstrates strong staff effectiveness in complementary add-on selling.`
+            title: this.t('insights.diag.obs.strongUptTitle'),
+            text: this.t('insights.diag.obs.strongUptText', { upt })
           });
         }
 
@@ -3168,20 +3160,16 @@ const appInstance = createApp({
           observations.push({
             icon: '💳',
             type: 'info',
-            title: isAr ? 'متوسط قيمة الفاتورة (ATV)' : 'Average Transaction Value (ATV)',
-            text: isAr
-              ? `متوسط قيمة الفاتورة اليوم هو (${this.formatSAR(atv)}) بمجموع ${invoices} فاتورة مسجلة.`
-              : `Today's ATV stands at (${this.formatSAR(atv)}) across ${invoices} recorded transactions.`
+            title: this.t('insights.diag.obs.atvTitle'),
+            text: this.t('insights.diag.obs.atvText', { atv: this.formatSAR(atv), invoices })
           });
         }
       } else if (todaySales === 0 && todayTarget > 0) {
         observations.push({
           icon: '⏳',
           type: 'warning',
-          title: isAr ? 'لم تسجل فواتير بعد' : 'No Transactions Yet',
-          text: isAr
-            ? `لم يتم رصد أي فواتير مبيعات مسجلة حتى الآن لتاريخ (${normDate}).`
-            : `No sales transactions have been logged yet for (${normDate}).`
+          title: this.t('insights.diag.obs.noTxTitle'),
+          text: this.t('insights.diag.obs.noTxText', { date: normDate })
         });
       }
 
@@ -3197,22 +3185,16 @@ const appInstance = createApp({
           observations.push({
             icon: '⚖️',
             type: 'warning',
-            title: isAr ? 'اعتماد حرج على بائع فردي' : 'High Sales Concentration',
-            text: isAr
-              ? `البائع (${top.name}) حقق ${sharePct}% من إجمالي المبيعات، ما يعكس فجوة أداء مع باقي الفريق.`
-              : `Top seller (${top.name}) generated ${sharePct}% of total sales, revealing a team performance disparity.`
+            title: this.t('insights.diag.obs.concentrationTitle'),
+            text: this.t('insights.diag.obs.concentrationText', { name: top.name, percent: sharePct })
           });
-          recommendations.push(isAr
-            ? 'مشاركة تقنيات الإقناع والإغلاق المتبعة من المتصدر مع باقي الفريق لرفع مساهمة البائعين الآخرين.'
-            : 'Pair lower-volume sellers with top performer to transfer objection handling and closing techniques.');
+          recommendations.push(this.t('insights.diag.rec.concentration'));
         } else if (totalStaffSales > 0) {
           observations.push({
             icon: '🤝',
             type: 'success',
-            title: isAr ? 'توزيع متوازن ومجهود جماعي' : 'Healthy Team Balance',
-            text: isAr
-              ? `المبيعات موزعة بتوازن صحي بين أعضاء الفريق الحاضرين دون احتكار أو تركز عالي.`
-              : `Sales distribution is well-balanced across all on-duty team members.`
+            title: this.t('insights.diag.obs.balanceTitle'),
+            text: this.t('insights.diag.obs.balanceText')
           });
         }
       }
@@ -3220,29 +3202,22 @@ const appInstance = createApp({
       // 4. توصية تكميلية للرن ريت (Run Rate)
       if (forecast && forecast.remainingDays > 0 && forecast.requiredDailyRate > 0) {
         if (forecast.runRateGap > 0) {
-          recommendations.push(isAr
-            ? `المعدل اليومي المطلوب (${this.formatSAR(forecast.requiredDailyRate)}) أعلى من المتوسط الفعلي (${this.formatSAR(forecast.currentDailyAvg)}). يجب استهداف أيام نهاية الأسبوع (الخميس والجمعة والسبت) بعروض تنشيطية.`
-            : `Required daily pace (${this.formatSAR(forecast.requiredDailyRate)}) exceeds current average. Target peak weekend footfall with active promotions.`);
+          recommendations.push(this.t('insights.diag.rec.runRateBehind', {
+            required: this.formatSAR(forecast.requiredDailyRate),
+            average: this.formatSAR(forecast.currentDailyAvg),
+          }));
         } else {
-          recommendations.push(isAr
-            ? `الأداء يسير بوتيرة ممتازة تتجاوز المطلوب. يوصى بالحفاظ على معنويات الفريق لتحقيق تارجت الهيروز.`
-            : `Current pace comfortably exceeds the required target. Keep staff momentum to achieve Heroes Target.`);
+          recommendations.push(this.t('insights.diag.rec.runRateAhead'));
         }
       }
 
       let summaryHeadline = '';
       if (todayPct >= 100) {
-        summaryHeadline = isAr
-          ? `أداء استثنائي اليوم لـ ${branchName}: تم تجاوز التارجت بنسبة ${todayPct.toFixed(1)}%.`
-          : `Exceptional performance today for ${branchName}: Target exceeded at ${todayPct.toFixed(1)}%.`;
+        summaryHeadline = this.t('insights.diag.headline.exceeded', { branch: branchName, percent: todayPct.toFixed(1) });
       } else if (todayPct >= 75) {
-        summaryHeadline = isAr
-          ? `أداء جيد ومتقارب لـ ${branchName}: تحقيق ${todayPct.toFixed(1)}% من التارجت اليومي.`
-          : `Solid progress for ${branchName}: Achieved ${todayPct.toFixed(1)}% of daily target.`;
+        summaryHeadline = this.t('insights.diag.headline.good', { branch: branchName, percent: todayPct.toFixed(1) });
       } else {
-        summaryHeadline = isAr
-          ? `تحديات بيعية في ${branchName}: تحقيق ${todayPct.toFixed(1)}% من التارجت، يحتاج تحفيزاً فورياً.`
-          : `Performance lag in ${branchName}: Achieved ${todayPct.toFixed(1)}% of target, immediate focus needed.`;
+        summaryHeadline = this.t('insights.diag.headline.lag', { branch: branchName, percent: todayPct.toFixed(1) });
       }
 
       return {
@@ -3260,7 +3235,6 @@ const appInstance = createApp({
     //  ⭐ v25.0.0: مصفوفة أداء البائعين العادلة (Staff Performance Matrix)
     // ================================================================
     staffPerformanceMatrix() {
-      const isAr = this.currentLang === 'ar';
       const staffList = this.branchStaff && this.branchStaff.length > 0 ? this.branchStaff : (this.staff || []);
       const normDate = (typeof this.normalizeDateStr === 'function' ? this.normalizeDateStr(this.selectedDate) : normalizeDateStr(this.selectedDate)) || this.selectedDate;
 
@@ -3301,7 +3275,7 @@ const appInstance = createApp({
           name: s.name,
           code: s.code || '',
           branchId: s.branchId,
-          jobTitle: s.jobTitle || (isAr ? 'بائع' : 'Seller'),
+          jobTitle: s.jobTitle || this.t('jobTitle.seller'),
           isPresent,
           daySales,
           dayTarget,
@@ -3314,17 +3288,17 @@ const appInstance = createApp({
 
         if (effectivePct >= 90) {
           member.bucket = 'top';
-          member.badge = isAr ? '🏆 المتصدرون' : '🏆 Top Performers';
+          member.badge = this.t('insights.matrix.badgeTop');
           member.badgeClass = 'matrix-badge-top';
           topList.push(member);
         } else if (effectivePct >= 70) {
           member.bucket = 'improved';
-          member.badge = isAr ? '📈 الأكثر تطوراً' : '📈 Most Improved';
+          member.badge = this.t('insights.matrix.badgeImproved');
           member.badgeClass = 'matrix-badge-improved';
           improvedList.push(member);
         } else {
           member.bucket = 'coaching';
-          member.badge = isAr ? '⚠️ بحاجة لتوجيه' : '⚠️ Needs Coaching';
+          member.badge = this.t('insights.matrix.badgeCoaching');
           member.badgeClass = 'matrix-badge-coaching';
           coachingList.push(member);
         }
@@ -3909,24 +3883,25 @@ const appInstance = createApp({
     branchCountLabel() {
       const count = Array.isArray(this.branches) ? this.branches.length : 0;
       if (this.currentLang === 'ar') {
-        if (count >= 3 && count <= 10) return `${count} فروع`;
-        return `${count} فرع`;
+        return (count >= 3 && count <= 10)
+          ? this.t('common.count.branches', { count })
+          : this.t('common.count.branch', { count });
       }
-      return count === 1 ? '1 branch' : `${count} branches`;
+      return count === 1
+        ? this.t('common.count.branch', { count })
+        : this.t('common.count.branches', { count });
     },
     staffCountLabel() {
       const count = Array.isArray(this.staff) ? this.staff.length : 0;
-      if (this.currentLang === 'ar') {
-        return `${count} موظف`;
-      }
-      return count === 1 ? '1 staff' : `${count} staff`;
+      return count === 1
+        ? this.t('common.count.staffSingle', { count })
+        : this.t('common.count.staffPlural', { count });
     },
     userCountLabel() {
       const count = Array.isArray(this.users) ? this.users.length : 0;
-      if (this.currentLang === 'ar') {
-        return `${count} مستخدم`;
-      }
-      return count === 1 ? '1 user' : `${count} users`;
+      return count === 1
+        ? this.t('common.count.userSingle', { count })
+        : this.t('common.count.userPlural', { count });
     },
     canExport() {
       if (!this.currentUser) return false;
@@ -4155,10 +4130,9 @@ const appInstance = createApp({
       if (this.branchHeatmapMap && this.branchHeatmapMap[branchId]) {
         return this.branchHeatmapMap[branchId];
       }
-      const isAr = this.currentLang === 'ar';
       return {
         status: 'critical',
-        badgeText: isAr ? 'يحتاج تدخل سريع' : 'Needs Action',
+        badgeText: this.t('heatmap.critical'),
         icon: '🔴',
         dotColor: '#ef4444',
         textColor: '#f87171',
@@ -4175,7 +4149,7 @@ const appInstance = createApp({
     // ================================================================
     openSmartTargetModal() {
       if (!this.canEditTarget) {
-        this.showToast(this.currentLang === 'ar' ? '⚠️ ليس لديك صلاحية تعديل التارجت' : '⚠️ Permission denied', 'error');
+        this.showToast(this.t('smartTarget.toast.permissionDenied'), 'error');
         return;
       }
       const curMonth = this.monthlyMonth || localMonthStr();
@@ -4250,7 +4224,7 @@ const appInstance = createApp({
 
     applySmartTargets() {
       if (!this.canEditTarget) {
-        this.showToast(this.currentLang === 'ar' ? '⚠️ ليس لديك صلاحية تعديل التارجت' : '⚠️ Permission denied', 'error');
+        this.showToast(this.t('smartTarget.toast.permissionDenied'), 'error');
         return;
       }
       const targetMonth = this.smartTargetForm.targetMonth;
@@ -4273,16 +4247,18 @@ const appInstance = createApp({
 
       this.persist();
       this.logActivity(
-        this.currentLang === 'ar' ? '🎯 تطبيق التوزيع الذكي للأهداف' : '🎯 Smart Target Applied',
-        this.currentLang === 'ar'
-          ? `تم اعتماد وتوزيع الأهداف الذكية لشهر (${targetMonth}) بنمو ${this.smartTargetForm.growthRate}% على ${appliedCount} فرع`
-          : `Smart targets applied for (${targetMonth}) with ${this.smartTargetForm.growthRate}% growth across ${appliedCount} branches`,
+        this.t('smartTarget.log.title'),
+        this.t('smartTarget.log.details', {
+          month: targetMonth,
+          rate: this.smartTargetForm.growthRate,
+          count: appliedCount,
+        }),
         { category: 'target', level: 'success' }
       );
 
       this.showSmartTargetModal = false;
       this.showToast(
-        this.currentLang === 'ar' ? `✅ تم تطبيق الأهداف الذكية بنجاح على ${appliedCount} فرع` : `✅ Smart targets applied to ${appliedCount} branches`,
+        this.t('smartTarget.toast.applied', { count: appliedCount }),
         'success'
       );
     },
@@ -4341,7 +4317,7 @@ const appInstance = createApp({
                   <div class="formula-box">
                     <span class="formula-icon">📐</span>
                     <div>
-                      <strong class="formula-label">${isAr ? 'المعادلة الحسابية المعتمدة:' : 'Retail Formula:'}</strong>
+                      <strong class="formula-label">${this.t('helpUi.formulaLabelOfficial')}</strong>
                       <span class="formula-code">${formula}</span>
                     </div>
                   </div>
@@ -4376,7 +4352,7 @@ const appInstance = createApp({
 <html lang="${isAr ? 'ar' : 'en'}" dir="${isAr ? 'rtl' : 'ltr'}">
 <head>
   <meta charset="UTF-8">
-  <title>SAMX — ${isAr ? 'الدليل التشغيلي الشامل ومرجع مؤشرات التجزئة' : 'Comprehensive Operational Guide & Retail Metrics Reference'} (v${versionStr})</title>
+  <title>SAMX — ${this.t('helpUi.printDocTitle')} (v${versionStr})</title>
   <style>
     @page {
       size: A4 portrait;
@@ -4581,13 +4557,13 @@ const appInstance = createApp({
       <div class="header-logo-badge">SX</div>
       <div class="header-titles">
         <h1>${companyName} — SAMX</h1>
-        <p>${isAr ? 'الدليل التشغيلي الشامل ومرجع مؤشرات التجزئة' : 'Comprehensive Operational Guide & Retail Metrics Reference'}</p>
+        <p>${this.t('helpUi.printDocTitle')}</p>
       </div>
     </div>
     <div class="header-meta">
-      <div><strong>${isAr ? 'إصدار النظام:' : 'System Version:'}</strong> v${versionStr}</div>
-      <div><strong>${isAr ? 'تاريخ التصدير:' : 'Date:'}</strong> ${printDate}</div>
-      <div><strong>${isAr ? 'المستخدم:' : 'User:'}</strong> ${printedBy}</div>
+      <div><strong>${this.t('helpUi.printSystemVersion')}</strong> v${versionStr}</div>
+      <div><strong>${this.t('helpUi.printExportDate')}</strong> ${printDate}</div>
+      <div><strong>${this.t('helpUi.printUser')}</strong> ${printedBy}</div>
     </div>
   </header>
 
@@ -4597,7 +4573,7 @@ const appInstance = createApp({
 
   <footer class="print-footer">
     <span>${companyName} • SAMX Intelligent Retail Management Platform</span>
-    <span>© ${new Date().getFullYear()} SAMX — ${isAr ? 'وثيقة تشغيلية معتمدة' : 'Official Operational Reference'}</span>
+    <span>© ${new Date().getFullYear()} SAMX — ${this.t('helpUi.printOfficialRef')}</span>
   </footer>
 </body>
 </html>`;
@@ -4627,7 +4603,7 @@ const appInstance = createApp({
       targetDoc.close();
 
       this.showToast(
-        isAr ? '📄 جارٍ إعداد وثيقة الدليل الكاملة للطباعة / PDF...' : '📄 Preparing complete guide document for print / PDF...',
+        this.t('helpUi.toast.preparingPrint'),
         'info'
       );
 
@@ -4685,6 +4661,16 @@ const appInstance = createApp({
         this.toast = '';
         this.toastType = '';
       }, 2500);
+    },
+
+    // ⭐ v25.3.12: نافذة تنبيه داخلية للرسائل الطويلة ومتعددة الأسطر
+    showAlertDialog(message, title = '') {
+      this.appAlertTitle = title ? String(title) : this.t('alertModal.defaultTitle');
+      this.appAlertMessage = message !== undefined && message !== null ? String(message) : '';
+      this.showAppAlertModal = true;
+    },
+    closeAlertDialog() {
+      this.showAppAlertModal = false;
     },
 
     // ⭐ v23.4-FIX: applyTheme — كانت مفقودة! تُستدعى عند mount وتغيير الثيم
@@ -5033,7 +5019,7 @@ const appInstance = createApp({
     // تصدير Seed (v25.3.7: صلاحية للمدير العام فقط دون تضمين بيانات المستخدمين أو كلمات المرور)
     exportSeed() {
       if (!this.currentUser || this.currentUser.role !== 'admin') {
-        this.showToast(this.currentLang === 'ar' ? 'تصدير بيانات Seed متاح للمدير العام فقط ⛔' : 'Only Admin can export Seed ⛔', 'error');
+        this.showToast(this.t('seed.adminOnlyExport'), 'error');
         return;
       }
       const version = prompt(this.t('seed.export.versionPrompt'), '1.0');
@@ -5075,7 +5061,7 @@ const appInstance = createApp({
     // إعادة تحميل Seed يدوياً
     forceReloadSeed() {
       if (!this.currentUser || this.currentUser.role !== 'admin') {
-        this.showToast(this.currentLang === 'ar' ? 'تحديث Seed متاح للمدير العام فقط ⛔' : 'Only Admin can reload Seed ⛔', 'error');
+        this.showToast(this.t('seed.adminOnlyReload'), 'error');
         return;
       }
       if (!confirm(this.t('seed.reload.confirm'))) return;
@@ -5179,7 +5165,7 @@ const appInstance = createApp({
       const dd = String(d.getDate()).padStart(2, '0');
       let hours = d.getHours();
       const mins = String(d.getMinutes()).padStart(2, '0');
-      const ampm = hours >= 12 ? (this.currentLang === 'ar' ? 'م' : 'PM') : (this.currentLang === 'ar' ? 'ص' : 'AM');
+      const ampm = hours >= 12 ? this.t('time.pm') : this.t('time.am');
       hours = hours % 12 || 12;
       return `${yyyy}-${mm}-${dd} ${String(hours).padStart(2, '0')}:${mins} ${ampm}`;
     },
@@ -5227,7 +5213,7 @@ const appInstance = createApp({
       this.settings.uiScale = Number(scale) || 100;
       this.applyUiScale();
       this.saveSettingsToStorage();
-      this.showToast(this.currentLang === 'ar' ? `تم ضبط حجم العرض على ${scale}%` : `UI scale set to ${scale}%`, 'success');
+      this.showToast(this.t('settings.scale.toast', { scale }), 'success');
     },
     applyUiScale() {
       const scale = Number(this.settings.uiScale) || 100;
@@ -5415,9 +5401,7 @@ this.settings = {
       if (!this.deferredPrompt) {
         const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
         if (isIOS) {
-          alert(this.currentLang === 'ar'
-            ? 'لتثبيت التطبيق على الآيفون:\n1. اضغط على زر المشاركة ⎋ أسفل متصفح Safari\n2. مرر للأسفل واختر "إضافة إلى الشاشة الرئيسية ➕"'
-            : 'To install on iOS:\n1. Tap the Share button ⎋ in Safari\n2. Select "Add to Home Screen ➕"');
+          alert(this.t('pwa.iosInstructions'));
         } else {
           this.showToast(this.t('toast.pwa.manualHint'), 'warning');
         }
@@ -5647,7 +5631,7 @@ this.settings = {
       if (!this.currentUser) return;
       const cleanInput = normalizeDigits(String(this.lockPassword || '').trim());
       if (!cleanInput) {
-        this.lockError = this.currentLang === 'ar' ? 'أدخل كلمة المرور' : 'Enter password';
+        this.lockError = this.t('lock.errEmpty');
         return;
       }
 
@@ -5695,7 +5679,7 @@ this.settings = {
       }
 
       if (!isOk) {
-        this.lockError = this.currentLang === 'ar' ? 'كلمة المرور غير صحيحة' : 'Incorrect password';
+        this.lockError = this.t('lock.errInvalid');
         this.lockPassword = '';
         this.vibrate([40, 30, 40]);
         return;
@@ -5794,7 +5778,7 @@ this.settings = {
       if (!branchId) return;
       this.selectedBranchId = branchId;
       this.vibrate(10);
-      this.showToast(this.currentLang === 'ar' ? `تم الانتقال إلى فرع: ${this.branchName(branchId)}` : `Selected ${this.branchName(branchId)}`, 'info');
+      this.showToast(this.t('toast.branch.selected', { branch: this.branchName(branchId) }), 'info');
       nextTick(() => {
         const el = document.querySelector('.card-elevated') || document.querySelector('.target-input-base');
         if (el) el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
@@ -5829,7 +5813,7 @@ this.settings = {
     // ================================================================
     openActivityLog() {
       if (!this.canViewActivityLog) {
-        this.showToast(this.currentLang === 'ar' ? '⚠️ سجل التدقيق متاح للمديرين والمدقق العام فقط' : '⚠️ Audit log is restricted', 'warning');
+        this.showToast(this.t('audit.toast.restricted'), 'warning');
         return;
       }
       this.showActivityLog = true;
@@ -5895,12 +5879,10 @@ this.settings = {
     },
     clearActivityLog() {
       if (!this.currentUser || this.currentUser.role !== 'admin') {
-        this.showToast(this.currentLang === 'ar' ? '⚠️ عذراً، مسح سجل العمليات متاح للمدير العام فقط' : '⚠️ Clear log restricted to Admin only', 'error');
+        this.showToast(this.t('audit.toast.clearAdminOnly'), 'error');
         return;
       }
-      const msg = this.currentLang === 'ar'
-        ? 'هل أنت متأكد من رغبتك في مسح سجل العمليات بالكامل؟ سيتم توثيق عملية المسح أمنياً.'
-        : 'Are you sure you want to clear the audit log? This wipe action will be audited.';
+      const msg = this.t('audit.confirm.clear');
       if (!confirm(msg)) return;
 
       const adminName = this.currentUser.fullName || this.currentUser.username;
@@ -5909,22 +5891,28 @@ this.settings = {
 
       // Indelible audit log entry recording the wipe
       this.logActivity(
-        this.currentLang === 'ar' ? '🗑️ مسح سجل العمليات السابق' : '🗑️ Audit Log Cleared',
-        this.currentLang === 'ar' ? `قام المدير العام (${adminName}) بمسح سجل العمليات السابق وتصفيره` : `Admin (${adminName}) wiped previous audit history`,
+        this.t('audit.log.clearedTitle'),
+        this.t('audit.log.clearedDetails', { name: adminName }),
         { category: 'security', level: 'danger' }
       );
-      this.showToast(this.currentLang === 'ar' ? 'تم مسح السجل وتوثيق العملية أمنياً' : 'Audit log reset and audited', 'info');
+      this.showToast(this.t('audit.toast.cleared'), 'info');
     },
     exportActivityLogCSV() {
       const logs = this.filteredActivityLog;
       if (!logs || logs.length === 0) {
-        this.showToast(this.currentLang === 'ar' ? 'لا توجد سجلات لتصديرها' : 'No records to export', 'warning');
+        this.showToast(this.t('audit.toast.noRecords'), 'warning');
         return;
       }
-      const isAr = this.currentLang === 'ar';
-      const headers = isAr
-        ? ['المعرف', 'التاريخ والوقت', 'المستخدم', 'اسم الحساب', 'الدور', 'الفرع', 'نوع العملية', 'التفاصيل']
-        : ['ID', 'DateTime', 'User', 'Username', 'Role', 'Branch', 'Action', 'Details'];
+      const headers = [
+        this.t('audit.csv.id'),
+        this.t('audit.csv.datetime'),
+        this.t('audit.csv.user'),
+        this.t('audit.csv.username'),
+        this.t('audit.csv.role'),
+        this.t('audit.csv.branch'),
+        this.t('audit.csv.action'),
+        this.t('audit.csv.details'),
+      ];
 
       const escapeCSV = (val) => {
         if (val === null || val === undefined) return '""';
@@ -5952,7 +5940,7 @@ this.settings = {
       a.download = `SAMX_Audit_Log_${dateStr}.csv`;
       a.click();
       URL.revokeObjectURL(url);
-      this.showToast(isAr ? 'تم تصدير سجل العمليات (CSV) بنجاح' : 'Audit log exported to CSV', 'success');
+      this.showToast(this.t('audit.toast.exportedCsv'), 'success');
     },
     getActivityLevelColor(level) {
       if (level === 'danger') return '#ef4444';
@@ -5994,17 +5982,16 @@ this.settings = {
       return borders[category] || 'rgba(212,168,75,0.3)';
     },
     getActivityCategoryLabel(category) {
-      const isAr = this.currentLang === 'ar';
       const labels = {
-        sales: isAr ? 'مبيعات' : 'Sales',
-        target: isAr ? 'تارجت' : 'Target',
-        closes: isAr ? 'يومية' : 'Shift',
-        users: isAr ? 'مستخدمين' : 'Users',
-        branches: isAr ? 'فروع' : 'Branches',
-        security: isAr ? 'أمان' : 'Security',
-        system: isAr ? 'نظام' : 'System',
+        sales: this.t('audit.cat.sales'),
+        target: this.t('audit.cat.target'),
+        closes: this.t('audit.cat.closes'),
+        users: this.t('audit.cat.users'),
+        branches: this.t('audit.cat.branches'),
+        security: this.t('audit.cat.security'),
+        system: this.t('audit.cat.system'),
       };
-      return labels[category] || (isAr ? 'عام' : 'General');
+      return labels[category] || this.t('audit.cat.general');
     },
 
     // ================================================================
@@ -6085,7 +6072,7 @@ this.settings = {
     // ================================================================
     updateStaffField(staffId, field, value) {
       if (this.isDayClosed) {
-        this.showToast(this.currentLang === 'ar' ? 'هذه اليومية مغلقة ومرحلة ولا يمكن تعديلها 🔒' : 'This day is closed and sealed 🔒', 'warning');
+        this.showToast(this.t('dayClose.toast.locked'), 'warning');
         return;
       }
       if (this.isPastDateLocked) {
@@ -6152,7 +6139,7 @@ this.settings = {
         rec.mtdSales = 0;
         rec.updatedAt = Date.now();
         this.schedulePersist();
-        this.showToast(this.currentLang === 'ar' ? 'تمت العودة للحساب التراكمي التلقائي لمبيعات الشهر ↺' : 'Restored auto-calculated MTD sales ↺', 'info');
+        this.showToast(this.t('monitor.toast.mtdReset'), 'info');
       }
     },
 
@@ -6356,12 +6343,7 @@ this.settings = {
             const now = Date.now();
             if (!this._lastQuotaToastAt || (now - this._lastQuotaToastAt) > 15000) {
               this._lastQuotaToastAt = now;
-              this.showToast(
-                this.currentLang === 'ar'
-                  ? 'امتلت مساحة التخزين السريعة؛ تم الحفظ في قاعدة البيانات المحلية (IndexedDB) 💾'
-                  : 'Browser storage full; saved to IndexedDB 💾',
-                'warning'
-              );
+              this.showToast(this.t('storage.quotaFallback'), 'warning');
             }
           }
         }
@@ -6704,9 +6686,7 @@ this.settings = {
         const data = await res.json();
         if (data && data.bindingConfigured === false) {
           this.cloudSyncStatus = 'unconfigured';
-          this.loginSyncMsg = this.currentLang === 'ar'
-            ? 'قاعدة بيانات السحابة (D1) غير مربوطة بعد'
-            : 'Cloud D1 binding is not configured yet';
+          this.loginSyncMsg = this.t('cloud.unconfigured');
           this.loginSyncMsgType = 'error';
           if (isManual) {
             this.showToast(this.loginSyncMsg, 'info');
@@ -6716,9 +6696,7 @@ this.settings = {
 
         this.cloudSyncStatus = this.hasValidCloudToken() ? 'synced' : 'idle';
         this.cloudSyncError = '';
-        this.loginSyncMsg = this.currentLang === 'ar'
-          ? 'الاتصال بالسحابة جاهز ✅'
-          : 'Cloud connection is ready ✅';
+        this.loginSyncMsg = this.t('cloud.ready');
         this.loginSyncMsgType = 'success';
         if (this._loginSyncMsgTimer) clearTimeout(this._loginSyncMsgTimer);
         this._loginSyncMsgTimer = setTimeout(() => {
@@ -6731,7 +6709,7 @@ this.settings = {
         return true;
       } catch (err) {
         this.cloudSyncStatus = (typeof navigator !== 'undefined' && !navigator.onLine) ? 'offline' : 'error';
-        this.loginSyncMsg = (this.currentLang === 'ar' ? 'تعذر الاتصال بالسحابة: ' : 'Failed to connect: ') + (err.message || 'خطأ');
+        this.loginSyncMsg = this.t('cloud.connectFailed', { error: err.message || this.t('cloud.unknownError') });
         this.loginSyncMsgType = 'error';
         if (isManual) {
           this.showToast(this.loginSyncMsg, 'error');
@@ -6758,7 +6736,7 @@ this.settings = {
         if (this.currentUser && this.authToken && this.authTokenExpiresAt && Number(this.authTokenExpiresAt) <= Date.now()) {
           this.clearCloudToken();
           this.cloudSyncStatus = 'error';
-          this.cloudSyncError = this.currentLang === 'ar' ? 'انتهت جلسة المزامنة السحابية — يرجى تسجيل الدخول' : 'Cloud session expired — please sign in';
+          this.cloudSyncError = this.t('cloud.sessionExpired');
         }
         return;
       }
@@ -6813,9 +6791,7 @@ this.settings = {
         if (res.status === 401) {
           this.clearCloudToken();
           this.cloudSyncStatus = 'error';
-          this.cloudSyncError = this.currentLang === 'ar'
-            ? 'انتهت جلسة المزامنة السحابية — يرجى تسجيل الدخول'
-            : 'Cloud session expired — please sign in';
+          this.cloudSyncError = this.t('cloud.sessionExpired');
           this.showToast(this.cloudSyncError, 'warning');
           return;
         }
@@ -6824,7 +6800,7 @@ this.settings = {
           const errData = await res.json().catch(() => ({}));
           this.cloudSyncStatus = 'error';
           this.cloudSyncError = errData.error || 'Forbidden: Admin role required';
-          this.showToast(this.currentLang === 'ar' ? '⚠️ غير مصرح: تتطلب هذه العملية صلاحيات المشرف العام' : '⚠️ Forbidden: Admin privileges required', 'error');
+          this.showToast(this.t('cloud.forbiddenAdmin'), 'error');
           return;
         }
 
@@ -6890,9 +6866,7 @@ this.settings = {
         if (res.status === 401) {
           this.clearCloudToken();
           this.cloudSyncStatus = 'error';
-          this.cloudSyncError = this.currentLang === 'ar'
-            ? 'انتهت جلسة المزامنة السحابية — يرجى تسجيل الدخول'
-            : 'Cloud session expired — please sign in';
+          this.cloudSyncError = this.t('cloud.sessionExpired');
           this.loginSyncMsg = this.cloudSyncError;
           this.loginSyncMsgType = 'error';
           if (isManual) this.showToast(this.cloudSyncError, 'warning');
@@ -6926,7 +6900,7 @@ this.settings = {
           });
           this._cloudPulledOnce = true;
           this.cloudSyncStatus = 'synced';
-          this.loginSyncMsg = this.currentLang === 'ar' ? 'تم تجهيز قاعدة البيانات السحابية بنجاح ✅' : 'Cloud database is ready ✅';
+          this.loginSyncMsg = this.t('cloud.dbReady');
           this.loginSyncMsgType = 'success';
           if (this._loginSyncMsgTimer) clearTimeout(this._loginSyncMsgTimer);
           this._loginSyncMsgTimer = setTimeout(() => {
@@ -7196,9 +7170,7 @@ this.settings = {
         this.lastCloudSyncTime = new Date().toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
         try { localStorage.setItem('samx_last_cloud_sync', Date.now().toString()); } catch (e) {}
 
-        this.loginSyncMsg = this.currentLang === 'ar'
-          ? 'تم تحديث البيانات من السحابة بنجاح ✅'
-          : 'Cloud data synchronized successfully ✅';
+        this.loginSyncMsg = this.t('cloud.syncedSuccess');
         this.loginSyncMsgType = 'success';
 
         if (this._loginSyncMsgTimer) clearTimeout(this._loginSyncMsgTimer);
@@ -7209,15 +7181,15 @@ this.settings = {
         }, 3000);
 
         if (isManual) {
-          this.showToast(this.currentLang === 'ar' ? 'تمت مزامنة السحابة بنجاح ☁️' : 'Data synchronized from cloud ☁️', 'success');
+          this.showToast(this.t('cloud.toast.synced'), 'success');
         }
       } catch (err) {
         console.warn('[CloudSync] Sync from cloud error:', err);
         this.cloudSyncStatus = (typeof navigator !== 'undefined' && !navigator.onLine) ? 'offline' : 'error';
-        this.loginSyncMsg = (this.currentLang === 'ar' ? 'تعذر الاتصال بالسحابة: ' : 'Failed to connect: ') + (err.message || 'خطأ غير معروف');
+        this.loginSyncMsg = this.t('cloud.connectFailed', { error: err.message || this.t('cloud.unknownError') });
         this.loginSyncMsgType = 'error';
         if (isManual) {
-          this.showToast('تعذر الاتصال بالسحابة: ' + (err.message || 'خطأ غير معروف'), 'error');
+          this.showToast(this.loginSyncMsg, 'error');
         }
       }
     },
@@ -7320,7 +7292,7 @@ this.settings = {
       const inputUsername = normalizeDigits((this.loginForm.username || '').trim()).toLowerCase();
       const inputPassword = normalizeDigits(String(this.loginForm.password || '').trim());
       if (!inputUsername || !inputPassword) {
-        this.loginError = this.currentLang === 'ar' ? 'أدخل اسم المستخدم وكلمة المرور' : 'Please enter username and password';
+        this.loginError = this.t('login.errEmptyCreds');
         return;
       }
       this.loggingIn = true;
@@ -7701,7 +7673,7 @@ this.settings = {
     isPresent(staffId) { return this.attendance[this.attKey(staffId)] !== false; },
     toggleAttendance(staffId) {
       if (this.isDayClosed) {
-        this.showToast(this.currentLang === 'ar' ? 'هذه اليومية مغلقة ومرحلة ولا يمكن تعديلها 🔒' : 'This day is closed and sealed 🔒', 'warning');
+        this.showToast(this.t('dayClose.toast.locked'), 'warning');
         return;
       }
       if (this.isPastDateLocked) {
@@ -7709,7 +7681,7 @@ this.settings = {
         return;
       }
       if (!this.canManageAttendance) {
-        this.showToast(this.currentLang === 'ar' ? 'غير مصرح لك بتعديل حالة الحضور ⛔' : 'Not authorized to change attendance ⛔', 'warning');
+        this.showToast(this.t('dayClose.toast.attendanceDenied'), 'warning');
         return;
       }
       const key = this.attKey(staffId);
@@ -7729,7 +7701,7 @@ this.settings = {
     },
     markAllPresent() {
       if (this.isDayClosed) {
-        this.showToast(this.currentLang === 'ar' ? 'هذه اليومية مغلقة ومرحلة ولا يمكن تعديلها 🔒' : 'This day is closed and sealed 🔒', 'warning');
+        this.showToast(this.t('dayClose.toast.locked'), 'warning');
         return;
       }
       if (this.isPastDateLocked) {
@@ -7737,7 +7709,7 @@ this.settings = {
         return;
       }
       if (!this.canManageAttendance) {
-        this.showToast(this.currentLang === 'ar' ? 'غير مصرح لك بتعديل حالة الحضور ⛔' : 'Not authorized to change attendance ⛔', 'warning');
+        this.showToast(this.t('dayClose.toast.attendanceDenied'), 'warning');
         return;
       }
       this.branchStaff.forEach(s => { this.attendance[this.attKey(s.id)] = true; });
@@ -7775,7 +7747,7 @@ this.settings = {
       // touchstart (passive)
       app.addEventListener('touchstart', (e) => {
         if (!this.currentUser) return;
-        if (this.showImagePreview || this.showShareModal || this.showSettings || this.showHelpCenter) return;
+        if (this.showImagePreview || this.showShareModal || this.showSettings || this.showHelpCenter || this.showAppAlertModal) return;
         if (this.ptr.refreshing) return;
         if (window.scrollY > 0) return;
 
@@ -7790,7 +7762,7 @@ this.settings = {
 
       // touchmove (non-passive for preventDefault)
       app.addEventListener('touchmove', (e) => {
-        if (this.showImagePreview || this.showShareModal || this.showSettings || this.showHelpCenter) {
+        if (this.showImagePreview || this.showShareModal || this.showSettings || this.showHelpCenter || this.showAppAlertModal) {
           this.ptr.active = false;
           this.ptr.visible = false;
           this.ptr.pullDistance = 0;
@@ -7878,7 +7850,7 @@ this.settings = {
 
     clearAllSales() {
       if (this.isDayClosed) {
-        this.showToast(this.currentLang === 'ar' ? 'هذه اليومية مغلقة ومرحلة ولا يمكن تعديلها 🔒' : 'This day is closed and sealed 🔒', 'warning');
+        this.showToast(this.t('dayClose.toast.locked'), 'warning');
         return;
       }
       if (this.isPastDateLocked) {
@@ -7919,7 +7891,7 @@ this.settings = {
         const branchName = this.selectedBranch?.name || branchId;
 
         if (!branchId) {
-          this.showToast(this.currentLang === 'ar' ? 'يرجى اختيار فرع أولاً 🏬' : 'Please select a branch first 🏬', 'warning');
+          this.showToast(this.t('dayClose.toast.selectBranch'), 'warning');
           return;
         }
 
@@ -7936,14 +7908,12 @@ this.settings = {
         // ─── الحالة 1: اليومية مغلقة حالياً — طلب إعادة الفتح ───
         if (currentlyClosed) {
           if (!this.currentUser || this.currentUser.role !== 'admin') {
-            this.showToast(this.currentLang === 'ar' ? 'صلاحية إعادة فتح اليومية للمدير العام فقط ⛔' : 'Only Admin can reopen closed days ⛔', 'error');
+            this.showToast(this.t('dayClose.toast.reopenAdminOnly'), 'error');
             return;
           }
 
           const confirmReopen = confirm(
-            this.currentLang === 'ar'
-              ? `هل ترغب في إعادة فتح يومية فرع (${branchName}) لتاريخ (${date}) وتفعيل إدخال المبيعات مجدداً؟`
-              : `Reopen shift for branch (${branchName}) on (${date})?`
+            this.t('dayClose.confirmReopen', { branch: branchName, date })
           );
           if (!confirmReopen) return;
 
@@ -7984,16 +7954,14 @@ this.settings = {
           if (typeof this.triggerCloudSyncDebounced === 'function') this.triggerCloudSyncDebounced();
           if (typeof this.vibrate === 'function') this.vibrate(25);
           this.showReopenDayModal = false;
-          this.showToast(this.currentLang === 'ar' ? 'تمت إعادة فتح اليومية للتعديل بنجاح 🔓' : 'Day reopened successfully 🔓', 'info');
+          this.showToast(this.t('dayClose.toast.reopened'), 'info');
           return;
         }
 
         // ─── الحالة 2: اليومية مفتوحة — الاعتماد والإغلاق الفوري ───
         const currentSalesStr = this.formatSAR ? this.formatSAR(this.branchSales) : this.branchSales;
         const confirmClose = confirm(
-          this.currentLang === 'ar'
-            ? `هل أنت متأكد من اعتماد وإغلاق يومية (${branchName}) لتاريخ (${date})؟\nالمبيعات الحالية: ${currentSalesStr}\nلن يمكن تعديل المبيعات بعد الاعتماد.`
-            : `Confirm and seal daily shift for (${branchName}) on (${date})?\nCurrent Sales: ${currentSalesStr}`
+          this.t('dayClose.confirmClose', { branch: branchName, date, sales: currentSalesStr })
         );
         if (!confirmClose) return;
 
@@ -8048,7 +8016,7 @@ this.settings = {
         if (typeof this.$forceUpdate === 'function') this.$forceUpdate();
         if (typeof this.triggerCloudSyncDebounced === 'function') this.triggerCloudSyncDebounced();
         if (typeof this.vibrate === 'function') this.vibrate([20, 50, 20]);
-        this.showToast(this.currentLang === 'ar' ? '✅ تم اعتماد وإغلاق اليومية بنجاح' : '✅ Day closed and sealed successfully', 'success');
+        this.showToast(this.t('dayClose.toast.closedSuccess'), 'success');
 
         this.getDB().then(sdb => {
           if (sdb && sdb.closeDayRecord) {
@@ -8064,12 +8032,12 @@ this.settings = {
         return;
       } catch (err) {
         console.error('[forceCloseCurrentDay error]', err);
-        this.showToast(this.currentLang === 'ar' ? '✅ تم اعتماد وإغلاق اليومية بنجاح' : '✅ Day closed successfully', 'success');
+        this.showToast(this.t('dayClose.toast.closedSuccess'), 'success');
       }
     },
     openReopenModal() {
       if (!this.canReopenDay) {
-        this.showToast(this.currentLang === 'ar' ? 'صلاحية إعادة فتح اليومية للمدير العام فقط ⛔' : 'Only Admin can reopen closed days ⛔', 'error');
+        this.showToast(this.t('dayClose.toast.reopenAdminOnly'), 'error');
         return;
       }
       this.reopenDayReason = '';
@@ -8078,11 +8046,11 @@ this.settings = {
     },
     confirmReopenDay() {
       if (!this.canReopenDay) {
-        this.showToast(this.currentLang === 'ar' ? 'صلاحية إعادة فتح اليومية للمدير العام فقط ⛔' : 'Only Admin can reopen closed days ⛔', 'error');
+        this.showToast(this.t('dayClose.toast.reopenAdminOnly'), 'error');
         return;
       }
       if (!this.reopenDayReason || !this.reopenDayReason.trim()) {
-        this.reopenDayError = this.currentLang === 'ar' ? 'يرجى كتابة سبب إعادة فتح اليومية' : 'Please provide a reason';
+        this.reopenDayError = this.t('dayClose.modal.reasonRequired');
         return;
       }
       if (!this.selectedDate || !this.selectedBranchId) return;
@@ -8112,7 +8080,7 @@ this.settings = {
       rec.isClosed = false;
       rec.reopenedAt = reopenNow;
       rec.updatedAt = reopenNow;
-      rec.reopenedBy = this.currentUser ? this.currentUser.fullName : (this.currentLang === 'ar' ? 'المدير العام' : 'General Admin');
+      rec.reopenedBy = this.currentUser ? this.currentUser.fullName : this.t('dayClose.defaultAdmin');
       rec.reopenReason = this.reopenDayReason.trim();
 
       const updatedClosedDays = Object.assign({}, this.closedDays || {});
@@ -8131,7 +8099,7 @@ this.settings = {
       this.triggerCloudSyncDebounced();
       this.vibrate(25);
       this.showReopenDayModal = false;
-      this.showToast(this.currentLang === 'ar' ? 'تمت إعادة فتح اليومية للتعديل 🔓' : 'Day reopened for editing 🔓', 'info');
+      this.showToast(this.t('dayClose.toast.reopenedEdit'), 'info');
       this.getDB().then(sdb => {
         if (sdb && sdb.reopenDayRecord) {
           sdb.reopenDayRecord(normDate, this.selectedBranchId, this.reopenDayReason);
@@ -8596,7 +8564,7 @@ this.settings = {
     },
     saveDistribution() {
       if (!this.currentUser || (!this.canEditTarget && this.currentUser.role !== 'admin')) {
-        this.showToast(this.currentLang === 'ar' ? 'غير مصرح لك بتعديل وتوزيع التارجت ⛔' : 'Not authorized to edit targets ⛔', 'error');
+        this.showToast(this.t('smartTarget.toast.editDenied'), 'error');
         return;
       }
       if (!this.distBranchId) return;
@@ -8619,7 +8587,7 @@ this.settings = {
     },
     clearDistribution() {
       if (!this.currentUser || (!this.canEditTarget && this.currentUser.role !== 'admin')) {
-        this.showToast(this.currentLang === 'ar' ? 'غير مصرح لك بتعديل وتوزيع التارجت ⛔' : 'Not authorized to edit targets ⛔', 'error');
+        this.showToast(this.t('smartTarget.toast.editDenied'), 'error');
         return;
       }
       if (!confirm(this.t('confirm.clearDistribution'))) return;
@@ -8812,7 +8780,7 @@ this.settings = {
     },
     confirmImport() {
       if (!this.currentUser || (!this.canEditTarget && this.currentUser.role !== 'admin')) {
-        this.showToast(this.currentLang === 'ar' ? 'غير مصرح لك باستيراد وتعديل التارجت ⛔' : 'Not authorized to import targets ⛔', 'error');
+        this.showToast(this.t('smartTarget.toast.importDenied'), 'error');
         return;
       }
       if (!this.importPreview.length) return;
@@ -10394,12 +10362,8 @@ this.settings = {
         const series = this.analyticsSeries || [];
         const totalSales = (this.analyticsSummary && this.analyticsSummary.totalSales) || 0;
         const totalTarget = this.analyticsTotalTarget || 0;
-        const salesLabel = this.currentLang === 'ar'
-          ? `المبيعات: ${this.formatNum(totalSales)} ${this.currencySymbol}`
-          : `Sales: ${this.formatNum(totalSales)} ${this.currencySymbol}`;
-        const targetLabel = this.currentLang === 'ar'
-          ? `التارجت: ${this.formatNum(totalTarget)} ${this.currencySymbol}`
-          : `Target: ${this.formatNum(totalTarget)} ${this.currencySymbol}`;
+        const salesLabel = this.t('charts.trend.salesLabel', { value: this.formatNum(totalSales), currency: this.currencySymbol });
+        const targetLabel = this.t('charts.trend.targetLabel', { value: this.formatNum(totalTarget), currency: this.currencySymbol });
         const chart = new Chart(canvas, {
           type: 'line',
           data: {
@@ -10744,7 +10708,7 @@ this.settings = {
     async setupArabicPDF() {
       await this.loadPdfLibs();
       if (!window.jspdf || !window.jspdf.jsPDF) {
-        this.showToast(this.currentLang === 'ar' ? 'تعذر تحميل مكتبة PDF ⚠️' : 'Failed to load PDF library ⚠️', 'warning');
+        this.showToast(this.t('toast.pdf.libFailed'), 'warning');
         return null;
       }
       const fontB64 = await loadArabicFont();
@@ -11320,7 +11284,7 @@ this.settings = {
     },
     clearAll() {
       if (!this.currentUser || this.currentUser.role !== 'admin') {
-        this.showToast(this.currentLang === 'ar' ? 'مسح كافة البيانات متاح للمدير العام فقط ⛔' : 'Only Admin can clear all data ⛔', 'error');
+        this.showToast(this.t('backup.clearAdminOnly'), 'error');
         return;
       }
       if (!confirm(this.t('confirm.clearAllData'))) return;
@@ -11815,11 +11779,11 @@ this.settings = {
 
     async enableBiometricsOnDevice() {
       if (!this.currentUser) {
-        this.showToast(this.currentLang === 'ar' ? 'يجب تسجيل الدخول أولاً لتفعيل البصمة' : 'Please login first', 'warning');
+        this.showToast(this.t('biometrics.toast.loginFirst'), 'warning');
         return;
       }
       if (!this.biometricsSupported) {
-        this.showToast(this.currentLang === 'ar' ? 'عذراً، هذا الجهاز أو المتصفح لا يدعم مصادقة البصمة/الوجه' : 'Biometrics unsupported on this device', 'error');
+        this.showToast(this.t('biometrics.toast.unsupportedDevice'), 'error');
         return;
       }
 
@@ -11886,17 +11850,15 @@ this.settings = {
 
         this.vibrate([20, 40, 20]);
         this.showToast(
-          this.currentLang === 'ar'
-            ? `تم تفعيل الدخول بالبصمة/الوجه لحساب (${binding.userName}) على هذا الجهاز بنجاح ✅`
-            : `Biometrics linked for (${binding.userName}) on this device ✅`,
+          this.t('biometrics.toast.linked', { name: binding.userName }),
           'success'
         );
       } catch (err) {
         console.warn('[Biometrics] Registration error:', err);
         if (err.name === 'NotAllowedError') {
-          this.showToast(this.currentLang === 'ar' ? 'تم إلغاء عملية مسح البصمة من قبل المستخدم' : 'Biometric prompt was cancelled', 'info');
+          this.showToast(this.t('biometrics.toast.cancelled'), 'info');
         } else {
-          this.showToast(this.currentLang === 'ar' ? `تعذر ربط البصمة: ${err.message || 'خطأ غير معروف'}` : `Failed to link biometrics: ${err.message}`, 'error');
+          this.showToast(this.t('biometrics.toast.linkFailed', { error: err.message || this.t('cloud.unknownError') }), 'error');
         }
       } finally {
         this.isBiometricLoading = false;
@@ -11905,13 +11867,12 @@ this.settings = {
 
     disableBiometricsOnDevice() {
       if (!this.biometricBinding) return;
-      const confirmMsg = this.currentLang === 'ar'
-        ? `هل أنت متأكد من إلغاء ربط الدخول بالبصمة لحساب (${this.biometricBinding.userName || this.biometricBinding.username}) على هذا الجهاز؟`
-        : `Unlink biometric sign-in for (${this.biometricBinding.userName || this.biometricBinding.username})?`;
+      const boundName = this.biometricBinding.userName || this.biometricBinding.username;
+      const confirmMsg = this.t('biometrics.confirm.unlink', { name: boundName });
 
       if (!confirm(confirmMsg)) return;
 
-      const prevName = this.biometricBinding.userName || this.biometricBinding.username;
+      const prevName = boundName;
       localStorage.removeItem('samx_biometric_binding');
       this.biometricBinding = null;
 
@@ -11921,12 +11882,7 @@ this.settings = {
         { category: 'security', level: 'warning' }
       );
 
-      this.showToast(
-        this.currentLang === 'ar'
-          ? 'تم إلغاء ربط البصمة من هذا الجهاز بنجاح'
-          : 'Biometrics unlinked from this device',
-        'info'
-      );
+      this.showToast(this.t('biometrics.toast.unlinked'), 'info');
     },
 
     async triggerBiometricAuth(isAutoPrompt = false) {
@@ -11941,9 +11897,7 @@ this.settings = {
       const signal = this._biometricAbortController.signal;
 
       this.isBiometricActive = true;
-      this.biometricHint = this.currentLang === 'ar'
-        ? 'يرجى لمس حساس البصمة للفتح الفوري...'
-        : 'Touch fingerprint sensor...';
+      this.biometricHint = this.t('biometrics.hint.touch');
 
       try {
         let rpId = window.location.hostname;
@@ -11985,7 +11939,7 @@ this.settings = {
         }
 
         if (!targetUser) {
-          this.biometricHint = this.currentLang === 'ar' ? 'تعذر العثور على الحساب المربوط محلياً' : 'Bound account not found';
+          this.biometricHint = this.t('biometrics.hint.notFound');
           return;
         }
 
@@ -12038,12 +11992,7 @@ this.settings = {
         if (hasValidBoundToken && (typeof navigator === 'undefined' || navigator.onLine)) {
           this.syncFromCloud(false);
         } else if (!hasValidBoundToken && (typeof navigator === 'undefined' || navigator.onLine)) {
-          this.showToast(
-            this.currentLang === 'ar'
-              ? 'تم فتح التطبيق محلياً — يرجى تسجيل الدخول بكلمة المرور لتجديد المزامنة السحابية'
-              : 'Opened locally — sign in with password to renew cloud sync',
-            'info'
-          );
+          this.showToast(this.t('biometrics.toast.localOnlyRenew'), 'info');
         }
       } catch (err) {
         if (err && err.name === 'AbortError') {
@@ -12052,9 +12001,7 @@ this.settings = {
         console.warn('[Biometrics] Auth handled quietly:', err?.name || err);
         // Suppress all raw technical English errors (HTTPS, RP ID, NotAllowed, SecurityError)
         this.isBiometricActive = false;
-        this.biometricHint = this.currentLang === 'ar'
-          ? 'يمكنك الدخول بكلمة المرور أو لمس البصمة'
-          : 'You can sign in with password or touch biometric';
+        this.biometricHint = this.t('biometrics.hint.fallback');
       } finally {
         this.isBiometricActive = false;
         this._biometricAbortController = null;
@@ -12063,7 +12010,7 @@ this.settings = {
 
     async unlockWithBiometrics() {
       if (!this.biometricBinding || !this.biometricBinding.credentialId) {
-        this.showToast(this.currentLang === 'ar' ? 'لا يوجد حساب مربوط بالبصمة' : 'No biometric passkey registered', 'warning');
+        this.showToast(this.t('biometrics.toast.noPasskey'), 'warning');
         return;
       }
 
@@ -12094,7 +12041,7 @@ this.settings = {
         this.lockPassword = '';
         this.lockError = '';
         this.vibrate([10, 30, 10]);
-        this.showToast(this.currentLang === 'ar' ? 'تم فتح قفل التطبيق بالبصمة بنجاح ✅' : 'Unlocked with biometrics ✅', 'success');
+        this.showToast(this.t('biometrics.toast.unlocked'), 'success');
 
         this.logActivity(
           '👆 فتح القفل بالبصمة',
@@ -12104,9 +12051,9 @@ this.settings = {
       } catch (err) {
         console.warn('[Biometrics] Unlock error:', err);
         if (err.name === 'NotAllowedError') {
-          this.lockError = this.currentLang === 'ar' ? 'تم إلغاء مسح البصمة' : 'Biometric scan cancelled';
+          this.lockError = this.t('biometrics.lockErr.cancelled');
         } else {
-          this.lockError = this.currentLang === 'ar' ? 'تعذر التحقق من البصمة' : 'Biometric unlock failed';
+          this.lockError = this.t('biometrics.lockErr.failed');
         }
       }
     },
@@ -12227,9 +12174,29 @@ this.settings = {
 
       nextTick(() => this.refreshCharts());
 
+      // ⭐ v25.3.12: إغلاق نافذة التنبيه الداخلية بزر Escape
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && this.showAppAlertModal) {
+          this.closeAlertDialog();
+        }
+      });
+
       // ⭐ تشخيص: فعّل الوصول للتطبيق من Console
       window.__samx = this;
       window.samxApp = this;
+
+      // ⭐ v25.3.12: تفريغ أي تنبيهات استُدعيت قبل اكتمال تهيئة Vue
+      if (Array.isArray(window.__samxPendingAlerts) && window.__samxPendingAlerts.length > 0) {
+        const queued = window.__samxPendingAlerts.splice(0);
+        const lastMsg = queued[queued.length - 1];
+        if (lastMsg) {
+          if (lastMsg.includes('\n') || lastMsg.length > 90) {
+            this.showAlertDialog(lastMsg);
+          } else {
+            this.showToast(lastMsg, 'warning');
+          }
+        }
+      }
 
       console.log('[SAMX] v' + APP_VERSION + ' mounted ✅');
       console.log('© 2026 SAMX - جميع الحقوق محفوظة');

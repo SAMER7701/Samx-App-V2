@@ -7086,3 +7086,122 @@ html.light .yoy-inline-input {
   color: #0f172a;
 }
 
+/* ========================================================================
+   ⭐ v25.3.12: نافذة التنبيه الداخلية للرسائل الطويلة ومتعددة الأسطر
+   ======================================================================== */
+.app-alert-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 19000;
+  background: rgba(2, 6, 23, 0.72);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  box-sizing: border-box;
+}
+
+.app-alert-dialog {
+  width: 100%;
+  max-width: 440px;
+  max-height: 85vh;
+  display: flex;
+  flex-direction: column;
+  background: linear-gradient(160deg, #111c33 0%, #0b1324 100%);
+  border: 1px solid rgba(212, 168, 75, 0.42);
+  border-radius: 18px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+  color: #f1f5f9;
+  overflow: hidden;
+  text-align: start;
+}
+
+.app-alert-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 18px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.app-alert-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 800;
+  color: #f8fafc;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.app-alert-body {
+  padding: 18px;
+  font-size: 14px;
+  color: #e2e8f0;
+  white-space: pre-line;
+  line-height: 1.7;
+  overflow-y: auto;
+  max-height: 60vh;
+  word-break: break-word;
+  -webkit-overflow-scrolling: touch;
+}
+
+.app-alert-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 12px 18px 16px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.app-alert-ok-btn {
+  min-width: 96px;
+  padding: 9px 20px;
+  border-radius: 10px;
+  border: none;
+  background: linear-gradient(135deg, var(--theme-primary, #d4a84b), var(--theme-secondary, #b8892e));
+  color: #0b1220;
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform 0.15s ease, opacity 0.15s ease;
+}
+
+.app-alert-ok-btn:hover {
+  opacity: 0.94;
+}
+
+.app-alert-ok-btn:active {
+  transform: scale(0.97);
+}
+
+html.light .app-alert-overlay {
+  background: rgba(15, 23, 42, 0.45);
+}
+
+html.light .app-alert-dialog {
+  background: #ffffff;
+  border-color: rgba(180, 132, 36, 0.4);
+  box-shadow: 0 20px 50px rgba(15, 23, 42, 0.18);
+  color: #0f172a;
+}
+
+html.light .app-alert-header,
+html.light .app-alert-footer {
+  border-color: #e2e8f0;
+}
+
+html.light .app-alert-title {
+  color: #0f172a;
+}
+
+html.light .app-alert-body {
+  color: #334155;
+}
+
+

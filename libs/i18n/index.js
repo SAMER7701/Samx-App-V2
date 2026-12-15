@@ -46,8 +46,14 @@
     return _currentLang;
   }
 
-  // ─── ترجمة مفتاح (مع دعم Interpolation) ⭐ v23.4 ───
+  // ─── ترجمة مفتاح (مع دعم Interpolation) ⭐ v25.3.12 ───
   function t(key, fallback, params) {
+    // دعم الاستدعاء المختصر t(key, params) بالتوافق الكامل مع t(key, fallback, params)
+    if (fallback && typeof fallback === 'object' && params === undefined) {
+      params = fallback;
+      fallback = undefined;
+    }
+
     if (!key) return fallback !== undefined ? fallback : '';
 
     // 1. ابحث في اللغة الحالية
@@ -65,7 +71,7 @@
       val = fallback !== undefined ? fallback : key;
     }
 
-    // 4. ⭐ v23.4: Interpolation — {name} → قيمة
+    // 4. ⭐ Interpolation — {name} → قيمة
     if (params && typeof val === 'string') {
       val = val.replace(/\{(\w+)\}/g, (match, k) => {
         return params[k] !== undefined ? params[k] : match;

@@ -15,13 +15,23 @@
   <meta property="og:description" content="نظام PWA متكامل لإدارة ومتابعة مبيعات الفروع، يعمل بدون إنترنت ويدعم اللغتين العربية والإنجليزية.">
   <title>SAMX — نظام إدارة مبيعات الفروع</title>
 <script>
-  // Safe alert fallback inside iframe
+  // Safe alert fallback inside iframe (v25.3.12: smart routing for long/multiline alerts)
   window.originalAlert = window.alert;
+  window.__samxPendingAlerts = [];
   window.alert = function(msg) {
-    console.warn('[SAMX Alert]:', msg);
-    if (window.__samx && typeof window.__samx.showToast === 'function') {
-      window.__samx.showToast(String(msg), 'warning');
+    const text = (msg === undefined || msg === null) ? '' : String(msg);
+    console.warn('[SAMX Alert]:', text);
+    const isLongOrMultiline = text.indexOf('\n') !== -1 || text.length > 90;
+    const app = window.__samx;
+    if (isLongOrMultiline && app && typeof app.showAlertDialog === 'function') {
+      app.showAlertDialog(text);
+      return;
     }
+    if (app && typeof app.showToast === 'function') {
+      app.showToast(text, 'warning');
+      return;
+    }
+    window.__samxPendingAlerts.push(text);
   };
   // Ensure base href for SPA routing so subpaths never misresolve script assets
   if (location.protocol !== 'file:') {
@@ -44,7 +54,7 @@
 <link rel="stylesheet" href="libs/saudi-riyal-font.css">
 
 <!-- ⭐ v25.3: أنماط التطبيق المحدثة -->
-<link href="styles.css?v=25.3.11" rel="stylesheet">
+<link href="styles.css?v=25.3.12" rel="stylesheet">
 <!-- Vue 3 -->
 <script src="libs/vue.global.prod.js"></script>
 <!-- Chart.js -->
@@ -131,15 +141,15 @@
       <span class="update-toast-icon" aria-hidden="true">🚀</span>
       <div class="update-toast-content">
         <p class="update-toast-title">
-          <span>{{ currentLang === 'ar' ? 'تحديث جديد متوفر' : 'Update Available' }}</span>
+          <span>{{ t('update.available') }}</span>
           <span class="update-toast-ver">(v{{ appVersion }})</span>
         </p>
       </div>
       <div class="update-toast-actions">
         <button @click="applyUpdate" class="update-toast-btn">
-          <span>{{ currentLang === 'ar' ? 'تحديث الآن ⚡' : 'Update ⚡' }}</span>
+          <span>{{ t('update.nowBtn') }}</span>
         </button>
-        <button @click="showUpdateToast = false" class="update-toast-close" :title="currentLang === 'ar' ? 'إغلاق' : 'Close'" aria-label="Close">✕</button>
+        <button @click="showUpdateToast = false" class="update-toast-close" :title="t('common.close')" aria-label="Close">✕</button>
       </div>
     </div>
   </transition>
@@ -149,8 +159,8 @@
     <div v-if="isUpdatingApp" style="position:fixed;inset:0;background:rgba(11,18,32,0.96);z-index:99999;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px;backdrop-filter:blur(12px);">
       <div style="background:#131d31;border:1px solid rgba(212,168,75,0.45);border-radius:24px;padding:36px 28px;max-width:400px;width:92%;box-shadow:0 24px 60px rgba(0,0,0,0.7);">
         <div style="font-size:48px;margin-bottom:16px;animation:spin 1.2s linear infinite;display:inline-block;">⚡</div>
-        <h3 style="color:#fff;font-size:19px;font-weight:800;margin:0 0 10px;">{{ currentLang === 'ar' ? 'جاري تحديث التطبيق وتطهير الكاش' : 'Updating App & Purging Cache' }}</h3>
-        <p style="color:#94a3b8;font-size:13px;line-height:1.7;margin:0;">{{ currentLang === 'ar' ? 'يرجى الانتظار لحظات، يتم الآن تفعيل أحدث إصدار وتحديث قواعد البيانات...' : 'Please wait a moment, activating the latest version and updating databases...' }}</p>
+        <h3 style="color:#fff;font-size:19px;font-weight:800;margin:0 0 10px;">{{ t('update.overlayTitle') }}</h3>
+        <p style="color:#94a3b8;font-size:13px;line-height:1.7;margin:0;">{{ t('update.overlayDesc') }}</p>
       </div>
     </div>
   </transition>
@@ -187,10 +197,10 @@
         <!-- ⭐ v25.3.0: زر فتح القفل السريع بالبصمة / الوجه -->
         <button v-if="biometricBinding && biometricsSupported" type="button" @click="unlockWithBiometrics" class="btn-biometric-unlock" style="width:100%;border-radius:12px;padding:14px;font-size:15px;font-weight:800;cursor:pointer;margin-bottom:10px;min-height:50px;display:flex;align-items:center;justify-content:center;gap:8px;">
           <span style="font-size:20px;">👆</span>
-          <span>{{ currentLang === 'ar' ? 'فتح التطبيق بالبصمة / الوجه' : 'Unlock with Biometrics' }}</span>
+          <span>{{ t('lock.unlockBiometrics') }}</span>
         </button>
-        <button @click="unlockApp" class="btn-gold" style="width:100%;border:none;border-radius:12px;padding:14px;font-size:15px;cursor:pointer;margin-bottom:10px;min-height:50px;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 16px rgba(var(--theme-primary-rgb, 212,168,75), .3);">🔓 {{ currentLang === 'ar' ? 'فتح بكلمة المرور' : 'Unlock with Password' }}</button>
-        <button @click="doLogout" class="btn-ghost" style="width:100%;border-radius:12px;padding:12px;font-size:13px;cursor:pointer;min-height:44px;">{{ currentLang === 'ar' ? 'تسجيل خروج' : 'Logout' }}</button>
+        <button @click="unlockApp" class="btn-gold" style="width:100%;border:none;border-radius:12px;padding:14px;font-size:15px;cursor:pointer;margin-bottom:10px;min-height:50px;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 16px rgba(var(--theme-primary-rgb, 212,168,75), .3);">🔓 {{ t('lock.unlockPassword') }}</button>
+        <button @click="doLogout" class="btn-ghost" style="width:100%;border-radius:12px;padding:12px;font-size:13px;cursor:pointer;min-height:44px;">{{ t('lock.logoutBtn') }}</button>
       </div>
     </div>
   </transition>
@@ -251,7 +261,7 @@
         <div style="margin-top:14px;text-align:center;">
           <button type="button" @click="checkCloudHealth(true)" :disabled="cloudSyncStatus==='syncing'" class="btn-ghost" style="display:inline-flex;align-items:center;gap:6px;font-size:12px;padding:7px 15px;border-radius:20px;border:1px solid rgba(212,168,75,0.35);color:#e6c074;background:rgba(212,168,75,0.08);cursor:pointer;transition:all 0.2s;">
             <span :style="{ display:'inline-block', animation: cloudSyncStatus==='syncing' ? 'spin 1s linear infinite' : 'none' }">🔄</span>
-            <span>{{ currentLang === 'ar' ? 'فحص اتصال السحابة' : 'Check Cloud Connection' }}</span>
+            <span>{{ t('login.checkCloud') }}</span>
           </button>
           <transition name="fade">
             <p v-if="loginSyncMsg" :style="{ color: loginSyncMsgType === 'success' ? '#4ade80' : '#fda4af', fontSize: '11px', marginTop: '10px', textAlign: 'center', lineHeight: '1.5', background: loginSyncMsgType === 'success' ? 'rgba(74,222,128,0.1)' : 'rgba(244,63,94,0.1)', border: '1px solid ' + (loginSyncMsgType === 'success' ? 'rgba(74,222,128,0.25)' : 'rgba(244,63,94,0.25)'), borderRadius: '8px', padding: '8px 12px' }">
@@ -269,7 +279,7 @@
           <button type="button"
                   class="floating-biometric-btn"
                   :class="{ 'pulsing': isBiometricActive }"
-                  :title="currentLang === 'ar' ? 'اضغط للمس البصمة' : 'Tap to scan biometric'"
+                  :title="t('login.biometricScanTitle')"
                   aria-label="Biometric Sign-in">
             <span class="floating-biometric-pulse-ring" v-if="isBiometricActive"></span>
             <span class="floating-biometric-pulse-ring ring-delay" v-if="isBiometricActive"></span>
@@ -288,7 +298,7 @@
           <div class="floating-biometric-info">
             <div class="floating-biometric-label">
               <span class="floating-biometric-dot" :class="{ 'active': isBiometricActive }"></span>
-              <span>{{ currentLang === 'ar' ? 'بصمة الدخول السريع' : 'Quick Biometric Sign-in' }}</span>
+              <span>{{ t('login.biometricQuick') }}</span>
               <span class="floating-biometric-user">({{ biometricBinding.userName || biometricBinding.username }})</span>
             </div>
             <p v-if="biometricHint" class="floating-biometric-subhint">{{ biometricHint }}</p>
@@ -341,7 +351,7 @@
                     📘
                     <span v-if="hasUnreadHelpUpdate" style="position:absolute;top:-2px;right:-2px;background:#ef4444;width:6px;height:6px;border-radius:50%;display:inline-block;"></span>
                   </span>
-                  <span>{{ currentLang === 'ar' ? 'دليل النظام والمساعدة' : 'Help & Guide' }}</span>
+                  <span>{{ t('header.helpGuide') }}</span>
                 </button>
                 <button @click="showSettings = true; showUserMenu = false" class="user-menu-item">
                   <span class="user-menu-icon">⚙️</span>
@@ -362,7 +372,7 @@
         <div style="display:flex;align-items:center;gap:6px;">
 
           <!-- Help Guide Button -->
-          <div class="tooltip-container" :data-tooltip="currentLang === 'ar' ? 'دليل النظام والمساعدة (v' + appVersion + ')' : 'System Guide & Help (v' + appVersion + ')'">
+          <div class="tooltip-container" :data-tooltip="t('header.helpGuideVer', { version: appVersion })">
             <button @click="openHelpCenter()" class="btn-ghost header-icon-btn" style="position:relative;" aria-label="Help Guide">
               📘
               <span v-if="hasUnreadHelpUpdate" class="badge" style="position:absolute;top:-2px;right:-2px;background:#ef4444;width:8px;height:8px;padding:0;min-width:unset;border-radius:50%;border:1px solid #111a2e;" title="تحديث جديد"></span>
@@ -388,7 +398,7 @@
           </div>
 
           <!-- Fullscreen Toggle -->
-          <div class="tooltip-container" :data-tooltip="isFullscreen ? (currentLang === 'ar' ? 'الخروج من ملء الشاشة' : 'Exit Fullscreen') : (currentLang === 'ar' ? 'ملء الشاشة' : 'Fullscreen')">
+          <div class="tooltip-container" :data-tooltip="isFullscreen ? t('header.fullscreenExit') : t('header.fullscreenEnter')">
             <button @click="toggleFullscreen" class="btn-ghost header-icon-btn" :class="{ 'is-fullscreen-active': isFullscreen }" style="font-size:16px;" :aria-label="isFullscreen ? 'Exit Fullscreen' : 'Fullscreen'">
               <span v-if="isFullscreen" style="line-height:1;">🗗</span>
               <span v-else style="line-height:1;">⛶</span>
@@ -562,22 +572,22 @@
             <div>
               <h3 style="margin:0 0 2px;font-size:14px;font-weight:900;color:#f5cf7a;display:flex;align-items:center;gap:6px;">
                 <span>👑</span>
-                <span>{{ currentLang === 'ar' ? 'لوحة التحكم التنفيذية للمنشأة' : 'Executive Company Overview' }}</span>
+                <span>{{ t('exec.title') }}</span>
               </h3>
               <p style="margin:0;font-size:11px;color:#94a3b8;">
-                {{ currentLang === 'ar' ? 'متابعة فورية وشاملة لأداء كافة الفروع' : 'Real-time multi-branch executive performance' }} • {{ selectedDate }}
+                {{ t('exec.subtitle') }} • {{ selectedDate }}
               </p>
             </div>
             <!-- Heatmap Distribution Counters -->
             <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-              <span class="heatmap-badge heatmap-badge-excellent" :title="currentLang === 'ar' ? 'فروع بنسبة إنجاز 90% فأكثر' : 'Branches >= 90%'">
-                🟢 {{ executiveKpis.excellentCount }} {{ currentLang === 'ar' ? 'ممتاز' : 'Excellent' }}
+              <span class="heatmap-badge heatmap-badge-excellent" :title="t('heatmap.tip.excellent')">
+                🟢 {{ executiveKpis.excellentCount }} {{ t('heatmap.excellent') }}
               </span>
-              <span class="heatmap-badge heatmap-badge-good" :title="currentLang === 'ar' ? 'فروع بنسبة إنجاز بين 70% و 89%' : 'Branches 70% - 89%'">
-                🟡 {{ executiveKpis.goodCount }} {{ currentLang === 'ar' ? 'جيد' : 'Good' }}
+              <span class="heatmap-badge heatmap-badge-good" :title="t('heatmap.tip.good')">
+                🟡 {{ executiveKpis.goodCount }} {{ t('heatmap.good') }}
               </span>
-              <span class="heatmap-badge heatmap-badge-critical" :title="currentLang === 'ar' ? 'فروع بنسبة إنجاز أقل من 70%' : 'Branches < 70%'">
-                🔴 {{ executiveKpis.criticalCount }} {{ currentLang === 'ar' ? 'يحتاج تدخل' : 'Needs Action' }}
+              <span class="heatmap-badge heatmap-badge-critical" :title="t('heatmap.tip.critical')">
+                🔴 {{ executiveKpis.criticalCount }} {{ t('heatmap.critical') }}
               </span>
             </div>
           </div>
@@ -587,16 +597,16 @@
             <!-- 1. إجمالي المبيعات العامة مقارنة بالتارجت المستهدف -->
             <div class="executive-kpi-box">
               <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
-                <span style="font-size:11px;color:#94a3b8;font-weight:700;">💰 {{ currentLang === 'ar' ? 'إجمالي مبيعات المنشأة' : 'Total Company Sales' }}</span>
+                <span style="font-size:11px;color:#94a3b8;font-weight:700;">💰 {{ t('exec.totalSales') }}</span>
                 <span style="font-size:10px;padding:2px 6px;border-radius:4px;background:rgba(212,168,75,0.15);color:#f5cf7a;font-weight:800;">
-                  {{ executiveKpis.recordedBranchesCount }}/{{ executiveKpis.branchesCount }} {{ currentLang === 'ar' ? 'فروع' : 'Branches' }}
+                  {{ executiveKpis.recordedBranchesCount }}/{{ executiveKpis.branchesCount }} {{ t('exec.branchesUnit') }}
                 </span>
               </div>
               <p style="font-size:24px;font-weight:900;color:#fff;margin:2px 0 6px;font-family:'SaudiRiyal',system-ui,sans-serif;letter-spacing:-0.5px;">
                 {{ formatSAR(executiveKpis.totalSales) }}
               </p>
               <div style="display:flex;justify-content:space-between;font-size:11px;color:#cbd5e1;padding-top:6px;border-top:1px dashed rgba(255,255,255,0.08);">
-                <span>🎯 {{ currentLang === 'ar' ? 'التارجت المطلوب:' : 'Target:' }}</span>
+                <span>🎯 {{ t('exec.targetRequired') }}</span>
                 <strong style="color:#e6c074;">{{ formatSAR(executiveKpis.totalBaseTarget) }}</strong>
               </div>
             </div>
@@ -604,9 +614,9 @@
             <!-- 2. نسبة الإنجاز الكلية للمنشأة (مع شريط تقدم ديناميكي) -->
             <div class="executive-kpi-box">
               <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
-                <span style="font-size:11px;color:#94a3b8;font-weight:700;">📈 {{ currentLang === 'ar' ? 'نسبة الإنجاز الكلية' : 'Overall Achievement' }}</span>
+                <span style="font-size:11px;color:#94a3b8;font-weight:700;">📈 {{ t('exec.overallAchievement') }}</span>
                 <span class="heatmap-badge" :class="executiveKpis.overallPct >= 90 ? 'heatmap-badge-excellent' : (executiveKpis.overallPct >= 70 ? 'heatmap-badge-good' : 'heatmap-badge-critical')">
-                  {{ executiveKpis.overallPct >= 90 ? '🟢 ممتاز' : (executiveKpis.overallPct >= 70 ? '🟡 جيد' : '🔴 يحتاج تسريع') }}
+                  {{ executiveKpis.overallPct >= 90 ? ('🟢 ' + t('heatmap.excellent')) : (executiveKpis.overallPct >= 70 ? ('🟡 ' + t('heatmap.good')) : ('🔴 ' + t('heatmap.criticalShort'))) }}
                 </span>
               </div>
               <p style="font-size:26px;font-weight:900;margin:2px 0;font-family:system-ui,sans-serif;" :style="{color: executiveKpis.overallPct >= 90 ? '#34d399' : (executiveKpis.overallPct >= 70 ? '#fbbf24' : '#fb7185')}">
@@ -631,7 +641,7 @@
 
             <!-- 3. مؤشر أداء الفروع (الأعلى مبيعاً وإنجازاً VS الأقل أداءً) -->
             <div class="executive-kpi-box">
-              <p style="font-size:11px;color:#94a3b8;font-weight:700;margin:0 0 6px;">⚡ {{ currentLang === 'ar' ? 'مؤشر أداء الفروع' : 'Branch Performance' }}</p>
+              <p style="font-size:11px;color:#94a3b8;font-weight:700;margin:0 0 6px;">⚡ {{ t('exec.branchPerformance') }}</p>
               
               <!-- الفرع الأعلى -->
               <div v-if="executiveKpis.topBranch" @click="selectBranchAndFocus(executiveKpis.topBranch.id)" style="cursor:pointer;background:rgba(16,185,129,0.1);border:1px solid rgba(16,185,129,0.25);border-radius:8px;padding:6px 10px;margin-bottom:6px;display:flex;justify-content:space-between;align-items:center;transition:background 0.15s;" title="انقر لمعاينة الفرع">
@@ -658,7 +668,7 @@
               </div>
 
               <div v-if="!executiveKpis.topBranch" style="color:#64748b;font-size:11px;text-align:center;padding:12px 0;">
-                {{ currentLang === 'ar' ? 'لا توجد بيانات فروع مسجلة لهذا اليوم' : 'No branch data recorded yet' }}
+                {{ t('exec.noDataToday') }}
               </div>
             </div>
           </div>
@@ -666,8 +676,8 @@
           <!-- شريط الخريطة الحرارية الأفقي للفروع (Branch Heatmap Strip) -->
           <div style="margin-top:14px;padding-top:10px;border-top:1px solid rgba(255,255,255,0.08);">
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
-              <span style="font-size:11px;color:#e6c074;font-weight:bold;">🗺️ {{ currentLang === 'ar' ? 'الخريطة الحرارية للفروع (اختر فرعاً للمعاينة السريعة):' : 'Branch Heatmap Quick Selector:' }}</span>
-              <span style="font-size:10px;color:#94a3b8;">{{ allowedBranches.length }} {{ currentLang === 'ar' ? 'فرع' : 'Branches' }}</span>
+              <span style="font-size:11px;color:#e6c074;font-weight:bold;">🗺️ {{ t('exec.heatmapQuickSelector') }}</span>
+              <span style="font-size:10px;color:#94a3b8;">{{ allowedBranches.length }} {{ t('exec.branchUnit') }}</span>
             </div>
             <div class="branch-heatmap-strip">
               <div v-for="b in allowedBranches" :key="b.id"
@@ -700,11 +710,11 @@
               <span style="font-size:20px;">🧠</span>
               <div>
                 <h3 style="margin:0;font-size:14px;font-weight:900;color:#f5cf7a;display:flex;align-items:center;gap:6px;">
-                  <span>{{ currentLang === 'ar' ? 'مركز الرؤى والذكاء الإحصائي' : 'Smart Insights Hub' }}</span>
+                  <span>{{ t('insights.title') }}</span>
                   <span style="font-size:10px;padding:2px 6px;border-radius:4px;background:rgba(59,130,246,0.2);color:#93c5fd;font-weight:700;">v25.0</span>
                 </h3>
                 <p style="margin:2px 0 0;font-size:11px;color:#94a3b8;">
-                  {{ currentLang === 'ar' ? 'توقعات فورية، تشخيص بيعي ذكي، ومصفوفة الأداء العادلة' : 'Real-time forecasting, AI diagnostics, & staff matrix' }}
+                  {{ t('insights.subtitle') }}
                 </p>
               </div>
             </div>
@@ -713,15 +723,15 @@
             <div class="smart-insights-nav" style="margin-bottom:0;padding-bottom:0;border-bottom:none;">
               <button @click="smartInsightsTab = 'forecast'" class="smart-tab-btn" :class="{ active: smartInsightsTab === 'forecast' }">
                 <span>📈</span>
-                <span>{{ currentLang === 'ar' ? 'توقعات المبيعات' : 'Sales Forecast' }}</span>
+                <span>{{ t('insights.tabs.forecast') }}</span>
               </button>
               <button @click="smartInsightsTab = 'diagnostics'" class="smart-tab-btn" :class="{ active: smartInsightsTab === 'diagnostics' }">
                 <span>🔍</span>
-                <span>{{ currentLang === 'ar' ? 'المساعد التشخيصي' : 'AI Diagnostics' }}</span>
+                <span>{{ t('insights.tabs.diagnostics') }}</span>
               </button>
               <button @click="smartInsightsTab = 'matrix'" class="smart-tab-btn" :class="{ active: smartInsightsTab === 'matrix' }">
                 <span>👥</span>
-                <span>{{ currentLang === 'ar' ? 'مصفوفة البائعين' : 'Staff Matrix' }}</span>
+                <span>{{ t('insights.tabs.matrix') }}</span>
               </button>
             </div>
           </div>
@@ -730,12 +740,12 @@
           <div v-show="smartInsightsTab === 'forecast'">
             <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;padding:8px 12px;background:rgba(255,255,255,0.03);border-radius:8px;">
               <div style="font-size:12px;color:#cbd5e1;">
-                <span>🎯 {{ currentLang === 'ar' ? 'نطاق التوقع:' : 'Forecast Scope:' }} </span>
+                <span>🎯 {{ t('insights.forecast.scope') }} </span>
                 <strong style="color:#e6c074;">{{ smartSalesForecast.scopeName }}</strong>
-                <span style="color:#94a3b8;font-size:11px;margin:0 4px;">• {{ smartSalesForecast.monthName }} ({{ smartSalesForecast.currentDay }} من أصل {{ smartSalesForecast.daysInMonth }} يوماً)</span>
+                <span style="color:#94a3b8;font-size:11px;margin:0 4px;">• {{ smartSalesForecast.monthName }} ({{ smartSalesForecast.currentDay }} / {{ smartSalesForecast.daysInMonth }})</span>
               </div>
               <div style="display:flex;align-items:center;gap:6px;">
-                <span style="font-size:11px;color:#94a3b8;">{{ currentLang === 'ar' ? 'احتمالية التحقيق:' : 'Target Probability:' }}</span>
+                <span style="font-size:11px;color:#94a3b8;">{{ t('insights.forecast.probability') }}</span>
                 <span class="heatmap-badge" :class="smartSalesForecast.statusClass" style="font-size:11px;padding:3px 8px;font-weight:800;">
                   {{ smartSalesForecast.statusIcon }} {{ smartSalesForecast.probability }}% — {{ smartSalesForecast.statusText }}
                 </span>
@@ -745,10 +755,10 @@
             <div class="forecast-kpi-grid">
               <!-- Projected Month-End Sales -->
               <div class="forecast-kpi-card">
-                <p style="font-size:11px;color:#94a3b8;margin:0 0 4px;font-weight:700;">🚀 {{ currentLang === 'ar' ? 'المبيعات المتوقعة بنهاية الشهر' : 'Projected Month-End Sales' }}</p>
+                <p style="font-size:11px;color:#94a3b8;margin:0 0 4px;font-weight:700;">🚀 {{ t('insights.forecast.projectedSales') }}</p>
                 <p style="font-size:22px;font-weight:900;color:#fff;margin:2px 0 6px;">{{ formatSAR(smartSalesForecast.projectedMonthEnd) }}</p>
                 <div style="display:flex;justify-content:space-between;align-items:center;font-size:11px;color:#cbd5e1;padding-top:6px;border-top:1px dashed rgba(255,255,255,0.08);">
-                  <span>{{ currentLang === 'ar' ? 'نسبة الإنجاز المتوقعة:' : 'Projected Achievement:' }}</span>
+                  <span>{{ t('insights.forecast.projectedPct') }}</span>
                   <strong :style="{ color: smartSalesForecast.projectedPct >= 95 ? '#34d399' : (smartSalesForecast.projectedPct >= 80 ? '#fbbf24' : '#fb7185') }">
                     {{ smartSalesForecast.projectedPct }}%
                   </strong>
@@ -757,32 +767,32 @@
 
               <!-- Actual Sales Achieved -->
               <div class="forecast-kpi-card">
-                <p style="font-size:11px;color:#94a3b8;margin:0 0 4px;font-weight:700;">💰 {{ currentLang === 'ar' ? 'المتحقق الفعلي حتى اليوم' : 'Actual Sales Elapsed' }}</p>
+                <p style="font-size:11px;color:#94a3b8;margin:0 0 4px;font-weight:700;">💰 {{ t('insights.forecast.actualSales') }}</p>
                 <p style="font-size:22px;font-weight:900;color:#34d399;margin:2px 0 6px;">{{ formatSAR(smartSalesForecast.actual) }}</p>
                 <div style="display:flex;justify-content:space-between;align-items:center;font-size:11px;color:#cbd5e1;padding-top:6px;border-top:1px dashed rgba(255,255,255,0.08);">
-                  <span>{{ currentLang === 'ar' ? 'من أصل التارجت:' : 'Of Base Target:' }}</span>
+                  <span>{{ t('insights.forecast.ofBaseTarget') }}</span>
                   <strong style="color:#e6c074;">{{ formatSAR(smartSalesForecast.target) }}</strong>
                 </div>
               </div>
 
               <!-- Required Daily Run-Rate -->
               <div class="forecast-kpi-card">
-                <p style="font-size:11px;color:#94a3b8;margin:0 0 4px;font-weight:700;">⚡ {{ currentLang === 'ar' ? 'المعدل اليومي المطلوب' : 'Required Daily Run-Rate' }}</p>
-                <p style="font-size:22px;font-weight:900;color:#f5cf7a;margin:2px 0 6px;">{{ formatSAR(smartSalesForecast.requiredDailyRate) }} <span style="font-size:12px;font-weight:normal;color:#94a3b8;">/ {{ currentLang === 'ar' ? 'يوم' : 'day' }}</span></p>
+                <p style="font-size:11px;color:#94a3b8;margin:0 0 4px;font-weight:700;">⚡ {{ t('insights.forecast.requiredDaily') }}</p>
+                <p style="font-size:22px;font-weight:900;color:#f5cf7a;margin:2px 0 6px;">{{ formatSAR(smartSalesForecast.requiredDailyRate) }} <span style="font-size:12px;font-weight:normal;color:#94a3b8;">/ {{ t('insights.forecast.perDay') }}</span></p>
                 <div style="display:flex;justify-content:space-between;align-items:center;font-size:11px;color:#cbd5e1;padding-top:6px;border-top:1px dashed rgba(255,255,255,0.08);">
-                  <span>{{ currentLang === 'ar' ? 'الأيام المتبقية:' : 'Remaining Days:' }}</span>
-                  <strong style="color:#93c5fd;">{{ smartSalesForecast.remainingDays }} {{ currentLang === 'ar' ? 'يوم' : 'days' }}</strong>
+                  <span>{{ t('insights.forecast.remainingDays') }}</span>
+                  <strong style="color:#93c5fd;">{{ smartSalesForecast.remainingDays }} {{ t('insights.forecast.daysUnit') }}</strong>
                 </div>
               </div>
 
               <!-- Current Daily Avg & Gap -->
               <div class="forecast-kpi-card">
-                <p style="font-size:11px;color:#94a3b8;margin:0 0 4px;font-weight:700;">📅 {{ currentLang === 'ar' ? 'المتوسط اليومي الفعلي' : 'Current Daily Average' }}</p>
-                <p style="font-size:22px;font-weight:900;color:#60a5fa;margin:2px 0 6px;">{{ formatSAR(smartSalesForecast.currentDailyAvg) }} <span style="font-size:12px;font-weight:normal;color:#94a3b8;">/ {{ currentLang === 'ar' ? 'يوم' : 'day' }}</span></p>
+                <p style="font-size:11px;color:#94a3b8;margin:0 0 4px;font-weight:700;">📅 {{ t('insights.forecast.currentDailyAvg') }}</p>
+                <p style="font-size:22px;font-weight:900;color:#60a5fa;margin:2px 0 6px;">{{ formatSAR(smartSalesForecast.currentDailyAvg) }} <span style="font-size:12px;font-weight:normal;color:#94a3b8;">/ {{ t('insights.forecast.perDay') }}</span></p>
                 <div style="display:flex;justify-content:space-between;align-items:center;font-size:11px;padding-top:6px;border-top:1px dashed rgba(255,255,255,0.08);">
-                  <span style="color:#cbd5e1;">{{ currentLang === 'ar' ? 'فارق الرن ريت:' : 'Run-rate Gap:' }}</span>
+                  <span style="color:#cbd5e1;">{{ t('insights.forecast.runRateGap') }}</span>
                   <strong :style="{ color: smartSalesForecast.runRateGap <= 0 ? '#34d399' : '#fb7185' }">
-                    {{ smartSalesForecast.runRateGap <= 0 ? '✓ ' + (currentLang === 'ar' ? 'فائض بيعي' : 'Ahead') : '▲ ' + formatSAR(smartSalesForecast.runRateGap) }}
+                    {{ smartSalesForecast.runRateGap <= 0 ? '✓ ' + t('insights.forecast.ahead') : '▲ ' + formatSAR(smartSalesForecast.runRateGap) }}
                   </strong>
                 </div>
               </div>
@@ -790,7 +800,7 @@
 
             <div style="margin-top:10px;padding:8px 12px;background:rgba(59,130,246,0.08);border:1px solid rgba(59,130,246,0.2);border-radius:8px;font-size:11px;color:#93c5fd;display:flex;align-items:center;gap:6px;">
               <span>ℹ️</span>
-              <span>{{ currentLang === 'ar' ? 'الحسابات مبنية على أوزان التجزئة السعودية الأسبوعية (الخميس 1.35x، الجمعة 1.45x، السبت 1.30x، الأحد-الأربعاء 0.85x) لضمان أعلى دقة تنبؤية.' : 'Weighted by Saudi retail cycle footfall (Thu 1.35x, Fri 1.45x, Sat 1.30x, Sun-Wed 0.85x).' }}</span>
+              <span>{{ t('insights.forecast.weightsNote') }}</span>
             </div>
           </div>
 
@@ -809,7 +819,7 @@
                 </div>
               </div>
               <p style="margin:0;font-size:11px;color:#cbd5e1;">
-                {{ currentLang === 'ar' ? 'تشخيص إحصائي فوري بناءً على مؤشرات اليومية، حضور الفريق، وتوزيع السلة الشرائية لـ ' + smartAIDiagnostics.branchName : 'Instant automated operational diagnostic based on attendance, ticket size, and team distribution for ' + smartAIDiagnostics.branchName }}
+                {{ t('insights.diag.subtitle', { branch: smartAIDiagnostics.branchName }) }}
               </p>
             </div>
 
@@ -834,7 +844,7 @@
             <div class="diagnostic-recommendation-box">
               <div style="font-weight:800;font-size:12px;margin-bottom:6px;color:#f5cf7a;display:flex;align-items:center;gap:6px;">
                 <span>💡</span>
-                <span>{{ currentLang === 'ar' ? 'توصيات إدارية عملية قابلة للتطبيق الفوري:' : 'Actionable Management Recommendations:' }}</span>
+                <span>{{ t('insights.diag.recommendationsTitle') }}</span>
               </div>
               <ul style="margin:0;padding-right:20px;padding-left:20px;font-size:12px;line-height:1.5;">
                 <li v-for="(rec, rIdx) in smartAIDiagnostics.recommendations" :key="rIdx" style="margin-bottom:4px;">
@@ -848,21 +858,21 @@
           <div v-show="smartInsightsTab === 'matrix'">
             <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px;">
               <span style="font-size:12px;color:#cbd5e1;font-weight:700;">
-                👥 {{ currentLang === 'ar' ? 'تصنيف الكفاءة والإنتاجية:' : 'Staff Performance Buckets:' }}
+                👥 {{ t('insights.matrix.title') }}
               </span>
               <!-- Category Filter Chips -->
               <div style="display:flex;gap:6px;flex-wrap:wrap;">
                 <button @click="staffMatrixCategory = 'all'" class="smart-tab-btn" :class="{ active: staffMatrixCategory === 'all' }" style="font-size:11px;padding:3px 8px;">
-                  {{ currentLang === 'ar' ? 'الكل' : 'All' }} ({{ staffPerformanceMatrix.counts.all }})
+                  {{ t('insights.matrix.all') }} ({{ staffPerformanceMatrix.counts.all }})
                 </button>
                 <button @click="staffMatrixCategory = 'top'" class="smart-tab-btn" :class="{ active: staffMatrixCategory === 'top' }" style="font-size:11px;padding:3px 8px;">
-                  🏆 {{ currentLang === 'ar' ? 'المتصدرون' : 'Top' }} ({{ staffPerformanceMatrix.counts.top }})
+                  🏆 {{ t('insights.matrix.top') }} ({{ staffPerformanceMatrix.counts.top }})
                 </button>
                 <button @click="staffMatrixCategory = 'improved'" class="smart-tab-btn" :class="{ active: staffMatrixCategory === 'improved' }" style="font-size:11px;padding:3px 8px;">
-                  📈 {{ currentLang === 'ar' ? 'الأكثر تطوراً' : 'Most Improved' }} ({{ staffPerformanceMatrix.counts.improved }})
+                  📈 {{ t('insights.matrix.improved') }} ({{ staffPerformanceMatrix.counts.improved }})
                 </button>
                 <button @click="staffMatrixCategory = 'coaching'" class="smart-tab-btn" :class="{ active: staffMatrixCategory === 'coaching' }" style="font-size:11px;padding:3px 8px;">
-                  ⚠️ {{ currentLang === 'ar' ? 'بحاجة لتوجيه' : 'Coaching' }} ({{ staffPerformanceMatrix.counts.coaching }})
+                  ⚠️ {{ t('insights.matrix.coaching') }} ({{ staffPerformanceMatrix.counts.coaching }})
                 </button>
               </div>
             </div>
@@ -887,17 +897,17 @@
 
                 <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;background:rgba(0,0,0,0.2);padding:6px 8px;border-radius:6px;font-size:11px;margin-bottom:6px;">
                   <div>
-                    <span style="color:#94a3b8;font-size:10px;">{{ currentLang === 'ar' ? 'مبيعات اليوم:' : 'Today Sales:' }}</span>
+                    <span style="color:#94a3b8;font-size:10px;">{{ t('insights.matrix.todaySales') }}</span>
                     <strong style="display:block;color:#34d399;">{{ formatSAR(m.daySales) }}</strong>
                   </div>
                   <div>
-                    <span style="color:#94a3b8;font-size:10px;">{{ currentLang === 'ar' ? 'مبيعات الشهر:' : 'Month Sales:' }}</span>
+                    <span style="color:#94a3b8;font-size:10px;">{{ t('insights.matrix.monthSales') }}</span>
                     <strong style="display:block;color:#60a5fa;">{{ formatSAR(m.monthSales) }}</strong>
                   </div>
                 </div>
 
                 <div style="display:flex;justify-content:space-between;align-items:center;font-size:10px;color:#cbd5e1;margin-bottom:4px;">
-                  <span>{{ currentLang === 'ar' ? 'نسبة الإنجاز:' : 'Achievement:' }}</span>
+                  <span>{{ t('insights.matrix.achievement') }}</span>
                   <strong :style="{ color: m.effectivePct >= 90 ? '#34d399' : (m.effectivePct >= 70 ? '#fbbf24' : '#fb7185') }">
                     {{ m.effectivePct }}%
                   </strong>
@@ -912,7 +922,7 @@
             </div>
 
             <div v-if="staffPerformanceMatrix.filteredItems.length === 0" style="text-align:center;padding:24px;color:#94a3b8;font-size:12px;">
-              {{ currentLang === 'ar' ? 'لا يوجد موظفون في هذا التصنيف حالياً' : 'No staff in this bucket currently' }}
+              {{ t('insights.matrix.empty') }}
             </div>
           </div>
         </div>
@@ -984,7 +994,7 @@
             <div style="flex:1;">
               <span>{{ t('dashboard.historical.notice', '', { day: dayNameOfSelectedDate, date: selectedDate }) }}</span>
               <span v-if="isPastDateLocked" style="display:block;font-size:11px;color:#f87171;margin-top:2px;font-weight:bold;">
-                🔒 {{ currentLang === 'ar' ? 'هذا اليوم مغلق للقراءة فقط — يتطلب صلاحية تعديل الأيام السابقة.' : 'This day is locked (read-only) — requires edit past days permission.' }}
+                🔒 {{ t('monitor.pastLocked') }}
               </span>
             </div>
             <button @click="setDate('today')" style="background:none;border:1px solid currentColor;color:inherit;border-radius:6px;padding:4px 10px;font-size:11px;cursor:pointer;">{{ t('dashboard.historical.backToday') }}</button>
@@ -994,7 +1004,7 @@
         <div v-if="!selectedBranch" class="card" style="border-radius:16px;padding:36px 20px;text-align:center;color:#94a3b8;">
           <div style="font-size:42px;margin-bottom:10px;">📊</div>
           <h3 style="font-size:16px;font-weight:800;color:#fff;margin:0 0 6px;">{{ t('dashboard.empty.selectBranch') }}</h3>
-          <p style="font-size:12px;color:#94a3b8;margin:0 0 16px;">{{ currentLang === 'ar' ? 'اختر فرعاً من القائمة أعلاه أو اضغط على أي فرع في شريط الخريطة الحرارية' : 'Select a branch from the list or tap any branch chip on the heatmap' }}</p>
+          <p style="font-size:12px;color:#94a3b8;margin:0 0 16px;">{{ t('monitor.selectBranchHint') }}</p>
           <div style="display:flex;justify-content:center;gap:8px;flex-wrap:wrap;max-width:600px;margin:0 auto;">
             <button v-for="b in allowedBranches" :key="b.id"
                     @click="selectBranchAndFocus(b.id)"
@@ -1014,10 +1024,10 @@
                 <span style="font-size:24px;">🔒</span>
                 <div>
                   <h4 style="margin:0 0 2px;font-size:13px;font-weight:900;color:#f5cf7a;display:flex;align-items:center;gap:6px;">
-                    <span>{{ currentLang === 'ar' ? 'هذه اليومية معتمدة ومغلقة' : 'This Day is Closed & Sealed' }}</span>
+                    <span>{{ t('dayClose.bannerTitle') }}</span>
                   </h4>
                   <p style="margin:0;font-size:11px;color:#cbd5e1;line-height:1.4;">
-                    <span>{{ currentLang === 'ar' ? 'بواسطة:' : 'By:' }} <strong style="color:#fff;">{{ dayCloseInfo.closedBy }}</strong></span>
+                    <span>{{ t('dayClose.closedBy') }} <strong style="color:#fff;">{{ dayCloseInfo.closedBy }}</strong></span>
                     <span style="margin:0 6px;opacity:0.5;">•</span>
                     <span>{{ dayCloseInfo.closedAt }}</span>
                     <template v-if="dayCloseInfo.closeNote">
@@ -1028,7 +1038,7 @@
                 </div>
               </div>
               <button v-if="canReopenDay" @click="openReopenModal" class="btn-ghost" style="border-color:#e6c074;color:#e6c074;padding:6px 14px;font-size:12px;font-weight:800;border-radius:8px;cursor:pointer;white-space:nowrap;">
-                🔓 {{ currentLang === 'ar' ? 'إعادة فتح اليومية' : 'Reopen Day' }}
+                🔓 {{ t('dayClose.reopenBtn') }}
               </button>
             </div>
           </div>
@@ -1102,7 +1112,7 @@
             <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
               <div>
                 <h3 style="font-size:13px;font-weight:bold;color:#93c5fd;margin:0 0 2px;">{{ t('dashboard.invPcs.title') }}</h3>
-                <p style="font-size:11px;color:#94a3b8;margin:0;">{{ currentLang === 'ar' ? 'الفواتير والقطع ومتابعة التارجت الشهري' : 'Invoices, Pieces & Monthly Progress' }}</p>
+                <p style="font-size:11px;color:#94a3b8;margin:0;">{{ t('dashboard.invPcs.subtitle') }}</p>
               </div>
             </div>
 
@@ -1117,13 +1127,13 @@
                 <input type="number" min="0" inputmode="numeric" :value="branchPiecesInput === 0 ? '' : branchPiecesInput" @focus="$event.target.select()" @input="branchPiecesInput = Number($event.target.value) || 0" :disabled="!canEnterDailySales" class="pieces-input" placeholder="0" style="height:40px;min-height:40px;font-family:system-ui,sans-serif;direction:ltr;text-align:center;box-sizing:border-box;">
               </div>
               <div>
-                <label style="display:block;font-size:11px;color:#e6c074;margin-bottom:4px;font-weight:bold;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">📅 {{ currentLang === 'ar' ? 'تارجت الشهر (﷼)' : 'Month Target (SAR)' }}</label>
+                <label style="display:block;font-size:11px;color:#e6c074;margin-bottom:4px;font-weight:bold;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">📅 {{ t('monitor.monthTargetSar') }}</label>
                 <input type="text" inputmode="numeric" :value="branchMonthlyTargetInput ? formatNum(branchMonthlyTargetInput) : ''" @focus="$event.target.select()" @input="branchMonthlyTargetInput = Number($event.target.value.replace(/[^\d]/g, '')) || 0" :disabled="!canEditTarget" class="target-input-heroes" placeholder="0" style="height:40px;min-height:40px;font-family:system-ui,sans-serif;direction:ltr;text-align:center;box-sizing:border-box;">
               </div>
               <div>
                 <label style="display:flex;align-items:center;justify-content:space-between;font-size:11px;color:#34d399;margin-bottom:4px;font-weight:bold;white-space:nowrap;">
-                  <span>📈 {{ currentLang === 'ar' ? 'مبيعات الشهر (﷼)' : 'MTD Sales (SAR)' }}</span>
-                  <button v-if="dayData && dayData.mtdSales > 0" @click="resetManualMtdSales" type="button" class="tooltip-container" :data-tooltip="currentLang === 'ar' ? 'الرجوع للحساب التلقائي' : 'Reset to auto calculated'" style="background:rgba(245,158,11,0.18);border:1px solid rgba(245,158,11,0.45);color:#f5cf7a;border-radius:4px;cursor:pointer;padding:1px 6px;font-size:11px;font-weight:900;line-height:1;" title="استعادة الحساب التلقائي">↺</button>
+                  <span>📈 {{ t('monitor.mtdSalesSar') }}</span>
+                  <button v-if="dayData && dayData.mtdSales > 0" @click="resetManualMtdSales" type="button" class="tooltip-container" :data-tooltip="t('monitor.resetMtdTooltip')" style="background:rgba(245,158,11,0.18);border:1px solid rgba(245,158,11,0.45);color:#f5cf7a;border-radius:4px;cursor:pointer;padding:1px 6px;font-size:11px;font-weight:900;line-height:1;" :title="t('monitor.resetMtdTooltip')">↺</button>
                 </label>
                 <input type="text" inputmode="numeric" :value="branchMtdSalesInput ? formatNum(branchMtdSalesInput) : ''" @focus="$event.target.select()" @input="branchMtdSalesInput = Number($event.target.value.replace(/[^\d]/g, '')) || 0" :disabled="!canEnterDailySales" class="sales-input" placeholder="0" style="height:40px;min-height:40px;font-family:system-ui,sans-serif;direction:ltr;text-align:center;box-sizing:border-box;">
               </div>
@@ -1133,17 +1143,17 @@
             <div style="display:grid;grid-template-columns:repeat(2, 1fr);gap:10px;">
               <div style="background:linear-gradient(135deg,rgba(59,130,246,.15),transparent);border:1px solid rgba(59,130,246,.4);border-radius:10px;padding:10px 12px;min-width:0;">
                 <p style="font-size:11px;color:#93c5fd;margin:0 0 2px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
-                  🎯 {{ currentLang === 'ar' ? 'UPT (معدل القطع)' : 'UPT (Units/Tx)' }}
+                  🎯 {{ t('monitor.uptLabel') }}
                 </p>
                 <p style="font-size:22px;font-weight:900;color:#fff;margin:4px 0;line-height:1;font-family:system-ui,sans-serif;">{{ branchUPT.toFixed(2) }}</p>
                 <p style="font-size:10px;color:#94a3b8;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ formatNum(branchPieces) }} ÷ {{ formatNum(branchInvoices) }}</p>
               </div>
               <div style="background:linear-gradient(135deg,rgba(212,168,75,.15),transparent);border:1px solid rgba(212,168,75,.4);border-radius:10px;padding:10px 12px;min-width:0;">
                 <p style="font-size:11px;color:#e6c074;margin:0 0 2px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
-                  💰 {{ currentLang === 'ar' ? 'ATV (معدل الفاتورة)' : 'ATV (Avg Tx Val)' }}
+                  💰 {{ t('monitor.atvLabel') }}
                 </p>
                 <p style="font-size:22px;font-weight:900;color:#fff;margin:4px 0;line-height:1;font-family:'SaudiRiyal',system-ui,sans-serif;">{{ formatNum(branchATV) }} ﷼</p>
-                <p style="font-size:10px;color:#94a3b8;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ currentLang === 'ar' ? 'لكل فاتورة' : 'per invoice' }}</p>
+                <p style="font-size:10px;color:#94a3b8;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ t('monitor.perInvoice') }}</p>
               </div>
               <div
                 :style="{
@@ -1161,7 +1171,7 @@
                   <div style="display:flex;align-items:center;gap:6px;">
                     <span style="font-size:13px;">🎯</span>
                     <span style="font-size:12px;font-weight:700;color:#fff;white-space:nowrap;">
-                      {{ currentLang === 'ar' ? 'إنجاز الشهر (MTD)' : 'Monthly (MTD)' }}
+                      {{ t('monitor.monthlyMtd') }}
                     </span>
                   </div>
                   <div style="font-size:18px;font-weight:900;line-height:1;font-family:system-ui,sans-serif;" :style="{color: branchMonthlyAchievementPct >= 100 ? '#34d399' : branchMonthlyAchievementPct >= 70 ? '#fbbf24' : '#fb7185'}">
@@ -1187,10 +1197,10 @@
                   class="btn-close-day-action btn-sm"
                   :class="isDayClosed ? 'btn-success-subtle' : 'btn-warning-subtle'"
                   :style="isDayClosed ? 'font-weight:700;display:inline-flex;align-items:center;gap:5px;border:1.5px solid #10b981;color:#10b981;background:rgba(16,185,129,0.15);cursor:pointer;' : 'font-weight:700;display:inline-flex;align-items:center;gap:5px;border:1.5px solid rgba(212,168,75,0.7);color:#fcd34d;background:rgba(212,168,75,0.15);cursor:pointer;'"
-                  :title="isDayClosed ? (currentLang === 'ar' ? 'اليومية مغلقة — اضغط لإعادة الفتح (للمدير العام)' : 'Day Closed — Click to Reopen (Admin)') : (currentLang === 'ar' ? 'اضغط لاعتماد وإغلاق اليومية' : 'Click to close and seal day')"
+                  :title="isDayClosed ? t('dayClose.tooltipClosedAdmin') : t('dayClose.tooltipOpen')"
                 >
-                  <span v-if="!isDayClosed">🔒 {{ currentLang === 'ar' ? 'اعتماد وإغلاق اليومية' : 'Close Day' }}</span>
-                  <span v-else>🔓 {{ currentLang === 'ar' ? 'اليومية مغلقة — إعادة فتح' : 'Day Closed — Reopen' }}</span>
+                  <span v-if="!isDayClosed">🔒 {{ t('dayClose.closeBtn') }}</span>
+                  <span v-else>🔓 {{ t('dayClose.closedReopenBtn') }}</span>
                 </button>
                 <button @click="exportDailyExcel" :disabled="!selectedBranch || !canExport" class="btn-success-subtle btn-sm">{{ t('dashboard.staff.actions.excel') }}</button>
                 <button @click="showCompareModal=true" class="btn-ghost btn-sm">{{ t('dashboard.staff.actions.compare') }}</button>
@@ -1220,8 +1230,8 @@
                     <td style="padding:8px 6px;text-align:center;">
                       <button type="button" @click="toggleAttendance(s.id)" :disabled="!canManageAttendance"
                         :class="['attendance-pill-btn', s.present ? 'is-present' : 'is-absent']"
-                        :title="s.present ? (currentLang === 'ar' ? 'حاضر (انقر للتحويل لغائب)' : 'Present (click to mark absent)') : (currentLang === 'ar' ? 'غائب (انقر للتحويل لحاضر)' : 'Absent (click to mark present)')">
-                        {{ s.present ? (currentLang === 'ar' ? '✅ حاضر' : '✅ Present') : (currentLang === 'ar' ? '⭕ غائب' : '⭕ Absent') }}
+                        :title="s.present ? t('monitor.presentTooltip') : t('monitor.absentTooltip')">
+                        {{ s.present ? t('monitor.presentBadge') : t('monitor.absentBadge') }}
                       </button>
                     </td>
                     <td style="padding:8px 6px;">
@@ -1245,7 +1255,7 @@
                     <td style="padding:8px 6px;"><input type="number" min="0" inputmode="numeric" :value="s.target === 0 ? '' : Math.round(s.target)" @focus="$event.target.select()" @input="updateStaffField(s.id, 'target', $event.target.value)" :disabled="!canEditTarget" class="target-input-base compact-target-input" placeholder="0"></td>
                     <td style="padding:8px 6px;"><input type="number" min="0" inputmode="numeric" :value="s.heroesTarget === 0 ? '' : Math.round(s.heroesTarget)" @focus="$event.target.select()" @input="updateStaffField(s.id, 'heroesTarget', $event.target.value)" :disabled="!canEditTarget" class="target-input-heroes compact-target-input" placeholder="0"></td>
                     <td style="padding:8px 6px;"><input type="number" min="0" inputmode="numeric" :value="s.championsTarget === 0 ? '' : Math.round(s.championsTarget)" @focus="$event.target.select()" @input="updateStaffField(s.id, 'championsTarget', $event.target.value)" :disabled="!canEditTarget" class="target-input-champions compact-target-input" placeholder="0"></td>
-                    <td style="padding:8px 6px;"><input type="number" min="0" step="any" inputmode="decimal" :value="s.sales === 0 ? '' : s.sales" @focus="$event.target.select()" @input="updateStaffField(s.id, 'sales', $event.target.value)" @keydown.enter.prevent="onSalesEnter(s.id)" :data-staff-sales="s.id" :disabled="!canEnterDailySales || !s.present || isDayClosed" :readonly="isDayClosed" class="sales-input compact-sales-input" :placeholder="currentLang === 'ar' ? (isDayClosed ? '🔒 اليومية مغلقة' : 'أدخل المبيعات...') : (isDayClosed ? '🔒 Day Closed' : 'Enter sales...')" :style="{opacity: (!s.present || isDayClosed) ? 0.45 : 1, cursor: isDayClosed ? 'not-allowed' : 'text'}"></td>
+                    <td style="padding:8px 6px;"><input type="number" min="0" step="any" inputmode="decimal" :value="s.sales === 0 ? '' : s.sales" @focus="$event.target.select()" @input="updateStaffField(s.id, 'sales', $event.target.value)" @keydown.enter.prevent="onSalesEnter(s.id)" :data-staff-sales="s.id" :disabled="!canEnterDailySales || !s.present || isDayClosed" :readonly="isDayClosed" class="sales-input compact-sales-input" :placeholder="isDayClosed ? t('monitor.dayClosedPlaceholder') : t('monitor.salesPlaceholder')" :style="{opacity: (!s.present || isDayClosed) ? 0.45 : 1, cursor: isDayClosed ? 'not-allowed' : 'text'}"></td>
                     <td style="padding:10px 6px;">
                       <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
                         <span style="font-size:15px;font-weight:900;" :style="{color: s.pct>=100 ? '#34d399' : s.pct>=70 ? '#fbbf24' : s.pct>0 ? '#fb7185' : '#64748b'}">{{ s.pct.toFixed(0) }}%</span>
@@ -1296,7 +1306,7 @@
             <!-- Sticky Sales Summary Mini-Bar for Mobile -->
             <div class="sticky-sales-summary-bar">
               <div class="sticky-summary-item">
-                <span class="label">{{ currentLang === 'ar' ? 'المبيعات:' : 'Sales:' }}</span>
+                <span class="label">{{ t('monitor.salesLabel') }}</span>
                 <span class="val highlight">{{ formatSAR(branchSales) }}</span>
               </div>
               <div class="sticky-summary-item">
@@ -1319,10 +1329,10 @@
                 class="btn-close-day-action btn-sm"
                 :class="isDayClosed ? 'btn-success-subtle' : 'btn-warning-subtle'"
                 :style="isDayClosed ? 'font-size:11px;padding:4px 8px;font-weight:700;white-space:nowrap;margin-inline-start:auto;border:1.5px solid #10b981;color:#10b981;background:rgba(16,185,129,0.15);cursor:pointer;' : 'font-size:11px;padding:4px 8px;font-weight:700;white-space:nowrap;margin-inline-start:auto;border:1.5px solid rgba(212,168,75,0.7);color:#fcd34d;background:rgba(212,168,75,0.15);cursor:pointer;'"
-                :title="isDayClosed ? (currentLang === 'ar' ? 'اليومية مغلقة — اضغط لإعادة الفتح' : 'Day Closed — Reopen') : (currentLang === 'ar' ? 'اضغط لاعتماد وإغلاق اليومية' : 'Close Day')"
+                :title="isDayClosed ? t('dayClose.tooltipClosed') : t('dayClose.tooltipOpen')"
               >
-                <span v-if="!isDayClosed">🔒 {{ currentLang === 'ar' ? 'إغلاق اليومية' : 'Close Day' }}</span>
-                <span v-else>🔓 {{ currentLang === 'ar' ? 'مغلقة (إعادة فتح)' : 'Closed (Reopen)' }}</span>
+                <span v-if="!isDayClosed">🔒 {{ t('dayClose.closeBtnShort') }}</span>
+                <span v-else>🔓 {{ t('dayClose.closedReopenShort') }}</span>
               </button>
             </div>
             <div v-if="branchStaff.length===0" class="card" style="border-radius:16px;padding:32px;text-align:center;color:#94a3b8;">{{ t('dashboard.staff.empty') }}</div>
@@ -1331,8 +1341,8 @@
                 <div style="display:flex;align-items:center;gap:10px;">
                   <button type="button" @click="toggleAttendance(s.id)" :disabled="!canManageAttendance"
                     :class="['attendance-pill-btn', s.present ? 'is-present' : 'is-absent']"
-                    :title="s.present ? (currentLang === 'ar' ? 'حاضر (انقر للتحويل لغائب)' : 'Present (click to mark absent)') : (currentLang === 'ar' ? 'غائب (انقر للتحويل لحاضر)' : 'Absent (click to mark present)')">
-                    {{ s.present ? (currentLang === 'ar' ? '✅ حاضر' : '✅ Present') : (currentLang === 'ar' ? '⭕ غائب' : '⭕ Absent') }}
+                    :title="s.present ? t('monitor.presentTooltip') : t('monitor.absentTooltip')">
+                    {{ s.present ? t('monitor.presentBadge') : t('monitor.absentBadge') }}
                   </button>
                   <div class="avatar-wrapper">
                     <div class="staff-avatar">
@@ -1372,7 +1382,7 @@
                     <span v-if="s.sales > 0" style="font-size:11px;color:#94a3b8;font-weight:600;">{{ formatSAR(s.sales) }}</span>
                   </div>
                   <div style="width:100%;">
-                    <input type="number" min="0" step="any" inputmode="decimal" :value="s.sales === 0 ? '' : s.sales" @focus="$event.target.select()" @input="updateStaffField(s.id, 'sales', $event.target.value)" @keydown.enter.prevent="onSalesEnter(s.id)" :data-staff-sales="s.id" :disabled="!canEnterDailySales || !s.present || isDayClosed" :readonly="isDayClosed" class="sales-input compact-sales-input" :placeholder="currentLang === 'ar' ? (isDayClosed ? '🔒 اليومية مغلقة' : 'أدخل المبيعات...') : (isDayClosed ? '🔒 Day Closed' : 'Enter sales...')" :style="{width:'100%', opacity: (!s.present || isDayClosed) ? 0.45 : 1, cursor: isDayClosed ? 'not-allowed' : 'text'}">
+                    <input type="number" min="0" step="any" inputmode="decimal" :value="s.sales === 0 ? '' : s.sales" @focus="$event.target.select()" @input="updateStaffField(s.id, 'sales', $event.target.value)" @keydown.enter.prevent="onSalesEnter(s.id)" :data-staff-sales="s.id" :disabled="!canEnterDailySales || !s.present || isDayClosed" :readonly="isDayClosed" class="sales-input compact-sales-input" :placeholder="isDayClosed ? t('monitor.dayClosedPlaceholder') : t('monitor.salesPlaceholder')" :style="{width:'100%', opacity: (!s.present || isDayClosed) ? 0.45 : 1, cursor: isDayClosed ? 'not-allowed' : 'text'}">
                   </div>
                 </div>
                 <div class="progress-bar" style="height:5px;"><div class="progress-bar-fill" :style="{width: Math.min(s.pct,100)+'%', background: s.pct>=100 ? '#10b981' : s.pct>=70 ? '#f59e0b' : '#ef4444'}"></div></div>
@@ -1417,11 +1427,11 @@
             <div class="summary-actions" style="margin-bottom:14px;display:flex;gap:10px;justify-content:center;flex-wrap:wrap;align-items:center;">
               <button @click="openShareModal()" class="btn-gold" style="padding:10px 24px;min-height:44px;font-size:14px;font-weight:800;display:inline-flex;align-items:center;gap:8px;box-shadow:0 4px 14px rgba(212,168,75,0.25);">
                 <span>📤</span>
-                <span>{{ currentLang === 'ar' ? 'مشاركة وتحميل بطاقة اليوم' : 'Share & Download Day Card' }}</span>
+                <span>{{ t('monitor.shareDayCard') }}</span>
               </button>
               <button @click="showInlineSummaryCard = !showInlineSummaryCard" class="btn-ghost" style="padding:10px 18px;min-height:44px;font-size:13px;font-weight:700;display:inline-flex;align-items:center;gap:6px;">
                 <span>👁️</span>
-                <span>{{ showInlineSummaryCard ? (currentLang === 'ar' ? 'إخفاء المعاينة' : 'Hide Preview') : (currentLang === 'ar' ? 'معاينة البطاقة' : 'Preview Card') }}</span>
+                <span>{{ showInlineSummaryCard ? t('monitor.hidePreview') : t('monitor.showPreview') }}</span>
               </button>
             </div>
 
@@ -1993,7 +2003,7 @@
           </div>
           <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap;">
             <button @click="showImportModal=true" :disabled="!canEditTarget" class="btn-gold" style="border:none;border-radius:8px;padding:10px 16px;font-size:13px;cursor:pointer;">{{ t('monthly.actions.import') }}</button>
-            <button @click="openSmartTargetModal" :disabled="!canEditTarget" class="btn-ghost" style="border-radius:8px;padding:10px 16px;font-size:13px;cursor:pointer;background:linear-gradient(135deg,rgba(212,168,75,0.22),rgba(59,130,246,0.18));border-color:#d4a84b;color:#f5cf7a;font-weight:bold;">🎯 {{ currentLang === 'ar' ? 'اقتراح وتوزيع التارجت الذكي' : 'Smart Target Generator' }}</button>
+            <button @click="openSmartTargetModal" :disabled="!canEditTarget" class="btn-ghost" style="border-radius:8px;padding:10px 16px;font-size:13px;cursor:pointer;background:linear-gradient(135deg,rgba(212,168,75,0.22),rgba(59,130,246,0.18));border-color:#d4a84b;color:#f5cf7a;font-weight:bold;">🎯 {{ t('smartTarget.openBtn') }}</button>
             <button @click="openDrawer" :disabled="!monthlyBranchId || !canEditTarget" class="btn-ghost" style="border-radius:8px;padding:10px 16px;font-size:13px;cursor:pointer;">{{ t('monthly.actions.distribute') }}</button>
             <button @click="exportMonthlyPDF" :disabled="!monthlyBranchId || !canExport" class="btn-ghost" style="border-radius:8px;padding:10px 16px;font-size:13px;cursor:pointer;">{{ t('monthly.actions.pdf') }}</button>
             <button @click="exportMonthlyExcel" :disabled="!monthlyBranchId || !canExport" class="btn-ghost" style="border-radius:8px;padding:10px 16px;font-size:13px;cursor:pointer;background:linear-gradient(135deg,rgba(16,185,129,.15),transparent);border-color:rgba(16,185,129,.5);color:#6ee7b7;">{{ t('monthly.actions.excel') }}</button>
@@ -2151,7 +2161,7 @@
           <div class="card" style="border-radius:16px;padding:16px;width:100%;box-sizing:border-box;">
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap;gap:8px;">
               <h3 style="font-size:14px;font-weight:bold;color:#e6c074;margin:0;">{{ t('monthly.days.title') }}</h3>
-              <span style="font-size:11px;color:#94a3b8;">{{ monthlyDays.length }} {{ currentLang === 'ar' ? 'يوم' : 'days' }}</span>
+              <span style="font-size:11px;color:#94a3b8;">{{ monthlyDays.length }} {{ t('insights.forecast.daysUnit') }}</span>
             </div>
 
             <!-- قائمة الأيام بنظام بطاقات قابلة للتمدد (Expandable Day Cards) 100% بدون أي سحب أفقي -->
@@ -2200,7 +2210,7 @@
                       {{ d.sales > 0 ? Math.round(d.sales).toLocaleString('en-US') : '0' }} <span style="font-size:10px;font-weight:600;color:#e6c074;">{{ currencySymbol }}</span>
                     </div>
                     <div style="font-size:10px;color:#94a3b8;margin-top:2px;white-space:nowrap;">
-                      {{ currentLang === 'ar' ? 'من' : 'of' }} {{ Math.round(d.baseTarget).toLocaleString('en-US') }}
+                      {{ t('monthly.daysOf') }} {{ Math.round(d.baseTarget).toLocaleString('en-US') }}
                     </div>
                   </div>
 
@@ -2294,11 +2304,11 @@
                     <!-- مؤشرات اليوم الإضافية -->
                     <div style="background:rgba(15,23,42,0.6);border:1px solid rgba(255,255,255,0.08);border-radius:8px;padding:8px 10px;display:flex;align-items:center;justify-content:space-around;gap:8px;font-size:11px;">
                       <div style="text-align:center;">
-                        <span style="color:#94a3b8;display:block;font-size:10px;">🧾 {{ currentLang === 'ar' ? 'فواتير' : 'Invoices' }}</span>
+                        <span style="color:#94a3b8;display:block;font-size:10px;">🧾 {{ t('monthly.invoicesShort') }}</span>
                         <strong style="color:#fff;font-family:sans-serif;">{{ d.invoices || 0 }}</strong>
                       </div>
                       <div style="text-align:center;">
-                        <span style="color:#94a3b8;display:block;font-size:10px;">🛍️ {{ currentLang === 'ar' ? 'قطع' : 'Pieces' }}</span>
+                        <span style="color:#94a3b8;display:block;font-size:10px;">🛍️ {{ t('monthly.piecesShort') }}</span>
                         <strong style="color:#fff;font-family:sans-serif;">{{ d.pieces || 0 }}</strong>
                       </div>
                       <div style="text-align:center;">
@@ -2310,7 +2320,7 @@
                         <strong style="color:#a78bfa;font-family:sans-serif;">{{ d.upt || 0 }}</strong>
                       </div>
                       <div style="text-align:center;">
-                        <span style="color:#94a3b8;display:block;font-size:10px;">📈 {{ currentLang === 'ar' ? 'تراكمي' : 'Cum.' }}</span>
+                        <span style="color:#94a3b8;display:block;font-size:10px;">📈 {{ t('monthly.cumShort') }}</span>
                         <strong style="color:#e6c074;font-family:sans-serif;">{{ Math.round(d.cumulative).toLocaleString('en-US') }}</strong>
                       </div>
                     </div>
@@ -2323,7 +2333,7 @@
                         style="width:100%;height:54px;border-radius:8px;display:inline-flex;align-items:center;justify-content:center;gap:6px;background:rgba(212,168,75,0.12);border:1px solid rgba(212,168,75,0.35);color:#e6c074;font-weight:700;font-size:12px;cursor:pointer;transition:all 0.2s;"
                       >
                         <span>👁️</span>
-                        <span>{{ currentLang === 'ar' ? 'فتح تفاصيل اليوم في لوحة المتابعة' : 'Open Day in Monitoring Dashboard' }}</span>
+                        <span>{{ t('monthly.openInDashboard') }}</span>
                       </button>
                     </div>
                   </div>
@@ -2530,13 +2540,13 @@
                 <!-- مربع المبيعات -->
                 <div style="display:flex;align-items:center;gap:6px;padding:5px 12px;border-radius:10px;background:rgba(var(--theme-primary-rgb, 212,168,75),0.12);border:1px solid rgba(var(--theme-primary-rgb, 212,168,75),0.3);font-size:12px;">
                   <span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--theme-primary, #d4a84b);"></span>
-                  <span style="color:#cbd5e1;font-weight:600;">{{ currentLang === 'ar' ? 'المبيعات:' : 'Sales:' }}</span>
+                  <span style="color:#cbd5e1;font-weight:600;">{{ t('monitor.salesLabel') }}</span>
                   <strong style="color:#fff;font-weight:800;">{{ formatSAR(analyticsSummary.totalSales) }}</strong>
                 </div>
                 <!-- مربع التارجت -->
                 <div style="display:flex;align-items:center;gap:6px;padding:5px 12px;border-radius:10px;background:rgba(59,130,246,0.12);border:1px solid rgba(59,130,246,0.3);font-size:12px;">
                   <span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:#3b82f6;"></span>
-                  <span style="color:#cbd5e1;font-weight:600;">{{ currentLang === 'ar' ? 'التارجت:' : 'Target:' }}</span>
+                  <span style="color:#cbd5e1;font-weight:600;">{{ t('monitor.targetLabel') }}</span>
                   <strong style="color:#93c5fd;font-weight:800;">{{ formatSAR(analyticsTotalTarget) }}</strong>
                 </div>
               </div>
@@ -2797,7 +2807,7 @@
               <div v-if="userForm.role !== 'admin'" class="form-group-pro" style="margin-bottom:0;">
                 <label class="form-label-pro">🏬 {{ t('users.form.branch') }}</label>
                 <select v-model="userForm.branchId" class="input" style="width:100%;font-size:14px;">
-                  <option value="">{{ userForm.role === 'viewer' ? (currentLang === 'ar' ? 'كل الفروع (مدقق عام)' : 'All Branches (Auditor)') : t('users.form.choose') }}</option>
+                  <option value="">{{ userForm.role === 'viewer' ? t('users.allBranchesAuditor') : t('users.form.choose') }}</option>
                   <option v-for="b in branches" :key="b.id" :value="b.id">{{ b.name }}</option>
                 </select>
               </div>
@@ -2850,7 +2860,7 @@
                 class="btn-gold"
                 style="flex:1;height:42px;min-height:42px;border:none;border-radius:10px;font-size:14px;cursor:pointer;font-weight:700;display:flex;align-items:center;justify-content:center;gap:6px;"
               >
-                <span>{{ editingUser ? '💾 ' + t('common.save') : '➕ ' + (currentLang === 'ar' ? 'إضافة مستخدم' : 'Add User') }}</span>
+                <span>{{ editingUser ? '💾 ' + t('common.save') : '➕ ' + t('users.addUserBtn') }}</span>
               </button>
               <button
                 v-if="editingUser"
@@ -2869,7 +2879,7 @@
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap;gap:8px;">
               <h3 style="font-size:14px;font-weight:bold;color:#e6c074;margin:0;display:flex;align-items:center;gap:6px;">
                 <span>👥</span>
-                <span>{{ currentLang === 'ar' ? 'المستخدمون' : 'Users' }} ({{ safeUsersList.length }})</span>
+                <span>{{ t('users.listTitle') }} ({{ safeUsersList.length }})</span>
               </h3>
             </div>
 
@@ -2918,7 +2928,7 @@
                 <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding-top:4px;border-top:1px solid rgba(255,255,255,0.05);">
                   <div style="display:flex;align-items:center;gap:4px;font-size:12px;color:#94a3b8;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
                     <span>🏢</span>
-                    <span style="color:#cbd5e1;font-weight:600;">{{ u.branchId ? branchName(u.branchId) : (currentLang === 'ar' ? 'كافة الفروع' : 'All Branches') }}</span>
+                    <span style="color:#cbd5e1;font-weight:600;">{{ u.branchId ? branchName(u.branchId) : t('users.allBranches') }}</span>
                   </div>
                   <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
                     <button
@@ -2928,7 +2938,7 @@
                       style="font-size:11px;padding:4px 10px;border-radius:6px;cursor:pointer;display:inline-flex;align-items:center;gap:4px;height:30px;color:#38bdf8;border:1px solid rgba(56,189,248,0.3);background:rgba(56,189,248,0.08);"
                     >
                       <span>✏️</span>
-                      <span>{{ currentLang === 'ar' ? 'تعديل الصلاحيات' : 'Edit' }}</span>
+                      <span>{{ t('users.editPermissions') }}</span>
                     </button>
                     <button
                       v-if="u.id !== currentUser.id"
@@ -3005,7 +3015,7 @@
         <div class="modal-header-pro">
           <h3 class="modal-title-pro">
             <span>⚡</span>
-            <span>{{ currentLang === 'ar' ? 'جميع الأقسام والأدوات' : 'All Sections & Tools' }}</span>
+            <span>{{ t('mobileMore.title') }}</span>
           </h3>
           <button @click="showMoreMenu = false" class="modal-close-btn" aria-label="Close">✕</button>
         </div>
@@ -3037,7 +3047,7 @@
             <button @click="openView('yoy')" class="mobile-more-item" :class="{ active: currentView === 'yoy' }">
               <span class="mobile-more-icon">⇄</span>
               <span class="mobile-more-title">{{ t('service.yoy.title').replace('📆 ', '').replace('⇄ ', '') }}</span>
-              <span class="mobile-more-sub">{{ currentLang === 'ar' ? 'مقارنة سنوية' : 'Year over Year' }}</span>
+              <span class="mobile-more-sub">{{ t('mobileMore.yoySub') }}</span>
             </button>
 
             <!-- Branches -->
@@ -3064,15 +3074,15 @@
             <!-- Backup -->
             <button @click="showBackupModal = true; showMoreMenu = false" class="mobile-more-item">
               <span class="mobile-more-icon">💾</span>
-              <span class="mobile-more-title">{{ currentLang === 'ar' ? 'النسخ الاحتياطي' : 'Backups' }}</span>
-              <span class="mobile-more-sub">{{ currentLang === 'ar' ? 'حفظ واسترجاع' : 'Export & Import' }}</span>
+              <span class="mobile-more-title">{{ t('mobileMore.backupsTitle') }}</span>
+              <span class="mobile-more-sub">{{ t('mobileMore.backupsSub') }}</span>
             </button>
 
             <!-- Activity Log -->
             <button v-if="canViewActivityLog" @click="openActivityLog" class="mobile-more-item">
               <span class="mobile-more-icon">📜</span>
-              <span class="mobile-more-title">{{ currentLang === 'ar' ? 'سجل التدقيق' : 'Audit Trail' }}</span>
-              <span class="mobile-more-sub">{{ currentLang === 'ar' ? 'تاريخ التعديلات والأمان' : 'Security & Audit Log' }}</span>
+              <span class="mobile-more-title">{{ t('mobileMore.auditTitle') }}</span>
+              <span class="mobile-more-sub">{{ t('mobileMore.auditSub') }}</span>
             </button>
 
             <!-- Help Center -->
@@ -3081,15 +3091,15 @@
                 📘
                 <span v-if="hasUnreadHelpUpdate" class="badge" style="position:absolute;top:-2px;right:-2px;background:#ef4444;width:8px;height:8px;padding:0;min-width:unset;border-radius:50%;border:1px solid #111a2e;"></span>
               </span>
-              <span class="mobile-more-title">{{ currentLang === 'ar' ? 'دليل النظام والمساعدة' : 'Help & Guide' }}</span>
-              <span class="mobile-more-sub">{{ currentLang === 'ar' ? 'شروحات تشغيلية وقاموس التجزئة' : 'Operational Guide & Dictionary' }}</span>
+              <span class="mobile-more-title">{{ t('mobileMore.helpTitle') }}</span>
+              <span class="mobile-more-sub">{{ t('mobileMore.helpSub') }}</span>
             </button>
 
             <!-- Settings -->
             <button @click="showSettings = true; showMoreMenu = false" class="mobile-more-item">
               <span class="mobile-more-icon">⚙️</span>
-              <span class="mobile-more-title">{{ currentLang === 'ar' ? 'إعدادات النظام' : 'Settings' }}</span>
-              <span class="mobile-more-sub">{{ currentLang === 'ar' ? 'الألوان والهوية' : 'Theme & Branding' }}</span>
+              <span class="mobile-more-title">{{ t('mobileMore.settingsTitle') }}</span>
+              <span class="mobile-more-sub">{{ t('mobileMore.settingsSub') }}</span>
             </button>
           </div>
         </div>
@@ -3420,7 +3430,7 @@
           <div class="modal-header-pro">
             <h3 class="modal-title-pro">
               <span>🎯</span>
-              <span>{{ currentLang === 'ar' ? 'مولد وتوزيع الأهداف الذكية (Smart Target Generator)' : 'Smart Target Generator & Distributor' }}</span>
+              <span>{{ t('smartTarget.modalTitle') }}</span>
             </h3>
             <button @click="showSmartTargetModal=false" class="modal-close-btn" aria-label="Close">✕</button>
           </div>
@@ -3428,27 +3438,27 @@
           <!-- Body -->
           <div class="modal-body-pro">
             <div style="background:rgba(212,168,75,0.1);border:1px solid rgba(212,168,75,0.3);border-radius:10px;padding:12px;margin-bottom:14px;font-size:12px;color:#f5cf7a;line-height:1.5;">
-              <span>💡 {{ currentLang === 'ar' ? 'يقوم المحرك الذكي بحساب الوزن النسبي التاريخي لمبيعات كل فرع في شهر الأساس، وتوزيع التارجت المستهدف مع تطبيق نسبة النمو المطلوبة وتعديلها يدوياً بدقة.' : 'Calculates historical sales weights per branch and generates balanced target proposals based on your desired growth rate.' }}</span>
+              <span>💡 {{ t('smartTarget.desc') }}</span>
             </div>
 
             <!-- Configuration Controls -->
             <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(200px, 1fr));gap:12px;background:rgba(15,23,42,0.6);padding:14px;border-radius:12px;border:1px solid rgba(255,255,255,0.08);margin-bottom:14px;align-items:end;">
               <div>
                 <label style="display:block;font-size:11px;color:#94a3b8;margin-bottom:4px;font-weight:700;">
-                  📅 {{ currentLang === 'ar' ? 'شهر الأساس التاريخي (المقارنة):' : 'Baseline Month:' }}
+                  📅 {{ t('smartTarget.baselineMonth') }}
                 </label>
                 <input type="month" v-model="smartTargetForm.baselineMonth" @change="calculateSmartTargetProposals" class="input" style="width:100%;border-radius:8px;padding:8px 10px;font-size:13px;">
               </div>
               <div>
                 <label style="display:block;font-size:11px;color:#94a3b8;margin-bottom:4px;font-weight:700;">
-                  🎯 {{ currentLang === 'ar' ? 'شهر تطبيق الهدف الجديد:' : 'Target Month:' }}
+                  🎯 {{ t('smartTarget.targetMonth') }}
                 </label>
                 <input type="month" v-model="smartTargetForm.targetMonth" @change="calculateSmartTargetProposals" class="input" style="width:100%;border-radius:8px;padding:8px 10px;font-size:13px;">
               </div>
               <div>
                 <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
                   <label style="font-size:11px;color:#34d399;font-weight:700;">
-                    📈 {{ currentLang === 'ar' ? 'معدل النمو المطلوب:' : 'Growth Rate:' }}
+                    📈 {{ t('smartTarget.growthRate') }}
                   </label>
                   <strong style="font-size:12px;color:#34d399;font-weight:900;">
                     {{ smartTargetForm.growthRate > 0 ? '+' : '' }}{{ smartTargetForm.growthRate }}%
@@ -3458,7 +3468,7 @@
               </div>
               <div>
                 <label style="display:block;font-size:11px;color:#e6c074;margin-bottom:4px;font-weight:700;">
-                  💰 {{ currentLang === 'ar' ? 'إجمالي تارجت المنشأة المقترح:' : 'Proposed Total Target:' }}
+                  💰 {{ t('smartTarget.proposedTotal') }}
                 </label>
                 <input type="number" min="0" v-model.number="smartTargetForm.totalCompanyTargetInput" @input="onSmartCompanyTargetInput" class="sales-input" style="width:100%;height:38px;padding:6px 10px;font-size:14px;">
               </div>
@@ -3469,11 +3479,11 @@
               <table class="smart-target-table" style="width:100%;font-size:12px;border-collapse:collapse;">
                 <thead style="position:sticky;top:0;background:#0f172a;z-index:2;">
                   <tr style="color:#94a3b8;border-bottom:1px solid rgba(255,255,255,0.12);text-align:right;">
-                    <th style="padding:10px;">{{ currentLang === 'ar' ? 'الفرع' : 'Branch' }}</th>
-                    <th style="padding:10px;">{{ currentLang === 'ar' ? 'مبيعات الأساس' : 'Baseline' }}</th>
-                    <th style="padding:10px;">{{ currentLang === 'ar' ? 'الوزن النسبي' : 'Weight %' }}</th>
-                    <th style="padding:10px;min-width:140px;">{{ currentLang === 'ar' ? 'التارجت المقترح (قابل للتعديل)' : 'Proposed (Editable)' }}</th>
-                    <th style="padding:10px;">{{ currentLang === 'ar' ? 'التارجت الحالي' : 'Current Target' }}</th>
+                    <th style="padding:10px;">{{ t('smartTarget.col.branch') }}</th>
+                    <th style="padding:10px;">{{ t('smartTarget.col.baseline') }}</th>
+                    <th style="padding:10px;">{{ t('smartTarget.col.weight') }}</th>
+                    <th style="padding:10px;min-width:140px;">{{ t('smartTarget.col.proposed') }}</th>
+                    <th style="padding:10px;">{{ t('smartTarget.col.current') }}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -3506,7 +3516,7 @@
             <button @click="showSmartTargetModal=false" class="btn-ghost btn-md">{{ t('common.cancel') }}</button>
             <button @click="applySmartTargets" class="btn-gold btn-md" style="font-weight:800;gap:6px;">
               <span>✅</span>
-              <span>{{ currentLang === 'ar' ? 'اعتماد وتطبيق التارجت المقترح' : 'Apply Proposed Targets' }}</span>
+              <span>{{ t('smartTarget.applyBtn') }}</span>
             </button>
           </div>
         </div>
@@ -3527,18 +3537,18 @@
               <span style="font-size:24px;">📘</span>
               <div>
                 <h3 class="modal-title-pro" style="margin:0;display:flex;align-items:center;gap:8px;">
-                  <span>{{ currentLang === 'ar' ? 'مركز المساعدة والدليل التشغيلي الحي' : 'System Guide & Help Center' }}</span>
+                  <span>{{ t('helpUi.title') }}</span>
                   <span class="version-badge-large" style="display:inline-block;padding:2px 8px;font-size:11px;">v{{ appVersion }}</span>
                 </h3>
                 <p style="margin:2px 0 0;font-size:11px;color:#94a3b8;">
-                  {{ currentLang === 'ar' ? 'دليل إرشادي تفاعلي وقاموس مؤشرات التجزئة لتطبيق SAMX' : 'Interactive operational workflows & retail dictionary' }}
+                  {{ t('helpUi.subtitle') }}
                 </p>
               </div>
             </div>
             <div style="display:flex;align-items:center;gap:8px;">
-              <button @click="printHelpCenter" class="btn-ghost btn-sm" :title="currentLang === 'ar' ? 'طباعة أو حفظ كـ PDF' : 'Print or Save as PDF'" style="display:flex;align-items:center;gap:4px;font-size:12px;padding:6px 10px;">
+              <button @click="printHelpCenter" class="btn-ghost btn-sm" :title="t('helpUi.printTitle')" style="display:flex;align-items:center;gap:4px;font-size:12px;padding:6px 10px;">
                 <span>🖨️</span>
-                <span class="hide-mobile">{{ currentLang === 'ar' ? 'طباعة / PDF' : 'Print / PDF' }}</span>
+                <span class="hide-mobile">{{ t('helpUi.printBtnShort') }}</span>
               </button>
               <button @click="closeHelpCenter" class="modal-close-btn" aria-label="Close">✕</button>
             </div>
@@ -3551,7 +3561,7 @@
               <span class="help-search-icon">🔍</span>
               <input type="text"
                      v-model="helpCenterSearch"
-                     :placeholder="currentLang === 'ar' ? 'ابحث في الشروحات، المعادلات، والمصطلحات (مثال: ATV, UPT, إغلاق, تارجت)...' : 'Search topics, formulas, or keywords (e.g. ATV, UPT, close, target)...'"
+                     :placeholder="t('helpUi.searchPlaceholder')"
                      class="help-search-input">
               <button v-if="helpCenterSearch"
                       @click="helpCenterSearch = ''"
@@ -3577,9 +3587,9 @@
             <!-- Search Mode Header -->
             <div v-else style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;padding:8px 12px;background:rgba(59,130,246,0.1);border:1px solid rgba(59,130,246,0.25);border-radius:8px;font-size:12px;color:#93c5fd;">
               <span>
-                {{ currentLang === 'ar' ? 'نتائج البحث عن:' : 'Search results for:' }} "<strong>{{ helpCenterSearch }}</strong>"
+                {{ t('helpUi.searchResultsFor') }} "<strong>{{ helpCenterSearch }}</strong>"
               </span>
-              <span>{{ filteredHelpTopics.length }} {{ currentLang === 'ar' ? 'موضوع مطابق' : 'topics found' }}</span>
+              <span>{{ filteredHelpTopics.length }} {{ t('helpUi.topicsFound') }}</span>
             </div>
 
             <!-- Topics List -->
@@ -3608,7 +3618,7 @@
                 <div v-if="topic.displayFormula" class="help-formula-box">
                   <span style="font-size:16px;">📐</span>
                   <div style="flex:1;">
-                    <strong style="color:#e2e8f0;display:block;font-size:11px;margin-bottom:2px;">{{ currentLang === 'ar' ? 'المعادلة الحسابية:' : 'Formula:' }}</strong>
+                    <strong style="color:#e2e8f0;display:block;font-size:11px;margin-bottom:2px;">{{ t('helpUi.formulaLabel') }}</strong>
                     <span>{{ topic.displayFormula }}</span>
                   </div>
                 </div>
@@ -3631,10 +3641,10 @@
             <div v-else style="text-align:center;padding:40px 20px;color:#94a3b8;">
               <span style="font-size:36px;display:block;margin-bottom:8px;">🔍</span>
               <p style="margin:0 0 4px;font-size:14px;font-weight:700;color:#fff;">
-                {{ currentLang === 'ar' ? 'لم يتم العثور على نتائج مطابقة' : 'No matching guide topics found' }}
+                {{ t('helpUi.noResultsTitle') }}
               </p>
               <p style="margin:0;font-size:12px;">
-                {{ currentLang === 'ar' ? 'جرّب البحث بكلمات أخرى أو تصفح التبويبات المباشرة.' : 'Try different keywords or browse the guide tabs directly.' }}
+                {{ t('helpUi.noResultsSub') }}
               </p>
             </div>
           </div>
@@ -3643,10 +3653,10 @@
           <div class="modal-footer-pro">
             <button @click="printHelpCenter" class="btn-ghost btn-md btn-print-only" style="gap:6px;display:flex;align-items:center;">
               <span>🖨️</span>
-              <span>{{ currentLang === 'ar' ? 'طباعة / حفظ الدليل (PDF)' : 'Print / Save PDF' }}</span>
+              <span>{{ t('helpUi.printBtnFull') }}</span>
             </button>
             <button @click="closeHelpCenter" class="btn-gold btn-md" style="font-weight:700;">
-              {{ t('common.close') || (currentLang === 'ar' ? 'إغلاق' : 'Close') }}
+              {{ t('common.close') }}
             </button>
           </div>
         </div>
@@ -3703,7 +3713,7 @@
                 </label>
                 <label class="share-check" style="grid-column: span 2;">
                   <input type="checkbox" v-model="shareOptions.showMonthlyProgress">
-                  <span>{{ currentLang === 'ar' ? '🎯 نسبة وصول الفرع مع تارجت الشهر' : '🎯 Monthly Target Achievement' }}</span>
+                  <span>{{ t('modal.share.showMonthlyProgress') }}</span>
                 </label>
               </div>
             </div>
@@ -3986,7 +3996,7 @@
           @click="generateAndDownload()"
           :disabled="shareGenerating || sharePrewarming">
     <span class="share-direct-icon">{{ (shareGenerating || sharePrewarming) ? '⏳' : '📥' }}</span>
-    <span class="share-direct-label">{{ shareGenerating ? (currentLang === 'ar' ? 'جاري التوليد...' : 'Generating...') : (sharePrewarming ? t('toast.share.preparing', 'جاري تجهيز الصورة...') : t('modal.share.downloadImage', 'تحميل الصورة')) }}</span>
+    <span class="share-direct-label">{{ shareGenerating ? t('modal.share.generating') : (sharePrewarming ? t('toast.share.preparing', 'جاري تجهيز الصورة...') : t('modal.share.downloadImage', 'تحميل الصورة')) }}</span>
   </button>
 
   <button class="share-direct-btn share-direct-copy"
@@ -4001,7 +4011,7 @@
           :disabled="shareGenerating || sharePrewarming"
           style="background:linear-gradient(135deg,rgba(212,168,75,.25),rgba(212,168,75,.1));border-color:rgba(212,168,75,.6);">
     <span class="share-direct-icon">{{ (shareGenerating || sharePrewarming) ? '⏳' : '📤' }}</span>
-    <span class="share-direct-label">{{ shareGenerating ? (currentLang === 'ar' ? 'جاري التوليد...' : 'Generating...') : (sharePrewarming ? t('toast.share.preparing', 'جاري تجهيز الصورة...') : t('modal.share.shareBtn', 'مشاركة')) }}</span>
+    <span class="share-direct-label">{{ shareGenerating ? t('modal.share.generating') : (sharePrewarming ? t('toast.share.preparing', 'جاري تجهيز الصورة...') : t('modal.share.shareBtn', 'مشاركة')) }}</span>
   </button>
 
 </div>
@@ -4142,7 +4152,7 @@
           <div class="modal-header-pro" style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 18px;border-bottom:1px solid rgba(255,255,255,0.08);">
             <div style="min-width:0;flex:1;">
               <h3 class="modal-title-pro" style="margin:0;font-size:15px;font-weight:800;color:#e6c074;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
-                {{ currentLang === 'ar' ? '📜 سجل التدقيق والعمليات' : '📜 Audit Trail & Activity Log' }}
+                {{ t('audit.title') }}
               </h3>
               <span style="font-size:11px;color:#94a3b8;display:block;margin-top:2px;">{{ t('modal.activity.subtitle') }}</span>
             </div>
@@ -4196,7 +4206,7 @@
                 <input
                   type="text"
                   v-model="activityLogSearch"
-                  :placeholder="currentLang === 'ar' ? '🔍 بحث بالموظف، الفرع، أو العملية...' : '🔍 Search employee, branch, or action...'"
+                  :placeholder="t('audit.searchPlaceholder')"
                   style="width:100%;height:38px;min-height:38px;background:rgba(15,23,42,0.7);border:1px solid rgba(255,255,255,0.12);border-radius:8px;padding:0 34px 0 12px;color:#fff;font-size:12px;box-sizing:border-box;"
                 />
                 <button
@@ -4210,11 +4220,11 @@
               <div class="activity-filter-scroll">
                 <button
                   v-for="cat in [
-                    { id: 'all', label: currentLang === 'ar' ? 'الكل' : 'All', icon: '🌐' },
-                    { id: 'financial', label: currentLang === 'ar' ? 'مبيعات' : 'Sales', icon: '💰' },
-                    { id: 'targets', label: currentLang === 'ar' ? 'تارجت' : 'Targets', icon: '🎯' },
-                    { id: 'security', label: currentLang === 'ar' ? 'أمان' : 'Security', icon: '🔒' },
-                    { id: 'today', label: currentLang === 'ar' ? 'اليوم' : 'Today', icon: '📅' }
+                    { id: 'all', label: t('audit.tab.all'), icon: '🌐' },
+                    { id: 'financial', label: t('audit.tab.financial'), icon: '💰' },
+                    { id: 'targets', label: t('audit.tab.targets'), icon: '🎯' },
+                    { id: 'security', label: t('audit.tab.security'), icon: '🔒' },
+                    { id: 'today', label: t('audit.tab.today'), icon: '📅' }
                   ]"
                   :key="cat.id"
                   type="button"
@@ -4321,7 +4331,7 @@
               style="height:40px;min-height:40px;padding:0 16px;border-radius:10px;font-size:13px;font-weight:700;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;"
             >
               <span>🗑️</span>
-              <span>{{ currentLang === 'ar' ? 'مسح السجل' : 'Clear Log' }}</span>
+              <span>{{ t('audit.btn.clear') }}</span>
             </button>
             <button
               @click="exportActivityLogCSV"
@@ -4330,7 +4340,7 @@
               style="height:40px;min-height:40px;padding:0 16px;border-radius:10px;font-size:13px;font-weight:700;display:inline-flex;align-items:center;gap:6px;color:#38bdf8;border:1px solid rgba(56,189,248,0.35);background:rgba(56,189,248,0.08);white-space:nowrap;"
             >
               <span>📥</span>
-              <span>{{ currentLang === 'ar' ? 'تصدير CSV' : 'Export CSV' }}</span>
+              <span>{{ t('audit.btn.exportCsv') }}</span>
             </button>
           </div>
         </div>
@@ -4609,17 +4619,17 @@
 
               <!-- ⭐ v23.16: حجم عرض النوافذ والخطوط (UI Scale & Zoom) -->
               <div class="settings-card">
-                <h4 class="settings-label">🔍 {{ currentLang === 'ar' ? 'حجم عرض النوافذ والخطوط' : 'UI & Font Scale' }}</h4>
-                <p class="settings-subtext">{{ currentLang === 'ar' ? 'تكبير أو تصغير أبعاد الواجهات والنوافذ لتناسب مقاس شاشة هاتفك' : 'Adjust interface and modal scale for optimal viewing on your device' }}</p>
+                <h4 class="settings-label">🔍 {{ t('settings.scale.title') }}</h4>
+                <p class="settings-subtext">{{ t('settings.scale.sub') }}</p>
                 <div class="settings-option-row">
                   <button @click="setUiScale(90)" :class="['settings-option', (Number(settings.uiScale)||100)===90 ? 'active' : '']">
-                    {{ currentLang === 'ar' ? 'مدمج 90%' : 'Compact 90%' }}
+                    {{ t('settings.scale.compact') }}
                   </button>
                   <button @click="setUiScale(100)" :class="['settings-option', (Number(settings.uiScale)||100)===100 ? 'active' : '']">
-                    {{ currentLang === 'ar' ? 'افتراضي 100%' : 'Default 100%' }}
+                    {{ t('settings.scale.default') }}
                   </button>
                   <button @click="setUiScale(115)" :class="['settings-option', (Number(settings.uiScale)||100)===115 ? 'active' : '']">
-                    {{ currentLang === 'ar' ? 'كبير 115%' : 'Large 115%' }}
+                    {{ t('settings.scale.large') }}
                   </button>
                 </div>
               </div>
@@ -4856,10 +4866,10 @@
                   <div>
                     <h4 class="settings-label" style="margin:0 0 4px;display:flex;align-items:center;gap:8px;color:#34d399;">
                       <span style="font-size:18px;">👆</span>
-                      <span>{{ currentLang === 'ar' ? 'الدخول السريع بالبصمة / الوجه (Biometrics)' : 'Biometrics Passkey Sign-in' }}</span>
+                      <span>{{ t('biometrics.title') }}</span>
                     </h4>
                     <p class="settings-subtext" style="margin:0;line-height:1.5;">
-                      {{ currentLang === 'ar' ? 'دعم تسجيل الدخول الفوري عبر FaceID / TouchID / بصمة أندرويد و Windows Hello بدون كلمة مرور.' : 'Instant FaceID / TouchID / Android biometrics authentication without passwords.' }}
+                      {{ t('biometrics.sub') }}
                     </p>
                   </div>
 
@@ -4867,15 +4877,15 @@
                   <div>
                     <span v-if="biometricBinding" class="badge" style="background:rgba(16,185,129,0.2);color:#34d399;border:1px solid rgba(16,185,129,0.4);padding:5px 12px;font-size:12px;font-weight:700;border-radius:20px;display:inline-flex;align-items:center;gap:6px;">
                       <span>✅</span>
-                      <span>{{ currentLang === 'ar' ? `مفعلة لحساب: ${biometricBinding.userName || biometricBinding.username}` : `Active for: ${biometricBinding.userName || biometricBinding.username}` }}</span>
+                      <span>{{ t('biometrics.activeFor', { name: biometricBinding.userName || biometricBinding.username }) }}</span>
                     </span>
                     <span v-else-if="!biometricsSupported" class="badge" style="background:rgba(239,68,68,0.15);color:#f87171;border:1px solid rgba(239,68,68,0.3);padding:5px 12px;font-size:12px;border-radius:20px;display:inline-flex;align-items:center;gap:6px;">
                       <span>⚠️</span>
-                      <span>{{ currentLang === 'ar' ? 'البصمة غير مدعومة بهذا المتصفح/الجهاز' : 'Biometrics unsupported on this device' }}</span>
+                      <span>{{ t('biometrics.unsupported') }}</span>
                     </span>
                     <span v-else class="badge" style="background:rgba(148,163,184,0.15);color:#94a3b8;border:1px solid rgba(148,163,184,0.3);padding:5px 12px;font-size:12px;border-radius:20px;display:inline-flex;align-items:center;gap:6px;">
                       <span>⚪</span>
-                      <span>{{ currentLang === 'ar' ? 'غير مفعلة على هذا الجهاز' : 'Not active on this device' }}</span>
+                      <span>{{ t('biometrics.notActive') }}</span>
                     </span>
                   </div>
                 </div>
@@ -4884,16 +4894,16 @@
                 <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px;">
                   <button v-if="!biometricBinding" @click="enableBiometricsOnDevice" :disabled="!biometricsSupported || isBiometricLoading" class="btn-success-subtle btn-sm" style="font-weight:700;display:inline-flex;align-items:center;gap:6px;padding:9px 16px;border-radius:10px;font-size:13px;cursor:pointer;">
                     <span>👆</span>
-                    <span>{{ isBiometricLoading ? (currentLang === 'ar' ? 'جارٍ التحقق...' : 'Verifying...') : (currentLang === 'ar' ? 'تفعيل البصمة على هذا الجهاز' : 'Enable Biometrics on Device') }}</span>
+                    <span>{{ isBiometricLoading ? t('biometrics.verifying') : t('biometrics.enableBtn') }}</span>
                   </button>
                   <template v-else>
                     <button @click="enableBiometricsOnDevice" :disabled="isBiometricLoading" class="btn-ghost btn-sm" style="font-size:12px;padding:8px 14px;border-radius:10px;cursor:pointer;">
                       <span>🔄</span>
-                      <span>{{ currentLang === 'ar' ? 'إعادة ربط الحساب الحالي' : 'Re-link Current Account' }}</span>
+                      <span>{{ t('biometrics.relinkBtn') }}</span>
                     </button>
                     <button @click="disableBiometricsOnDevice" class="btn-danger-subtle btn-sm" style="font-size:12px;padding:8px 14px;border-radius:10px;cursor:pointer;">
                       <span>🗑️</span>
-                      <span>{{ currentLang === 'ar' ? 'إلغاء ربط البصمة من هذا الجهاز' : 'Unlink Biometrics' }}</span>
+                      <span>{{ t('biometrics.unlinkBtn') }}</span>
                     </button>
                   </template>
                 </div>
@@ -4902,7 +4912,7 @@
                 <div style="background:rgba(212,168,75,0.08);border:1px dashed rgba(212,168,75,0.35);border-radius:8px;padding:8px 12px;display:flex;align-items:center;gap:8px;">
                   <span style="font-size:14px;">⚠️</span>
                   <span style="font-size:11px;color:#fcd34d;line-height:1.4;">
-                    {{ currentLang === 'ar' ? 'ملاحظة: مخصص لجوالك الشخصي فقط — لا تفعله على أجهزة المعرض المشتركة لضمان حماية حسابك.' : 'Note: For personal devices only — do not enable on shared store devices.' }}
+                    {{ t('biometrics.personalNote') }}
                   </span>
                 </div>
               </div>
@@ -4911,22 +4921,22 @@
               <div class="settings-card">
                 <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
                   <div>
-                    <h4 class="settings-label" style="margin:0 0 2px;">📱 {{ currentLang === 'ar' ? 'تثبيت التطبيق على هاتفك' : 'Install App on Device' }}</h4>
+                    <h4 class="settings-label" style="margin:0 0 2px;">📱 {{ t('settings.pwa.title') }}</h4>
                     <p class="settings-subtext" style="margin:0;">
                       <span v-if="isAppInstalled || isStandalone" style="color:#10b981;font-weight:700;">
-                        {{ currentLang === 'ar' ? '✅ التطبيق مثبت ويعمل كتطبيق مستقل على هذا الجهاز' : '✅ App is installed and running as standalone app' }}
+                        {{ t('settings.pwa.installedDesc') }}
                       </span>
                       <span v-else>
-                        {{ currentLang === 'ar' ? 'تثبيت كأيقونة على الشاشة الرئيسية للوصول السريع بدون متصفح' : 'Install as a home screen icon for fast browser-free access' }}
+                        {{ t('settings.pwa.notInstalledDesc') }}
                       </span>
                     </p>
                   </div>
                   <div>
                     <button v-if="!(isAppInstalled || isStandalone)" @click="installPWA" class="btn-gold btn-sm">
-                      📥 {{ currentLang === 'ar' ? 'تثبيت التطبيق الآن' : 'Install App Now' }}
+                      📥 {{ t('settings.pwa.installNow') }}
                     </button>
                     <span v-else style="font-size:12px;color:#10b981;background:rgba(16,185,129,0.1);padding:4px 10px;border-radius:6px;border:1px solid rgba(16,185,129,0.3);display:inline-block;">
-                      {{ currentLang === 'ar' ? 'مثبت بالفعل' : 'Already Installed' }}
+                      {{ t('settings.pwa.alreadyInstalled') }}
                     </span>
                   </div>
                 </div>
@@ -4959,15 +4969,15 @@
                   <div>
                     <h4 style="font-size:13px;font-weight:800;color:#f5cf7a;margin:0 0 2px;display:flex;align-items:center;gap:6px;">
                       <span>📘</span>
-                      <span>{{ currentLang === 'ar' ? 'مركز المساعدة والدليل التشغيلي الحي' : 'Interactive System Guide & Help' }}</span>
+                      <span>{{ t('helpUi.settingsTitle') }}</span>
                       <span v-if="hasUnreadHelpUpdate" class="badge" style="background:#ef4444;font-size:9px;padding:1px 5px;">جديد</span>
                     </h4>
                     <p style="font-size:11px;color:#cbd5e1;margin:0;">
-                      {{ currentLang === 'ar' ? 'شروحات الروتين اليومي، قاموس مؤشرات التجزئة، ودليل المشرفين والطباعة' : 'Operational workflows, retail metrics dictionary, & PDF print' }}
+                      {{ t('helpUi.settingsSub') }}
                     </p>
                   </div>
                   <button @click="openHelpCenter(); showSettings=false" class="btn-gold btn-sm" style="font-weight:700;">
-                    📘 {{ currentLang === 'ar' ? 'فتح الدليل' : 'Open Guide' }}
+                    📘 {{ t('helpUi.openGuideBtn') }}
                   </button>
                 </div>
               </div>
@@ -5217,7 +5227,7 @@
         <div class="modal-header-pro">
           <h3 class="modal-title-pro" style="color: #fb7185;">
             <span>🔓</span>
-            <span>{{ currentLang === 'ar' ? 'طلب إعادة فتح اليومية' : 'Reopen Day Shift' }}</span>
+            <span>{{ t('dayClose.modal.title') }}</span>
           </h3>
           <button @click="showReopenDayModal = false" class="modal-close-btn" aria-label="Close" type="button">✕</button>
         </div>
@@ -5225,19 +5235,19 @@
         <!-- Body -->
         <div class="modal-body-pro" style="padding: 18px 20px;">
           <p style="font-size: 12px; color: #cbd5e1; line-height: 1.6; margin-bottom: 14px;">
-            {{ currentLang === 'ar' ? 'إعادة فتح اليومية المعتمدة تتطلب صلاحية مدير عام وإدخال سبب صريح سيتم توثيقه في سجل النشاطات.' : 'Reopening an approved shift requires Admin privileges and a documented reason.' }}
+            {{ t('dayClose.modal.desc') }}
           </p>
 
           <div style="margin-bottom: 10px;">
             <label style="display: block; font-size: 12px; color: #94a3b8; font-weight: 600; margin-bottom: 6px;">
-              {{ currentLang === 'ar' ? 'سبب إعادة الفتح (مطلوب):' : 'Reopen Reason (Required):' }}
+              {{ t('dayClose.modal.reasonLabel') }}
             </label>
             <input
               v-model="reopenDayReason"
               type="text"
               class="input"
               style="width: 100%; font-size: 13px;"
-              :placeholder="currentLang === 'ar' ? 'مثال: تعديل مبيعات فاتورة متأخرة...' : 'e.g., Adjusting delayed invoice sales...'"
+              :placeholder="t('dayClose.modal.reasonPlaceholder')"
               @keyup.enter="confirmReopenDay"
             >
             <p v-if="reopenDayError" style="color: #fb7185; font-size: 11px; margin: 6px 0 0; font-weight: 600;">
@@ -5249,18 +5259,53 @@
         <!-- Footer -->
         <div class="modal-footer-pro">
           <button @click="showReopenDayModal = false" class="btn-ghost btn-md" type="button">
-            {{ currentLang === 'ar' ? 'إلغاء' : 'Cancel' }}
+            {{ t('common.cancel') }}
           </button>
           <button @click="confirmReopenDay" class="btn-danger-subtle btn-md" style="font-weight: 800; gap: 6px;" type="button">
-            🔓 {{ currentLang === 'ar' ? 'تأكيد إعادة الفتح' : 'Confirm Reopen' }}
+            🔓 {{ t('dayClose.modal.confirmBtn') }}
           </button>
+        </div>
+      </div>
+    </div>
+  </transition>
+
+  <!-- ⭐ v25.3.12: Internal Alert Modal (for long & multiline alerts) -->
+  <transition name="fade">
+    <div
+      v-if="showAppAlertModal"
+      class="app-alert-overlay"
+      role="alertdialog"
+      aria-modal="true"
+      :aria-label="appAlertTitle || t('alertModal.defaultTitle')"
+      @click.self="closeAlertDialog"
+    >
+      <div class="app-alert-dialog" :dir="langDir">
+        <div class="app-alert-header">
+          <h3 class="app-alert-title">
+            <span aria-hidden="true">ℹ️</span>
+            <span>{{ appAlertTitle || t('alertModal.defaultTitle') }}</span>
+          </h3>
+          <button
+            @click="closeAlertDialog"
+            class="modal-close-btn"
+            :aria-label="t('alertModal.close')"
+            type="button"
+          >✕</button>
+        </div>
+        <div class="app-alert-body">{{ appAlertMessage }}</div>
+        <div class="app-alert-footer">
+          <button
+            type="button"
+            class="app-alert-ok-btn"
+            @click="closeAlertDialog"
+          >{{ t('alertModal.ok') }}</button>
         </div>
       </div>
     </div>
   </transition>
 </div>
 
-<script src="app.js?v=25.3.11"></script>
+<script src="app.js?v=25.3.12"></script>
 <script>
 // v19: تحديث شاشة التحميل بالهوية المخصصة
 (function() {
