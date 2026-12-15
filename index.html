@@ -54,7 +54,7 @@
 <link rel="stylesheet" href="libs/saudi-riyal-font.css">
 
 <!-- ⭐ v25.3: أنماط التطبيق المحدثة -->
-<link href="styles.css?v=25.3.13" rel="stylesheet">
+<link href="styles.css?v=25.3.14" rel="stylesheet">
 <!-- Vue 3 -->
 <script src="libs/vue.global.prod.js"></script>
 <!-- Chart.js -->
@@ -1436,9 +1436,9 @@
             </div>
 
             <div class="daily-summary-card" :class="summaryStaffDensityClass" :dir="langDir" ref="inlineSummaryCard" v-show="showInlineSummaryCard">
-              <!-- 1. Identity Header -->
-              <div class="summary-header">
-                <div class="summary-brand-top">
+              <!-- 1. Identity Header (Dashboard Header Bar) -->
+              <div class="summary-header summary-header-bar">
+                <div class="summary-brand-top summary-header-identity">
                   <div class="summary-brand-lockup">
                     <div class="summary-logo">
                       <img :src="activeLogo" :alt="activeCompanyName" onerror="this.style.display='none'">
@@ -3734,9 +3734,9 @@
               <div class="share-preview-wrap">
 
                 <div class="daily-summary-card" :class="summaryStaffDensityClass" :dir="langDir" ref="dailySummaryCard">
-                  <!-- 1. Identity Header -->
-                  <div class="summary-header">
-                    <div class="summary-brand-top">
+                  <!-- 1. Identity Header (Dashboard Header Bar) -->
+                  <div class="summary-header summary-header-bar">
+                    <div class="summary-brand-top summary-header-identity">
                       <div class="summary-brand-lockup">
                         <div class="summary-logo">
                           <img :src="activeLogo" :alt="activeCompanyName" onerror="this.style.display='none'">
@@ -5313,7 +5313,7 @@
   </transition>
 </div>
 
-<script src="app.js?v=25.3.13"></script>
+<script src="app.js?v=25.3.14"></script>
 <script>
 // v19: تحديث شاشة التحميل بالهوية المخصصة
 (function() {
