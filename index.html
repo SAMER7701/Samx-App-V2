@@ -53,8 +53,8 @@
 <!-- ⭐ v23.13: خط رمز الريال السعودي مضمّن كـ base64 — يعمل بدون إنترنت وعلى كافة الهواتف (iOS / Android) -->
 <link rel="stylesheet" href="libs/saudi-riyal-font.css">
 
-<!-- ⭐ v25.3: أنماط التطبيق المحدثة -->
-<link href="styles.css?v=25.3.15" rel="stylesheet">
+<!-- ⭐ v25.3.16: أنماط التطبيق المحدثة -->
+<link href="styles.css?v=25.3.16" rel="stylesheet">
 <!-- Vue 3 -->
 <script src="libs/vue.global.prod.js"></script>
 <!-- Chart.js -->
@@ -812,199 +812,567 @@
             </div>
           </div>
 
-          <div class="card" style="border-radius:14px;padding:12px 14px;">
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-              <h3 style="font-size:12px;font-weight:bold;color:#e6c074;margin:0;">{{ t('dashboard.target.title') }}</h3>
-            </div>
-            <!-- شبكة من 3 أعمدة جنباً إلى جنب: الأساسي + التحدي + الأبطال -->
-            <div class="target-3col-grid" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;">
-              <div class="form-group-pro" style="margin-bottom:0;min-width:0;">
-                <label class="form-label-pro" style="color:#60a5fa;font-size:10px;margin-bottom:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ t('dashboard.target.baseLabel') }}</label>
-                <input type="number" min="0" inputmode="numeric" :value="branchBaseTarget === 0 ? '' : Math.round(branchBaseTarget)" @focus="$event.target.select()" @input="branchBaseTarget = Math.round(Number($event.target.value) || 0)" :disabled="!canEditTarget" class="target-input-base compact-target-input" placeholder="0">
+          <!-- ============================================================
+               ⭐ v25.3.16: بطاقة البطل الموحدة (Unified Hero KPI Card)
+               ============================================================ -->
+          <section class="hero-kpi-card" data-testid="hero-kpi-card" :aria-label="t('heroKpi.totalToday')">
+            <!-- الطبقة 1: الرقم البطل + شارة الحالة المدمجة + أدوات التحكم السريعة -->
+            <div class="hero-kpi-header">
+              <div class="hero-kpi-primary">
+                <div class="hero-kpi-kicker-row">
+                  <span class="hero-kpi-kicker">{{ t('heroKpi.totalToday') }}</span>
+                  <span class="hero-kpi-sep" aria-hidden="true">·</span>
+                  <span class="hero-kpi-breakdown">
+                    {{ t('dashboard.live.staffPrefix') }}{{ formatSAR(staffSalesTotal) }}<template v-if="dayData.manualExtra">{{ t('dashboard.live.extraPrefix') }}{{ formatSAR(dayData.manualExtra) }}</template>
+                  </span>
+                  <template v-if="liveUpdateTime">
+                    <span class="hero-kpi-sep" aria-hidden="true">·</span>
+                    <span class="hero-kpi-live-time">{{ liveUpdateTime }}</span>
+                  </template>
+                </div>
+                <div class="hero-kpi-amount-line">
+                  <div class="hero-kpi-amount" :class="kpiFlashClass.branchSales" data-testid="hero-branch-sales">
+                    <span class="hero-kpi-num">{{ formatNum(branchSales) }}</span>
+                    <span class="hero-kpi-cur">{{ currencySymbol }}</span>
+                  </div>
+                  <span
+                    class="hero-status-pill"
+                    :class="'tone-' + heroStatusPill.tone"
+                    data-testid="hero-status-pill"
+                  >
+                    {{ heroStatusPill.text }}
+                  </span>
+                </div>
               </div>
-              <div class="form-group-pro" style="margin-bottom:0;min-width:0;">
-                <label class="form-label-pro" style="color:#e6c074;font-size:10px;margin-bottom:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ t('dashboard.target.heroesLabel') }}</label>
-                <input type="number" min="0" inputmode="numeric" :value="branchHeroesTarget === 0 ? '' : Math.round(branchHeroesTarget)" @focus="$event.target.select()" @input="branchHeroesTarget = Math.round(Number($event.target.value) || 0)" :disabled="!canEditTarget" class="target-input-heroes compact-target-input" placeholder="0">
-              </div>
-              <div class="form-group-pro" style="margin-bottom:0;min-width:0;">
-                <label class="form-label-pro" style="color:#c4b5fd;font-size:10px;margin-bottom:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ t('dashboard.target.championsLabel') }}</label>
-                <input type="number" min="0" inputmode="numeric" :value="branchChampionsTarget === 0 ? '' : Math.round(branchChampionsTarget)" @focus="$event.target.select()" @input="branchChampionsTarget = Math.round(Number($event.target.value) || 0)" :disabled="!canEditTarget" class="target-input-champions compact-target-input" placeholder="0">
-              </div>
-            </div>
-            <!-- حقل المبيعات العامة بدون موظف بشكل مدمج ومتناسق -->
-            <div v-if="canEnterDailySales" style="margin-top:8px;padding-top:8px;border-top:1px dashed rgba(255,255,255,0.08);display:flex;align-items:center;gap:10px;">
-              <label style="font-size:11px;color:#94a3b8;white-space:nowrap;margin:0;">{{ t('dashboard.target.manualExtraLabel') }}:</label>
-              <input type="number" min="0" inputmode="numeric" :value="branchManualExtra === 0 ? '' : Math.round(branchManualExtra)" @focus="$event.target.select()" @input="branchManualExtra = Math.round(Number($event.target.value) || 0)" class="target-input compact-target-input" placeholder="0" style="flex:1;height:40px;min-height:40px;box-sizing:border-box;">
-            </div>
-          </div>
 
-          <div class="card-elevated" style="border-radius:16px;padding:16px;border-color:rgba(16,185,129,.3);">
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap;gap:8px;">
-              <h3 style="font-size:13px;font-weight:bold;color:#34d399;margin:0;">{{ t('dashboard.live.title') }}</h3>
-              <span style="font-size:11px;color:#6ee7b7;">{{ liveUpdateTime }}</span>
-            </div>
-            <div class="live-kpi-grid">
-              <div style="background:rgba(15,23,42,.5);border-radius:12px;padding:14px;border:1px solid rgba(212,168,75,.2);">
-                <p style="font-size:11px;color:#94a3b8;margin:0 0 6px;">{{ t('dashboard.live.totalBranch') }}</p>
-                 <p :class="kpiFlashClass.branchSales" style="font-size:26px;font-weight:900;color:#fff;margin:0;">{{ formatSAR(branchSales) }}</p>
-                <p style="font-size:10px;color:#94a3b8;margin:6px 0 0;">
-                 {{ t('dashboard.live.staffPrefix') }}{{ formatSAR(staffSalesTotal) }}<template v-if="dayData.manualExtra">{{ t('dashboard.live.extraPrefix') }}{{ formatSAR(dayData.manualExtra) }}</template>
-                </p>
-              </div>
-              <div style="background:rgba(15,23,42,.5);border-radius:12px;padding:14px;border:1px solid rgba(59,130,246,.3);">
-                <p style="font-size:11px;color:#60a5fa;margin:0 0 6px;font-weight:bold;">{{ t('dashboard.live.basePct') }}</p>
-                <p :class="kpiFlashClass.basePct" style="font-size:26px;font-weight:900;margin:0;" :style="{color: basePct>=100 ? '#34d399' : basePct>=70 ? '#fbbf24' : basePct>0 ? '#fb7185' : '#94a3b8'}">{{ basePct.toFixed(1) }}%</p>
-                <div class="progress-bar"><div class="progress-bar-fill" :style="{width: Math.min(basePct,100)+'%', background: basePct>=100 ? '#10b981' : basePct>=70 ? '#f59e0b' : '#ef4444'}"></div></div>
-                <p style="font-size:10px;color:#94a3b8;margin:6px 0 0;">{{ formatSAR(branchSales) }} / {{ formatSAR(dayData.baseTarget) }}</p>
-              </div>
-              <div style="background:rgba(15,23,42,.5);border-radius:12px;padding:12px;border:1px solid rgba(212,168,75,.3);min-width:0;">
-                <p style="font-size:11px;color:#e6c074;margin:0 0 6px;font-weight:bold;">{{ t('dashboard.live.heroesPct') }}</p>
-                <p :class="kpiFlashClass.heroesPct" style="font-size:24px;font-weight:900;margin:0;" :style="{color: heroesPct>=100 ? '#34d399' : heroesPct>=70 ? '#fbbf24' : heroesPct>0 ? '#fb7185' : '#94a3b8'}">{{ heroesPct.toFixed(1) }}%</p>
-                <div class="progress-bar"><div class="progress-bar-fill" :style="{width: Math.min(heroesPct,100)+'%', background: heroesPct>=100 ? '#10b981' : heroesPct>=70 ? '#f59e0b' : '#ef4444'}"></div></div>
-                <p style="font-size:10px;color:#94a3b8;margin:6px 0 0;">{{ formatSAR(branchSales) }} / {{ formatSAR(dayData.heroesTarget) }}</p>
-              </div>
-              <div style="background:rgba(15,23,42,.5);border-radius:12px;padding:12px;border:1px solid rgba(139,92,246,.35);min-width:0;">
-                <p style="font-size:11px;color:#c4b5fd;margin:0 0 6px;font-weight:bold;">{{ t('dashboard.live.championsPct') }}</p>
-                <p :class="kpiFlashClass.championsPct" style="font-size:24px;font-weight:900;margin:0;" :style="{color: championsPct>=100 ? '#34d399' : championsPct>=70 ? '#fbbf24' : championsPct>0 ? '#fb7185' : '#94a3b8'}">{{ championsPct.toFixed(1) }}%</p>
-                <div class="progress-bar"><div class="progress-bar-fill" :style="{width: Math.min(championsPct,100)+'%', background: championsPct>=100 ? '#10b981' : championsPct>=70 ? '#8b5cf6' : '#ef4444'}"></div></div>
-                <p style="font-size:10px;color:#94a3b8;margin:6px 0 0;">{{ formatSAR(branchSales) }} / {{ formatSAR(dayData.championsTarget) }}</p>
-              </div>
-              <div :class="topSeller && topSeller.pct >= 100 ? 'hero-glow' : ''" style="background:linear-gradient(135deg,rgba(212,168,75,.15),transparent);border-radius:12px;padding:12px;border:1px solid rgba(212,168,75,.4);min-width:0;">
-                <p style="font-size:11px;color:#e6c074;margin:0 0 6px;font-weight:bold;">{{ t('dashboard.live.topSeller') }}</p>
-                <p style="font-size:14px;font-weight:800;color:#fff;margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">{{ topSeller ? topSeller.name : t('dashboard.live.noTopSeller') }}</p>
-                <p v-if="topSeller" style="font-size:10px;color:#94a3b8;margin:4px 0 0;">{{ t('dashboard.live.topSellerHint', '', { sales: formatSAR(topSeller.sales), pct: topSeller.pct.toFixed(0) }) }}</p>
-              </div>
-            </div>
-          </div>
-
-          <div class="card" style="border-radius:14px;padding:14px;border-color:rgba(59,130,246,.4);">
-            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
-              <div>
-                <h3 style="font-size:13px;font-weight:bold;color:#93c5fd;margin:0 0 2px;">{{ t('dashboard.invPcs.title') }}</h3>
-                <p style="font-size:11px;color:#94a3b8;margin:0;">{{ t('dashboard.invPcs.subtitle') }}</p>
+              <div class="hero-kpi-end">
+                <div v-if="topSeller" class="hero-top-seller-meta">
+                  <span class="hero-top-seller-label">{{ t('dashboard.live.topSeller') }}</span>
+                  <span class="hero-top-seller-val">
+                    {{ topSeller.name }} <span aria-hidden="true">·</span> <span class="tabular-num">{{ topSeller.pct.toFixed(0) }}%</span>
+                  </span>
+                </div>
+                <div class="hero-quick-controls">
+                  <span class="hero-autodist-hint">{{ t('dashboard.staff.actions.autoDistHint') }}</span>
+                  <button
+                    type="button"
+                    data-action="close-day"
+                    @click.stop="forceCloseCurrentDay($event)"
+                    class="btn-close-day-action hero-close-day-btn"
+                    :class="isDayClosed ? 'is-closed' : 'is-open'"
+                    :title="isDayClosed ? t('dayClose.tooltipClosedAdmin') : t('dayClose.tooltipOpen')"
+                  >
+                    <span v-if="!isDayClosed">🔒 {{ t('dayClose.closeBtnShort') }}</span>
+                    <span v-else>🔓 {{ t('dayClose.closedReopenShort') }}</span>
+                  </button>
+                </div>
               </div>
             </div>
 
-            <!-- 4 Inputs: Invoices, Pieces, Monthly Target, MTD Sales -->
-            <div class="inv-pcs-inputs-grid">
-              <div>
-                <label style="display:block;font-size:11px;color:#93c5fd;margin-bottom:4px;font-weight:bold;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">🧾 {{ t('dashboard.invPcs.invoicesLabel') }}</label>
-                <input type="number" min="0" inputmode="numeric" :value="branchInvoicesInput === 0 ? '' : branchInvoicesInput" @focus="$event.target.select()" @input="branchInvoicesInput = Number($event.target.value) || 0" :disabled="!canEnterDailySales" class="invoice-input" placeholder="0" style="height:40px;min-height:40px;font-family:system-ui,sans-serif;direction:ltr;text-align:center;box-sizing:border-box;">
+            <!-- الطبقة 2: شريط مستويات التارجت الموحّد مع نسب الإنجاز وأشرطة التقدم -->
+            <div class="hero-target-strip" data-testid="hero-target-strip">
+              <!-- التارجت الأساسي -->
+              <div class="hero-target-cell tier-basic">
+                <div class="hero-target-head">
+                  <label class="hero-target-label" for="hero-base-target-input">{{ t('heroKpi.target.basic') }}</label>
+                  <span
+                    class="hero-target-pct tabular-num"
+                    :class="[kpiFlashClass.basePct, basePct >= 100 ? 'is-good' : basePct >= 70 ? 'is-warn' : basePct > 0 ? 'is-low' : 'is-zero']"
+                    data-testid="hero-base-pct"
+                  >{{ basePct.toFixed(1) }}%</span>
+                </div>
+                <div class="hero-target-input-wrap">
+                  <input
+                    id="hero-base-target-input"
+                    type="number"
+                    min="0"
+                    inputmode="numeric"
+                    :value="branchBaseTarget === 0 ? '' : Math.round(branchBaseTarget)"
+                    @focus="$event.target.select()"
+                    @input="branchBaseTarget = Math.round(Number($event.target.value) || 0)"
+                    :disabled="!canEditTarget"
+                    class="hero-target-input tabular-num"
+                    placeholder="0"
+                    :aria-label="t('heroKpi.target.basic')"
+                  >
+                  <span class="hero-target-cur">{{ currencySymbol }}</span>
+                </div>
+                <div class="hero-target-track">
+                  <div
+                    class="hero-target-fill"
+                    :class="basePct >= 100 ? 'fill-good' : basePct >= 70 ? 'fill-warn' : 'fill-low'"
+                    :style="{ width: Math.min(basePct, 100) + '%' }"
+                  ></div>
+                </div>
+                <div class="hero-target-foot tabular-num">{{ heroTargetDiffText(dayData.baseTarget) }}</div>
               </div>
-              <div>
-                <label style="display:block;font-size:11px;color:#c4b5fd;margin-bottom:4px;font-weight:bold;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">👕 {{ t('dashboard.invPcs.piecesLabel') }}</label>
-                <input type="number" min="0" inputmode="numeric" :value="branchPiecesInput === 0 ? '' : branchPiecesInput" @focus="$event.target.select()" @input="branchPiecesInput = Number($event.target.value) || 0" :disabled="!canEnterDailySales" class="pieces-input" placeholder="0" style="height:40px;min-height:40px;font-family:system-ui,sans-serif;direction:ltr;text-align:center;box-sizing:border-box;">
+
+              <!-- تحدي اليوم -->
+              <div class="hero-target-cell tier-challenge">
+                <div class="hero-target-head">
+                  <label class="hero-target-label" for="hero-heroes-target-input">{{ t('heroKpi.target.challenge') }}</label>
+                  <span
+                    class="hero-target-pct tabular-num"
+                    :class="[kpiFlashClass.heroesPct, heroesPct >= 100 ? 'is-good' : heroesPct >= 70 ? 'is-warn' : heroesPct > 0 ? 'is-low' : 'is-zero']"
+                    data-testid="hero-challenge-pct"
+                  >{{ heroesPct.toFixed(1) }}%</span>
+                </div>
+                <div class="hero-target-input-wrap">
+                  <input
+                    id="hero-heroes-target-input"
+                    type="number"
+                    min="0"
+                    inputmode="numeric"
+                    :value="branchHeroesTarget === 0 ? '' : Math.round(branchHeroesTarget)"
+                    @focus="$event.target.select()"
+                    @input="branchHeroesTarget = Math.round(Number($event.target.value) || 0)"
+                    :disabled="!canEditTarget"
+                    class="hero-target-input tabular-num"
+                    placeholder="0"
+                    :aria-label="t('heroKpi.target.challenge')"
+                  >
+                  <span class="hero-target-cur">{{ currencySymbol }}</span>
+                </div>
+                <div class="hero-target-track">
+                  <div
+                    class="hero-target-fill"
+                    :class="heroesPct >= 100 ? 'fill-good' : heroesPct >= 70 ? 'fill-gold' : 'fill-low'"
+                    :style="{ width: Math.min(heroesPct, 100) + '%' }"
+                  ></div>
+                </div>
+                <div class="hero-target-foot tabular-num">{{ heroTargetDiffText(dayData.heroesTarget) }}</div>
               </div>
-              <div>
-                <label style="display:block;font-size:11px;color:#e6c074;margin-bottom:4px;font-weight:bold;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">📅 {{ t('monitor.monthTargetSar') }}</label>
-                <input type="text" inputmode="numeric" :value="branchMonthlyTargetInput ? formatNum(branchMonthlyTargetInput) : ''" @focus="$event.target.select()" @input="branchMonthlyTargetInput = Number($event.target.value.replace(/[^\d]/g, '')) || 0" :disabled="!canEditTarget" class="target-input-heroes" placeholder="0" style="height:40px;min-height:40px;font-family:system-ui,sans-serif;direction:ltr;text-align:center;box-sizing:border-box;">
-              </div>
-              <div>
-                <label style="display:flex;align-items:center;justify-content:space-between;font-size:11px;color:#34d399;margin-bottom:4px;font-weight:bold;white-space:nowrap;">
-                  <span>📈 {{ t('monitor.mtdSalesSar') }}</span>
-                  <button v-if="dayData && dayData.mtdSales > 0" @click="resetManualMtdSales" type="button" class="tooltip-container" :data-tooltip="t('monitor.resetMtdTooltip')" style="background:rgba(245,158,11,0.18);border:1px solid rgba(245,158,11,0.45);color:#f5cf7a;border-radius:4px;cursor:pointer;padding:1px 6px;font-size:11px;font-weight:900;line-height:1;" :title="t('monitor.resetMtdTooltip')">↺</button>
-                </label>
-                <input type="text" inputmode="numeric" :value="branchMtdSalesInput ? formatNum(branchMtdSalesInput) : ''" @focus="$event.target.select()" @input="branchMtdSalesInput = Number($event.target.value.replace(/[^\d]/g, '')) || 0" :disabled="!canEnterDailySales" class="sales-input" placeholder="0" style="height:40px;min-height:40px;font-family:system-ui,sans-serif;direction:ltr;text-align:center;box-sizing:border-box;">
+
+              <!-- تارجت الأبطال -->
+              <div class="hero-target-cell tier-champions">
+                <div class="hero-target-head">
+                  <label class="hero-target-label" for="hero-champions-target-input">{{ t('heroKpi.target.champions') }}</label>
+                  <span
+                    class="hero-target-pct tabular-num"
+                    :class="[kpiFlashClass.championsPct, championsPct >= 100 ? 'is-good' : championsPct >= 70 ? 'is-purple' : championsPct > 0 ? 'is-low' : 'is-zero']"
+                    data-testid="hero-champions-pct"
+                  >{{ championsPct.toFixed(1) }}%</span>
+                </div>
+                <div class="hero-target-input-wrap">
+                  <input
+                    id="hero-champions-target-input"
+                    type="number"
+                    min="0"
+                    inputmode="numeric"
+                    :value="branchChampionsTarget === 0 ? '' : Math.round(branchChampionsTarget)"
+                    @focus="$event.target.select()"
+                    @input="branchChampionsTarget = Math.round(Number($event.target.value) || 0)"
+                    :disabled="!canEditTarget"
+                    class="hero-target-input tabular-num"
+                    placeholder="0"
+                    :aria-label="t('heroKpi.target.champions')"
+                  >
+                  <span class="hero-target-cur">{{ currencySymbol }}</span>
+                </div>
+                <div class="hero-target-track">
+                  <div
+                    class="hero-target-fill"
+                    :class="championsPct >= 100 ? 'fill-good' : championsPct >= 70 ? 'fill-purple' : 'fill-low'"
+                    :style="{ width: Math.min(championsPct, 100) + '%' }"
+                  ></div>
+                </div>
+                <div class="hero-target-foot tabular-num">{{ heroTargetDiffText(dayData.championsTarget) }}</div>
               </div>
             </div>
 
-            <!-- Indicators: UPT, ATV, Monthly Target Achievement % -->
-            <div style="display:grid;grid-template-columns:repeat(2, 1fr);gap:10px;">
-              <div style="background:linear-gradient(135deg,rgba(59,130,246,.15),transparent);border:1px solid rgba(59,130,246,.4);border-radius:10px;padding:10px 12px;min-width:0;">
-                <p style="font-size:11px;color:#93c5fd;margin:0 0 2px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
-                  🎯 {{ t('monitor.uptLabel') }}
-                </p>
-                <p style="font-size:22px;font-weight:900;color:#fff;margin:4px 0;line-height:1;font-family:system-ui,sans-serif;">{{ branchUPT.toFixed(2) }}</p>
-                <p style="font-size:10px;color:#94a3b8;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ formatNum(branchPieces) }} ÷ {{ formatNum(branchInvoices) }}</p>
-              </div>
-              <div style="background:linear-gradient(135deg,rgba(212,168,75,.15),transparent);border:1px solid rgba(212,168,75,.4);border-radius:10px;padding:10px 12px;min-width:0;">
-                <p style="font-size:11px;color:#e6c074;margin:0 0 2px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
-                  💰 {{ t('monitor.atvLabel') }}
-                </p>
-                <p style="font-size:22px;font-weight:900;color:#fff;margin:4px 0;line-height:1;font-family:'SaudiRiyal',system-ui,sans-serif;">{{ formatNum(branchATV) }} ﷼</p>
-                <p style="font-size:10px;color:#94a3b8;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ t('monitor.perInvoice') }}</p>
-              </div>
-              <div
-                :style="{
-                  gridColumn: '1 / -1',
-                  width: '100%',
-                  boxSizing: 'border-box',
-                  borderRadius: '10px',
-                  padding: '10px 14px',
-                  background: branchMonthlyAchievementPct >= 100 ? 'rgba(16,185,129,0.12)' : branchMonthlyAchievementPct >= 70 ? 'rgba(245,158,11,0.12)' : 'rgba(239,68,68,0.12)',
-                  border: '1.5px solid ' + (branchMonthlyAchievementPct >= 100 ? 'rgba(16,185,129,0.45)' : branchMonthlyAchievementPct >= 70 ? 'rgba(245,158,11,0.45)' : 'rgba(239,68,68,0.45)'),
-                  transition: 'all 0.2s ease'
-                }"
+            <!-- حقل المبيعات العامة بدون موظف (مدمج ونظيف دون إهدار مساحة) -->
+            <div v-if="canEnterDailySales || branchManualExtra > 0" class="hero-manual-extra-row">
+              <label class="hero-manual-extra-label" for="hero-manual-extra-input">{{ t('dashboard.target.manualExtraLabel') }}</label>
+              <input
+                id="hero-manual-extra-input"
+                type="number"
+                min="0"
+                inputmode="numeric"
+                :value="branchManualExtra === 0 ? '' : Math.round(branchManualExtra)"
+                @focus="$event.target.select()"
+                @input="branchManualExtra = Math.round(Number($event.target.value) || 0)"
+                :disabled="!canEnterDailySales"
+                class="hero-manual-extra-input tabular-num"
+                placeholder="0"
               >
-                <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
-                  <div style="display:flex;align-items:center;gap:6px;">
-                    <span style="font-size:13px;">🎯</span>
-                    <span style="font-size:12px;font-weight:700;color:#fff;white-space:nowrap;">
-                      {{ t('monitor.monthlyMtd') }}
+            </div>
+
+            <!-- الطبقة 3: شريط التميز التشغيلي والوتيرة الشهرية (Operational Excellence & Pace Bar) -->
+            <div class="hero-ops-bar" data-testid="hero-ops-bar">
+              <!-- الفواتير + القطع + ATV + UPT (2x2 على الجوال، صف واحد متزن على الكمبيوتر) -->
+              <div class="hero-ops-core">
+                <div class="hero-ops-field">
+                  <label class="hero-ops-label" for="hero-invoices-input">{{ t('heroKpi.ops.invoices') }}</label>
+                  <input
+                    id="hero-invoices-input"
+                    data-testid="hero-invoices-input"
+                    type="number"
+                    min="0"
+                    inputmode="numeric"
+                    :value="branchInvoicesInput === 0 ? '' : branchInvoicesInput"
+                    @focus="$event.target.select()"
+                    @input="branchInvoicesInput = Number($event.target.value) || 0"
+                    :disabled="!canEnterDailySales"
+                    class="hero-ops-input is-invoices tabular-num"
+                    placeholder="0"
+                  >
+                </div>
+
+                <div class="hero-ops-field">
+                  <label class="hero-ops-label" for="hero-pieces-input">{{ t('heroKpi.ops.pieces') }}</label>
+                  <input
+                    id="hero-pieces-input"
+                    data-testid="hero-pieces-input"
+                    type="number"
+                    min="0"
+                    inputmode="numeric"
+                    :value="branchPiecesInput === 0 ? '' : branchPiecesInput"
+                    @focus="$event.target.select()"
+                    @input="branchPiecesInput = Number($event.target.value) || 0"
+                    :disabled="!canEnterDailySales"
+                    class="hero-ops-input is-pieces tabular-num"
+                    placeholder="0"
+                  >
+                </div>
+
+                <div class="hero-ops-metric">
+                  <span class="hero-ops-metric-label">{{ t('heroKpi.ops.atv') }}</span>
+                  <div class="hero-ops-metric-val tabular-num" data-testid="hero-atv-value">
+                    <span>{{ formatNum(branchATV) }}</span>
+                    <span class="hero-ops-metric-cur">{{ currencySymbol }}</span>
+                  </div>
+                  <span class="hero-ops-metric-sub">{{ t('monitor.perInvoice') }}</span>
+                </div>
+
+                <div class="hero-ops-metric">
+                  <span class="hero-ops-metric-label">{{ t('heroKpi.ops.upt') }}</span>
+                  <div class="hero-ops-metric-val tabular-num" data-testid="hero-upt-value">{{ branchUPT.toFixed(2) }}</div>
+                  <span class="hero-ops-metric-sub tabular-num">{{ formatNum(branchPieces) }} ÷ {{ formatNum(branchInvoices) }}</span>
+                </div>
+              </div>
+
+              <!-- الوتيرة الشهرية (MTD) مع حقلي تارجت الشهر ومبيعات الشهر وشريط التقدم المضغوط -->
+              <div class="hero-ops-mtd">
+                <div class="hero-mtd-top">
+                  <div class="hero-mtd-title-wrap">
+                    <span class="hero-mtd-title">{{ t('heroKpi.ops.mtdTitle') }}</span>
+                    <span
+                      v-if="summaryMonthlyPace && summaryMonthlyPace.status !== 'unavailable'"
+                      class="hero-mtd-pace-tag"
+                      :class="'pace-' + summaryMonthlyPace.status"
+                    >
+                      <template v-if="summaryMonthlyPace.status === 'ahead'">{{ t('summary.pace.ahead') }}</template>
+                      <template v-else-if="summaryMonthlyPace.status === 'on_plan'">{{ t('summary.pace.onPlan') }}</template>
+                      <template v-else-if="summaryMonthlyPace.status === 'behind'">{{ t('summary.pace.behind') }}</template>
                     </span>
                   </div>
-                  <div style="font-size:18px;font-weight:900;line-height:1;font-family:system-ui,sans-serif;" :style="{color: branchMonthlyAchievementPct >= 100 ? '#34d399' : branchMonthlyAchievementPct >= 70 ? '#fbbf24' : '#fb7185'}">
-                    {{ branchMonthlyAchievementPct.toFixed(1) }}%
+                  <span
+                    class="hero-mtd-pct tabular-num"
+                    :class="branchMonthlyAchievementPct >= 100 ? 'is-good' : branchMonthlyAchievementPct >= 70 ? 'is-warn' : 'is-low'"
+                  >{{ branchMonthlyAchievementPct.toFixed(1) }}%</span>
+                </div>
+                <div class="hero-target-track hero-mtd-track">
+                  <div
+                    class="hero-target-fill"
+                    :class="branchMonthlyAchievementPct >= 100 ? 'fill-good' : branchMonthlyAchievementPct >= 70 ? 'fill-warn' : 'fill-low'"
+                    :style="{ width: Math.min(branchMonthlyAchievementPct, 100) + '%' }"
+                  ></div>
+                </div>
+                <div class="hero-mtd-inputs">
+                  <div class="hero-mtd-field">
+                    <label class="hero-mtd-field-label" for="hero-monthly-target-input">{{ t('monitor.monthTargetSar') }}</label>
+                    <input
+                      id="hero-monthly-target-input"
+                      type="text"
+                      inputmode="numeric"
+                      :value="branchMonthlyTargetInput ? formatNum(branchMonthlyTargetInput) : ''"
+                      @focus="$event.target.select()"
+                      @input="branchMonthlyTargetInput = Number($event.target.value.replace(/[^\d]/g, '')) || 0"
+                      :disabled="!canEditTarget"
+                      class="hero-mtd-input tabular-num"
+                      placeholder="0"
+                    >
+                  </div>
+                  <div class="hero-mtd-field">
+                    <div class="hero-mtd-field-head">
+                      <label class="hero-mtd-field-label" for="hero-mtd-sales-input">{{ t('monitor.mtdSalesSar') }}</label>
+                      <button
+                        v-if="dayData && dayData.mtdSales > 0"
+                        @click="resetManualMtdSales"
+                        type="button"
+                        class="hero-mtd-reset-btn"
+                        :title="t('monitor.resetMtdTooltip')"
+                        :aria-label="t('monitor.resetMtdTooltip')"
+                      >↺</button>
+                    </div>
+                    <input
+                      id="hero-mtd-sales-input"
+                      type="text"
+                      inputmode="numeric"
+                      :value="branchMtdSalesInput ? formatNum(branchMtdSalesInput) : ''"
+                      @focus="$event.target.select()"
+                      @input="branchMtdSalesInput = Number($event.target.value.replace(/[^\d]/g, '')) || 0"
+                      :disabled="!canEnterDailySales"
+                      class="hero-mtd-input is-mtd-sales tabular-num"
+                      placeholder="0"
+                    >
                   </div>
                 </div>
-                <div class="progress-bar" style="height:6px;background:rgba(255,255,255,0.08);border-radius:4px;overflow:hidden;margin:0;">
-                  <div class="progress-bar-fill" :style="{width: Math.min(branchMonthlyAchievementPct,100)+'%', background: branchMonthlyAchievementPct >= 100 ? '#10b981' : branchMonthlyAchievementPct >= 70 ? '#f59e0b' : '#ef4444', height: '100%'}"></div>
+              </div>
+            </div>
+          </section>
+
+          <!-- ============================================================
+               ⭐ v25.3.16: قسم أداء ومبيعات الموظفين (جدول تنفيذي هادئ >=1024px + بطاقات مدمجة <=1023px)
+               ============================================================ -->
+          <section class="staff-ops-section card" data-testid="staff-ops-section">
+            <!-- ترويسة القسم والأدوات + الفلتر السريع -->
+            <div class="staff-ops-header">
+              <div class="staff-ops-title-row">
+                <div class="staff-ops-title-group">
+                  <h3 class="staff-ops-title">{{ t('dashboard.staff.title') }}</h3>
+                  <span class="staff-ops-present-meta tabular-num">
+                    {{ t('dashboard.staff.table.presentCount', '', { count: presentCount }) }} / {{ branchStaff.length }}
+                  </span>
+                </div>
+                <div class="staff-ops-actions">
+                  <button
+                    type="button"
+                    data-action="close-day"
+                    @click.stop="forceCloseCurrentDay($event)"
+                    class="btn-close-day-action btn-sm staff-close-day-btn"
+                    :class="isDayClosed ? 'is-closed' : 'is-open'"
+                    :title="isDayClosed ? t('dayClose.tooltipClosedAdmin') : t('dayClose.tooltipOpen')"
+                  >
+                    <span v-if="!isDayClosed">🔒 {{ t('dayClose.closeBtn') }}</span>
+                    <span v-else>🔓 {{ t('dayClose.closedReopenBtn') }}</span>
+                  </button>
+                  <button type="button" @click="exportDailyExcel" :disabled="!selectedBranch || !canExport" class="btn-success-subtle btn-sm">{{ t('dashboard.staff.actions.excel') }}</button>
+                  <button type="button" @click="showCompareModal=true" class="btn-ghost btn-sm">{{ t('dashboard.staff.actions.compare') }}</button>
+                  <button type="button" @click="markAllPresent" :disabled="!canManageAttendance" class="btn-ghost btn-sm">{{ t('dashboard.staff.actions.markAllPresent') }}</button>
+                  <button type="button" @click="clearAllSales" :disabled="!canEnterDailySales" class="btn-danger-subtle btn-sm">{{ t('dashboard.staff.actions.clearAll') }}</button>
                 </div>
               </div>
-            </div>
-          </div>
-          <!-- Staff Table (Desktop) -->
-          <div class="card hide-mobile" style="border-radius:14px;padding:14px;">
-            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px;">
-              <h3 style="font-size:13px;font-weight:bold;color:#34d399;margin:0;">{{ t('dashboard.staff.title') }}</h3>
-              <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
-                <!-- ⭐ v25.3.2: زر اعتماد وإغلاق / إعادة فتح اليومية المباشر -->
+
+              <!-- شريط الفلترة السريعة غير المدمّرة للعرض فقط -->
+              <div v-if="branchStaff.length > 0" class="staff-filter-bar" role="group" :aria-label="t('staffSection.filter.label')" data-testid="staff-filter-bar">
                 <button
                   type="button"
-                  data-action="close-day"
-                  @click.stop="forceCloseCurrentDay($event)"
-                  class="btn-close-day-action btn-sm"
-                  :class="isDayClosed ? 'btn-success-subtle' : 'btn-warning-subtle'"
-                  :style="isDayClosed ? 'font-weight:700;display:inline-flex;align-items:center;gap:5px;border:1.5px solid #10b981;color:#10b981;background:rgba(16,185,129,0.15);cursor:pointer;' : 'font-weight:700;display:inline-flex;align-items:center;gap:5px;border:1.5px solid rgba(212,168,75,0.7);color:#fcd34d;background:rgba(212,168,75,0.15);cursor:pointer;'"
-                  :title="isDayClosed ? t('dayClose.tooltipClosedAdmin') : t('dayClose.tooltipOpen')"
+                  class="staff-filter-btn"
+                  :class="{ active: staffSalesFilter === 'all' }"
+                  :aria-pressed="staffSalesFilter === 'all'"
+                  @click="staffSalesFilter = 'all'"
                 >
-                  <span v-if="!isDayClosed">🔒 {{ t('dayClose.closeBtn') }}</span>
-                  <span v-else>🔓 {{ t('dayClose.closedReopenBtn') }}</span>
+                  <span>{{ t('staffSection.filter.all') }}</span>
+                  <span class="staff-filter-count tabular-num">{{ staffFilterCounts.all }}</span>
                 </button>
-                <button @click="exportDailyExcel" :disabled="!selectedBranch || !canExport" class="btn-success-subtle btn-sm">{{ t('dashboard.staff.actions.excel') }}</button>
-                <button @click="showCompareModal=true" class="btn-ghost btn-sm">{{ t('dashboard.staff.actions.compare') }}</button>
-                <button @click="markAllPresent" :disabled="!canManageAttendance" class="btn-ghost btn-sm">{{ t('dashboard.staff.actions.markAllPresent') }}</button>
-                <span style="font-size:10px;color:#94a3b8;padding:4px 6px;">{{ t('dashboard.staff.actions.autoDistHint') }}</span>
-                <button @click="clearAllSales" :disabled="!canEnterDailySales" class="btn-danger-subtle btn-sm">{{ t('dashboard.staff.actions.clearAll') }}</button>
+                <button
+                  type="button"
+                  class="staff-filter-btn"
+                  :class="{ active: staffSalesFilter === 'achieved' }"
+                  :aria-pressed="staffSalesFilter === 'achieved'"
+                  @click="staffSalesFilter = 'achieved'"
+                >
+                  <span>{{ t('staffSection.filter.achieved') }}</span>
+                  <span class="staff-filter-count tabular-num">{{ staffFilterCounts.achieved }}</span>
+                </button>
+                <button
+                  type="button"
+                  class="staff-filter-btn"
+                  :class="{ active: staffSalesFilter === 'remaining' }"
+                  :aria-pressed="staffSalesFilter === 'remaining'"
+                  @click="staffSalesFilter = 'remaining'"
+                >
+                  <span>{{ t('staffSection.filter.remaining') }}</span>
+                  <span class="staff-filter-count tabular-num">{{ staffFilterCounts.remaining }}</span>
+                </button>
               </div>
             </div>
-            <div v-if="branchStaff.length===0" style="text-align:center;color:#94a3b8;padding:32px;">{{ t('dashboard.staff.empty') }}</div>
-            <div v-else style="overflow-x:auto;">
-              <table style="width:100%;font-size:13px;border-collapse:collapse;min-width:1080px;">
-                <thead>
-                  <tr style="color:#94a3b8;font-size:11px;border-bottom:2px solid #243356;">
-                    <th style="text-align:center;padding:10px 6px;width:50px;">{{ t('dashboard.staff.table.attendance') }}</th>
-                    <th style="text-align:right;padding:10px 6px;min-width:170px;">{{ t('dashboard.staff.table.employee') }}</th>
-                    <th style="text-align:right;padding:10px 6px;min-width:95px;">{{ t('dashboard.staff.table.target') }}</th>
-                    <th style="text-align:right;padding:10px 6px;min-width:95px;">{{ t('dashboard.staff.table.heroesTarget') }}</th>
-                    <th style="text-align:right;padding:10px 6px;min-width:95px;">{{ t('dashboard.staff.table.championsTarget') }}</th>
-                    <th style="text-align:right;padding:10px 6px;min-width:140px;">{{ t('dashboard.staff.table.sales') }}</th>
-                    <th style="text-align:right;padding:10px 6px;min-width:115px;">{{ t('dashboard.staff.table.basePct') }}</th>
-                    <th style="text-align:right;padding:10px 6px;min-width:115px;">{{ t('dashboard.staff.table.heroesPct') }}</th>
-                    <th style="text-align:right;padding:10px 6px;min-width:115px;">{{ t('dashboard.staff.table.championsPct') }}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr v-for="s in paginatedStaff" :key="s.id" :class="s.present ? 'att-present' : 'att-absent'" style="border-bottom:1px solid rgba(36,51,86,.5);">
-                    <td style="padding:8px 6px;text-align:center;">
-                      <button type="button" @click="toggleAttendance(s.id)" :disabled="!canManageAttendance"
-                        :class="['attendance-pill-btn', s.present ? 'is-present' : 'is-absent']"
-                        :title="s.present ? t('monitor.presentTooltip') : t('monitor.absentTooltip')">
-                        {{ s.present ? t('monitor.presentBadge') : t('monitor.absentBadge') }}
-                      </button>
-                    </td>
-                    <td style="padding:8px 6px;">
-                      <div style="display:flex;align-items:center;gap:10px;">
+
+            <!-- حالة عدم وجود موظفين في الفرع -->
+            <div v-if="branchStaff.length === 0" class="staff-empty-notice">{{ t('dashboard.staff.empty') }}</div>
+
+            <!-- حالة فلتر بدون نتائج مطابقة -->
+            <div v-else-if="filteredStaffRows.length === 0" class="staff-filter-empty">
+              <span>{{ t('staffSection.emptyFilter') }}</span>
+              <button type="button" class="btn-ghost btn-sm" @click="staffSalesFilter = 'all'">{{ t('staffSection.showAllBtn') }}</button>
+            </div>
+
+            <template v-else>
+              <!-- 1) تصميم الكمبيوتر (min-width: 1024px): جدول تنفيذي هادئ بلا ضوضاء بصرية -->
+              <div class="staff-desktop-view" data-testid="staff-desktop-table">
+                <table class="staff-exec-table">
+                  <thead>
+                    <tr>
+                      <th class="col-att">{{ t('dashboard.staff.table.attendance') }}</th>
+                      <th class="col-emp">{{ t('dashboard.staff.table.employee') }}</th>
+                      <th class="col-num">{{ t('heroKpi.target.basic') }}</th>
+                      <th class="col-num">{{ t('heroKpi.target.challenge') }}</th>
+                      <th class="col-num">{{ t('heroKpi.target.champions') }}</th>
+                      <th class="col-sales">{{ t('dashboard.staff.table.sales') }}</th>
+                      <th class="col-ach">{{ t('staffSection.col.achievement') }}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr v-for="s in filteredPaginatedStaff" :key="s.id" :class="['staff-exec-row', s.present ? 'is-present' : 'is-absent']">
+                      <td class="col-att">
+                        <button
+                          type="button"
+                          @click="toggleAttendance(s.id)"
+                          :disabled="!canManageAttendance"
+                          :class="['attendance-pill-btn', s.present ? 'is-present' : 'is-absent']"
+                          :title="s.present ? t('monitor.presentTooltip') : t('monitor.absentTooltip')"
+                        >
+                          {{ s.present ? t('monitor.presentBadge') : t('monitor.absentBadge') }}
+                        </button>
+                      </td>
+                      <td class="col-emp">
+                        <div class="staff-emp-cell">
+                          <div class="avatar-wrapper">
+                            <div class="staff-avatar small">
+                              <img v-if="getStaffPhoto(s.id)" :src="getStaffPhoto(s.id)" :alt="s.name">
+                              <span v-else>{{ s.name.charAt(0) }}</span>
+                            </div>
+                            <label class="avatar-upload-btn" :title="t('dashboard.staff.avatar.uploadTitle', '', { name: s.name })">
+                              📷
+                              <input type="file" accept="image/*" @change="uploadStaffPhoto(s.id, $event)" style="display:none;">
+                            </label>
+                          </div>
+                          <div class="staff-emp-info">
+                            <div class="staff-emp-name-line">
+                              <span class="staff-emp-name">{{ s.name }}</span>
+                              <span v-if="s.isTop" class="staff-top-crown" aria-hidden="true">🏆</span>
+                            </div>
+                            <span class="staff-emp-role">{{ jobTitleLabel(s.jobTitle) }}</span>
+                            <div class="staff-micro-bar" aria-hidden="true">
+                              <div
+                                class="staff-micro-fill"
+                                :class="s.championsTarget > 0 && s.championsPct >= 100 ? 'tone-champions' : s.pct >= 100 ? 'tone-good' : s.pct >= 70 ? 'tone-warn' : 'tone-low'"
+                                :style="{ width: Math.min(s.pct, 100) + '%' }"
+                              ></div>
+                            </div>
+                          </div>
+                        </div>
+                      </td>
+                      <td class="col-num">
+                        <input
+                          type="number"
+                          min="0"
+                          inputmode="numeric"
+                          :value="s.target === 0 ? '' : Math.round(s.target)"
+                          @focus="$event.target.select()"
+                          @input="updateStaffField(s.id, 'target', $event.target.value)"
+                          :disabled="!canEditTarget"
+                          class="staff-quiet-target-input tabular-num"
+                          placeholder="0"
+                          :aria-label="s.name + ' - ' + t('heroKpi.target.basic')"
+                        >
+                      </td>
+                      <td class="col-num">
+                        <input
+                          type="number"
+                          min="0"
+                          inputmode="numeric"
+                          :value="s.heroesTarget === 0 ? '' : Math.round(s.heroesTarget)"
+                          @focus="$event.target.select()"
+                          @input="updateStaffField(s.id, 'heroesTarget', $event.target.value)"
+                          :disabled="!canEditTarget"
+                          class="staff-quiet-target-input tabular-num"
+                          placeholder="0"
+                          :aria-label="s.name + ' - ' + t('heroKpi.target.challenge')"
+                        >
+                      </td>
+                      <td class="col-num">
+                        <input
+                          type="number"
+                          min="0"
+                          inputmode="numeric"
+                          :value="s.championsTarget === 0 ? '' : Math.round(s.championsTarget)"
+                          @focus="$event.target.select()"
+                          @input="updateStaffField(s.id, 'championsTarget', $event.target.value)"
+                          :disabled="!canEditTarget"
+                          class="staff-quiet-target-input tabular-num"
+                          placeholder="0"
+                          :aria-label="s.name + ' - ' + t('heroKpi.target.champions')"
+                        >
+                      </td>
+                      <td class="col-sales">
+                        <input
+                          type="number"
+                          min="0"
+                          step="any"
+                          inputmode="decimal"
+                          :value="s.sales === 0 ? '' : s.sales"
+                          @focus="$event.target.select()"
+                          @input="updateStaffField(s.id, 'sales', $event.target.value)"
+                          @keydown.enter.prevent="onSalesEnter(s.id)"
+                          :data-staff-sales="s.id"
+                          :disabled="!canEnterDailySales || !s.present || isDayClosed"
+                          :readonly="isDayClosed"
+                          class="sales-input staff-focal-sales-input tabular-num"
+                          :placeholder="isDayClosed ? t('monitor.dayClosedPlaceholder') : t('monitor.salesPlaceholder')"
+                          :aria-label="s.name + ' - ' + t('dashboard.staff.table.sales')"
+                        >
+                      </td>
+                      <td class="col-ach">
+                        <div class="staff-ach-cell">
+                          <div class="staff-ach-top">
+                            <span
+                              class="staff-ach-pct tabular-num"
+                              :class="s.pct >= 100 ? 'is-good' : s.pct >= 70 ? 'is-warn' : s.pct > 0 ? 'is-low' : 'is-zero'"
+                            >{{ s.pct.toFixed(0) }}%</span>
+                            <span class="staff-tier-badge" :class="'tier-' + getStaffTierMeta(s).tone">{{ getStaffTierMeta(s).label }}</span>
+                          </div>
+                          <div class="staff-ach-sub tabular-num">
+                            <span v-if="s.heroesTarget > 0">{{ t('staffSection.tier.challenge') }} {{ s.heroesPct.toFixed(0) }}%</span>
+                            <span v-if="s.heroesTarget > 0 && s.championsTarget > 0" aria-hidden="true">·</span>
+                            <span v-if="s.championsTarget > 0">{{ t('staffSection.tier.champions') }} {{ s.championsPct.toFixed(0) }}%</span>
+                          </div>
+                        </div>
+                      </td>
+                    </tr>
+                  </tbody>
+                  <!-- صف الإجماليات يحسب دائماً كامل موظفي الفرع دون أي تأثر بالفلتر البصري -->
+                  <tfoot data-testid="staff-totals-footer">
+                    <tr class="staff-exec-totals">
+                      <td colspan="2" class="totals-label-cell">
+                        {{ t('dashboard.staff.table.total') }}
+                        <span class="totals-present-sub tabular-num">({{ t('dashboard.staff.table.presentCount', '', { count: presentCount }) }})</span>
+                      </td>
+                      <td class="col-num totals-target tabular-num">{{ formatSAR(staffTargetTotal) }}</td>
+                      <td class="col-num totals-target tabular-num">{{ formatSAR(staffHeroesTargetTotal) }}</td>
+                      <td class="col-num totals-target tabular-num">{{ formatSAR(staffChampionsTargetTotal) }}</td>
+                      <td class="col-sales totals-sales tabular-num">{{ formatSAR(staffSalesTotal) }}</td>
+                      <td class="col-ach totals-pct tabular-num">
+                        <span :class="staffTargetTotal && (staffSalesTotal/staffTargetTotal*100) >= 100 ? 'is-good' : staffTargetTotal && (staffSalesTotal/staffTargetTotal*100) >= 70 ? 'is-warn' : staffTargetTotal ? 'is-low' : 'is-zero'">
+                          {{ staffTargetTotal ? ((staffSalesTotal/staffTargetTotal)*100).toFixed(0) : 0 }}%
+                        </span>
+                        <span class="totals-sub-pcts">
+                          {{ staffHeroesTargetTotal ? ((staffSalesTotal/staffHeroesTargetTotal)*100).toFixed(0) : 0 }}% · {{ staffChampionsTargetTotal ? ((staffSalesTotal/staffChampionsTargetTotal)*100).toFixed(0) : 0 }}%
+                        </span>
+                      </td>
+                    </tr>
+                  </tfoot>
+                </table>
+
+                <div v-if="filteredTotalStaffPages > 1" class="staff-pagination-bar">
+                  <button type="button" @click="staffPage = Math.max(1, staffPage - 1)" :disabled="staffPage === 1" class="btn-ghost btn-sm">{{ t('dashboard.staff.pagination.prev') }}</button>
+                  <span class="staff-page-indicator tabular-num">{{ t('dashboard.staff.pagination.page', '', { current: staffPage, total: filteredTotalStaffPages }) }}</span>
+                  <button type="button" @click="staffPage = Math.min(filteredTotalStaffPages, staffPage + 1)" :disabled="staffPage === filteredTotalStaffPages" class="btn-ghost btn-sm">{{ t('dashboard.staff.pagination.next') }}</button>
+                </div>
+              </div>
+
+              <!-- 2) تصميم التابلت والجوال (max-width: 1023px — يشمل iPad Mini 768px والجوال حتى 360px): بطاقات موظفين انسيابية -->
+              <div class="staff-compact-view" data-testid="staff-compact-cards">
+                <div class="staff-compact-grid">
+                  <article
+                    v-for="s in filteredBranchStaffSorted"
+                    :key="'compact-' + s.id"
+                    :class="['staff-compact-card', s.present ? 'is-present' : 'is-absent']"
+                  >
+                    <!-- أعلى البطاقة: الموظف + الدور | زر الحضور في الطرف الآخر -->
+                    <div class="staff-cc-head">
+                      <div class="staff-cc-identity">
                         <div class="avatar-wrapper">
                           <div class="staff-avatar small">
                             <img v-if="getStaffPhoto(s.id)" :src="getStaffPhoto(s.id)" :alt="s.name">
@@ -1015,179 +1383,192 @@
                             <input type="file" accept="image/*" @change="uploadStaffPhoto(s.id, $event)" style="display:none;">
                           </label>
                         </div>
-                        <div style="min-width:0;">
-                          <p style="font-weight:600;color:#fff;margin:0;font-size:13px;">{{ s.name }} <span v-if="s.isTop" style="color:#e6c074;">🏆</span></p>
-                          <p style="font-size:10px;color:#93c5fd;margin:2px 0 0;">{{ jobTitleLabel(s.jobTitle) }}</p>
+                        <div class="staff-cc-name-wrap">
+                          <div class="staff-emp-name-line">
+                            <span class="staff-emp-name">{{ s.name }}</span>
+                            <span v-if="s.isTop" class="staff-top-crown" aria-hidden="true">🏆</span>
+                          </div>
+                          <span class="staff-emp-role">{{ jobTitleLabel(s.jobTitle) }}</span>
                         </div>
                       </div>
-                    </td>
-                    <td style="padding:8px 6px;"><input type="number" min="0" inputmode="numeric" :value="s.target === 0 ? '' : Math.round(s.target)" @focus="$event.target.select()" @input="updateStaffField(s.id, 'target', $event.target.value)" :disabled="!canEditTarget" class="target-input-base compact-target-input" placeholder="0"></td>
-                    <td style="padding:8px 6px;"><input type="number" min="0" inputmode="numeric" :value="s.heroesTarget === 0 ? '' : Math.round(s.heroesTarget)" @focus="$event.target.select()" @input="updateStaffField(s.id, 'heroesTarget', $event.target.value)" :disabled="!canEditTarget" class="target-input-heroes compact-target-input" placeholder="0"></td>
-                    <td style="padding:8px 6px;"><input type="number" min="0" inputmode="numeric" :value="s.championsTarget === 0 ? '' : Math.round(s.championsTarget)" @focus="$event.target.select()" @input="updateStaffField(s.id, 'championsTarget', $event.target.value)" :disabled="!canEditTarget" class="target-input-champions compact-target-input" placeholder="0"></td>
-                    <td style="padding:8px 6px;"><input type="number" min="0" step="any" inputmode="decimal" :value="s.sales === 0 ? '' : s.sales" @focus="$event.target.select()" @input="updateStaffField(s.id, 'sales', $event.target.value)" @keydown.enter.prevent="onSalesEnter(s.id)" :data-staff-sales="s.id" :disabled="!canEnterDailySales || !s.present || isDayClosed" :readonly="isDayClosed" class="sales-input compact-sales-input" :placeholder="isDayClosed ? t('monitor.dayClosedPlaceholder') : t('monitor.salesPlaceholder')" :style="{opacity: (!s.present || isDayClosed) ? 0.45 : 1, cursor: isDayClosed ? 'not-allowed' : 'text'}"></td>
-                    <td style="padding:10px 6px;">
-                      <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
-                        <span style="font-size:15px;font-weight:900;" :style="{color: s.pct>=100 ? '#34d399' : s.pct>=70 ? '#fbbf24' : s.pct>0 ? '#fb7185' : '#64748b'}">{{ s.pct.toFixed(0) }}%</span>
-                        <span style="font-size:10px;color:#64748b;">{{ formatNum(s.target) }}</span>
-                      </div>
-                      <div class="progress-bar" style="height:5px;"><div class="progress-bar-fill" :style="{width: Math.min(s.pct,100)+'%', background: s.pct>=100 ? '#10b981' : s.pct>=70 ? '#f59e0b' : '#ef4444'}"></div></div>
-                    </td>
-                    <td style="padding:10px 6px;">
-                      <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
-                        <span style="font-size:15px;font-weight:900;" :style="{color: s.heroesPct>=100 ? '#34d399' : s.heroesPct>=70 ? '#fbbf24' : s.heroesPct>0 ? '#fb7185' : '#64748b'}">{{ s.heroesPct.toFixed(0) }}%</span>
-                        <span style="font-size:10px;color:#64748b;">{{ formatNum(s.heroesTarget) }}</span>
-                      </div>
-                      <div class="progress-bar" style="height:5px;"><div class="progress-bar-fill" :style="{width: Math.min(s.heroesPct,100)+'%', background: s.heroesPct>=100 ? '#10b981' : s.heroesPct>=70 ? '#f59e0b' : '#ef4444'}"></div></div>
-                    </td>
-                    <td style="padding:10px 6px;">
-                      <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
-                        <span style="font-size:15px;font-weight:900;" :style="{color: s.championsPct>=100 ? '#34d399' : s.championsPct>=70 ? '#c4b5fd' : s.championsPct>0 ? '#fb7185' : '#64748b'}">{{ s.championsPct.toFixed(0) }}%</span>
-                        <span style="font-size:10px;color:#64748b;">{{ formatNum(s.championsTarget) }}</span>
-                      </div>
-                      <div class="progress-bar" style="height:5px;"><div class="progress-bar-fill" :style="{width: Math.min(s.championsPct,100)+'%', background: s.championsPct>=100 ? '#10b981' : s.championsPct>=70 ? '#8b5cf6' : '#ef4444'}"></div></div>
-                    </td>
-                  </tr>
-                </tbody>
-                <tfoot>
-                  <tr style="font-weight:bold;border-top:2px solid #243356;background:rgba(16,185,129,.05);">
-                    <td colspan="2" style="padding:12px 6px;color:#94a3b8;font-size:12px;">
-                      {{ t('dashboard.staff.table.total') }} ({{ t('dashboard.staff.table.presentCount', '', { count: presentCount }) }})
-                    </td>
-                    <td style="padding:12px 6px;color:#60a5fa;font-size:14px;">{{ formatSAR(staffTargetTotal) }}</td>
-                    <td style="padding:12px 6px;color:#e6c074;font-size:14px;">{{ formatSAR(staffHeroesTargetTotal) }}</td>
-                    <td style="padding:12px 6px;color:#c4b5fd;font-size:14px;">{{ formatSAR(staffChampionsTargetTotal) }}</td>
-                    <td style="padding:12px 6px;color:#34d399;font-size:16px;font-weight:900;">{{ formatSAR(staffSalesTotal) }}</td>
-                    <td style="padding:12px 6px;"><span style="font-size:14px;font-weight:900;" :style="{color: staffTargetTotal && (staffSalesTotal/staffTargetTotal*100)>=100 ? '#34d399' : staffTargetTotal && (staffSalesTotal/staffTargetTotal*100)>=70 ? '#fbbf24' : staffTargetTotal ? '#fb7185' : '#94a3b8'}">{{ staffTargetTotal ? ((staffSalesTotal/staffTargetTotal)*100).toFixed(0) : 0 }}%</span></td>
-                    <td style="padding:12px 6px;"><span style="font-size:14px;font-weight:900;" :style="{color: staffHeroesTargetTotal && (staffSalesTotal/staffHeroesTargetTotal*100)>=100 ? '#34d399' : staffHeroesTargetTotal && (staffSalesTotal/staffHeroesTargetTotal*100)>=70 ? '#fbbf24' : staffHeroesTargetTotal ? '#fb7185' : '#94a3b8'}">{{ staffHeroesTargetTotal ? ((staffSalesTotal/staffHeroesTargetTotal)*100).toFixed(0) : 0 }}%</span></td>
-                    <td style="padding:12px 6px;"><span style="font-size:14px;font-weight:900;" :style="{color: staffChampionsTargetTotal && (staffSalesTotal/staffChampionsTargetTotal*100)>=100 ? '#34d399' : staffChampionsTargetTotal && (staffSalesTotal/staffChampionsTargetTotal*100)>=70 ? '#c4b5fd' : staffChampionsTargetTotal ? '#fb7185' : '#94a3b8'}">{{ staffChampionsTargetTotal ? ((staffSalesTotal/staffChampionsTargetTotal)*100).toFixed(0) : 0 }}%</span></td>
-                  </tr>
-                </tfoot>
-              </table>
-              <div v-if="totalStaffPages > 1" style="display:flex;justify-content:center;align-items:center;gap:12px;margin-top:14px;">
-                <button @click="staffPage = Math.max(1, staffPage - 1)" :disabled="staffPage === 1" class="btn-ghost" style="border-radius:8px;padding:6px 14px;font-size:12px;cursor:pointer;">{{ t('dashboard.staff.pagination.prev') }}</button>
-                <span style="font-size:12px;color:#94a3b8;">{{ t('dashboard.staff.pagination.page', '', { current: staffPage, total: totalStaffPages }) }}</span>
-                <button @click="staffPage = Math.min(totalStaffPages, staffPage + 1)" :disabled="staffPage === totalStaffPages" class="btn-ghost" style="border-radius:8px;padding:6px 14px;font-size:12px;cursor:pointer;">{{ t('dashboard.staff.pagination.next') }}</button>
-              </div>
-            </div>
-          </div>
-          <!-- Staff Cards (Mobile) -->
-          <div class="mobile-only">
-            <!-- Sticky Sales Summary Mini-Bar for Mobile -->
-            <div class="sticky-sales-summary-bar">
-              <div class="sticky-summary-item">
-                <span class="label">{{ t('monitor.salesLabel') }}</span>
-                <span class="val highlight">{{ formatSAR(branchSales) }}</span>
-              </div>
-              <div class="sticky-summary-item">
-                <span class="label">{{ t('summary.label.baseTarget') }}:</span>
-                <span class="val" :style="{color: basePct >= 100 ? '#34d399' : basePct >= 70 ? '#fbbf24' : '#fb7185'}">{{ basePct.toFixed(0) }}%</span>
-              </div>
-              <div class="sticky-summary-item">
-                <span class="label">{{ t('summary.label.heroesTarget') }}:</span>
-                <span class="val" :style="{color: heroesPct >= 100 ? '#34d399' : heroesPct >= 70 ? '#fbbf24' : '#fb7185'}">{{ heroesPct.toFixed(0) }}%</span>
-              </div>
-              <div class="sticky-summary-item">
-                <span class="label">{{ t('summary.label.championsTarget') }}:</span>
-                <span class="val" :style="{color: championsPct >= 100 ? '#34d399' : championsPct >= 70 ? '#c4b5fd' : '#fb7185'}">{{ championsPct.toFixed(0) }}%</span>
-              </div>
-              <!-- ⭐ v25.3.2: زر إغلاق / إعادة فتح اليومية المباشر للجوال -->
-              <button
-                type="button"
-                data-action="close-day"
-                @click.stop="forceCloseCurrentDay($event)"
-                class="btn-close-day-action btn-sm"
-                :class="isDayClosed ? 'btn-success-subtle' : 'btn-warning-subtle'"
-                :style="isDayClosed ? 'font-size:11px;padding:4px 8px;font-weight:700;white-space:nowrap;margin-inline-start:auto;border:1.5px solid #10b981;color:#10b981;background:rgba(16,185,129,0.15);cursor:pointer;' : 'font-size:11px;padding:4px 8px;font-weight:700;white-space:nowrap;margin-inline-start:auto;border:1.5px solid rgba(212,168,75,0.7);color:#fcd34d;background:rgba(212,168,75,0.15);cursor:pointer;'"
-                :title="isDayClosed ? t('dayClose.tooltipClosed') : t('dayClose.tooltipOpen')"
-              >
-                <span v-if="!isDayClosed">🔒 {{ t('dayClose.closeBtnShort') }}</span>
-                <span v-else>🔓 {{ t('dayClose.closedReopenShort') }}</span>
-              </button>
-            </div>
-            <div v-if="branchStaff.length===0" class="card" style="border-radius:16px;padding:32px;text-align:center;color:#94a3b8;">{{ t('dashboard.staff.empty') }}</div>
-            <div v-else style="display:flex;flex-direction:column;gap:12px;">
-              <div v-for="s in branchStaffSorted" :key="s.id" :class="['staff-card', s.present ? 'present' : 'absent']">
-                <div style="display:flex;align-items:center;gap:10px;">
-                  <button type="button" @click="toggleAttendance(s.id)" :disabled="!canManageAttendance"
-                    :class="['attendance-pill-btn', s.present ? 'is-present' : 'is-absent']"
-                    :title="s.present ? t('monitor.presentTooltip') : t('monitor.absentTooltip')">
-                    {{ s.present ? t('monitor.presentBadge') : t('monitor.absentBadge') }}
-                  </button>
-                  <div class="avatar-wrapper">
-                    <div class="staff-avatar">
-                      <img v-if="getStaffPhoto(s.id)" :src="getStaffPhoto(s.id)" :alt="s.name">
-                      <span v-else>{{ s.name.charAt(0) }}</span>
+                      <button
+                        type="button"
+                        @click="toggleAttendance(s.id)"
+                        :disabled="!canManageAttendance"
+                        :class="['attendance-pill-btn staff-cc-att-btn', s.present ? 'is-present' : 'is-absent']"
+                        :title="s.present ? t('monitor.presentTooltip') : t('monitor.absentTooltip')"
+                      >
+                        {{ s.present ? t('monitor.presentBadge') : t('monitor.absentBadge') }}
+                      </button>
                     </div>
-                    <label class="avatar-upload-btn" :title="t('dashboard.staff.avatar.uploadTitle', '', { name: s.name })">
-                      📷
-                      <input type="file" accept="image/*" @change="uploadStaffPhoto(s.id, $event)" style="display:none;">
-                    </label>
+
+                    <!-- الوسط (بؤرة التركيز): حقل إدخال المبيعات (>=42px) + نسبة الإنجاز + شارة المستوى + شريط التقدم المصغّر -->
+                    <div class="staff-cc-focus">
+                      <div class="staff-cc-sales-wrap">
+                        <input
+                          type="number"
+                          min="0"
+                          step="any"
+                          inputmode="decimal"
+                          :value="s.sales === 0 ? '' : s.sales"
+                          @focus="$event.target.select()"
+                          @input="updateStaffField(s.id, 'sales', $event.target.value)"
+                          @keydown.enter.prevent="onSalesEnter(s.id)"
+                          :data-staff-sales="s.id"
+                          :disabled="!canEnterDailySales || !s.present || isDayClosed"
+                          :readonly="isDayClosed"
+                          class="sales-input staff-cc-sales-input tabular-num"
+                          :placeholder="isDayClosed ? t('monitor.dayClosedPlaceholder') : t('monitor.salesPlaceholder')"
+                          :aria-label="s.name + ' - ' + t('dashboard.staff.mobile.salesLabel')"
+                        >
+                      </div>
+                      <div class="staff-cc-ach">
+                        <span
+                          class="staff-cc-pct tabular-num"
+                          :class="s.pct >= 100 ? 'is-good' : s.pct >= 70 ? 'is-warn' : s.pct > 0 ? 'is-low' : 'is-zero'"
+                        >{{ s.pct.toFixed(0) }}%</span>
+                        <span class="staff-tier-badge" :class="'tier-' + getStaffTierMeta(s).tone">{{ getStaffTierMeta(s).label }}</span>
+                      </div>
+                    </div>
+
+                    <div class="staff-micro-bar staff-cc-bar" aria-hidden="true">
+                      <div
+                        class="staff-micro-fill"
+                        :class="s.championsTarget > 0 && s.championsPct >= 100 ? 'tone-champions' : s.pct >= 100 ? 'tone-good' : s.pct >= 70 ? 'tone-warn' : 'tone-low'"
+                        :style="{ width: Math.min(s.pct, 100) + '%' }"
+                      ></div>
+                    </div>
+
+                    <!-- أسفل البطاقة: سطر مضغوط هادئ لقيم التارجت الثلاث (الأساسي • التحدي • الأبطال) -->
+                    <div class="staff-cc-targets-line">
+                      <div class="staff-cc-titem">
+                        <span class="staff-cc-tlabel">{{ t('staffSection.tier.basic') }}</span>
+                        <input
+                          type="number"
+                          min="0"
+                          inputmode="numeric"
+                          :value="s.target === 0 ? '' : Math.round(s.target)"
+                          @focus="$event.target.select()"
+                          @input="updateStaffField(s.id, 'target', $event.target.value)"
+                          :disabled="!canEditTarget"
+                          class="staff-cc-tinput tabular-num"
+                          placeholder="0"
+                          :aria-label="s.name + ' - ' + t('heroKpi.target.basic')"
+                        >
+                      </div>
+                      <span class="staff-cc-tsep" aria-hidden="true">•</span>
+                      <div class="staff-cc-titem">
+                        <span class="staff-cc-tlabel">{{ t('staffSection.tier.challenge') }}</span>
+                        <input
+                          type="number"
+                          min="0"
+                          inputmode="numeric"
+                          :value="s.heroesTarget === 0 ? '' : Math.round(s.heroesTarget)"
+                          @focus="$event.target.select()"
+                          @input="updateStaffField(s.id, 'heroesTarget', $event.target.value)"
+                          :disabled="!canEditTarget"
+                          class="staff-cc-tinput tabular-num"
+                          placeholder="0"
+                          :aria-label="s.name + ' - ' + t('heroKpi.target.challenge')"
+                        >
+                      </div>
+                      <span class="staff-cc-tsep" aria-hidden="true">•</span>
+                      <div class="staff-cc-titem">
+                        <span class="staff-cc-tlabel">{{ t('staffSection.tier.champions') }}</span>
+                        <input
+                          type="number"
+                          min="0"
+                          inputmode="numeric"
+                          :value="s.championsTarget === 0 ? '' : Math.round(s.championsTarget)"
+                          @focus="$event.target.select()"
+                          @input="updateStaffField(s.id, 'championsTarget', $event.target.value)"
+                          :disabled="!canEditTarget"
+                          class="staff-cc-tinput tabular-num"
+                          placeholder="0"
+                          :aria-label="s.name + ' - ' + t('heroKpi.target.champions')"
+                        >
+                      </div>
+                    </div>
+                  </article>
+                </div>
+
+                <!-- ملخص الإجماليات أسفل القائمة على التابلت والجوال (دائماً كامل الموظفين دون تأثر بالفلتر) -->
+                <div class="staff-compact-totals" data-testid="staff-compact-totals">
+                  <div class="staff-ct-top">
+                    <div class="staff-ct-title">
+                      <span>{{ t('staffSection.totalsTitle') }}</span>
+                      <span class="staff-ct-present tabular-num">({{ t('dashboard.staff.table.presentCount', '', { count: presentCount }) }})</span>
+                    </div>
+                    <div class="staff-ct-sales tabular-num">{{ formatSAR(staffSalesTotal) }}</div>
                   </div>
-                  <div style="flex:1;min-width:0;">
-                    <p style="font-weight:700;color:#fff;margin:0;font-size:14px;">{{ s.name }} <span v-if="s.isTop" style="color:#e6c074;">🏆</span></p>
-                    <p style="font-size:11px;color:#93c5fd;margin:2px 0 0;">{{ jobTitleLabel(s.jobTitle) }}</p>
-                  </div>
-                  <div style="text-align:left;">
-                    <p style="font-size:18px;font-weight:900;margin:0;" :style="{color: s.pct>=100 ? '#34d399' : s.pct>=70 ? '#fbbf24' : s.pct>0 ? '#fb7185' : '#64748b'}">{{ s.pct.toFixed(0) }}%</p>
+                  <div class="staff-ct-tiers tabular-num">
+                    <span>{{ t('staffSection.tier.basic') }}: <strong>{{ formatSAR(staffTargetTotal) }}</strong> ({{ staffTargetTotal ? ((staffSalesTotal/staffTargetTotal)*100).toFixed(0) : 0 }}%)</span>
+                    <span aria-hidden="true">·</span>
+                    <span>{{ t('staffSection.tier.challenge') }}: <strong>{{ formatSAR(staffHeroesTargetTotal) }}</strong> ({{ staffHeroesTargetTotal ? ((staffSalesTotal/staffHeroesTargetTotal)*100).toFixed(0) : 0 }}%)</span>
+                    <span aria-hidden="true">·</span>
+                    <span>{{ t('staffSection.tier.champions') }}: <strong>{{ formatSAR(staffChampionsTargetTotal) }}</strong> ({{ staffChampionsTargetTotal ? ((staffSalesTotal/staffChampionsTargetTotal)*100).toFixed(0) : 0 }}%)</span>
                   </div>
                 </div>
-                <div class="target-3col-grid" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;">
-                  <div style="background:rgba(96,165,250,.07);border:1px solid rgba(96,165,250,.2);border-radius:10px;padding:5px 7px;min-width:0;">
-                    <label style="display:block;font-size:10px;color:#93c5fd;margin-bottom:2px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ t('dashboard.staff.mobile.targetLabel') }}</label>
-                    <input type="number" min="0" inputmode="numeric" :value="s.target === 0 ? '' : Math.round(s.target)" @focus="$event.target.select()" @input="updateStaffField(s.id, 'target', $event.target.value)" :disabled="!canEditTarget" class="target-input compact-target-input" placeholder="0" style="background:transparent;border:none;font-weight:800;font-size:13px;color:#fff;width:100%;height:28px;min-height:28px;padding:0;text-align:start;font-variant-numeric:tabular-nums;">
-                  </div>
-                  <div style="background:rgba(230,192,116,.08);border:1px solid rgba(230,192,116,.25);border-radius:10px;padding:5px 7px;min-width:0;">
-                    <label style="display:block;font-size:10px;color:#fcd34d;margin-bottom:2px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ t('dashboard.staff.mobile.heroesLabel') }}</label>
-                    <input type="number" min="0" inputmode="numeric" :value="s.heroesTarget === 0 ? '' : Math.round(s.heroesTarget)" @focus="$event.target.select()" @input="updateStaffField(s.id, 'heroesTarget', $event.target.value)" :disabled="!canEditTarget" class="target-input compact-target-input" placeholder="0" style="background:transparent;border:none;font-weight:800;font-size:13px;color:#fff;width:100%;height:28px;min-height:28px;padding:0;text-align:start;font-variant-numeric:tabular-nums;">
-                  </div>
-                  <div style="background:rgba(139,92,246,.08);border:1px solid rgba(139,92,246,.28);border-radius:10px;padding:5px 7px;min-width:0;">
-                    <label style="display:block;font-size:10px;color:#c4b5fd;margin-bottom:2px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ t('dashboard.staff.mobile.championsLabel') }}</label>
-                    <input type="number" min="0" inputmode="numeric" :value="s.championsTarget === 0 ? '' : Math.round(s.championsTarget)" @focus="$event.target.select()" @input="updateStaffField(s.id, 'championsTarget', $event.target.value)" :disabled="!canEditTarget" class="target-input compact-target-input" placeholder="0" style="background:transparent;border:none;font-weight:800;font-size:13px;color:#fff;width:100%;height:28px;min-height:28px;padding:0;text-align:start;font-variant-numeric:tabular-nums;">
-                  </div>
+              </div>
+            </template>
+          </section>
+
+          <!-- ============================================================
+               ⭐ v25.3.16: رسم توزيع مبيعات الموظفين + الحالة الصفرية الذكية (Smart Empty State)
+               ============================================================ -->
+          <section class="card staff-chart-card" :class="{ 'is-empty': !hasStaffChartData }" data-testid="staff-chart-section">
+            <div class="staff-chart-header">
+              <h3 class="staff-chart-title">{{ t('dashboard.chart.title') }}</h3>
+              <div v-if="hasStaffChartData" class="staff-chart-controls">
+                <div class="staff-chart-type-group" role="group">
+                  <button
+                    type="button"
+                    @click="setStaffChartType('bar')"
+                    :title="t('staffChart.typeBar')"
+                    :aria-label="t('staffChart.typeBar')"
+                    class="staff-chart-type-btn"
+                    :class="{ active: staffChartType === 'bar' }"
+                  >📊</button>
+                  <button
+                    type="button"
+                    @click="setStaffChartType('doughnut')"
+                    :title="t('staffChart.typeDoughnut')"
+                    :aria-label="t('staffChart.typeDoughnut')"
+                    class="staff-chart-type-btn"
+                    :class="{ active: staffChartType === 'doughnut' }"
+                  >🍩</button>
+                  <button
+                    type="button"
+                    @click="setStaffChartType('pie')"
+                    :title="t('staffChart.typePie')"
+                    :aria-label="t('staffChart.typePie')"
+                    class="staff-chart-type-btn"
+                    :class="{ active: staffChartType === 'pie' }"
+                  >🥧</button>
                 </div>
-                <div>
-                  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
-                    <label style="display:block;font-size:11px;color:#34d399;font-weight:800;">{{ t('dashboard.staff.mobile.salesLabel') }}</label>
-                    <span v-if="s.sales > 0" style="font-size:11px;color:#94a3b8;font-weight:600;">{{ formatSAR(s.sales) }}</span>
-                  </div>
-                  <div style="width:100%;">
-                    <input type="number" min="0" step="any" inputmode="decimal" :value="s.sales === 0 ? '' : s.sales" @focus="$event.target.select()" @input="updateStaffField(s.id, 'sales', $event.target.value)" @keydown.enter.prevent="onSalesEnter(s.id)" :data-staff-sales="s.id" :disabled="!canEnterDailySales || !s.present || isDayClosed" :readonly="isDayClosed" class="sales-input compact-sales-input" :placeholder="isDayClosed ? t('monitor.dayClosedPlaceholder') : t('monitor.salesPlaceholder')" :style="{width:'100%', opacity: (!s.present || isDayClosed) ? 0.45 : 1, cursor: isDayClosed ? 'not-allowed' : 'text'}">
-                  </div>
+                <div class="staff-chart-legend tabular-num">
+                  <span class="leg-good">≥100%</span>
+                  <span class="leg-warn">70–99%</span>
+                  <span class="leg-low">&lt;70%</span>
                 </div>
-                <div class="progress-bar" style="height:5px;"><div class="progress-bar-fill" :style="{width: Math.min(s.pct,100)+'%', background: s.pct>=100 ? '#10b981' : s.pct>=70 ? '#f59e0b' : '#ef4444'}"></div></div>
               </div>
             </div>
-          </div>
-                    <!-- ⭐ v23.9-FIX#3: v-show بدل v-if — يُبقي canvas في DOM دائماً -->
-          <div class="card" style="border-radius:16px;padding:16px;">
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap;gap:8px;">
-              <h3 style="font-size:13px;font-weight:bold;color:#e6c074;margin:0;">{{ t('dashboard.chart.title') }}</h3>
-              <div style="display:flex;gap:6px;align-items:center;">
-                <!-- ⭐ v23.9-CHART#1: أزرار تبديل نوع المخطط -->
-                <div style="display:flex;gap:2px;background:rgba(15,23,42,.5);border:1px solid #243356;border-radius:8px;padding:2px;">
-                  <button @click="setStaffChartType('bar')" :title="'أعمدة'"
-                    :style="{background: staffChartType==='bar' ? 'linear-gradient(135deg,#d4a84b,#e6c074)' : 'transparent', color: staffChartType==='bar' ? '#0b1220' : '#94a3b8', border:'none', borderRadius:'6px', padding:'4px 10px', fontSize:'12px', cursor:'pointer', fontWeight:'700'}">📊</button>
-                  <button @click="setStaffChartType('doughnut')" :title="'دائري مفرّغ'"
-                    :style="{background: staffChartType==='doughnut' ? 'linear-gradient(135deg,#d4a84b,#e6c074)' : 'transparent', color: staffChartType==='doughnut' ? '#0b1220' : '#94a3b8', border:'none', borderRadius:'6px', padding:'4px 10px', fontSize:'12px', cursor:'pointer', fontWeight:'700'}">🍩</button>
-                  <button @click="setStaffChartType('pie')" :title="'دائري مصمت'"
-                    :style="{background: staffChartType==='pie' ? 'linear-gradient(135deg,#d4a84b,#e6c074)' : 'transparent', color: staffChartType==='pie' ? '#0b1220' : '#94a3b8', border:'none', borderRadius:'6px', padding:'4px 10px', fontSize:'12px', cursor:'pointer', fontWeight:'700'}">🥧</button>
-                </div>
-                <div v-if="branchStaff.length > 0" style="display:flex;gap:10px;font-size:10px;">
-                  <span style="color:#34d399;">✅ ≥100%</span>
-                  <span style="color:#fbbf24;">⚠️ 70-99%</span>
-                  <span style="color:#fb7185;">🚨 &lt;70%</span>
-                </div>
-              </div>
+
+            <!-- الحالة الصفرية الذكية المضغوطة (~68px) عند عدم وجود مبيعات موظفين -->
+            <div v-if="!hasStaffChartData" class="staff-chart-empty" data-testid="staff-chart-empty">
+              <svg class="staff-chart-empty-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <line x1="18" y1="20" x2="18" y2="10"></line>
+                <line x1="12" y1="20" x2="12" y2="4"></line>
+                <line x1="6" y1="20" x2="6" y2="14"></line>
+              </svg>
+              <span class="staff-chart-empty-text">{{ t('staffChart.emptyState') }}</span>
             </div>
-            <div style="height:280px;position:relative;">
-<canvas ref="staffChart" id="staffChart" :key="'staff-' + staffChartKey"></canvas>
-              <div v-if="branchStaff.length === 0"
-                   style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#94a3b8;font-size:12px;pointer-events:none;">
-                <span style="font-size:32px;opacity:.4;margin-bottom:8px;">📊</span>
-                <span>لا يوجد موظفون في هذا الفرع</span>
-              </div>
+
+            <!-- حاوية الرسم البياني (v-show يحافظ على canvas ويعيد الرسم/التحجيم بسلاسة عند إدخال أول رقم) -->
+            <div v-show="hasStaffChartData" class="staff-chart-canvas-wrap" data-testid="staff-chart-wrap">
+              <canvas ref="staffChart" id="staffChart" :key="'staff-' + staffChartKey"></canvas>
             </div>
-          </div>
+          </section>
           <!-- ============================================================
                ⭐ v23.2: بطاقة ملخص اليوم (Daily Summary Card)
                ============================================================ -->
@@ -5645,7 +6026,7 @@
   </transition>
 </div>
 
-<script src="app.js?v=25.3.15"></script>
+<script src="app.js?v=25.3.16"></script>
 <script>
 // v19: تحديث شاشة التحميل بالهوية المخصصة
 (function() {

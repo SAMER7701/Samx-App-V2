@@ -4,7 +4,7 @@
 //  © 2026 SAMX - جميع الحقوق محفوظة
 // ================================================================
 
-const APP_VERSION = '25.3.15';
+const APP_VERSION = '25.3.16';
 const APP_NAME = 'SAMX';
 
 // ================================================================
@@ -12,7 +12,7 @@ const APP_NAME = 'SAMX';
 //  (In-App Interactive Living Documentation Schema)
 // ================================================================
 const SAMX_HELP_CENTER = Object.freeze({
-  version: '25.3.15',
+  version: '25.3.16',
   categories: [
     {
       id: 'routine',
@@ -1235,10 +1235,11 @@ const appInstance = createApp({
       analyticsBranchId: '',
       analyticsRange: 7,
 
-      // ⭐ v25.3.15: تبويبات لوحة المتابعة + درج التنبيهات الجانبي (Phase 1 Redesign)
+      // ⭐ v25.3.15 / v25.3.16: تبويبات لوحة المتابعة + درج التنبيهات + فلتر الموظفين البصري
       dashboardTab: 'daily',
       alertsDrawerOpen: false,
       alertsDrawerFilter: 'all',
+      staffSalesFilter: 'all', // 'all' | 'achieved' | 'remaining' — بصري فقط ولا يؤثر على الإجماليات
 
       // ⭐ v25.0.0: مركز الرؤى والذكاء الإحصائي والأهداف الذكية
       smartInsightsTab: 'forecast',
@@ -1885,6 +1886,51 @@ const appInstance = createApp({
       const perPage = this.settings.staffPerPage || 20;
       return Math.max(1, Math.ceil(this.staffRowsComputed.length / perPage));
     },
+    // ⭐ v25.3.16: فلتر بصري غير مدمّر لقائمة الموظفين (لا يؤثر إطلاقاً على الحسابات أو صف الإجماليات)
+    staffFilterCounts() {
+      const rows = this.staffRowsComputed || [];
+      let achieved = 0;
+      for (let i = 0; i < rows.length; i++) {
+        const r = rows[i];
+        if (r.present && r.target > 0 && r.pct >= 100) achieved++;
+      }
+      return {
+        all: rows.length,
+        achieved,
+        remaining: Math.max(0, rows.length - achieved),
+      };
+    },
+    filteredStaffRows() {
+      const rows = this.staffRowsComputed || [];
+      const mode = this.staffSalesFilter || 'all';
+      if (mode === 'achieved') {
+        return rows.filter(r => r.present && r.target > 0 && r.pct >= 100);
+      }
+      if (mode === 'remaining') {
+        return rows.filter(r => !(r.present && r.target > 0 && r.pct >= 100));
+      }
+      return rows;
+    },
+    filteredBranchStaffSorted() {
+      const rows = this.branchStaffSorted || [];
+      const mode = this.staffSalesFilter || 'all';
+      if (mode === 'achieved') {
+        return rows.filter(r => r.present && r.target > 0 && r.pct >= 100);
+      }
+      if (mode === 'remaining') {
+        return rows.filter(r => !(r.present && r.target > 0 && r.pct >= 100));
+      }
+      return rows;
+    },
+    filteredPaginatedStaff() {
+      const perPage = this.settings.staffPerPage || 20;
+      const start = (this.staffPage - 1) * perPage;
+      return this.filteredStaffRows.slice(start, start + perPage);
+    },
+    filteredTotalStaffPages() {
+      const perPage = this.settings.staffPerPage || 20;
+      return Math.max(1, Math.ceil(this.filteredStaffRows.length / perPage));
+    },
     staffSalesTotal() {
       const currentRowsTotal = this.staffRowsComputed.reduce((sum, r) => sum + (Number(r.sales) || 0), 0);
       const sdMap = this.dayData?.staffData;
@@ -1914,6 +1960,44 @@ const appInstance = createApp({
       const t = Number(this.dayData?.championsTarget) || 0;
       return t > 0 ? (this.branchSales / t) * 100 : 0;
     },
+    // ⭐ v25.3.16: شارة الحالة المدمجة لبطاقة البطل الموحدة (تعتمد مباشرة على القيم المحسوبة القائمة)
+    heroStatusPill() {
+      const d = this.dayData || {};
+      const sales = Number(this.branchSales) || 0;
+      const baseTarget = Math.round(Number(d.baseTarget) || 0);
+      const heroesTarget = Math.round(Number(d.heroesTarget) || 0);
+      const championsTarget = Math.round(Number(d.championsTarget) || 0);
+      if (baseTarget <= 0) {
+        return { tone: 'neutral', text: this.t('heroKpi.status.noTarget') };
+      }
+      if (sales <= 0) {
+        return { tone: 'neutral', text: this.t('heroKpi.status.noSales') };
+      }
+      const diffOverBase = Math.max(0, Math.round(sales - baseTarget));
+      if (championsTarget > 0 && this.championsPct >= 100) {
+        return {
+          tone: 'champions',
+          text: this.t('heroKpi.status.championsReached', '', { diff: this.formatSAR(diffOverBase) }),
+        };
+      }
+      if (heroesTarget > 0 && this.heroesPct >= 100) {
+        return {
+          tone: 'success',
+          text: this.t('heroKpi.status.challengeReached', '', { diff: this.formatSAR(diffOverBase) }),
+        };
+      }
+      if (this.basePct >= 100) {
+        return {
+          tone: 'success',
+          text: this.t('heroKpi.status.baseReached', '', { diff: this.formatSAR(diffOverBase) }),
+        };
+      }
+      const remaining = Math.max(0, Math.round(baseTarget - sales));
+      return {
+        tone: this.basePct >= 70 ? 'warning' : 'danger',
+        text: this.t('heroKpi.status.remaining', '', { diff: this.formatSAR(remaining) }),
+      };
+    },
     // ⭐ v23.10: Pull-to-Refresh style
     ptrIndicatorStyle() {
       // -80 = hidden, 0 = fully visible
@@ -1922,10 +2006,16 @@ const appInstance = createApp({
     },
 
     // ⭐ v23.9-FIX#3: هل توجد بيانات كافية لرسم الشارت؟
-        hasChartData() {
+    hasChartData() {
       // ⭐ v23.9-FIX#5: اعرض الشارت إذا فيه موظفون حاضرون (حتى بدون مبيعات)
       const present = this.staffRowsComputed.filter(s => s.present);
       return present.length > 0;
+    },
+    // ⭐ v25.3.16: الحالة الصفرية الذكية لرسم توزيع مبيعات الموظفين (إجمالي مبيعات الموظفين > 0)
+    hasStaffChartData() {
+      const present = (this.staffRowsComputed || []).filter(s => s.present);
+      if (present.length === 0) return false;
+      return Number(this.staffSalesTotal) > 0;
     },
 
     topSeller() {
@@ -4195,6 +4285,10 @@ const appInstance = createApp({
     dashboardTab(val) {
       if (val === 'daily' && this.currentView === 'dashboard') {
         nextTick(() => {
+          if (!this.hasStaffChartData) {
+            this.safeDestroyChart('staffChartInstance');
+            return;
+          }
           const canvas = this.$refs.staffChart;
           if (this.staffChartInstance && this.staffChartInstance.canvas === canvas && canvas && document.body.contains(canvas)) {
             try {
@@ -4207,7 +4301,7 @@ const appInstance = createApp({
             this.renderStaffChart();
           }
           setTimeout(() => {
-            if (this.currentView === 'dashboard' && this.dashboardTab === 'daily') {
+            if (this.currentView === 'dashboard' && this.dashboardTab === 'daily' && this.hasStaffChartData) {
               const c = this.$refs.staffChart;
               if (this.staffChartInstance && this.staffChartInstance.canvas === c && c && document.body.contains(c)) {
                 try { this.staffChartInstance.resize(); } catch (e) {}
@@ -4216,6 +4310,35 @@ const appInstance = createApp({
               }
             }
           }, 90);
+        });
+      }
+    },
+    // ⭐ v25.3.16: مراقبة الفلتر البصري + الانتقال من الحالة الصفرية إلى وجود مبيعات للرسم البياني
+    staffSalesFilter() {
+      this.staffPage = 1;
+    },
+    hasStaffChartData(val) {
+      if (!val) {
+        this.safeDestroyChart('staffChartInstance');
+        return;
+      }
+      if ((this.currentView === 'dashboard' && this.dashboardTab === 'daily') || this.currentView === 'kpi') {
+        nextTick(() => {
+          this.renderStaffChart();
+          setTimeout(() => {
+            if (!this.hasStaffChartData) return;
+            const c = this.$refs.staffChart;
+            if (this.staffChartInstance && this.staffChartInstance.canvas === c && c && document.body.contains(c)) {
+              try {
+                this.staffChartInstance.resize();
+                this.staffChartInstance.update('none');
+              } catch (e) {
+                this.renderStaffChart();
+              }
+            } else {
+              this.renderStaffChart();
+            }
+          }, 70);
         });
       }
     },
@@ -4773,7 +4896,7 @@ const appInstance = createApp({
       } catch (e) { /* لا شيء — بعض المتصفحات تحظر */ }
     },
 
-    // ⭐ v23.10: Enter في حقل المبيعات → انتقل للموظف التالي
+    // ⭐ v23.10 / v25.3.16: Enter في حقل المبيعات → انتقل للموظف التالي (مع دعم العرض المرئي على الجدول والبطاقات)
     onSalesEnter(staffId) {
       const present = this.staffRowsComputed.filter(s => s.present);
       const idx = present.findIndex(s => s.id === staffId);
@@ -4786,12 +4909,46 @@ const appInstance = createApp({
       }
       const nextId = present[idx + 1].id;
       setTimeout(() => {
-        const el = document.querySelector(`input[data-staff-sales="${nextId}"]`);
+        const matches = Array.from(document.querySelectorAll(`input[data-staff-sales="${nextId}"]`));
+        const el = matches.find(node => node.offsetParent !== null && !node.disabled) || matches[0];
         if (el) {
           el.focus();
           el.select();
         }
       }, 50);
+    },
+
+    // ⭐ v25.3.16: شارة مستوى الموظف للعرض التنفيذي الهادئ والبطاقات المدمجة
+    getStaffTierMeta(row) {
+      if (!row || !row.present) {
+        return { key: 'absent', label: this.t('staffSection.tier.absent'), tone: 'muted' };
+      }
+      if (Number(row.championsTarget) > 0 && Number(row.championsPct) >= 100) {
+        return { key: 'champions', label: this.t('staffSection.tier.champions'), tone: 'champions' };
+      }
+      if (Number(row.heroesTarget) > 0 && Number(row.heroesPct) >= 100) {
+        return { key: 'challenge', label: this.t('staffSection.tier.challenge'), tone: 'gold' };
+      }
+      if (Number(row.target) > 0 && Number(row.pct) >= 100) {
+        return { key: 'basic', label: this.t('staffSection.tier.basic'), tone: 'success' };
+      }
+      return {
+        key: 'remaining',
+        label: this.t('staffSection.tier.remaining'),
+        tone: Number(row.pct) >= 70 ? 'warning' : (Number(row.sales) > 0 ? 'danger' : 'muted'),
+      };
+    },
+
+    // ⭐ v25.3.16: نص الفارق المتبقي/الفائض لمستويات التارجت داخل بطاقة البطل الموحدة
+    heroTargetDiffText(targetVal) {
+      const target = Math.round(Number(targetVal) || 0);
+      if (target <= 0) return this.t('heroKpi.target.notSet');
+      const sales = Number(this.branchSales) || 0;
+      const diff = Math.round(sales - target);
+      if (diff >= 0) {
+        return this.t('heroKpi.target.exceededShort', '', { amount: this.formatSAR(diff) });
+      }
+      return this.t('heroKpi.target.remainingShort', '', { amount: this.formatSAR(Math.abs(diff)) });
     },
 
     // ⭐ v23.4-FIX: showToast — كانت مفقودة! تُستدعى من 30+ مكان
@@ -10692,6 +10849,10 @@ this.settings = {
         if (this.currentView === 'dashboard' && this.dashboardTab !== 'daily') {
           return;
         }
+        if (!this.hasStaffChartData) {
+          this.safeDestroyChart('staffChartInstance');
+          return;
+        }
         const canvas = this.$refs.staffChart;
         if (!canvas || !document.body.contains(canvas)) {
           return;
@@ -10699,7 +10860,7 @@ this.settings = {
 
         const presentStaff = (this.staffRowsComputed || []).filter(s => s.present);
         if (presentStaff.length === 0) {
-          console.log('[Chart] لا موظفون حاضرون — تخطي');
+          this.safeDestroyChart('staffChartInstance');
           return;
         }
 
@@ -10723,8 +10884,10 @@ this.settings = {
         const isBar = type === 'bar';
         const t = this.getChartThemeColors();
 
-        if (canvas.parentElement && isBar) {
-          canvas.parentElement.style.height = Math.max(200, sorted.length * 45 + 80) + 'px';
+        if (canvas.parentElement) {
+          canvas.parentElement.style.height = isBar
+            ? Math.max(200, sorted.length * 45 + 80) + 'px'
+            : '260px';
         }
 
         if (this.staffChartInstance && this.staffChartInstance.canvas === canvas && document.body.contains(canvas)) {
@@ -10735,8 +10898,8 @@ this.settings = {
           this.staffChartInstance.$sorted = sorted;
           this.staffChartInstance.$pcts = pcts;
           try {
+            this.staffChartInstance.resize();
             this.staffChartInstance.update('none');
-            console.log('[Chart] 🔄 staffChart updated with ' + sorted.length + ' staff');
             return;
           } catch (e) {
             console.warn('[Chart] update failed, recreating:', e);
@@ -10803,7 +10966,13 @@ this.settings = {
         chart.$pcts = pcts;
         this.staffChartInstance = typeof markRaw === 'function' ? markRaw(chart) : chart;
 
-        console.log('[Chart] ✅ staffChart (' + type + ') with ' + sorted.length + ' staff');
+        if (typeof requestAnimationFrame === 'function') {
+          requestAnimationFrame(() => {
+            if (this.staffChartInstance && this.staffChartInstance.canvas && document.body.contains(this.staffChartInstance.canvas)) {
+              try { this.staffChartInstance.resize(); } catch (e) {}
+            }
+          });
+        }
 
         if (window.ResizeObserver && canvas.parentElement) {
           if (this._staffResizeObserver) {
