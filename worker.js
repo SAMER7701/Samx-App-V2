@@ -2,11 +2,13 @@
 //  SAMX Cloudflare Worker — worker.js
 //  المالك: Smeer.S.A | المطور: SAMX Team
 //  © 2026 SAMX - جميع الحقوق محفوظة
-//  يدمج تقديم الأصول الثابتة (Static Assets) مع نقاط المصادقة والمزامنة (/api/auth/login, /api/sync, /api/health)
-//  إصدار: v25.3.12 — تخزين سحابي مجزّأ (D1 Partitioned Storage) + استقلالية كاملة دون إنترنت + تنظيف المفاتيح المكررة + توحيد الترجمة
+//  يدمج تقديم الأصول الثابتة (Static Assets) مع نقاط المصادقة والمزامنة وتصدير الصور (/api/auth/login, /api/sync, /api/health, /api/export-image)
+//  إصدار: v25.3.13 — إصلاح تنزيل ومشاركة بطاقة التقرير على هواتف هواوي عبر نقطة تصدير HTTPS معدومة الحالة + تخزين D1 مجزّأ
 // ================================================================
 
-const WORKER_VERSION = '25.3.12';
+const WORKER_VERSION = '25.3.13';
+const MAX_EXPORT_IMAGE_DATA_CHARS = 4500000;
+const MAX_EXPORT_REQUEST_CHARS = 7000000;
 const SESSION_TTL_DEFAULT_MS = 24 * 60 * 60 * 1000;
 const SESSION_TTL_REMEMBER_MS = 30 * 24 * 60 * 60 * 1000;
 const PBKDF2_ITERATIONS = 100000;
@@ -583,6 +585,10 @@ export default {
       return handleSync(request, env);
     }
 
+    if (url.pathname === '/api/export-image') {
+      return handleExportImage(request, env);
+    }
+
     if (url.pathname.startsWith('/api/')) {
       return new Response(JSON.stringify({ success: false, error: 'Endpoint not found' }), {
         status: 404,
@@ -613,6 +619,149 @@ async function handleHealth(request, env) {
     bindingConfigured: Boolean(env && env.DB),
     storageMode: 'partitioned',
   }), { status: 200, headers });
+}
+
+function sanitizeExportFilename(rawName) {
+  const fallback = 'SAMX-Daily-Report.jpg';
+  if (typeof rawName !== 'string') return fallback;
+  const trimmed = rawName.trim();
+  if (!trimmed || trimmed.length > 120) return fallback;
+  const cleaned = trimmed.replace(/[^A-Za-z0-9.-]/g, '').replace(/\.{2,}/g, '.').replace(/^\.+/, '');
+  if (!/^[A-Za-z0-9][A-Za-z0-9.-]*\.(jpg|png)$/i.test(cleaned)) {
+    return fallback;
+  }
+  return cleaned;
+}
+
+async function handleExportImage(request, env) {
+  const headers = buildCorsHeaders(request, env);
+  if (request.method === 'OPTIONS') {
+    return new Response(null, { status: 204, headers });
+  }
+  if (request.method !== 'POST') {
+    return new Response(JSON.stringify({ success: false, error: 'Method not allowed' }), { status: 405, headers });
+  }
+
+  // Stateless: verify strictly against env.AUTH_SECRET without touching D1
+  const secret = (env && env.AUTH_SECRET && String(env.AUTH_SECRET).trim().length >= 16)
+    ? String(env.AUTH_SECRET).trim()
+    : '';
+  if (!secret) {
+    return new Response(JSON.stringify({ success: false, status: 'unauthorized', error: 'Authentication required' }), {
+      status: 401,
+      headers,
+    });
+  }
+
+  const contentLength = Number(request.headers.get('Content-Length') || 0);
+  if (Number.isFinite(contentLength) && contentLength > MAX_EXPORT_REQUEST_CHARS) {
+    return new Response(JSON.stringify({ success: false, error: 'Payload Too Large' }), { status: 413, headers });
+  }
+
+  let rawText = '';
+  try {
+    rawText = await request.text();
+  } catch (e) {
+    return new Response(JSON.stringify({ success: false, error: 'Invalid request body' }), { status: 400, headers });
+  }
+
+  if (rawText.length > MAX_EXPORT_REQUEST_CHARS) {
+    return new Response(JSON.stringify({ success: false, error: 'Payload Too Large' }), { status: 413, headers });
+  }
+
+  const contentType = (request.headers.get('Content-Type') || '').toLowerCase();
+  let tokenField = '';
+  let imageData = '';
+  let filenameField = '';
+
+  try {
+    if (contentType.includes('application/json')) {
+      const parsed = JSON.parse(rawText || '{}');
+      if (!parsed || typeof parsed !== 'object') {
+        return new Response(JSON.stringify({ success: false, error: 'Invalid JSON payload' }), { status: 400, headers });
+      }
+      tokenField = typeof parsed.token === 'string' ? parsed.token : '';
+      imageData = typeof parsed.imageData === 'string' ? parsed.imageData : '';
+      filenameField = typeof parsed.filename === 'string' ? parsed.filename : '';
+    } else if (contentType.includes('application/x-www-form-urlencoded') || !contentType) {
+      const params = new URLSearchParams(rawText);
+      tokenField = params.get('token') || '';
+      imageData = params.get('imageData') || '';
+      filenameField = params.get('filename') || '';
+    } else if (rawText.trim().startsWith('{')) {
+      const parsed = JSON.parse(rawText);
+      tokenField = typeof parsed?.token === 'string' ? parsed.token : '';
+      imageData = typeof parsed?.imageData === 'string' ? parsed.imageData : '';
+      filenameField = typeof parsed?.filename === 'string' ? parsed.filename : '';
+    } else {
+      const params = new URLSearchParams(rawText);
+      tokenField = params.get('token') || '';
+      imageData = params.get('imageData') || '';
+      filenameField = params.get('filename') || '';
+    }
+  } catch (e) {
+    return new Response(JSON.stringify({ success: false, error: 'Malformed request body' }), { status: 400, headers });
+  }
+
+  const reqAuthHeader = request.headers.get('Authorization') || '';
+  const authHeader = reqAuthHeader.startsWith('Bearer ')
+    ? reqAuthHeader
+    : (tokenField ? `Bearer ${tokenField.trim()}` : '');
+
+  const tokenPayload = await verifySessionToken(authHeader, secret);
+  if (!tokenPayload) {
+    return new Response(JSON.stringify({ success: false, status: 'unauthorized', error: 'Authentication required' }), {
+      status: 401,
+      headers,
+    });
+  }
+
+  if (typeof imageData !== 'string' || imageData.length === 0) {
+    return new Response(JSON.stringify({ success: false, error: 'Missing imageData' }), { status: 400, headers });
+  }
+
+  if (imageData.length > MAX_EXPORT_IMAGE_DATA_CHARS) {
+    return new Response(JSON.stringify({ success: false, error: 'Payload Too Large' }), { status: 413, headers });
+  }
+
+  const dataUrlMatch = imageData.match(/^data:(image\/jpeg|image\/png);base64,([A-Za-z0-9+/=\r\n]+)$/);
+  if (!dataUrlMatch) {
+    return new Response(JSON.stringify({ success: false, error: 'Unsupported MIME type or invalid imageData' }), {
+      status: 400,
+      headers,
+    });
+  }
+
+  const mimeType = dataUrlMatch[1];
+  const base64Clean = dataUrlMatch[2].replace(/[\r\n]/g, '');
+  if (!base64Clean) {
+    return new Response(JSON.stringify({ success: false, error: 'Empty image payload' }), { status: 400, headers });
+  }
+
+  let bytes;
+  try {
+    const binaryStr = atob(base64Clean);
+    if (!binaryStr || binaryStr.length === 0) {
+      return new Response(JSON.stringify({ success: false, error: 'Empty decoded image' }), { status: 400, headers });
+    }
+    bytes = new Uint8Array(binaryStr.length);
+    for (let i = 0; i < binaryStr.length; i++) {
+      bytes[i] = binaryStr.charCodeAt(i);
+    }
+  } catch (e) {
+    return new Response(JSON.stringify({ success: false, error: 'Invalid base64 image data' }), { status: 400, headers });
+  }
+
+  const safeFilename = sanitizeExportFilename(filenameField);
+  const responseHeaders = {
+    ...headers,
+    'Content-Type': mimeType,
+    'Content-Disposition': `attachment; filename="${safeFilename}"`,
+    'X-Content-Type-Options': 'nosniff',
+    'Cache-Control': 'no-store',
+  };
+
+  return new Response(bytes, { status: 200, headers: responseHeaders });
 }
 
 function extractPartitionMonth(key, rec) {

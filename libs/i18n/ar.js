@@ -1874,5 +1874,20 @@
     'common.count.staffPlural': '{count} موظف',
     'common.count.userSingle': '{count} مستخدم',
     'common.count.userPlural': '{count} مستخدم',
+
+    // ─── v25.3.13: Image Preview Modal & Huawei/Mobile Export ───
+    'modal.imagePreview.title': '📷 معاينة الصورة',
+    'modal.imagePreview.hint': '💡 اضغط مطوّلاً على الصورة لحفظها في المعرض، أو اختر «فتح بحجم كامل»',
+    'modal.imagePreview.share': 'مشاركة',
+    'modal.imagePreview.save': 'حفظ',
+    'modal.imagePreview.openFull': 'فتح بحجم كامل',
+    'modal.imagePreview.close': 'إغلاق',
+    'modal.imagePreview.standaloneTitle': 'بطاقة التقرير اليومي — SAMX',
+    'modal.imagePreview.standaloneHint': 'اضغط مطوّلاً على الصورة واختر «حفظ الصورة» في معرض الجهاز',
+    'modal.imagePreview.standaloneBack': 'عودة',
+    'toast.share.huaweiDownloaded': '✅ تم إرسال الصورة للتنزيل — تجدها في مجلد التنزيلات (Downloads) أو في المعرض ← الألبومات ← أخرى ← التنزيلات',
+    'toast.share.offlineDownloadFallback': '📷 تم فتح معاينة الصورة (وضع بدون إنترنت) — اضغط مطوّلاً على الصورة أو اختر «فتح بحجم كامل» لحفظها',
+    'toast.share.standaloneOpened': '🖼️ تم فتح الصورة بحجم كامل — اضغط مطوّلاً عليها لحفظها في المعرض',
+    'toast.share.noPreviewImage': '⚠️ لا توجد صورة جاهزة للعرض',
   };
 })();

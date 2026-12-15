@@ -1874,5 +1874,20 @@
     'common.count.staffPlural': '{count} staff',
     'common.count.userSingle': '{count} user',
     'common.count.userPlural': '{count} users',
+
+    // ─── v25.3.13: Image Preview Modal & Huawei/Mobile Export ───
+    'modal.imagePreview.title': '📷 Image Preview',
+    'modal.imagePreview.hint': '💡 Long-press the image to save to Gallery, or tap "Open Full"',
+    'modal.imagePreview.share': 'Share',
+    'modal.imagePreview.save': 'Save',
+    'modal.imagePreview.openFull': 'Open Full',
+    'modal.imagePreview.close': 'Close',
+    'modal.imagePreview.standaloneTitle': 'Daily Report Card — SAMX',
+    'modal.imagePreview.standaloneHint': 'Long-press the image and choose "Save Image" to your device gallery',
+    'modal.imagePreview.standaloneBack': 'Back',
+    'toast.share.huaweiDownloaded': '✅ Image sent to Downloads — find it in Files → Downloads or Gallery → Albums → Other → Downloads',
+    'toast.share.offlineDownloadFallback': '📷 Image preview opened (offline) — long-press the image or tap "Open Full" to save',
+    'toast.share.standaloneOpened': '🖼️ Image opened full-size — long-press it to save to Gallery',
+    'toast.share.noPreviewImage': '⚠️ No preview image ready',
   };
 })();

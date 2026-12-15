@@ -5681,32 +5681,35 @@ html.light .image-preview-body {
 
 .image-preview-actions {
   display: grid;
-  grid-template-columns: 1fr 1fr 1fr;
-  gap: 10px;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
 }
 
 .image-preview-btn {
   display: flex;
   flex-direction: column;
   align-items: center;
+  justify-content: center;
   gap: 6px;
-  padding: 14px 8px;
+  padding: 12px 6px;
   border-radius: 12px;
   border: 1.5px solid #243356;
   background: rgba(15, 23, 42, .5);
   color: #cbd5e1;
   font-family: inherit;
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 700;
   cursor: pointer;
   transition: all .18s;
-  min-height: 68px;
+  min-height: 64px;
+  text-align: center;
+  line-height: 1.25;
   touch-action: manipulation;
   -webkit-user-select: none;
   user-select: none;
 }
 .image-preview-btn span:first-child {
-  font-size: 22px;
+  font-size: 20px;
   line-height: 1;
 }
 .image-preview-btn:active {
@@ -5733,6 +5736,16 @@ html.light .image-preview-body {
   box-shadow: 0 4px 16px rgba(16, 185, 129, .3);
 }
 
+.image-preview-btn-open {
+  background: linear-gradient(135deg, rgba(59, 130, 246, .18), transparent);
+  border-color: rgba(59, 130, 246, .5);
+  color: #93c5fd;
+}
+.image-preview-btn-open:hover {
+  border-color: #3b82f6;
+  box-shadow: 0 4px 16px rgba(59, 130, 246, .3);
+}
+
 .image-preview-btn-close {
   background: rgba(148, 163, 184, .1);
 }
@@ -5740,17 +5753,35 @@ html.light .image-preview-body {
   background: rgba(148, 163, 184, .2);
 }
 
+.image-preview-diag {
+  text-align: center;
+  font-size: 11px;
+  opacity: 0.65;
+  color: #94a3b8;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  letter-spacing: 0.2px;
+  padding-top: 2px;
+}
+
 html.light .image-preview-btn {
   background: #f8fafc;
   border-color: #cbd5e1;
   color: #334155;
 }
+html.light .image-preview-btn-open {
+  border-color: rgba(37, 99, 235, .45);
+  color: #1d4ed8;
+}
+html.light .image-preview-diag {
+  color: #475569;
+}
 
-@media (max-width: 400px) {
+@media (max-width: 440px) {
   .image-preview-container { padding: 12px; border-radius: 16px; }
   .image-preview-header h3 { font-size: 13px; }
-  .image-preview-btn { font-size: 11px; padding: 10px 6px; min-height: 62px; }
-  .image-preview-btn span:first-child { font-size: 20px; }
+  .image-preview-actions { grid-template-columns: repeat(2, 1fr); gap: 8px; }
+  .image-preview-btn { font-size: 11.5px; padding: 10px 6px; min-height: 58px; }
+  .image-preview-btn span:first-child { font-size: 19px; }
 }
 
 /* ⭐ v23.13: رمز الريال في الأرقام الكبيرة — خط رسمي متوافق مع كافة الأجهزة */

@@ -4,7 +4,7 @@
 //  © 2026 SAMX - جميع الحقوق محفوظة
 // ================================================================
 
-const APP_VERSION = '25.3.12';
+const APP_VERSION = '25.3.13';
 const APP_NAME = 'SAMX';
 
 // ================================================================
@@ -12,7 +12,7 @@ const APP_NAME = 'SAMX';
 //  (In-App Interactive Living Documentation Schema)
 // ================================================================
 const SAMX_HELP_CENTER = Object.freeze({
-  version: '25.3.12',
+  version: '25.3.13',
   categories: [
     {
       id: 'routine',
@@ -1414,15 +1414,21 @@ const appInstance = createApp({
       sharePrewarming: false,
       _cachedShareBlob: null,
       _cachedShareDataUrl: null,
+      _cachedShareJpegBlob: null,
+      _cachedShareJpegDataUrl: '',
+      _cachedShareFile: null,
+      _cachedShareJpegFile: null,
       _cachedShareKey: '',
       _sharePrewarmPromise: null,
       _sharePrewarmSeq: 0,
       _sharePrewarmDebounce: null,
       _previewObjectUrl: '',
-      // ⭐ v23.11.8: Modal معاينة الصورة
+      // ⭐ v23.11.8 / v25.3.13: Modal معاينة الصورة (JPEG Data URL أصلي للهواتف وهواوي)
       showImagePreview: false,
       previewImageUrl: '',
       previewImageBlob: null,
+      previewImageJpegBlob: null,
+      previewImageJpegDataUrl: '',
       previewImageFilename: '',
  
       // ⭐ v23.7: Seed Versioning
@@ -1469,6 +1475,30 @@ const appInstance = createApp({
       return window.matchMedia('(display-mode: standalone)').matches ||
              window.navigator.standalone === true ||
              (typeof document !== 'undefined' && document.referrer && document.referrer.includes('android-app://'));
+    },
+
+    // ⭐ v25.3.13: مؤشر تشخيصي خفيف للجوال داخل نافذة المعاينة
+    isMobileDevice() {
+      return this._isMobileDevice();
+    },
+
+    previewDeviceDiagText() {
+      const mode = this._isStandalonePWA() ? 'PWA' : 'Web';
+      let canShareFiles = false;
+      try {
+        if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+          if (typeof navigator.canShare === 'function') {
+            const probe = new File([new Uint8Array([0xff, 0xd8, 0xff])], 'probe.jpg', { type: 'image/jpeg' });
+            canShareFiles = Boolean(navigator.canShare({ files: [probe] }));
+          } else {
+            canShareFiles = true;
+          }
+        }
+      } catch (e) {
+        canShareFiles = false;
+      }
+      const net = this.isOnline ? 'Online' : 'Offline';
+      return `Mode: ${mode} | ShareFiles: ${canShareFiles ? '✓' : '✗'} | ${net}`;
     },
 
     todayStr() { return localDateStr(); },
@@ -9184,16 +9214,20 @@ this.settings = {
       return await lazyLoadLibrary('html2canvas');
     },
 
-    _isMobileShareDevice() {
+    _isMobileDevice() {
       try {
         const ua = (typeof navigator !== 'undefined' && navigator.userAgent) ? navigator.userAgent : '';
         const touchMac = typeof navigator !== 'undefined' && /Macintosh/i.test(ua) && (navigator.maxTouchPoints || 0) > 1;
-        const mobileUa = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(ua) || touchMac;
+        const mobileUa = /Android|Huawei|HarmonyOS|HMSCore|HONOR|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini|Mobile/i.test(ua) || touchMac;
         const narrow = typeof window !== 'undefined' && window.innerWidth > 0 && window.innerWidth <= 768;
         return mobileUa || narrow;
       } catch (e) {
         return false;
       }
+    },
+
+    _isMobileShareDevice() {
+      return this._isMobileDevice();
     },
 
     _isIOSDevice() {
@@ -9218,6 +9252,86 @@ this.settings = {
       try {
         return this._isIOSDevice() || this._isStandalonePWA();
       } catch (e) {
+        return false;
+      }
+    },
+
+    _buildReportFilenames() {
+      const safeDate = String(this.selectedDate || 'today')
+        .replace(/[^A-Za-z0-9-]/g, '') || 'today';
+      return {
+        png: `SAMX-Daily-Report-${safeDate}.png`,
+        jpg: `SAMX-Daily-Report-${safeDate}.jpg`,
+      };
+    },
+
+    _dataUrlToBlob(dataUrl, fallbackMime = 'image/jpeg') {
+      try {
+        if (!dataUrl || typeof dataUrl !== 'string' || !dataUrl.includes(';base64,')) return null;
+        const parts = dataUrl.split(',');
+        const header = parts[0] || '';
+        const b64 = parts[1] || '';
+        if (!b64) return null;
+        const mimeMatch = header.match(/^data:([^;]+);base64$/i);
+        const mime = mimeMatch ? mimeMatch[1] : fallbackMime;
+        const bin = atob(b64);
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        return new Blob([bytes], { type: mime });
+      } catch (e) {
+        console.warn('[Share] _dataUrlToBlob failed:', e);
+        return null;
+      }
+    },
+
+    // ⭐ v25.3.13: إرسال الصورة عبر نموذج POST مخفي إلى /api/export-image (يتجاوز حجب blob/SW في DownloadManager على هواوي)
+    _submitServerImageDownload(dataUrl, filename) {
+      if (!dataUrl || typeof dataUrl !== 'string') return false;
+      if (!dataUrl.startsWith('data:image/jpeg;base64,') && !dataUrl.startsWith('data:image/png;base64,')) {
+        return false;
+      }
+      if (!this.hasValidCloudToken()) return false;
+      try {
+        const iframeName = 'samx_download_iframe';
+        let iframe = document.querySelector(`iframe[name="${iframeName}"]`);
+        if (!iframe) {
+          iframe = document.createElement('iframe');
+          iframe.name = iframeName;
+          iframe.setAttribute('aria-hidden', 'true');
+          iframe.style.display = 'none';
+          document.body.appendChild(iframe);
+        }
+
+        const form = document.createElement('form');
+        form.method = 'POST';
+        form.action = '/api/export-image';
+        form.target = iframeName;
+        form.enctype = 'application/x-www-form-urlencoded';
+        form.style.display = 'none';
+
+        const fields = {
+          token: this.authToken,
+          imageData: dataUrl,
+          filename: filename || 'SAMX-Daily-Report.jpg',
+        };
+        for (const [k, v] of Object.entries(fields)) {
+          const input = document.createElement('input');
+          input.type = 'hidden';
+          input.name = k;
+          input.value = String(v || '');
+          form.appendChild(input);
+        }
+
+        document.body.appendChild(form);
+        form.submit();
+        setTimeout(() => {
+          try {
+            if (form.parentNode) form.parentNode.removeChild(form);
+          } catch (e) {}
+        }, 2000);
+        return true;
+      } catch (e) {
+        console.error('[Download] _submitServerImageDownload failed:', e);
         return false;
       }
     },
@@ -9297,9 +9411,40 @@ this.settings = {
       ].join('|');
     },
 
+    _cacheShareAsset(asset, cacheKey) {
+      if (!asset || !asset.blob) return;
+      this._cachedShareBlob = asset.blob;
+      this._cachedShareDataUrl = asset.dataUrl || '';
+      this._cachedShareJpegBlob = asset.jpegBlob || null;
+      this._cachedShareJpegDataUrl = asset.jpegDataUrl || '';
+      this._cachedShareFile = asset.file || null;
+      this._cachedShareJpegFile = asset.jpegFile || null;
+      this._cachedShareKey = cacheKey || this._getShareCacheKey();
+    },
+
+    _getCachedShareAsset(cacheKey) {
+      if (this._cachedShareKey !== cacheKey || !this._cachedShareBlob) return null;
+      const previewDataUrl = (this._cachedShareJpegDataUrl && this._cachedShareJpegDataUrl.startsWith('data:image/jpeg;base64,'))
+        ? this._cachedShareJpegDataUrl
+        : (this._cachedShareDataUrl || '');
+      return {
+        blob: this._cachedShareBlob,
+        dataUrl: this._cachedShareDataUrl || '',
+        jpegBlob: this._cachedShareJpegBlob || null,
+        jpegDataUrl: this._cachedShareJpegDataUrl || '',
+        previewDataUrl,
+        file: this._cachedShareFile || null,
+        jpegFile: this._cachedShareJpegFile || null,
+      };
+    },
+
     _invalidateShareCache() {
       this._cachedShareBlob = null;
       this._cachedShareDataUrl = null;
+      this._cachedShareJpegBlob = null;
+      this._cachedShareJpegDataUrl = '';
+      this._cachedShareFile = null;
+      this._cachedShareJpegFile = null;
       this._cachedShareKey = '';
       this._sharePrewarmSeq = (this._sharePrewarmSeq || 0) + 1;
     },
@@ -9341,12 +9486,9 @@ this.settings = {
     async prewarmShareImage() {
       if (!this.selectedBranch || !this.showShareModal) return null;
       const targetKey = this._getShareCacheKey();
-      if (this._cachedShareKey === targetKey && this._cachedShareBlob) {
-        return {
-          blob: this._cachedShareBlob,
-          dataUrl: this._cachedShareDataUrl || '',
-          key: targetKey,
-        };
+      const existing = this._getCachedShareAsset(targetKey);
+      if (existing) {
+        return { ...existing, key: targetKey };
       }
       if (this._sharePrewarmPromise) return this._sharePrewarmPromise;
 
@@ -9360,9 +9502,7 @@ this.settings = {
             return null;
           }
           if (seq === this._sharePrewarmSeq && targetKey === this._getShareCacheKey()) {
-            this._cachedShareBlob = asset.blob;
-            this._cachedShareDataUrl = asset.dataUrl || '';
-            this._cachedShareKey = targetKey;
+            this._cacheShareAsset(asset, targetKey);
           }
           return asset;
         } catch (e) {
@@ -9391,13 +9531,8 @@ this.settings = {
       try {
         if (typeof canvas.toDataURL === 'function') {
           const dataUrl = canvas.toDataURL('image/png');
-          if (dataUrl && dataUrl.startsWith('data:image/png;base64,')) {
-            const b64 = dataUrl.split(',')[1];
-            const bin = atob(b64);
-            const bytes = new Uint8Array(bin.length);
-            for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-            return new Blob([bytes], { type: 'image/png' });
-          }
+          const fallbackBlob = this._dataUrlToBlob(dataUrl, 'image/png');
+          if (fallbackBlob && fallbackBlob.size > 0) return fallbackBlob;
         }
       } catch (e2) {
         console.error('[Share] dataURL->Blob fallback failed:', e2);
@@ -9411,55 +9546,101 @@ this.settings = {
         try { (window.URL || window.webkitURL).revokeObjectURL(this._previewObjectUrl); } catch (e) {}
         this._previewObjectUrl = '';
       }
-      let url = asset.dataUrl || '';
-      if (!url && asset.blob && (window.URL || window.webkitURL)) {
-        try {
-          url = (window.URL || window.webkitURL).createObjectURL(asset.blob);
-          this._previewObjectUrl = url;
-        } catch (e) {
-          console.warn('[Preview] createObjectURL failed:', e);
-        }
+      // ⭐ v25.3.13: استخدام data:image/jpeg;base64,... دائماً للمعاينة (وليس blob:) لدعم الضغط المطوّل على هواوي و iOS
+      let url = '';
+      if (asset.previewDataUrl && asset.previewDataUrl.startsWith('data:image/')) {
+        url = asset.previewDataUrl;
+      } else if (asset.jpegDataUrl && asset.jpegDataUrl.startsWith('data:image/jpeg;base64,')) {
+        url = asset.jpegDataUrl;
+      } else if (asset.dataUrl && asset.dataUrl.startsWith('data:image/')) {
+        url = asset.dataUrl;
       }
       if (!url) return false;
+
+      const names = this._buildReportFilenames();
       this.previewImageBlob = asset.blob || null;
+      this.previewImageJpegBlob = asset.jpegBlob || (asset.jpegDataUrl ? this._dataUrlToBlob(asset.jpegDataUrl, 'image/jpeg') : null);
+      this.previewImageJpegDataUrl = (asset.jpegDataUrl && asset.jpegDataUrl.startsWith('data:image/jpeg;base64,'))
+        ? asset.jpegDataUrl
+        : (url.startsWith('data:image/jpeg;base64,') ? url : '');
       this.previewImageUrl = url;
-      this.previewImageFilename = filename || `SAMX-Daily-Report-${this.selectedDate || 'today'}.png`;
+      this.previewImageFilename = filename || names.png;
       this.showShareModal = false;
       this.showImagePreview = true;
       return true;
     },
 
-    _buildNativeSharePayload(file, shareText) {
-      const title = this.selectedBranch?.name ? `تقرير ${this.selectedBranch.name}` : 'تقرير SAMX';
-      if (typeof navigator === 'undefined' || typeof navigator.share !== 'function') return null;
-      const isMobile = this._isMobileShareDevice();
-      if (typeof navigator.canShare === 'function') {
+    _buildCandidateShareFiles(assetOrFile) {
+      const names = this._buildReportFilenames();
+      if (typeof File === 'undefined') return [];
+      if (assetOrFile instanceof File) return [assetOrFile];
+      const files = [];
+      if (assetOrFile?.jpegFile instanceof File) {
+        files.push(assetOrFile.jpegFile);
+      } else if (assetOrFile?.jpegBlob) {
         try {
-          if (!navigator.canShare({ files: [file] })) {
-            console.warn('[Share] navigator.canShare({ files }) returned false');
-            return null;
-          }
-          if (isMobile) {
-            return { files: [file] };
-          }
-          const payload = { files: [file], title };
-          if (shareText && navigator.canShare({ files: [file], text: shareText })) {
-            payload.text = shareText;
-          }
-          return payload;
-        } catch (e) {
-          console.warn('[Share] navigator.canShare check threw:', e);
-          return null;
-        }
+          files.push(new File([assetOrFile.jpegBlob], names.jpg, { type: 'image/jpeg', lastModified: Date.now() }));
+        } catch (e) {}
       }
-      return isMobile ? { files: [file] } : { files: [file], title };
+      if (assetOrFile?.file instanceof File) {
+        files.push(assetOrFile.file);
+      } else if (assetOrFile?.blob) {
+        try {
+          files.push(new File([assetOrFile.blob], names.png, { type: 'image/png', lastModified: Date.now() }));
+        } catch (e) {}
+      }
+      return files;
     },
 
-    async _tryNativeShare(file, shareText) {
-      const sharePayload = this._buildNativeSharePayload(file, shareText);
-      if (!sharePayload) return false;
-      const isMobile = this._isMobileShareDevice();
-      const title = this.selectedBranch?.name ? `تقرير ${this.selectedBranch.name}` : 'تقرير SAMX';
+    _buildNativeSharePayload(assetOrFile, shareText) {
+      const title = this.selectedBranch?.name
+        ? this.t('toast.share.title', `تقرير ${this.selectedBranch.name}`, { branch: this.selectedBranch.name })
+        : 'SAMX';
+      if (typeof navigator === 'undefined' || typeof navigator.share !== 'function') return null;
+      const candidates = this._buildCandidateShareFiles(assetOrFile);
+      if (candidates.length === 0) return null;
+
+      const isMobile = this._isMobileDevice();
+      let selectedFile = null;
+
+      if (typeof navigator.canShare === 'function') {
+        for (const candidate of candidates) {
+          try {
+            if (navigator.canShare({ files: [candidate] })) {
+              selectedFile = candidate;
+              break;
+            }
+          } catch (e) {}
+        }
+        if (!selectedFile) {
+          console.warn('[Share] navigator.canShare({ files }) returned false for all formats (JPEG & PNG)');
+          return null;
+        }
+        if (isMobile) {
+          return { payload: { files: [selectedFile] }, file: selectedFile, title };
+        }
+        const payload = { files: [selectedFile], title };
+        try {
+          if (shareText && navigator.canShare({ files: [selectedFile], text: shareText })) {
+            payload.text = shareText;
+          }
+        } catch (e) {}
+        return { payload, file: selectedFile, title };
+      }
+
+      selectedFile = candidates[0];
+      return {
+        payload: isMobile ? { files: [selectedFile] } : { files: [selectedFile], title },
+        file: selectedFile,
+        title,
+      };
+    },
+
+    async _tryNativeShare(assetOrFile, shareText) {
+      const built = this._buildNativeSharePayload(assetOrFile, shareText);
+      if (!built || !built.payload) return false;
+      const { payload: sharePayload, file, title } = built;
+      const isMobile = this._isMobileDevice();
       try {
         await navigator.share(sharePayload);
         return true;
@@ -9467,7 +9648,6 @@ this.settings = {
         if (e && (e.name === 'AbortError' || String(e).includes('abort') || String(e).includes('cancel'))) {
           throw e;
         }
-        // على الجوال: جرّب أولاً بالملف فقط؛ وإذا فشل جرّب إضافة العنوان فقط، وعلى سطح المكتب أعد المحاولة بالملف فقط
         const retryPayload = isMobile
           ? (sharePayload.title === undefined ? { files: [file], title } : null)
           : ((sharePayload.text !== undefined || sharePayload.title !== undefined) ? { files: [file] } : null);
@@ -9486,20 +9666,10 @@ this.settings = {
       }
     },
 
-    // ⭐ v25.3.11: تنزيل ملف الصورة عبر جسر Service Worker على الجوال + إبقاء تنزيل سطح المكتب كما هو
-    async _downloadAsset(asset, filename) {
-      filename = filename || `SAMX-Daily-Report-${this.selectedDate || 'today'}.png`;
-      const blob = asset?.blob || (asset?.canvas ? await this._canvasToPngBlob(asset.canvas) : null);
-
-      let fileUrl = null;
+    _triggerLocalAnchorDownload(blob, dataUrl, filename) {
+      let fileUrl = '';
       let isBlobUrl = false;
-      const isNonIosMobile = this._isMobileShareDevice() && !this._isIOSDevice();
-
-      if (isNonIosMobile && blob) {
-        fileUrl = await this._cacheExportInServiceWorker(blob, filename);
-      }
-
-      if (!fileUrl && blob && (window.URL || window.webkitURL)) {
+      if (blob && (window.URL || window.webkitURL)) {
         try {
           fileUrl = (window.URL || window.webkitURL).createObjectURL(blob);
           isBlobUrl = true;
@@ -9507,19 +9677,10 @@ this.settings = {
           console.warn('[Download] createObjectURL failed:', e);
         }
       }
-      if (!fileUrl && asset?.dataUrl) {
-        fileUrl = asset.dataUrl;
+      if (!fileUrl && dataUrl) {
+        fileUrl = dataUrl;
       }
-      if (!fileUrl && asset?.canvas && typeof asset.canvas.toDataURL === 'function') {
-        try {
-          fileUrl = asset.canvas.toDataURL('image/png');
-        } catch (e) {
-          console.warn('[Download] toDataURL failed:', e);
-        }
-      }
-      if (!fileUrl) {
-        throw new Error('فشل تصدير بيانات الصورة');
-      }
+      if (!fileUrl) return false;
 
       const link = document.createElement('a');
       if (typeof link.download === 'undefined') {
@@ -9543,8 +9704,50 @@ this.settings = {
           try { (window.URL || window.webkitURL).revokeObjectURL(fileUrl); } catch (e) {}
         }
       }, 60000);
-
       return true;
+    },
+
+    // ⭐ v25.3.13: تنزيل ذكي متعدد المسارات (HTTPS Server Bridge لهواوي/أندرويد عند الاتصال + معاينة محلية بدون إنترنت + سطح المكتب كما هو)
+    async _downloadAsset(asset, filename) {
+      const names = this._buildReportFilenames();
+      const pngFilename = filename || names.png;
+      const jpgFilename = pngFilename.replace(/\.png$/i, '.jpg');
+      const isMobile = this._isMobileDevice();
+      const isIOS = this._isIOSDevice();
+      const isNonIosMobile = isMobile && !isIOS;
+
+      if (isNonIosMobile) {
+        const exportDataUrl = (asset?.jpegDataUrl && asset.jpegDataUrl.startsWith('data:image/jpeg;base64,'))
+          ? asset.jpegDataUrl
+          : ((asset?.previewDataUrl && asset.previewDataUrl.startsWith('data:image/'))
+            ? asset.previewDataUrl
+            : (asset?.dataUrl || ''));
+        const isOnlineNow = (typeof navigator === 'undefined' || navigator.onLine !== false) && this.isOnline !== false;
+
+        // 1. عند الاتصال وتوفر توكن سحابي صالح: نقطة HTTPS حقيقية /api/export-image عبر iframe مخفي
+        if (isOnlineNow && this.hasValidCloudToken() && exportDataUrl) {
+          const targetName = exportDataUrl.startsWith('data:image/jpeg;base64,') ? jpgFilename : pngFilename;
+          const submitted = this._submitServerImageDownload(exportDataUrl, targetName);
+          if (submitted) {
+            return { ok: true, mode: 'server' };
+          }
+        }
+
+        // 2. وضع بدون إنترنت أو بدون جلسة سحابية: تنزيل محلي + إرجاع إشارة فتح المعاينة للحفظ المضمون
+        const localBlob = asset?.jpegBlob || asset?.blob || (asset?.canvas ? await this._canvasToPngBlob(asset.canvas) : null);
+        const localName = asset?.jpegBlob ? jpgFilename : pngFilename;
+        this._triggerLocalAnchorDownload(localBlob, exportDataUrl, localName);
+        return { ok: true, mode: 'offline_fallback' };
+      }
+
+      // سطح المكتب: تنزيل PNG المباشر عبر blob: بدون أي تغيير
+      const blob = asset?.blob || (asset?.canvas ? await this._canvasToPngBlob(asset.canvas) : null);
+      const dataUrl = asset?.dataUrl || (asset?.canvas && typeof asset.canvas.toDataURL === 'function' ? asset.canvas.toDataURL('image/png') : '');
+      const ok = this._triggerLocalAnchorDownload(blob, dataUrl, pngFilename);
+      if (!ok) {
+        return { ok: false, mode: 'unsupported' };
+      }
+      return { ok: true, mode: 'desktop' };
     },
 
     // ⭐ v23.45: توليد صورة بطاقة اليوم بدقة تكيفية آمنة للجوال (1.5x -> 1x) وتلافي أخطاء الذاكرة والخطوط
@@ -9741,24 +9944,51 @@ this.settings = {
       return null;
     },
 
-    // ⭐ v23.44: كائن الصورة (blob + dataUrl + canvas)
+    // ⭐ v25.3.13: كائن الصورة المزدوج (PNG لسطح المكتب + JPEG 0.94 للجوال وهواوي + previewDataUrl أصلي)
     async _getOrCreateImageBlob() {
       const canvas = await this.generateSummaryImage();
       if (!canvas) return null;
 
+      const names = this._buildReportFilenames();
       let dataUrl = '';
+      let jpegDataUrl = '';
       try { dataUrl = canvas.toDataURL('image/png'); } catch (e) {
-        console.warn('[Share] canvas.toDataURL warning:', e);
+        console.warn('[Share] canvas.toDataURL(png) warning:', e);
       }
+      try { jpegDataUrl = canvas.toDataURL('image/jpeg', 0.94); } catch (e) {
+        console.warn('[Share] canvas.toDataURL(jpeg) warning:', e);
+      }
+
       const blob = await this._canvasToPngBlob(canvas);
       if (!blob) {
         console.error('[Share] Failed to convert canvas to PNG blob');
         return null;
       }
-      return { blob, dataUrl, canvas };
+
+      let jpegBlob = this._dataUrlToBlob(jpegDataUrl, 'image/jpeg');
+      if (!jpegBlob && typeof canvas.toBlob === 'function') {
+        try {
+          jpegBlob = await new Promise((resolve) => canvas.toBlob((b) => resolve(b || null), 'image/jpeg', 0.94));
+        } catch (e) {}
+      }
+
+      const previewDataUrl = (jpegDataUrl && jpegDataUrl.startsWith('data:image/jpeg;base64,'))
+        ? jpegDataUrl
+        : dataUrl;
+
+      let file = null;
+      let jpegFile = null;
+      if (typeof File !== 'undefined') {
+        try { file = new File([blob], names.png, { type: 'image/png', lastModified: Date.now() }); } catch (e) {}
+        if (jpegBlob) {
+          try { jpegFile = new File([jpegBlob], names.jpg, { type: 'image/jpeg', lastModified: Date.now() }); } catch (e) {}
+        }
+      }
+
+      return { blob, file, dataUrl, jpegBlob, jpegFile, jpegDataUrl, previewDataUrl, canvas };
     },
 
-    // ⭐ v23.44: توليد وتنزيل مباشر مع فتح نافذة المعاينة تلقائياً على iOS / PWA أو عند حجب التنزيل
+    // ⭐ v25.3.13: توليد وتنزيل ذكي (نقطة HTTPS لهواوي/أندرويد، معاينة iOS ووضع بدون إنترنت، PNG مباشر لسطح المكتب)
     async generateAndDownload() {
       if (!this.selectedBranch) {
         this.showToast(this.t('toast.share.noBranch', '⚠️ اختر فرعاً أولاً'), 'warning');
@@ -9781,23 +10011,19 @@ this.settings = {
 
       try {
         const cacheKey = this._getShareCacheKey();
-        const filename = `SAMX-Daily-Report-${this.selectedDate || 'today'}.png`;
-        let asset = null;
+        const names = this._buildReportFilenames();
+        const filename = names.png;
+        let asset = this._getCachedShareAsset(cacheKey);
 
-        if (this._cachedShareKey === cacheKey && this._cachedShareBlob) {
-          asset = { blob: this._cachedShareBlob, dataUrl: this._cachedShareDataUrl || '' };
-        } else {
+        if (!asset) {
           if (this._sharePrewarmPromise) {
             try { await this._sharePrewarmPromise; } catch (e) {}
           }
-          if (this._cachedShareKey === cacheKey && this._cachedShareBlob) {
-            asset = { blob: this._cachedShareBlob, dataUrl: this._cachedShareDataUrl || '' };
-          } else {
+          asset = this._getCachedShareAsset(cacheKey);
+          if (!asset) {
             asset = await this._getOrCreateImageBlob();
             if (asset && asset.blob) {
-              this._cachedShareBlob = asset.blob;
-              this._cachedShareDataUrl = asset.dataUrl || '';
-              this._cachedShareKey = cacheKey;
+              this._cacheShareAsset(asset, cacheKey);
             }
           }
         }
@@ -9817,25 +10043,35 @@ this.settings = {
           }
         }
 
-        const downloaded = await this._downloadAsset(asset, filename);
-        if (!downloaded) {
+        const result = await this._downloadAsset(asset, filename);
+        if (!result || !result.ok) {
           if (this._openImagePreviewWithAsset(asset, filename)) {
             this.showToast(this.t('toast.share.previewOpened', '📷 تم تجهيز الصورة — اضغط مطوّلاً لحفظها في المعرض أو اختر «مشاركة»'), 'info');
             return;
           }
-          throw new Error('المتصفح لا يدعم التنزيل المباشر');
+          throw new Error('Direct download unsupported');
         }
 
-        const isMobileNonIos = this._isMobileShareDevice() && !this._isIOSDevice();
-        this.showToast(
-          isMobileNonIos
-            ? this.t('toast.share.imageDownloadedMobile', '✅ تم بدء تنزيل الصورة — تفقد الإشعارات أو مجلد التنزيلات')
-            : this.t('toast.share.imageDownloaded', '✅ تم تنزيل صورة التقرير بنجاح'),
-          'success'
-        );
-        if (isMobileNonIos && this._isStandalonePWA()) {
-          this._openImagePreviewWithAsset(asset, filename);
+        if (result.mode === 'server') {
+          this.showToast(
+            this.t('toast.share.huaweiDownloaded', '✅ تم إرسال الصورة للتنزيل — تجدها في مجلد التنزيلات (Downloads) أو في المعرض ← الألبومات ← أخرى ← التنزيلات'),
+            'success'
+          );
+          this.vibrate([10, 30, 10]);
+          return;
         }
+
+        if (result.mode === 'offline_fallback') {
+          this._openImagePreviewWithAsset(asset, filename);
+          this.showToast(
+            this.t('toast.share.offlineDownloadFallback', '📷 تم فتح معاينة الصورة (وضع بدون إنترنت) — اضغط مطوّلاً على الصورة أو اختر «فتح بحجم كامل» لحفظها'),
+            'info'
+          );
+          this.vibrate([10, 30, 10]);
+          return;
+        }
+
+        this.showToast(this.t('toast.share.imageDownloaded', '✅ تم تنزيل صورة التقرير بنجاح'), 'success');
         this.vibrate([10, 30, 10]);
       } catch (e) {
         console.error('[Download] generateAndDownload failed:', e);
@@ -9846,22 +10082,26 @@ this.settings = {
       }
     },
 
-    // ⭐ v23.44: مشاركة مباشرة من Modal المعاينة (سياق نقر مباشر 0-await)
+    // ⭐ v25.3.13: مشاركة مباشرة من Modal المعاينة (0-await مع أولوية JPEG ثم PNG)
     async shareImageDirect(target = 'native') {
-      const filename = this.previewImageFilename || `SAMX-Daily-Report-${this.selectedDate || 'today'}.png`;
-      const blob = this.previewImageBlob;
       const shareText = this.buildShareText ? this.buildShareText() : '';
+      const asset = {
+        blob: this.previewImageBlob,
+        jpegBlob: this.previewImageJpegBlob,
+        dataUrl: this.previewImageUrl,
+        jpegDataUrl: this.previewImageJpegDataUrl,
+        previewDataUrl: this.previewImageUrl,
+      };
 
-      if (!blob) {
-        console.error('[Share] shareImageDirect called without previewImageBlob');
+      if (!asset.blob && !asset.jpegBlob) {
+        console.error('[Share] shareImageDirect called without preview image blob');
         this.showToast(this.t('toast.share.imageCreateFailed', '❌ لا توجد صورة جاهزة للمشاركة'), 'error');
         return;
       }
 
       if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
         try {
-          const file = new File([blob], filename, { type: 'image/png', lastModified: Date.now() });
-          const shared = await this._tryNativeShare(file, shareText);
+          const shared = await this._tryNativeShare(asset, shareText);
           if (shared) {
             this.showToast(this.t('toast.share.success', '✅ تمت المشاركة بنجاح'), 'success');
             return;
@@ -9879,31 +10119,42 @@ this.settings = {
         return;
       }
 
-      await this.downloadSummaryImage();
+      this.showToast(this.t('toast.share.nativeBlockedFallback', '📱 تعذرت المشاركة المباشرة — يمكنك حفظ الصورة بالضغط المطوّل أو زر «حفظ»'), 'info');
     },
 
-    // ⭐ v23.44: تنزيل مباشر من Modal المعاينة
+    // ⭐ v25.3.13: تنزيل مباشر من Modal المعاينة عبر نفس التوجيه الذكي (HTTPS Server Bridge على هواوي/أندرويد)
     async downloadSummaryImage() {
-      const filename = this.previewImageFilename || `SAMX-Daily-Report-${this.selectedDate || 'today'}.png`;
+      const names = this._buildReportFilenames();
+      const filename = this.previewImageFilename || names.png;
       if (this._isIOSDevice()) {
         this.showToast(this.t('toast.share.iosSaveHint', '💡 لحفظ الصورة على جهازك: اضغط مطوّلاً على الصورة أعلاه واختر «إضافة إلى الصور»'), 'info');
         return;
       }
 
-      if (this.previewImageBlob || this.previewImageUrl) {
+      if (this.previewImageBlob || this.previewImageJpegBlob || this.previewImageUrl) {
         try {
-          const ok = await this._downloadAsset(
-            { blob: this.previewImageBlob, dataUrl: this.previewImageUrl },
-            filename
-          );
-          if (ok) {
-            const isMobileNonIos = this._isMobileShareDevice() && !this._isIOSDevice();
-            this.showToast(
-              isMobileNonIos
-                ? this.t('toast.share.imageDownloadedMobile', '✅ تم بدء تنزيل الصورة — تفقد الإشعارات أو مجلد التنزيلات')
-                : this.t('toast.share.imageDownloaded', '✅ تم تنزيل صورة التقرير بنجاح'),
-              'success'
-            );
+          const asset = {
+            blob: this.previewImageBlob,
+            jpegBlob: this.previewImageJpegBlob,
+            jpegDataUrl: this.previewImageJpegDataUrl || (this.previewImageUrl.startsWith('data:image/jpeg;base64,') ? this.previewImageUrl : ''),
+            previewDataUrl: this.previewImageUrl,
+            dataUrl: this.previewImageUrl,
+          };
+          const result = await this._downloadAsset(asset, filename);
+          if (result && result.ok) {
+            if (result.mode === 'server') {
+              this.showToast(
+                this.t('toast.share.huaweiDownloaded', '✅ تم إرسال الصورة للتنزيل — تجدها في مجلد التنزيلات (Downloads) أو في المعرض ← الألبومات ← أخرى ← التنزيلات'),
+                'success'
+              );
+            } else if (result.mode === 'offline_fallback') {
+              this.showToast(
+                this.t('toast.share.offlineDownloadFallback', '📷 تم فتح معاينة الصورة (وضع بدون إنترنت) — اضغط مطوّلاً على الصورة أو اختر «فتح بحجم كامل» لحفظها'),
+                'info'
+              );
+            } else {
+              this.showToast(this.t('toast.share.imageDownloaded', '✅ تم تنزيل صورة التقرير بنجاح'), 'success');
+            }
             this.vibrate([10, 30, 10]);
             return;
           }
@@ -9916,6 +10167,74 @@ this.settings = {
       await this.generateAndDownload();
     },
 
+    // ⭐ v25.3.13: فتح الصورة بحجم كامل في صفحة مستقلة (تضمن نجاح الضغط المطوّل والحفظ في المعرض حتى بدون إنترنت)
+    openPreviewImageStandalone() {
+      const dataUrl = String(this.previewImageUrl || '').trim();
+      if (!/^data:image\/(jpeg|png);base64,[A-Za-z0-9+/=\r\n]+$/.test(dataUrl)) {
+        this.showToast(this.t('toast.share.noPreviewImage', '⚠️ لا توجد صورة جاهزة للعرض'), 'warning');
+        return;
+      }
+      try {
+        const escHtml = (s) => String(s || '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+        const dir = this.currentLang === 'en' ? 'ltr' : 'rtl';
+        const title = escHtml(this.t('modal.imagePreview.standaloneTitle', 'بطاقة التقرير اليومي — SAMX'));
+        const hint = escHtml(this.t('modal.imagePreview.standaloneHint', 'اضغط مطوّلاً على الصورة واختر «حفظ الصورة» في معرض الجهاز'));
+        const backLabel = escHtml(this.t('modal.imagePreview.standaloneBack', 'عودة'));
+        const safeSrc = dataUrl.replace(/[\r\n]/g, '');
+
+        const html = `<!DOCTYPE html>
+<html lang="${dir === 'ltr' ? 'en' : 'ar'}" dir="${dir}">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>${title}</title>
+<style>
+  html, body { margin: 0; padding: 0; background: #060d1b; color: #f8fafc; font-family: system-ui, -apple-system, sans-serif; min-height: 100%; }
+  .bar { position: sticky; top: 0; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 14px; background: rgba(11, 18, 32, 0.94); border-bottom: 1px solid rgba(255,255,255,0.1); }
+  .hint { font-size: 13px; line-height: 1.45; color: #cbd5e1; }
+  .btn { flex-shrink: 0; padding: 8px 14px; border-radius: 10px; border: 1px solid rgba(212,168,75,0.5); background: rgba(212,168,75,0.16); color: #f8fafc; font-weight: 700; font-size: 13px; cursor: pointer; }
+  .wrap { display: flex; justify-content: center; padding: 14px; }
+  img { max-width: 100%; height: auto; border-radius: 10px; display: block; -webkit-touch-callout: default !important; user-select: auto !important; -webkit-user-select: auto !important; touch-action: auto !important; }
+</style>
+</head>
+<body>
+  <div class="bar">
+    <div class="hint">${hint}</div>
+    <button class="btn" onclick="window.close(); if (history.length > 1) history.back();">${backLabel}</button>
+  </div>
+  <div class="wrap">
+    <img src="${safeSrc}" alt="${title}">
+  </div>
+</body>
+</html>`;
+
+        const htmlBlob = new Blob([html], { type: 'text/html;charset=utf-8' });
+        const blobUrl = (window.URL || window.webkitURL).createObjectURL(htmlBlob);
+        const link = document.createElement('a');
+        link.href = blobUrl;
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        link.style.display = 'none';
+        document.body.appendChild(link);
+        link.click();
+        setTimeout(() => {
+          try { if (link.parentNode) link.parentNode.removeChild(link); } catch (e) {}
+        }, 1000);
+        setTimeout(() => {
+          try { (window.URL || window.webkitURL).revokeObjectURL(blobUrl); } catch (e) {}
+        }, 120000);
+        this.showToast(this.t('toast.share.standaloneOpened', '🖼️ تم فتح الصورة بحجم كامل — اضغط مطوّلاً عليها لحفظها في المعرض'), 'info');
+      } catch (e) {
+        console.error('[Preview] openPreviewImageStandalone failed:', e);
+        this.showToast(this.t('toast.share.imageFailed', '❌ تعذر فتح الصورة بحجم كامل'), 'error');
+      }
+    },
+
     // ⭐ v23.11.8: إغلاق Modal المعاينة
     closeImagePreview() {
       this.showImagePreview = false;
@@ -9925,6 +10244,8 @@ this.settings = {
           this._previewObjectUrl = '';
         }
         this.previewImageBlob = null;
+        this.previewImageJpegBlob = null;
+        this.previewImageJpegDataUrl = '';
         this.previewImageUrl = '';
         this.previewImageFilename = '';
       }, 300);
@@ -10008,7 +10329,7 @@ this.settings = {
       this.fallbackCopy(text);
     },
 
-    // ⭐ v23.44: مشاركة البطاقة كصورة: استغلال التوليد المسبق للحفاظ على إيماءة المستخدم + معاينة فورية عند التعذر
+    // ⭐ v25.3.13: مشاركة البطاقة كصورة: المسار السريع 0-await + أولوية JPEG (لتوافق هواوي وواتساب) ثم PNG + معاينة فورية
     async shareAsImage() {
       if (!this.selectedBranch) {
         this.showToast(this.t('toast.share.noBranch', '⚠️ الرجاء اختيار الفرع أولاً'), 'warning');
@@ -10016,20 +10337,17 @@ this.settings = {
       }
       if (this.shareGenerating) return;
 
-      const filename = `SAMX-Daily-Report-${this.selectedDate || 'today'}.png`;
+      const names = this._buildReportFilenames();
+      const filename = names.png;
       const shareText = this.buildShareText ? this.buildShareText() : '';
       const cacheKey = this._getShareCacheKey();
 
       // المسار السريع (0-await): الصورة مولّدة مسبقاً ومطابقة لأحدث الخيارات
-      if (this._cachedShareKey === cacheKey && this._cachedShareBlob) {
-        const cachedAsset = {
-          blob: this._cachedShareBlob,
-          dataUrl: this._cachedShareDataUrl || '',
-        };
+      const cachedAsset = this._getCachedShareAsset(cacheKey);
+      if (cachedAsset) {
         if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
           try {
-            const file = new File([cachedAsset.blob], filename, { type: 'image/png', lastModified: Date.now() });
-            const shared = await this._tryNativeShare(file, shareText);
+            const shared = await this._tryNativeShare(cachedAsset, shareText);
             if (shared) {
               this.showToast(this.t('toast.share.success', '✅ تمت المشاركة بنجاح'), 'success');
               return;
@@ -10069,9 +10387,8 @@ this.settings = {
         if (this._sharePrewarmPromise) {
           try { await this._sharePrewarmPromise; } catch (e) {}
         }
-        if (this._cachedShareKey === cacheKey && this._cachedShareBlob) {
-          asset = { blob: this._cachedShareBlob, dataUrl: this._cachedShareDataUrl || '' };
-        } else {
+        asset = this._getCachedShareAsset(cacheKey);
+        if (!asset) {
           asset = await this._getOrCreateImageBlob();
         }
         if (!asset || !asset.blob) {
@@ -10080,14 +10397,11 @@ this.settings = {
           return;
         }
 
-        this._cachedShareBlob = asset.blob;
-        this._cachedShareDataUrl = asset.dataUrl || '';
-        this._cachedShareKey = cacheKey;
+        this._cacheShareAsset(asset, cacheKey);
 
         if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
           try {
-            const file = new File([asset.blob], filename, { type: 'image/png', lastModified: Date.now() });
-            const shared = await this._tryNativeShare(file, shareText);
+            const shared = await this._tryNativeShare(asset, shareText);
             if (shared) {
               this.showToast(this.t('toast.share.success', '✅ تمت المشاركة بنجاح'), 'success');
               return;
@@ -10106,14 +10420,15 @@ this.settings = {
           return;
         }
 
-        await this._downloadAsset(asset, filename);
-        const isMobileNonIos = this._isMobileShareDevice() && !this._isIOSDevice();
-        this.showToast(
-          isMobileNonIos
-            ? this.t('toast.share.imageDownloadedMobile', '✅ تم بدء تنزيل الصورة — تفقد الإشعارات أو مجلد التنزيلات')
-            : this.t('toast.share.imageDownloaded', '✅ تم تنزيل صورة التقرير بنجاح'),
-          'success'
-        );
+        const dlResult = await this._downloadAsset(asset, filename);
+        if (dlResult && dlResult.mode === 'server') {
+          this.showToast(
+            this.t('toast.share.huaweiDownloaded', '✅ تم إرسال الصورة للتنزيل — تجدها في مجلد التنزيلات (Downloads) أو في المعرض ← الألبومات ← أخرى ← التنزيلات'),
+            'success'
+          );
+        } else {
+          this.showToast(this.t('toast.share.imageDownloaded', '✅ تم تنزيل صورة التقرير بنجاح'), 'success');
+        }
         this.vibrate([10, 30, 10]);
       } catch (err) {
         console.error('[Share] shareAsImage error:', err);

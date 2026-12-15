@@ -11,13 +11,14 @@ const cryptoApi = (globalThis.crypto && globalThis.crypto.subtle) ? globalThis.c
 
 const app = express();
 const PORT = process.env.PORT || 3000;
-const SERVER_VERSION = '25.3.12';
+const SERVER_VERSION = '25.3.13';
 const SESSION_TTL_DEFAULT_MS = 24 * 60 * 60 * 1000;
 const SESSION_TTL_REMEMBER_MS = 30 * 24 * 60 * 60 * 1000;
 const PBKDF2_ITERATIONS = 100000;
 const MAX_AUDIT_RECORDS = 1000;
 const AUDIT_CHUNK_SIZE = 250;
 const MAX_PARTITION_BYTES = 950000;
+const MAX_EXPORT_IMAGE_DATA_CHARS = 4500000;
 
 const LOCAL_DATA_DIR = path.join(__dirname, '.samx-data');
 const LOCAL_PARTITIONS_DIR = path.join(LOCAL_DATA_DIR, 'partitions');
@@ -593,6 +594,14 @@ app.use((req, res, next) => {
 });
 
 app.use(express.json({ limit: '20mb' }));
+app.use(express.urlencoded({ extended: false, limit: '10mb' }));
+
+app.use((err, req, res, next) => {
+  if (err && (err.type === 'entity.too.large' || err.status === 413)) {
+    return res.status(413).json({ success: false, error: 'Payload Too Large' });
+  }
+  return next(err);
+});
 
 function extractPartitionMonth(key, rec) {
   const parsed = parseDailyKey(key);
@@ -1422,6 +1431,74 @@ app.post('/api/sync', async (req, res) => {
   } catch (e) {
     console.error('[SAMX Sync POST Error]:', e);
     return res.status(500).json({ success: false, error: e.message });
+  }
+});
+
+function sanitizeExportFilename(rawName) {
+  const fallback = 'SAMX-Daily-Report.jpg';
+  if (typeof rawName !== 'string') return fallback;
+  const trimmed = rawName.trim();
+  if (!trimmed || trimmed.length > 120) return fallback;
+  const cleaned = trimmed.replace(/[^A-Za-z0-9.-]/g, '').replace(/\.{2,}/g, '.').replace(/^\.+/, '');
+  if (!/^[A-Za-z0-9][A-Za-z0-9.-]*\.(jpg|png)$/i.test(cleaned)) {
+    return fallback;
+  }
+  return cleaned;
+}
+
+app.post('/api/export-image', async (req, res) => {
+  try {
+    const body = (req.body && typeof req.body === 'object') ? req.body : {};
+    const tokenField = typeof body.token === 'string' ? body.token : '';
+    const imageData = typeof body.imageData === 'string' ? body.imageData : '';
+    const filenameField = typeof body.filename === 'string' ? body.filename : '';
+
+    const reqAuthHeader = String(req.headers.authorization || '');
+    const authHeader = reqAuthHeader.startsWith('Bearer ')
+      ? reqAuthHeader
+      : (tokenField ? `Bearer ${tokenField.trim()}` : '');
+
+    const secret = getAuthSecret();
+    const tokenPayload = await verifySessionToken(authHeader, secret);
+    if (!tokenPayload) {
+      return res.status(401).json({ success: false, status: 'unauthorized', error: 'Authentication required' });
+    }
+
+    if (!imageData) {
+      return res.status(400).json({ success: false, error: 'Missing imageData' });
+    }
+
+    if (imageData.length > MAX_EXPORT_IMAGE_DATA_CHARS) {
+      return res.status(413).json({ success: false, error: 'Payload Too Large' });
+    }
+
+    const dataUrlMatch = imageData.match(/^data:(image\/jpeg|image\/png);base64,([A-Za-z0-9+/=\r\n]+)$/);
+    if (!dataUrlMatch) {
+      return res.status(400).json({ success: false, error: 'Unsupported MIME type or invalid imageData' });
+    }
+
+    const mimeType = dataUrlMatch[1];
+    const base64Clean = dataUrlMatch[2].replace(/[\r\n]/g, '');
+    if (!base64Clean || !/^[A-Za-z0-9+/]+={0,2}$/.test(base64Clean) || (base64Clean.length % 4) !== 0) {
+      return res.status(400).json({ success: false, error: 'Invalid base64 image data' });
+    }
+
+    const buffer = Buffer.from(base64Clean, 'base64');
+    if (!buffer || buffer.length === 0) {
+      return res.status(400).json({ success: false, error: 'Empty decoded image' });
+    }
+
+    const safeFilename = sanitizeExportFilename(filenameField);
+    res.set({
+      'Content-Type': mimeType,
+      'Content-Disposition': `attachment; filename="${safeFilename}"`,
+      'X-Content-Type-Options': 'nosniff',
+      'Cache-Control': 'no-store',
+    });
+    return res.status(200).send(buffer);
+  } catch (e) {
+    console.error('[SAMX Export Image Error]:', e);
+    return res.status(500).json({ success: false, error: 'Image export failed' });
   }
 });
 

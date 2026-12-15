@@ -54,7 +54,7 @@
 <link rel="stylesheet" href="libs/saudi-riyal-font.css">
 
 <!-- ⭐ v25.3: أنماط التطبيق المحدثة -->
-<link href="styles.css?v=25.3.12" rel="stylesheet">
+<link href="styles.css?v=25.3.13" rel="stylesheet">
 <!-- Vue 3 -->
 <script src="libs/vue.global.prod.js"></script>
 <!-- Chart.js -->
@@ -4025,40 +4025,48 @@
       </div>
     </transition>
     <!-- ============================================================
-         ⭐ v23.11.8: Modal معاينة الصورة
+         ⭐ v23.11.8 / v25.3.13: Modal معاينة الصورة (مع زر فتح بحجم كامل وتشخيص الجوال)
          ============================================================ -->
     <transition name="fade">
-      <div v-if="showImagePreview" class="image-preview-overlay" role="dialog" aria-modal="true" aria-label="Image Preview" @click.self="closeImagePreview">
+      <div v-if="showImagePreview" class="image-preview-overlay" role="dialog" aria-modal="true" :aria-label="t('modal.imagePreview.title', 'Image Preview')" @click.self="closeImagePreview">
         <div class="image-preview-container">
 
           <div class="image-preview-header">
-            <h3>📷 معاينة الصورة</h3>
-            <button @click="closeImagePreview" class="image-preview-close" aria-label="Close">✕</button>
+            <h3>{{ t('modal.imagePreview.title', '📷 معاينة الصورة') }}</h3>
+            <button @click="closeImagePreview" class="image-preview-close" :aria-label="t('modal.imagePreview.close', 'Close')">✕</button>
           </div>
 
           <div class="image-preview-body">
             <img :src="previewImageUrl"
-                 alt="Daily Report Preview"
+                 :alt="t('modal.imagePreview.standaloneTitle', 'Daily Report Preview')"
                  class="image-preview-img">
           </div>
 
           <div class="image-preview-hint">
-            💡 اضغط مطولاً على الصورة لحفظها في معرض الصور
+            {{ t('modal.imagePreview.hint', '💡 اضغط مطوّلاً على الصورة لحفظها في المعرض، أو اختر «فتح بحجم كامل»') }}
           </div>
 
           <div class="image-preview-actions">
             <button @click="shareImageDirect('native')" class="image-preview-btn image-preview-btn-share">
               <span>📤</span>
-              <span>مشاركة</span>
+              <span>{{ t('modal.imagePreview.share', 'مشاركة') }}</span>
             </button>
             <button @click="downloadSummaryImage()" class="image-preview-btn image-preview-btn-download">
               <span>📥</span>
-              <span>حفظ</span>
+              <span>{{ t('modal.imagePreview.save', 'حفظ') }}</span>
+            </button>
+            <button @click="openPreviewImageStandalone()" class="image-preview-btn image-preview-btn-open">
+              <span>🖼️</span>
+              <span>{{ t('modal.imagePreview.openFull', 'فتح بحجم كامل') }}</span>
             </button>
             <button @click="closeImagePreview" class="image-preview-btn image-preview-btn-close">
               <span>✕</span>
-              <span>إغلاق</span>
+              <span>{{ t('modal.imagePreview.close', 'إغلاق') }}</span>
             </button>
+          </div>
+
+          <div v-if="isMobileDevice" class="image-preview-diag" dir="ltr">
+            {{ previewDeviceDiagText }}
           </div>
 
         </div>
@@ -5305,7 +5313,7 @@
   </transition>
 </div>
 
-<script src="app.js?v=25.3.12"></script>
+<script src="app.js?v=25.3.13"></script>
 <script>
 // v19: تحديث شاشة التحميل بالهوية المخصصة
 (function() {
