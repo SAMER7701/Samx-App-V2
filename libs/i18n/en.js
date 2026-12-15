@@ -1889,5 +1889,26 @@
     'toast.share.offlineDownloadFallback': '📷 Image preview opened (offline) — long-press the image or tap "Open Full" to save',
     'toast.share.standaloneOpened': '🖼️ Image opened full-size — long-press it to save to Gallery',
     'toast.share.noPreviewImage': '⚠️ No preview image ready',
+
+    // ─── v25.3.15: Dashboard Redesign Phase 1 (Tabs, Alert Inbox/Drawer, Context Bar) ───
+    'dashTabs.navLabel': 'Dashboard sections',
+    'dashTabs.daily': 'Daily Operations',
+    'dashTabs.executive': 'Executive Overview',
+    'dashTabs.insights': 'Smart Insights',
+    'dashTabs.lateBranchesTooltip': '{count} late branches with no sales today',
+    'alertsCenter.title': 'Alerts Center',
+    'alertsCenter.barLabel': 'Active alerts summary',
+    'alertsCenter.critical': 'Critical',
+    'alertsCenter.warning': 'Follow-up',
+    'alertsCenter.info': 'Notes',
+    'alertsCenter.all': 'All',
+    'alertsCenter.viewAll': 'View All ({count})',
+    'alertsCenter.close': 'Close alerts center',
+    'alertsCenter.emptyFilter': 'No alerts in this category right now',
+    'alertsCenter.topPriorityLabel': 'Top priority',
+    'contextBar.statusOpen': 'Day Open',
+    'contextBar.statusClosed': 'Day Closed',
+    'contextBar.statusLocked': 'Read-only',
+    'contextBar.fixedBranch': 'Assigned Branch',
   };
 })();

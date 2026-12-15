@@ -1889,5 +1889,26 @@
     'toast.share.offlineDownloadFallback': '📷 تم فتح معاينة الصورة (وضع بدون إنترنت) — اضغط مطوّلاً على الصورة أو اختر «فتح بحجم كامل» لحفظها',
     'toast.share.standaloneOpened': '🖼️ تم فتح الصورة بحجم كامل — اضغط مطوّلاً عليها لحفظها في المعرض',
     'toast.share.noPreviewImage': '⚠️ لا توجد صورة جاهزة للعرض',
+
+    // ─── v25.3.15: Dashboard Redesign Phase 1 (Tabs, Alert Inbox/Drawer, Context Bar) ───
+    'dashTabs.navLabel': 'أقسام لوحة المتابعة',
+    'dashTabs.daily': 'التشغيل اليومي',
+    'dashTabs.executive': 'النظرة التنفيذية',
+    'dashTabs.insights': 'مركز الرؤى والذكاء',
+    'dashTabs.lateBranchesTooltip': '{count} فروع متأخرة لم تسجل مبيعات اليوم',
+    'alertsCenter.title': 'مركز التنبيهات',
+    'alertsCenter.barLabel': 'ملخص التنبيهات النشطة',
+    'alertsCenter.critical': 'حرجة',
+    'alertsCenter.warning': 'متابعة',
+    'alertsCenter.info': 'ملاحظات',
+    'alertsCenter.all': 'الكل',
+    'alertsCenter.viewAll': 'عرض الكل ({count})',
+    'alertsCenter.close': 'إغلاق مركز التنبيهات',
+    'alertsCenter.emptyFilter': 'لا توجد تنبيهات في هذا التصنيف حالياً',
+    'alertsCenter.topPriorityLabel': 'الأولوية القصوى',
+    'contextBar.statusOpen': 'اليومية مفتوحة',
+    'contextBar.statusClosed': 'اليومية مغلقة',
+    'contextBar.statusLocked': 'للقراءة فقط',
+    'contextBar.fixedBranch': 'الفرع المعيّن',
   };
 })();

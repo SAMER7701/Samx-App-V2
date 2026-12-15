@@ -4,7 +4,7 @@
 //  © 2026 SAMX - جميع الحقوق محفوظة
 // ================================================================
 
-const APP_VERSION = '25.3.14';
+const APP_VERSION = '25.3.15';
 const APP_NAME = 'SAMX';
 
 // ================================================================
@@ -12,7 +12,7 @@ const APP_NAME = 'SAMX';
 //  (In-App Interactive Living Documentation Schema)
 // ================================================================
 const SAMX_HELP_CENTER = Object.freeze({
-  version: '25.3.14',
+  version: '25.3.15',
   categories: [
     {
       id: 'routine',
@@ -1234,6 +1234,11 @@ const appInstance = createApp({
       _yoyEditFinished: false,
       analyticsBranchId: '',
       analyticsRange: 7,
+
+      // ⭐ v25.3.15: تبويبات لوحة المتابعة + درج التنبيهات الجانبي (Phase 1 Redesign)
+      dashboardTab: 'daily',
+      alertsDrawerOpen: false,
+      alertsDrawerFilter: 'all',
 
       // ⭐ v25.0.0: مركز الرؤى والذكاء الإحصائي والأهداف الذكية
       smartInsightsTab: 'forecast',
@@ -2974,6 +2979,79 @@ const appInstance = createApp({
     },
 
     // ================================================================
+    //  ⭐ v25.3.15: تصنيف وتوحيد التنبيهات النشطة لشريط ودرج مركز التنبيهات
+    // ================================================================
+    unifiedDashboardAlerts() {
+      const list = [];
+      const execAlerts = Array.isArray(this.smartExecutiveAlerts) ? this.smartExecutiveAlerts : [];
+      execAlerts.forEach((alt, idx) => {
+        if (!alt) return;
+        const rawType = String(alt.type || '').toLowerCase();
+        const severity = (rawType === 'critical' || rawType === 'danger')
+          ? 'critical'
+          : (rawType === 'warning' ? 'warning' : 'info');
+        list.push({
+          ...alt,
+          uid: alt.id || `exec_${idx}`,
+          severity,
+          source: 'executive',
+        });
+      });
+
+      const branchAlerts = Array.isArray(this.smartAlerts) ? this.smartAlerts : [];
+      branchAlerts.forEach((a, idx) => {
+        if (!a) return;
+        const isWarn = a.icon === '⏰' || String(a.color || '').toLowerCase() === '#fcd34d';
+        const severity = isWarn ? 'warning' : 'info';
+        list.push({
+          ...a,
+          uid: `smart_${idx}_${a.icon || ''}`,
+          severity,
+          source: 'branch',
+          title: '',
+          branchId: null,
+          actionLabel: '',
+        });
+      });
+
+      const rank = { critical: 0, warning: 1, info: 2 };
+      return list
+        .map((item, order) => ({ item, order }))
+        .sort((a, b) => {
+          const diff = (rank[a.item.severity] ?? 2) - (rank[b.item.severity] ?? 2);
+          return diff !== 0 ? diff : a.order - b.order;
+        })
+        .map(entry => entry.item);
+    },
+
+    dashboardAlertsSummary() {
+      const all = this.unifiedDashboardAlerts || [];
+      let criticalCount = 0;
+      let warningCount = 0;
+      let infoCount = 0;
+      for (let i = 0; i < all.length; i++) {
+        const sev = all[i].severity;
+        if (sev === 'critical') criticalCount++;
+        else if (sev === 'warning') warningCount++;
+        else infoCount++;
+      }
+      return {
+        criticalCount,
+        warningCount,
+        infoCount,
+        totalCount: all.length,
+        topAlert: all.length > 0 ? all[0] : null,
+      };
+    },
+
+    filteredDrawerAlerts() {
+      const all = this.unifiedDashboardAlerts || [];
+      const filter = this.alertsDrawerFilter || 'all';
+      if (filter === 'all') return all;
+      return all.filter(a => a.severity === filter);
+    },
+
+    // ================================================================
     //  ⭐ v25.0.0: محرك توقع المبيعات الذكي (Sales Forecasting Engine)
     // ================================================================
     smartSalesForecast() {
@@ -4097,6 +4175,10 @@ const appInstance = createApp({
       nextTick(() => this.autoDistributeCurrentDay());
     },
     currentView(val) {
+      if (this.alertsDrawerOpen) {
+        this.alertsDrawerOpen = false;
+      }
+      this.setAlertsBodyScrollLock(false);
       if (val !== 'dashboard' && val !== 'kpi') this.safeDestroyChart('staffChartInstance');
       if (val !== 'monthly') this.safeDestroyChart('monthlyChartInstance');
       if (val !== 'analytics') this.safeDestroyChart('trendChartInstance');
@@ -4106,10 +4188,40 @@ const appInstance = createApp({
           if (val === 'analytics') this.renderTrendChart();
           if (val === 'monthly')   this.renderMonthlyChart();
           if (val === 'yoy')       this.renderYoYChart();
-          if (val === 'dashboard' || val === 'kpi') this.renderStaffChart();
+          if ((val === 'dashboard' && this.dashboardTab === 'daily') || val === 'kpi') this.renderStaffChart();
         }, 150);
       });
-    },       
+    },
+    dashboardTab(val) {
+      if (val === 'daily' && this.currentView === 'dashboard') {
+        nextTick(() => {
+          const canvas = this.$refs.staffChart;
+          if (this.staffChartInstance && this.staffChartInstance.canvas === canvas && canvas && document.body.contains(canvas)) {
+            try {
+              this.staffChartInstance.resize();
+              this.staffChartInstance.update('none');
+            } catch (e) {
+              this.renderStaffChart();
+            }
+          } else {
+            this.renderStaffChart();
+          }
+          setTimeout(() => {
+            if (this.currentView === 'dashboard' && this.dashboardTab === 'daily') {
+              const c = this.$refs.staffChart;
+              if (this.staffChartInstance && this.staffChartInstance.canvas === c && c && document.body.contains(c)) {
+                try { this.staffChartInstance.resize(); } catch (e) {}
+              } else {
+                this.renderStaffChart();
+              }
+            }
+          }, 90);
+        });
+      }
+    },
+    alertsDrawerOpen(val) {
+      this.setAlertsBodyScrollLock(!!val);
+    },
     analyticsBranchId() { nextTick(() => this.renderTrendChart()); },
     analyticsRange() { nextTick(() => this.renderTrendChart()); },
     monthlyBranchId(val) {
@@ -4812,10 +4924,15 @@ const appInstance = createApp({
 
     openView(viewName) {
       this.showMoreMenu = false;
+      this.alertsDrawerOpen = false;
+      this.setAlertsBodyScrollLock(false);
       if (!this.canAccessView(viewName)) {
         this.showToast(this.t('toast.permissionDenied', 'غير مصرح لك بالوصول إلى هذه الشاشة ⛔'), 'warning');
         this.logActivity(this.t('log.unauthorized', 'محاولة وصول غير مصرح'), viewName);
         return;
+      }
+      if (viewName === 'dashboard') {
+        this.dashboardTab = 'daily';
       }
       this.previousView = this.currentView;
       this.currentView = viewName;
@@ -4830,7 +4947,7 @@ const appInstance = createApp({
       try { history.replaceState(null, '', '#' + viewName); } catch (e) {}
       nextTick(() => {
         setTimeout(() => {
-          if (viewName === 'dashboard' || viewName === 'kpi') this.renderStaffChart();
+          if ((viewName === 'dashboard' && this.dashboardTab === 'daily') || viewName === 'kpi') this.renderStaffChart();
           if (viewName === 'monthly')   this.renderMonthlyChart();
           if (viewName === 'analytics') this.renderTrendChart();
           if (viewName === 'yoy')       this.renderYoYChart();
@@ -4840,6 +4957,8 @@ const appInstance = createApp({
 
     closeView() {
       this.showMoreMenu = false;
+      this.alertsDrawerOpen = false;
+      this.setAlertsBodyScrollLock(false);
       this.cancelYoYEdit();
       this.currentView = 'welcome';
       this.safeDestroyChart('staffChartInstance');
@@ -5807,12 +5926,44 @@ this.settings = {
     selectBranchAndFocus(branchId) {
       if (!branchId) return;
       this.selectedBranchId = branchId;
+      this.alertsDrawerOpen = false;
+      this.setAlertsBodyScrollLock(false);
+      if (this.currentView === 'dashboard') {
+        this.dashboardTab = 'daily';
+      }
       this.vibrate(10);
       this.showToast(this.t('toast.branch.selected', { branch: this.branchName(branchId) }), 'info');
       nextTick(() => {
-        const el = document.querySelector('.card-elevated') || document.querySelector('.target-input-base');
-        if (el) el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        const tabsEl = document.querySelector('.dash-segmented-tabs');
+        if (tabsEl) {
+          tabsEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        } else {
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
       });
+    },
+    openAlertsDrawer(filter = 'all') {
+      const validFilters = ['all', 'critical', 'warning', 'info'];
+      this.alertsDrawerFilter = validFilters.includes(filter) ? filter : 'all';
+      this.alertsDrawerOpen = true;
+      this.vibrate(8);
+    },
+    closeAlertsDrawer() {
+      this.alertsDrawerOpen = false;
+      this.setAlertsBodyScrollLock(false);
+    },
+    handleAlertAction(alert) {
+      this.closeAlertsDrawer();
+      if (alert && alert.branchId) {
+        this.selectBranchAndFocus(alert.branchId);
+      }
+    },
+    setAlertsBodyScrollLock(locked) {
+      try {
+        if (typeof document === 'undefined' || !document.body) return;
+        document.body.classList.toggle('alerts-drawer-locked', !!locked);
+        document.documentElement.classList.toggle('alerts-drawer-locked', !!locked);
+      } catch (e) {}
     },
     addNotification(notif) {
       const exists = this.notifications.some(n => n.title === notif.title && (Date.now() - n.timestamp) < 60 * 60 * 1000);
@@ -7487,6 +7638,8 @@ this.settings = {
       if (!confirm(this.t('confirm.logout'))) return;
       this.logActivity(this.t('log.logout'), this.currentUser?.fullName || '');
       this.persistNow();
+      this.alertsDrawerOpen = false;
+      this.setAlertsBodyScrollLock(false);
       this.currentUser = null;
       this.clearCloudToken();
       this._cloudPulledOnce = false;
@@ -7777,7 +7930,7 @@ this.settings = {
       // touchstart (passive)
       app.addEventListener('touchstart', (e) => {
         if (!this.currentUser) return;
-        if (this.showImagePreview || this.showShareModal || this.showSettings || this.showHelpCenter || this.showAppAlertModal) return;
+        if (this.showImagePreview || this.showShareModal || this.showSettings || this.showHelpCenter || this.showAppAlertModal || this.alertsDrawerOpen) return;
         if (this.ptr.refreshing) return;
         if (window.scrollY > 0) return;
 
@@ -10528,7 +10681,7 @@ this.settings = {
     scheduleStaffChartRefresh() {
       clearTimeout(this._staffChartRefreshTimer);
       this._staffChartRefreshTimer = setTimeout(() => {
-        if (this.currentView === 'dashboard' || this.currentView === 'kpi') {
+        if ((this.currentView === 'dashboard' && this.dashboardTab === 'daily') || this.currentView === 'kpi') {
           this.renderStaffChart();
         }
       }, 200);
@@ -10536,6 +10689,9 @@ this.settings = {
 
     renderStaffChart() {
       try {
+        if (this.currentView === 'dashboard' && this.dashboardTab !== 'daily') {
+          return;
+        }
         const canvas = this.$refs.staffChart;
         if (!canvas || !document.body.contains(canvas)) {
           return;
@@ -12489,12 +12645,17 @@ this.settings = {
 
       nextTick(() => this.refreshCharts());
 
-      // ⭐ v25.3.12: إغلاق نافذة التنبيه الداخلية بزر Escape
-      document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape' && this.showAppAlertModal) {
-          this.closeAlertDialog();
+      // ⭐ v25.3.12 / v25.3.15: إغلاق نافذة التنبيه الداخلية أو درج التنبيهات بزر Escape
+      this._globalKeydownHandler = (e) => {
+        if (e.key === 'Escape') {
+          if (this.showAppAlertModal) {
+            this.closeAlertDialog();
+          } else if (this.alertsDrawerOpen) {
+            this.closeAlertsDrawer();
+          }
         }
-      });
+      };
+      document.addEventListener('keydown', this._globalKeydownHandler);
 
       // ⭐ تشخيص: فعّل الوصول للتطبيق من Console
       window.__samx = this;
@@ -12519,6 +12680,17 @@ this.settings = {
       console.error('Mount error:', e);
       const loading = document.getElementById('loading-screen');
       if (loading) loading.style.display = 'none';
+    }
+  },
+  beforeUnmount() {
+    this.setAlertsBodyScrollLock(false);
+    if (this._globalKeydownHandler) {
+      document.removeEventListener('keydown', this._globalKeydownHandler);
+      this._globalKeydownHandler = null;
+    }
+    if (this._autoThemeCheck) {
+      clearInterval(this._autoThemeCheck);
+      this._autoThemeCheck = null;
     }
   },
 });

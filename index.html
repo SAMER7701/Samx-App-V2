@@ -54,7 +54,7 @@
 <link rel="stylesheet" href="libs/saudi-riyal-font.css">
 
 <!-- ⭐ v25.3: أنماط التطبيق المحدثة -->
-<link href="styles.css?v=25.3.14" rel="stylesheet">
+<link href="styles.css?v=25.3.15" rel="stylesheet">
 <!-- Vue 3 -->
 <script src="libs/vue.global.prod.js"></script>
 <!-- Chart.js -->
@@ -565,425 +565,125 @@
         </div>
 
         <!-- ============================================================
-             ⭐ v24.5.0: لوحة التحكم التنفيذية الجديدة (Executive Dashboard Summary)
+             ⭐ v25.3.15: تبويبات التشغيل الذكية (Dashboard Segmented Tabs)
              ============================================================ -->
-        <div class="executive-dashboard-card">
-          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;padding-bottom:10px;border-bottom:1px solid rgba(255,255,255,0.08);">
-            <div>
-              <h3 style="margin:0 0 2px;font-size:14px;font-weight:900;color:#f5cf7a;display:flex;align-items:center;gap:6px;">
-                <span>👑</span>
-                <span>{{ t('exec.title') }}</span>
-              </h3>
-              <p style="margin:0;font-size:11px;color:#94a3b8;">
-                {{ t('exec.subtitle') }} • {{ selectedDate }}
-              </p>
-            </div>
-            <!-- Heatmap Distribution Counters -->
-            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-              <span class="heatmap-badge heatmap-badge-excellent" :title="t('heatmap.tip.excellent')">
-                🟢 {{ executiveKpis.excellentCount }} {{ t('heatmap.excellent') }}
-              </span>
-              <span class="heatmap-badge heatmap-badge-good" :title="t('heatmap.tip.good')">
-                🟡 {{ executiveKpis.goodCount }} {{ t('heatmap.good') }}
-              </span>
-              <span class="heatmap-badge heatmap-badge-critical" :title="t('heatmap.tip.critical')">
-                🔴 {{ executiveKpis.criticalCount }} {{ t('heatmap.critical') }}
-              </span>
-            </div>
-          </div>
+        <div class="dash-segmented-tabs" role="tablist" :aria-label="t('dashTabs.navLabel')">
+          <button
+            type="button"
+            role="tab"
+            :aria-selected="dashboardTab === 'daily'"
+            class="dash-tab-btn"
+            :class="{ active: dashboardTab === 'daily' }"
+            @click="dashboardTab = 'daily'"
+          >
+            <span class="dash-tab-icon" aria-hidden="true">📋</span>
+            <span class="dash-tab-label">{{ t('dashTabs.daily') }}</span>
+          </button>
 
-          <!-- KPI Cards Grid -->
-          <div class="executive-kpi-grid">
-            <!-- 1. إجمالي المبيعات العامة مقارنة بالتارجت المستهدف -->
-            <div class="executive-kpi-box">
-              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
-                <span style="font-size:11px;color:#94a3b8;font-weight:700;">💰 {{ t('exec.totalSales') }}</span>
-                <span style="font-size:10px;padding:2px 6px;border-radius:4px;background:rgba(212,168,75,0.15);color:#f5cf7a;font-weight:800;">
-                  {{ executiveKpis.recordedBranchesCount }}/{{ executiveKpis.branchesCount }} {{ t('exec.branchesUnit') }}
-                </span>
-              </div>
-              <p style="font-size:24px;font-weight:900;color:#fff;margin:2px 0 6px;font-family:'SaudiRiyal',system-ui,sans-serif;letter-spacing:-0.5px;">
-                {{ formatSAR(executiveKpis.totalSales) }}
-              </p>
-              <div style="display:flex;justify-content:space-between;font-size:11px;color:#cbd5e1;padding-top:6px;border-top:1px dashed rgba(255,255,255,0.08);">
-                <span>🎯 {{ t('exec.targetRequired') }}</span>
-                <strong style="color:#e6c074;">{{ formatSAR(executiveKpis.totalBaseTarget) }}</strong>
-              </div>
-            </div>
+          <button
+            type="button"
+            role="tab"
+            :aria-selected="dashboardTab === 'executive'"
+            class="dash-tab-btn"
+            :class="{ active: dashboardTab === 'executive' }"
+            @click="dashboardTab = 'executive'"
+          >
+            <span class="dash-tab-icon" aria-hidden="true">👑</span>
+            <span class="dash-tab-label">{{ t('dashTabs.executive') }}</span>
+            <span
+              v-if="branchesLate > 0"
+              class="dash-tab-badge"
+              :title="t('dashTabs.lateBranchesTooltip', { count: branchesLate })"
+            >{{ branchesLate }}</span>
+          </button>
 
-            <!-- 2. نسبة الإنجاز الكلية للمنشأة (مع شريط تقدم ديناميكي) -->
-            <div class="executive-kpi-box">
-              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
-                <span style="font-size:11px;color:#94a3b8;font-weight:700;">📈 {{ t('exec.overallAchievement') }}</span>
-                <span class="heatmap-badge" :class="executiveKpis.overallPct >= 90 ? 'heatmap-badge-excellent' : (executiveKpis.overallPct >= 70 ? 'heatmap-badge-good' : 'heatmap-badge-critical')">
-                  {{ executiveKpis.overallPct >= 90 ? ('🟢 ' + t('heatmap.excellent')) : (executiveKpis.overallPct >= 70 ? ('🟡 ' + t('heatmap.good')) : ('🔴 ' + t('heatmap.criticalShort'))) }}
-                </span>
-              </div>
-              <p style="font-size:26px;font-weight:900;margin:2px 0;font-family:system-ui,sans-serif;" :style="{color: executiveKpis.overallPct >= 90 ? '#34d399' : (executiveKpis.overallPct >= 70 ? '#fbbf24' : '#fb7185')}">
-                {{ executiveKpis.overallPct.toFixed(1) }}%
-              </p>
-              <!-- Dynamic Progress Bar -->
-              <div class="executive-progress-container">
-                <div class="executive-progress-bar" :style="{
-                  width: Math.min(executiveKpis.overallPct, 100) + '%',
-                  background: executiveKpis.overallPct >= 90 ? '#10b981' : (executiveKpis.overallPct >= 70 ? '#f59e0b' : '#ef4444')
-                }"></div>
-              </div>
-              <div style="display:flex;justify-content:space-between;font-size:10px;color:#94a3b8;margin-top:4px;">
-                <span>{{ t('dashboard.target.heroesLabel') }}: {{ formatSAR(executiveKpis.totalHeroesTarget) }}</span>
-                <strong style="color:#f5cf7a;">{{ executiveKpis.overallHeroesPct.toFixed(1) }}%</strong>
-              </div>
-              <div style="display:flex;justify-content:space-between;font-size:10px;color:#94a3b8;margin-top:2px;">
-                <span>{{ t('dashboard.target.championsLabel') }}: {{ formatSAR(executiveKpis.totalChampionsTarget) }}</span>
-                <strong style="color:#c4b5fd;">{{ executiveKpis.overallChampionsPct.toFixed(1) }}%</strong>
-              </div>
-            </div>
-
-            <!-- 3. مؤشر أداء الفروع (الأعلى مبيعاً وإنجازاً VS الأقل أداءً) -->
-            <div class="executive-kpi-box">
-              <p style="font-size:11px;color:#94a3b8;font-weight:700;margin:0 0 6px;">⚡ {{ t('exec.branchPerformance') }}</p>
-              
-              <!-- الفرع الأعلى -->
-              <div v-if="executiveKpis.topBranch" @click="selectBranchAndFocus(executiveKpis.topBranch.id)" style="cursor:pointer;background:rgba(16,185,129,0.1);border:1px solid rgba(16,185,129,0.25);border-radius:8px;padding:6px 10px;margin-bottom:6px;display:flex;justify-content:space-between;align-items:center;transition:background 0.15s;" title="انقر لمعاينة الفرع">
-                <div style="display:flex;align-items:center;gap:6px;min-width:0;">
-                  <span style="font-size:14px;">👑</span>
-                  <span style="font-size:12px;font-weight:800;color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">{{ executiveKpis.topBranch.name }}</span>
-                </div>
-                <div style="text-align:left;flex-shrink:0;">
-                  <span style="font-size:12px;font-weight:900;color:#34d399;">{{ executiveKpis.topBranch.basePct.toFixed(0) }}%</span>
-                  <span style="display:block;font-size:9px;color:#94a3b8;">{{ formatSAR(executiveKpis.topBranch.sales) }}</span>
-                </div>
-              </div>
-
-              <!-- الفرع الأقل أداءً -->
-              <div v-if="executiveKpis.lowestBranch" @click="selectBranchAndFocus(executiveKpis.lowestBranch.id)" style="cursor:pointer;background:rgba(239,68,68,0.1);border:1px solid rgba(239,68,68,0.25);border-radius:8px;padding:6px 10px;display:flex;justify-content:space-between;align-items:center;transition:background 0.15s;" title="انقر لمتابعة الفرع">
-                <div style="display:flex;align-items:center;gap:6px;min-width:0;">
-                  <span style="font-size:14px;">⚠️</span>
-                  <span style="font-size:12px;font-weight:800;color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">{{ executiveKpis.lowestBranch.name }}</span>
-                </div>
-                <div style="text-align:left;flex-shrink:0;">
-                  <span style="font-size:12px;font-weight:900;color:#fb7185;">{{ executiveKpis.lowestBranch.basePct.toFixed(0) }}%</span>
-                  <span style="display:block;font-size:9px;color:#94a3b8;">{{ formatSAR(executiveKpis.lowestBranch.sales) }}</span>
-                </div>
-              </div>
-
-              <div v-if="!executiveKpis.topBranch" style="color:#64748b;font-size:11px;text-align:center;padding:12px 0;">
-                {{ t('exec.noDataToday') }}
-              </div>
-            </div>
-          </div>
-
-          <!-- شريط الخريطة الحرارية الأفقي للفروع (Branch Heatmap Strip) -->
-          <div style="margin-top:14px;padding-top:10px;border-top:1px solid rgba(255,255,255,0.08);">
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
-              <span style="font-size:11px;color:#e6c074;font-weight:bold;">🗺️ {{ t('exec.heatmapQuickSelector') }}</span>
-              <span style="font-size:10px;color:#94a3b8;">{{ allowedBranches.length }} {{ t('exec.branchUnit') }}</span>
-            </div>
-            <div class="branch-heatmap-strip">
-              <div v-for="b in allowedBranches" :key="b.id"
-                   @click="selectBranchAndFocus(b.id)"
-                   class="branch-heatmap-chip"
-                   :class="{ active: selectedBranchId === b.id }"
-                   :style="{ borderColor: selectedBranchId === b.id ? '#d4a84b' : getBranchHeatmap(b.id).border }">
-                <div style="display:flex;justify-content:space-between;align-items:center;gap:4px;">
-                  <span style="font-size:12px;font-weight:800;color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">{{ b.name }}</span>
-                  <span style="font-size:11px;">{{ getBranchHeatmap(b.id).icon }}</span>
-                </div>
-                <div style="display:flex;justify-content:space-between;align-items:center;gap:4px;font-size:11px;">
-                  <span :style="{color: getBranchHeatmap(b.id).textColor, fontWeight: 900}">{{ getBranchHeatmap(b.id).pct.toFixed(0) }}%</span>
-                  <span style="color:#94a3b8;font-size:10px;">{{ formatSAR(getBranchHeatmap(b.id).sales) }}</span>
-                </div>
-                <span class="heatmap-badge" :class="'heatmap-badge-' + getBranchHeatmap(b.id).status" style="font-size:9px;padding:1px 4px;margin-top:2px;align-self:flex-start;">
-                  {{ getBranchHeatmap(b.id).badgeText }}
-                </span>
-              </div>
-            </div>
-          </div>
+          <button
+            type="button"
+            role="tab"
+            :aria-selected="dashboardTab === 'insights'"
+            class="dash-tab-btn"
+            :class="{ active: dashboardTab === 'insights' }"
+            @click="dashboardTab = 'insights'"
+          >
+            <span class="dash-tab-icon" aria-hidden="true">🧠</span>
+            <span class="dash-tab-label">{{ t('dashTabs.insights') }}</span>
+          </button>
         </div>
 
         <!-- ============================================================
-             ⭐ v25.0.0: مركز الرؤى والذكاء الإحصائي والتوقعات (Smart Insights Hub)
+             TAB 1: التشغيل اليومي (Daily Operations)
              ============================================================ -->
-        <div class="smart-insights-hub">
-          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px;">
-            <div style="display:flex;align-items:center;gap:8px;">
-              <span style="font-size:20px;">🧠</span>
-              <div>
-                <h3 style="margin:0;font-size:14px;font-weight:900;color:#f5cf7a;display:flex;align-items:center;gap:6px;">
-                  <span>{{ t('insights.title') }}</span>
-                  <span style="font-size:10px;padding:2px 6px;border-radius:4px;background:rgba(59,130,246,0.2);color:#93c5fd;font-weight:700;">v25.0</span>
-                </h3>
-                <p style="margin:2px 0 0;font-size:11px;color:#94a3b8;">
-                  {{ t('insights.subtitle') }}
-                </p>
-              </div>
-            </div>
+        <div v-show="dashboardTab === 'daily'" class="dash-tab-panel dash-tab-daily" role="tabpanel">
 
-            <!-- Tab Switcher -->
-            <div class="smart-insights-nav" style="margin-bottom:0;padding-bottom:0;border-bottom:none;">
-              <button @click="smartInsightsTab = 'forecast'" class="smart-tab-btn" :class="{ active: smartInsightsTab === 'forecast' }">
-                <span>📈</span>
-                <span>{{ t('insights.tabs.forecast') }}</span>
-              </button>
-              <button @click="smartInsightsTab = 'diagnostics'" class="smart-tab-btn" :class="{ active: smartInsightsTab === 'diagnostics' }">
-                <span>🔍</span>
-                <span>{{ t('insights.tabs.diagnostics') }}</span>
-              </button>
-              <button @click="smartInsightsTab = 'matrix'" class="smart-tab-btn" :class="{ active: smartInsightsTab === 'matrix' }">
-                <span>👥</span>
-                <span>{{ t('insights.tabs.matrix') }}</span>
-              </button>
-            </div>
-          </div>
-
-          <!-- TAB 1: SALES FORECASTING ENGINE -->
-          <div v-show="smartInsightsTab === 'forecast'">
-            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;padding:8px 12px;background:rgba(255,255,255,0.03);border-radius:8px;">
-              <div style="font-size:12px;color:#cbd5e1;">
-                <span>🎯 {{ t('insights.forecast.scope') }} </span>
-                <strong style="color:#e6c074;">{{ smartSalesForecast.scopeName }}</strong>
-                <span style="color:#94a3b8;font-size:11px;margin:0 4px;">• {{ smartSalesForecast.monthName }} ({{ smartSalesForecast.currentDay }} / {{ smartSalesForecast.daysInMonth }})</span>
+          <!-- ⭐ v25.3.15: شريط السياق العلوي المضغوط (Sticky Context Bar) -->
+          <div class="dash-context-bar" data-testid="dashboard-context-bar">
+            <div class="dash-ctx-row-primary">
+              <!-- اختيار الفرع أو عرض الفرع الثابت -->
+              <div class="dash-ctx-field dash-ctx-branch">
+                <label class="dash-ctx-label" for="dash-branch-select">{{ t('dashboard.filter.branch') }}</label>
+                <div
+                  v-if="allowedBranches.length === 1 && selectedBranch"
+                  class="dash-ctx-fixed-branch"
+                  :title="t('contextBar.fixedBranch')"
+                >
+                  <span aria-hidden="true">{{ getBranchHeatmap(selectedBranch.id).icon }}</span>
+                  <span class="dash-ctx-fixed-branch-name">{{ selectedBranch.name }}</span>
+                  <span class="dash-ctx-fixed-branch-code">({{ selectedBranch.code }})</span>
+                </div>
+                <select
+                  v-else
+                  id="dash-branch-select"
+                  v-model="selectedBranchId"
+                  class="input dash-ctx-input"
+                  :aria-label="t('dashboard.filter.branch')"
+                >
+                  <option value="">{{ t('common.chooseBranch') }}</option>
+                  <option v-for="b in allowedBranches" :key="b.id" :value="b.id">
+                    {{ getBranchHeatmap(b.id).icon }} {{ b.name }} ({{ b.code }}) — {{ getBranchHeatmap(b.id).pct.toFixed(0) }}% [{{ getBranchHeatmap(b.id).badgeText }}]
+                  </option>
+                </select>
               </div>
-              <div style="display:flex;align-items:center;gap:6px;">
-                <span style="font-size:11px;color:#94a3b8;">{{ t('insights.forecast.probability') }}</span>
-                <span class="heatmap-badge" :class="smartSalesForecast.statusClass" style="font-size:11px;padding:3px 8px;font-weight:800;">
-                  {{ smartSalesForecast.statusIcon }} {{ smartSalesForecast.probability }}% — {{ smartSalesForecast.statusText }}
+
+              <!-- منتقي التاريخ -->
+              <div class="dash-ctx-field dash-ctx-date">
+                <label class="dash-ctx-label" for="dash-date-input">{{ t('dashboard.filter.date') }}</label>
+                <input
+                  id="dash-date-input"
+                  type="date"
+                  v-model="selectedDate"
+                  :max="maxDate"
+                  class="input dash-ctx-input"
+                  :aria-label="t('dashboard.filter.date')"
+                >
+              </div>
+
+              <!-- شارة حالة اليومية المباشرة -->
+              <div v-if="selectedBranch" class="dash-ctx-status-wrap">
+                <span
+                  class="dash-ctx-status-badge"
+                  :class="isDayClosed ? 'status-closed' : (isPastDateLocked ? 'status-locked' : 'status-open')"
+                >
+                  <span class="dash-ctx-status-dot" aria-hidden="true"></span>
+                  <span>{{ isDayClosed ? t('contextBar.statusClosed') : (isPastDateLocked ? t('contextBar.statusLocked') : t('contextBar.statusOpen')) }}</span>
                 </span>
               </div>
             </div>
 
-            <div class="forecast-kpi-grid">
-              <!-- Projected Month-End Sales -->
-              <div class="forecast-kpi-card">
-                <p style="font-size:11px;color:#94a3b8;margin:0 0 4px;font-weight:700;">🚀 {{ t('insights.forecast.projectedSales') }}</p>
-                <p style="font-size:22px;font-weight:900;color:#fff;margin:2px 0 6px;">{{ formatSAR(smartSalesForecast.projectedMonthEnd) }}</p>
-                <div style="display:flex;justify-content:space-between;align-items:center;font-size:11px;color:#cbd5e1;padding-top:6px;border-top:1px dashed rgba(255,255,255,0.08);">
-                  <span>{{ t('insights.forecast.projectedPct') }}</span>
-                  <strong :style="{ color: smartSalesForecast.projectedPct >= 95 ? '#34d399' : (smartSalesForecast.projectedPct >= 80 ? '#fbbf24' : '#fb7185') }">
-                    {{ smartSalesForecast.projectedPct }}%
-                  </strong>
-                </div>
-              </div>
-
-              <!-- Actual Sales Achieved -->
-              <div class="forecast-kpi-card">
-                <p style="font-size:11px;color:#94a3b8;margin:0 0 4px;font-weight:700;">💰 {{ t('insights.forecast.actualSales') }}</p>
-                <p style="font-size:22px;font-weight:900;color:#34d399;margin:2px 0 6px;">{{ formatSAR(smartSalesForecast.actual) }}</p>
-                <div style="display:flex;justify-content:space-between;align-items:center;font-size:11px;color:#cbd5e1;padding-top:6px;border-top:1px dashed rgba(255,255,255,0.08);">
-                  <span>{{ t('insights.forecast.ofBaseTarget') }}</span>
-                  <strong style="color:#e6c074;">{{ formatSAR(smartSalesForecast.target) }}</strong>
-                </div>
-              </div>
-
-              <!-- Required Daily Run-Rate -->
-              <div class="forecast-kpi-card">
-                <p style="font-size:11px;color:#94a3b8;margin:0 0 4px;font-weight:700;">⚡ {{ t('insights.forecast.requiredDaily') }}</p>
-                <p style="font-size:22px;font-weight:900;color:#f5cf7a;margin:2px 0 6px;">{{ formatSAR(smartSalesForecast.requiredDailyRate) }} <span style="font-size:12px;font-weight:normal;color:#94a3b8;">/ {{ t('insights.forecast.perDay') }}</span></p>
-                <div style="display:flex;justify-content:space-between;align-items:center;font-size:11px;color:#cbd5e1;padding-top:6px;border-top:1px dashed rgba(255,255,255,0.08);">
-                  <span>{{ t('insights.forecast.remainingDays') }}</span>
-                  <strong style="color:#93c5fd;">{{ smartSalesForecast.remainingDays }} {{ t('insights.forecast.daysUnit') }}</strong>
-                </div>
-              </div>
-
-              <!-- Current Daily Avg & Gap -->
-              <div class="forecast-kpi-card">
-                <p style="font-size:11px;color:#94a3b8;margin:0 0 4px;font-weight:700;">📅 {{ t('insights.forecast.currentDailyAvg') }}</p>
-                <p style="font-size:22px;font-weight:900;color:#60a5fa;margin:2px 0 6px;">{{ formatSAR(smartSalesForecast.currentDailyAvg) }} <span style="font-size:12px;font-weight:normal;color:#94a3b8;">/ {{ t('insights.forecast.perDay') }}</span></p>
-                <div style="display:flex;justify-content:space-between;align-items:center;font-size:11px;padding-top:6px;border-top:1px dashed rgba(255,255,255,0.08);">
-                  <span style="color:#cbd5e1;">{{ t('insights.forecast.runRateGap') }}</span>
-                  <strong :style="{ color: smartSalesForecast.runRateGap <= 0 ? '#34d399' : '#fb7185' }">
-                    {{ smartSalesForecast.runRateGap <= 0 ? '✓ ' + t('insights.forecast.ahead') : '▲ ' + formatSAR(smartSalesForecast.runRateGap) }}
-                  </strong>
-                </div>
-              </div>
-            </div>
-
-            <div style="margin-top:10px;padding:8px 12px;background:rgba(59,130,246,0.08);border:1px solid rgba(59,130,246,0.2);border-radius:8px;font-size:11px;color:#93c5fd;display:flex;align-items:center;gap:6px;">
-              <span>ℹ️</span>
-              <span>{{ t('insights.forecast.weightsNote') }}</span>
+            <!-- أزرار التنقل السريع بين الأيام -->
+            <div class="dash-ctx-quick-dates">
+              <button type="button" @click="setDate('today')" :class="['quick-date-btn dash-ctx-qbtn', isTodaySelected ? 'active' : '']">{{ t('dashboard.filter.today') }}</button>
+              <button type="button" @click="setDate('yesterday')" :class="['quick-date-btn dash-ctx-qbtn', isYesterdaySelected ? 'active' : '']">{{ t('dashboard.filter.yesterday') }}</button>
+              <button type="button" @click="shiftDate(-7)" class="quick-date-btn dash-ctx-qbtn" dir="ltr">{{ t('dashboard.filter.minus7') }}</button>
+              <button type="button" @click="shiftDate(1)" :disabled="isTodaySelected" class="quick-date-btn dash-ctx-qbtn" dir="ltr" :style="{ opacity: isTodaySelected ? .4 : 1 }">{{ t('dashboard.filter.plus1') }}</button>
             </div>
           </div>
 
-          <!-- TAB 2: INSTANT AI DIAGNOSTICS ASSISTANT -->
-          <div v-show="smartInsightsTab === 'diagnostics'">
-            <div style="background:rgba(212,168,75,0.1);border:1px solid rgba(212,168,75,0.3);border-radius:10px;padding:12px 14px;margin-bottom:12px;">
-              <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:6px;">
-                <span style="font-size:13px;font-weight:800;color:#f5cf7a;">🧠 {{ smartAIDiagnostics.headline }}</span>
-                <div style="display:flex;align-items:center;gap:8px;">
-                  <span class="heatmap-badge heatmap-badge-good" style="font-size:11px;">
-                    💳 ATV: {{ formatSAR(smartAIDiagnostics.atv) }}
-                  </span>
-                  <span class="heatmap-badge heatmap-badge-excellent" style="font-size:11px;">
-                    🛍️ UPT: {{ smartAIDiagnostics.upt }}
-                  </span>
-                </div>
-              </div>
-              <p style="margin:0;font-size:11px;color:#cbd5e1;">
-                {{ t('insights.diag.subtitle', { branch: smartAIDiagnostics.branchName }) }}
-              </p>
-            </div>
-
-            <!-- Observations Grid -->
-            <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:12px;">
-              <div v-for="(obs, idx) in smartAIDiagnostics.observations" :key="idx"
-                   class="diagnostic-box"
-                   :style="{ borderColor: obs.type === 'warning' ? 'rgba(245,158,11,0.35)' : (obs.type === 'success' ? 'rgba(16,185,129,0.35)' : 'rgba(59,130,246,0.35)') }">
-                <div style="display:flex;align-items:flex-start;gap:10px;">
-                  <span style="font-size:18px;">{{ obs.icon }}</span>
-                  <div style="flex:1;">
-                    <p style="margin:0 0 2px;font-size:12px;font-weight:800;" :style="{ color: obs.type === 'warning' ? '#fbbf24' : (obs.type === 'success' ? '#34d399' : '#93c5fd') }">
-                      {{ obs.title }}
-                    </p>
-                    <p style="margin:0;font-size:11px;color:#cbd5e1;line-height:1.4;">{{ obs.text }}</p>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <!-- Practical Recommendations Box -->
-            <div class="diagnostic-recommendation-box">
-              <div style="font-weight:800;font-size:12px;margin-bottom:6px;color:#f5cf7a;display:flex;align-items:center;gap:6px;">
-                <span>💡</span>
-                <span>{{ t('insights.diag.recommendationsTitle') }}</span>
-              </div>
-              <ul style="margin:0;padding-right:20px;padding-left:20px;font-size:12px;line-height:1.5;">
-                <li v-for="(rec, rIdx) in smartAIDiagnostics.recommendations" :key="rIdx" style="margin-bottom:4px;">
-                  {{ rec }}
-                </li>
-              </ul>
-            </div>
-          </div>
-
-          <!-- TAB 3: FAIR STAFF PERFORMANCE MATRIX -->
-          <div v-show="smartInsightsTab === 'matrix'">
-            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px;">
-              <span style="font-size:12px;color:#cbd5e1;font-weight:700;">
-                👥 {{ t('insights.matrix.title') }}
-              </span>
-              <!-- Category Filter Chips -->
-              <div style="display:flex;gap:6px;flex-wrap:wrap;">
-                <button @click="staffMatrixCategory = 'all'" class="smart-tab-btn" :class="{ active: staffMatrixCategory === 'all' }" style="font-size:11px;padding:3px 8px;">
-                  {{ t('insights.matrix.all') }} ({{ staffPerformanceMatrix.counts.all }})
-                </button>
-                <button @click="staffMatrixCategory = 'top'" class="smart-tab-btn" :class="{ active: staffMatrixCategory === 'top' }" style="font-size:11px;padding:3px 8px;">
-                  🏆 {{ t('insights.matrix.top') }} ({{ staffPerformanceMatrix.counts.top }})
-                </button>
-                <button @click="staffMatrixCategory = 'improved'" class="smart-tab-btn" :class="{ active: staffMatrixCategory === 'improved' }" style="font-size:11px;padding:3px 8px;">
-                  📈 {{ t('insights.matrix.improved') }} ({{ staffPerformanceMatrix.counts.improved }})
-                </button>
-                <button @click="staffMatrixCategory = 'coaching'" class="smart-tab-btn" :class="{ active: staffMatrixCategory === 'coaching' }" style="font-size:11px;padding:3px 8px;">
-                  ⚠️ {{ t('insights.matrix.coaching') }} ({{ staffPerformanceMatrix.counts.coaching }})
-                </button>
-              </div>
-            </div>
-
-            <div class="matrix-grid">
-              <div v-for="m in staffPerformanceMatrix.filteredItems" :key="m.id" class="matrix-card">
-                <div style="display:flex;justify-content:space-between;align-items:start;gap:8px;margin-bottom:8px;">
-                  <div style="display:flex;align-items:center;gap:8px;min-width:0;">
-                    <div class="staff-avatar small" style="width:32px;height:32px;font-size:13px;flex-shrink:0;">
-                      <img v-if="getStaffPhoto(m.id)" :src="getStaffPhoto(m.id)" :alt="m.name">
-                      <span v-else>{{ m.name.charAt(0) }}</span>
-                    </div>
-                    <div style="min-width:0;">
-                      <p style="margin:0;font-size:12px;font-weight:800;color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">{{ m.name }}</p>
-                      <p style="margin:2px 0 0;font-size:10px;color:#94a3b8;">{{ m.code }} • {{ m.jobTitle }}</p>
-                    </div>
-                  </div>
-                  <span class="matrix-badge" :class="m.badgeClass">
-                    {{ m.badge }}
-                  </span>
-                </div>
-
-                <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;background:rgba(0,0,0,0.2);padding:6px 8px;border-radius:6px;font-size:11px;margin-bottom:6px;">
-                  <div>
-                    <span style="color:#94a3b8;font-size:10px;">{{ t('insights.matrix.todaySales') }}</span>
-                    <strong style="display:block;color:#34d399;">{{ formatSAR(m.daySales) }}</strong>
-                  </div>
-                  <div>
-                    <span style="color:#94a3b8;font-size:10px;">{{ t('insights.matrix.monthSales') }}</span>
-                    <strong style="display:block;color:#60a5fa;">{{ formatSAR(m.monthSales) }}</strong>
-                  </div>
-                </div>
-
-                <div style="display:flex;justify-content:space-between;align-items:center;font-size:10px;color:#cbd5e1;margin-bottom:4px;">
-                  <span>{{ t('insights.matrix.achievement') }}</span>
-                  <strong :style="{ color: m.effectivePct >= 90 ? '#34d399' : (m.effectivePct >= 70 ? '#fbbf24' : '#fb7185') }">
-                    {{ m.effectivePct }}%
-                  </strong>
-                </div>
-                <div class="executive-progress-container" style="height:4px;">
-                  <div class="executive-progress-bar" :style="{
-                    width: Math.min(m.effectivePct, 100) + '%',
-                    background: m.effectivePct >= 90 ? '#10b981' : (m.effectivePct >= 70 ? '#f59e0b' : '#ef4444')
-                  }"></div>
-                </div>
-              </div>
-            </div>
-
-            <div v-if="staffPerformanceMatrix.filteredItems.length === 0" style="text-align:center;padding:24px;color:#94a3b8;font-size:12px;">
-              {{ t('insights.matrix.empty') }}
-            </div>
-          </div>
-        </div>
-
-        <!-- ============================================================
-             ⭐ v24.5.0: مركز الإشعارات والتنبيهات الذكية (Smart Alert Center)
-             ============================================================ -->
-        <div v-if="smartExecutiveAlerts.length > 0" class="executive-alerts-container">
-          <div v-for="alt in smartExecutiveAlerts" :key="alt.id"
-               class="executive-alert-card"
-               :class="'alert-' + alt.type">
-            <div style="display:flex;align-items:center;gap:10px;min-width:0;">
-              <span style="font-size:18px;">{{ alt.icon }}</span>
-              <div style="min-width:0;">
-                <p style="margin:0 0 2px;font-weight:800;font-size:12px;">{{ alt.title }}</p>
-                <p style="margin:0;font-size:11px;opacity:0.9;line-height:1.3;">{{ alt.text }}</p>
-              </div>
-            </div>
-            <button @click="selectBranchAndFocus(alt.branchId)" class="executive-alert-btn">
-              {{ alt.actionLabel }} →
-            </button>
-          </div>
-        </div>
-
-        <div v-if="smartAlerts.length > 0" style="display:flex;flex-direction:column;gap:8px;margin-bottom:12px;">
-          <div v-for="(a, i) in smartAlerts" :key="i" :style="{background:a.bg,border:'1px solid '+a.border,borderRadius:'12px',padding:'12px 16px',fontSize:'13px',color:a.color,display:'flex',alignItems:'center',gap:'10px'}">
-            <span style="font-size:18px;">{{ a.icon }}</span>
-            <span style="flex:1;">{{ a.text }}</span>
-          </div>
-        </div>
-
-        <div class="card" style="border-radius:14px;padding:12px 14px;">
-          <!-- شبكة مدمجة لحقلي التاريخ والفرع جنباً إلى جنب مع الخريطة الحرارية -->
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:end;margin-bottom:10px;">
-            <div>
-              <label style="display:block;font-size:11px;color:#94a3b8;margin-bottom:4px;font-weight:700;">{{ t('dashboard.filter.date') }}</label>
-              <input type="date" v-model="selectedDate" :max="maxDate" class="input" style="width:100%;height:40px;min-height:40px;padding:6px 10px;font-size:14px;border-radius:8px;">
-            </div>
-            <div>
-              <label style="display:block;font-size:11px;color:#94a3b8;margin-bottom:4px;font-weight:700;">{{ t('dashboard.filter.branch') }}</label>
-              <select v-model="selectedBranchId" class="input" style="width:100%;height:40px;min-height:40px;padding:6px 10px;font-size:14px;border-radius:8px;">
-                <option value="">{{ t('common.chooseBranch') }}</option>
-                <option v-for="b in allowedBranches" :key="b.id" :value="b.id">
-                  {{ getBranchHeatmap(b.id).icon }} {{ b.name }} ({{ b.code }}) — {{ getBranchHeatmap(b.id).pct.toFixed(0) }}% [{{ getBranchHeatmap(b.id).badgeText }}]
-                </option>
-              </select>
-            </div>
-          </div>
-          <!-- أزرار التاريخ السريعة في صف واحد متساوي العرض وباتجاه سليم -->
-          <div style="display:grid;grid-template-columns:repeat(4, 1fr);gap:6px;width:100%;">
-            <button type="button" @click="setDate('today')" :class="['quick-date-btn', isTodaySelected ? 'active' : '']" style="height:38px;padding:0;display:flex;align-items:center;justify-content:center;">{{ t('dashboard.filter.today') }}</button>
-            <button type="button" @click="setDate('yesterday')" :class="['quick-date-btn', isYesterdaySelected ? 'active' : '']" style="height:38px;padding:0;display:flex;align-items:center;justify-content:center;">{{ t('dashboard.filter.yesterday') }}</button>
-            <button type="button" @click="shiftDate(-7)" class="quick-date-btn" dir="ltr" style="height:38px;padding:0;display:flex;align-items:center;justify-content:center;">{{ t('dashboard.filter.minus7') }}</button>
-            <button type="button" @click="shiftDate(1)" :disabled="isTodaySelected" class="quick-date-btn" dir="ltr" :style="{opacity: isTodaySelected ? .4 : 1, height:'38px', padding:'0', display:'flex', alignItems:'center', justifyContent:'center'}">{{ t('dashboard.filter.plus1') }}</button>
-          </div>
+          <!-- إشعار عرض تاريخ سابق -->
           <div v-if="selectedDate !== todayStr" :style="{
-            marginTop: '12px',
             padding: '10px 14px',
             background: isPastDateLocked ? 'rgba(239,68,68,.12)' : 'rgba(245,158,11,.1)',
             border: isPastDateLocked ? '1px solid rgba(239,68,68,.35)' : '1px solid rgba(245,158,11,.3)',
-            borderRadius: '8px',
+            borderRadius: '10px',
             display: 'flex',
             alignItems: 'center',
             gap: '10px',
@@ -997,9 +697,78 @@
                 🔒 {{ t('monitor.pastLocked') }}
               </span>
             </div>
-            <button @click="setDate('today')" style="background:none;border:1px solid currentColor;color:inherit;border-radius:6px;padding:4px 10px;font-size:11px;cursor:pointer;">{{ t('dashboard.historical.backToday') }}</button>
+            <button type="button" @click="setDate('today')" style="background:none;border:1px solid currentColor;color:inherit;border-radius:6px;padding:6px 12px;font-size:11px;cursor:pointer;min-height:36px;">{{ t('dashboard.historical.backToday') }}</button>
           </div>
-        </div>
+
+          <!-- ⭐ v25.3.15: شريط التنبيهات الذكي المدمج (Alert Inbox Bar) -->
+          <div
+            v-if="dashboardAlertsSummary.totalCount > 0"
+            class="alert-inbox-bar"
+            role="region"
+            :aria-label="t('alertsCenter.barLabel')"
+            data-testid="alert-inbox-bar"
+          >
+            <div class="alert-inbox-top-row">
+              <div class="alert-inbox-counters">
+                <button
+                  type="button"
+                  class="alert-counter-chip is-critical"
+                  :class="{ 'is-muted': dashboardAlertsSummary.criticalCount === 0 }"
+                  @click="openAlertsDrawer('critical')"
+                >
+                  <span class="alert-dot dot-critical" aria-hidden="true"></span>
+                  <span>{{ dashboardAlertsSummary.criticalCount }} {{ t('alertsCenter.critical') }}</span>
+                </button>
+                <span class="alert-counter-sep" aria-hidden="true">•</span>
+                <button
+                  type="button"
+                  class="alert-counter-chip is-warning"
+                  :class="{ 'is-muted': dashboardAlertsSummary.warningCount === 0 }"
+                  @click="openAlertsDrawer('warning')"
+                >
+                  <span class="alert-dot dot-warning" aria-hidden="true"></span>
+                  <span>{{ dashboardAlertsSummary.warningCount }} {{ t('alertsCenter.warning') }}</span>
+                </button>
+                <span class="alert-counter-sep" aria-hidden="true">•</span>
+                <button
+                  type="button"
+                  class="alert-counter-chip is-info"
+                  :class="{ 'is-muted': dashboardAlertsSummary.infoCount === 0 }"
+                  @click="openAlertsDrawer('info')"
+                >
+                  <span class="alert-dot dot-info" aria-hidden="true"></span>
+                  <span>{{ dashboardAlertsSummary.infoCount }} {{ t('alertsCenter.info') }}</span>
+                </button>
+              </div>
+              <button
+                type="button"
+                class="alert-inbox-open-btn"
+                @click="openAlertsDrawer('all')"
+              >
+                <span>{{ t('alertsCenter.viewAll', { count: dashboardAlertsSummary.totalCount }) }}</span>
+              </button>
+            </div>
+
+            <div
+              v-if="dashboardAlertsSummary.topAlert"
+              class="alert-inbox-preview-row"
+              :class="'sev-' + dashboardAlertsSummary.topAlert.severity"
+            >
+              <span class="alert-inbox-preview-icon" aria-hidden="true">{{ dashboardAlertsSummary.topAlert.icon }}</span>
+              <span class="alert-inbox-preview-text">
+                <strong v-if="dashboardAlertsSummary.topAlert.title">{{ dashboardAlertsSummary.topAlert.title }}: </strong>
+                <span>{{ dashboardAlertsSummary.topAlert.text }}</span>
+              </span>
+              <button
+                v-if="dashboardAlertsSummary.topAlert.branchId"
+                type="button"
+                class="alert-inbox-action-btn"
+                @click="selectBranchAndFocus(dashboardAlertsSummary.topAlert.branchId)"
+              >
+                {{ dashboardAlertsSummary.topAlert.actionLabel }} →
+              </button>
+            </div>
+          </div>
 
         <div v-if="!selectedBranch" class="card" style="border-radius:16px;padding:36px 20px;text-align:center;color:#94a3b8;">
           <div style="font-size:42px;margin-bottom:10px;">📊</div>
@@ -1688,6 +1457,449 @@
             </div>
           </div>
         </template>
+        </div>
+
+        <!-- ============================================================
+             TAB 2: النظرة التنفيذية (Executive Network Overview)
+             ============================================================ -->
+        <div v-show="dashboardTab === 'executive'" class="dash-tab-panel dash-tab-executive" role="tabpanel">
+          <!-- شريط التنبيهات الذكي المدمج داخل النظرة التنفيذية أيضاً -->
+          <div
+            v-if="dashboardAlertsSummary.totalCount > 0"
+            class="alert-inbox-bar"
+            role="region"
+            :aria-label="t('alertsCenter.barLabel')"
+          >
+            <div class="alert-inbox-top-row">
+              <div class="alert-inbox-counters">
+                <button
+                  type="button"
+                  class="alert-counter-chip is-critical"
+                  :class="{ 'is-muted': dashboardAlertsSummary.criticalCount === 0 }"
+                  @click="openAlertsDrawer('critical')"
+                >
+                  <span class="alert-dot dot-critical" aria-hidden="true"></span>
+                  <span>{{ dashboardAlertsSummary.criticalCount }} {{ t('alertsCenter.critical') }}</span>
+                </button>
+                <span class="alert-counter-sep" aria-hidden="true">•</span>
+                <button
+                  type="button"
+                  class="alert-counter-chip is-warning"
+                  :class="{ 'is-muted': dashboardAlertsSummary.warningCount === 0 }"
+                  @click="openAlertsDrawer('warning')"
+                >
+                  <span class="alert-dot dot-warning" aria-hidden="true"></span>
+                  <span>{{ dashboardAlertsSummary.warningCount }} {{ t('alertsCenter.warning') }}</span>
+                </button>
+                <span class="alert-counter-sep" aria-hidden="true">•</span>
+                <button
+                  type="button"
+                  class="alert-counter-chip is-info"
+                  :class="{ 'is-muted': dashboardAlertsSummary.infoCount === 0 }"
+                  @click="openAlertsDrawer('info')"
+                >
+                  <span class="alert-dot dot-info" aria-hidden="true"></span>
+                  <span>{{ dashboardAlertsSummary.infoCount }} {{ t('alertsCenter.info') }}</span>
+                </button>
+              </div>
+              <button
+                type="button"
+                class="alert-inbox-open-btn"
+                @click="openAlertsDrawer('all')"
+              >
+                <span>{{ t('alertsCenter.viewAll', { count: dashboardAlertsSummary.totalCount }) }}</span>
+              </button>
+            </div>
+
+            <div
+              v-if="dashboardAlertsSummary.topAlert"
+              class="alert-inbox-preview-row"
+              :class="'sev-' + dashboardAlertsSummary.topAlert.severity"
+            >
+              <span class="alert-inbox-preview-icon" aria-hidden="true">{{ dashboardAlertsSummary.topAlert.icon }}</span>
+              <span class="alert-inbox-preview-text">
+                <strong v-if="dashboardAlertsSummary.topAlert.title">{{ dashboardAlertsSummary.topAlert.title }}: </strong>
+                <span>{{ dashboardAlertsSummary.topAlert.text }}</span>
+              </span>
+              <button
+                v-if="dashboardAlertsSummary.topAlert.branchId"
+                type="button"
+                class="alert-inbox-action-btn"
+                @click="selectBranchAndFocus(dashboardAlertsSummary.topAlert.branchId)"
+              >
+                {{ dashboardAlertsSummary.topAlert.actionLabel }} →
+              </button>
+            </div>
+          </div>
+
+          <!-- ============================================================
+               ⭐ v24.5.0: لوحة التحكم التنفيذية الجديدة (Executive Dashboard Summary)
+               ============================================================ -->
+          <div class="executive-dashboard-card">
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;padding-bottom:10px;border-bottom:1px solid rgba(255,255,255,0.08);">
+              <div>
+                <h3 style="margin:0 0 2px;font-size:14px;font-weight:900;color:#f5cf7a;display:flex;align-items:center;gap:6px;">
+                  <span>👑</span>
+                  <span>{{ t('exec.title') }}</span>
+                </h3>
+                <p style="margin:0;font-size:11px;color:#94a3b8;">
+                  {{ t('exec.subtitle') }} • {{ selectedDate }}
+                </p>
+              </div>
+              <!-- Heatmap Distribution Counters -->
+              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                <span class="heatmap-badge heatmap-badge-excellent" :title="t('heatmap.tip.excellent')">
+                  🟢 {{ executiveKpis.excellentCount }} {{ t('heatmap.excellent') }}
+                </span>
+                <span class="heatmap-badge heatmap-badge-good" :title="t('heatmap.tip.good')">
+                  🟡 {{ executiveKpis.goodCount }} {{ t('heatmap.good') }}
+                </span>
+                <span class="heatmap-badge heatmap-badge-critical" :title="t('heatmap.tip.critical')">
+                  🔴 {{ executiveKpis.criticalCount }} {{ t('heatmap.critical') }}
+                </span>
+              </div>
+            </div>
+
+            <!-- KPI Cards Grid -->
+            <div class="executive-kpi-grid">
+              <!-- 1. إجمالي المبيعات العامة مقارنة بالتارجت المستهدف -->
+              <div class="executive-kpi-box">
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+                  <span style="font-size:11px;color:#94a3b8;font-weight:700;">💰 {{ t('exec.totalSales') }}</span>
+                  <span style="font-size:10px;padding:2px 6px;border-radius:4px;background:rgba(212,168,75,0.15);color:#f5cf7a;font-weight:800;">
+                    {{ executiveKpis.recordedBranchesCount }}/{{ executiveKpis.branchesCount }} {{ t('exec.branchesUnit') }}
+                  </span>
+                </div>
+                <p style="font-size:24px;font-weight:900;color:#fff;margin:2px 0 6px;font-family:'SaudiRiyal',system-ui,sans-serif;letter-spacing:-0.5px;">
+                  {{ formatSAR(executiveKpis.totalSales) }}
+                </p>
+                <div style="display:flex;justify-content:space-between;font-size:11px;color:#cbd5e1;padding-top:6px;border-top:1px dashed rgba(255,255,255,0.08);">
+                  <span>🎯 {{ t('exec.targetRequired') }}</span>
+                  <strong style="color:#e6c074;">{{ formatSAR(executiveKpis.totalBaseTarget) }}</strong>
+                </div>
+              </div>
+
+              <!-- 2. نسبة الإنجاز الكلية للمنشأة (مع شريط تقدم ديناميكي) -->
+              <div class="executive-kpi-box">
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+                  <span style="font-size:11px;color:#94a3b8;font-weight:700;">📈 {{ t('exec.overallAchievement') }}</span>
+                  <span class="heatmap-badge" :class="executiveKpis.overallPct >= 90 ? 'heatmap-badge-excellent' : (executiveKpis.overallPct >= 70 ? 'heatmap-badge-good' : 'heatmap-badge-critical')">
+                    {{ executiveKpis.overallPct >= 90 ? ('🟢 ' + t('heatmap.excellent')) : (executiveKpis.overallPct >= 70 ? ('🟡 ' + t('heatmap.good')) : ('🔴 ' + t('heatmap.criticalShort'))) }}
+                  </span>
+                </div>
+                <p style="font-size:26px;font-weight:900;margin:2px 0;font-family:system-ui,sans-serif;" :style="{color: executiveKpis.overallPct >= 90 ? '#34d399' : (executiveKpis.overallPct >= 70 ? '#fbbf24' : '#fb7185')}">
+                  {{ executiveKpis.overallPct.toFixed(1) }}%
+                </p>
+                <!-- Dynamic Progress Bar -->
+                <div class="executive-progress-container">
+                  <div class="executive-progress-bar" :style="{
+                    width: Math.min(executiveKpis.overallPct, 100) + '%',
+                    background: executiveKpis.overallPct >= 90 ? '#10b981' : (executiveKpis.overallPct >= 70 ? '#f59e0b' : '#ef4444')
+                  }"></div>
+                </div>
+                <div style="display:flex;justify-content:space-between;font-size:10px;color:#94a3b8;margin-top:4px;">
+                  <span>{{ t('dashboard.target.heroesLabel') }}: {{ formatSAR(executiveKpis.totalHeroesTarget) }}</span>
+                  <strong style="color:#f5cf7a;">{{ executiveKpis.overallHeroesPct.toFixed(1) }}%</strong>
+                </div>
+                <div style="display:flex;justify-content:space-between;font-size:10px;color:#94a3b8;margin-top:2px;">
+                  <span>{{ t('dashboard.target.championsLabel') }}: {{ formatSAR(executiveKpis.totalChampionsTarget) }}</span>
+                  <strong style="color:#c4b5fd;">{{ executiveKpis.overallChampionsPct.toFixed(1) }}%</strong>
+                </div>
+              </div>
+
+              <!-- 3. مؤشر أداء الفروع (الأعلى مبيعاً وإنجازاً VS الأقل أداءً) -->
+              <div class="executive-kpi-box">
+                <p style="font-size:11px;color:#94a3b8;font-weight:700;margin:0 0 6px;">⚡ {{ t('exec.branchPerformance') }}</p>
+
+                <!-- الفرع الأعلى -->
+                <div v-if="executiveKpis.topBranch" @click="selectBranchAndFocus(executiveKpis.topBranch.id)" style="cursor:pointer;background:rgba(16,185,129,0.1);border:1px solid rgba(16,185,129,0.25);border-radius:8px;padding:6px 10px;margin-bottom:6px;display:flex;justify-content:space-between;align-items:center;transition:background 0.15s;" title="انقر لمعاينة الفرع">
+                  <div style="display:flex;align-items:center;gap:6px;min-width:0;">
+                    <span style="font-size:14px;">👑</span>
+                    <span style="font-size:12px;font-weight:800;color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">{{ executiveKpis.topBranch.name }}</span>
+                  </div>
+                  <div style="text-align:left;flex-shrink:0;">
+                    <span style="font-size:12px;font-weight:900;color:#34d399;">{{ executiveKpis.topBranch.basePct.toFixed(0) }}%</span>
+                    <span style="display:block;font-size:9px;color:#94a3b8;">{{ formatSAR(executiveKpis.topBranch.sales) }}</span>
+                  </div>
+                </div>
+
+                <!-- الفرع الأقل أداءً -->
+                <div v-if="executiveKpis.lowestBranch" @click="selectBranchAndFocus(executiveKpis.lowestBranch.id)" style="cursor:pointer;background:rgba(239,68,68,0.1);border:1px solid rgba(239,68,68,0.25);border-radius:8px;padding:6px 10px;display:flex;justify-content:space-between;align-items:center;transition:background 0.15s;" title="انقر لمتابعة الفرع">
+                  <div style="display:flex;align-items:center;gap:6px;min-width:0;">
+                    <span style="font-size:14px;">⚠️</span>
+                    <span style="font-size:12px;font-weight:800;color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">{{ executiveKpis.lowestBranch.name }}</span>
+                  </div>
+                  <div style="text-align:left;flex-shrink:0;">
+                    <span style="font-size:12px;font-weight:900;color:#fb7185;">{{ executiveKpis.lowestBranch.basePct.toFixed(0) }}%</span>
+                    <span style="display:block;font-size:9px;color:#94a3b8;">{{ formatSAR(executiveKpis.lowestBranch.sales) }}</span>
+                  </div>
+                </div>
+
+                <div v-if="!executiveKpis.topBranch" style="color:#64748b;font-size:11px;text-align:center;padding:12px 0;">
+                  {{ t('exec.noDataToday') }}
+                </div>
+              </div>
+            </div>
+
+            <!-- شريط الخريطة الحرارية الأفقي للفروع (Branch Heatmap Strip) -->
+            <div style="margin-top:14px;padding-top:10px;border-top:1px solid rgba(255,255,255,0.08);">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+                <span style="font-size:11px;color:#e6c074;font-weight:bold;">🗺️ {{ t('exec.heatmapQuickSelector') }}</span>
+                <span style="font-size:10px;color:#94a3b8;">{{ allowedBranches.length }} {{ t('exec.branchUnit') }}</span>
+              </div>
+              <div class="branch-heatmap-strip">
+                <div v-for="b in allowedBranches" :key="b.id"
+                     @click="selectBranchAndFocus(b.id)"
+                     class="branch-heatmap-chip"
+                     :class="{ active: selectedBranchId === b.id }"
+                     :style="{ borderColor: selectedBranchId === b.id ? '#d4a84b' : getBranchHeatmap(b.id).border }">
+                  <div style="display:flex;justify-content:space-between;align-items:center;gap:4px;">
+                    <span style="font-size:12px;font-weight:800;color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">{{ b.name }}</span>
+                    <span style="font-size:11px;">{{ getBranchHeatmap(b.id).icon }}</span>
+                  </div>
+                  <div style="display:flex;justify-content:space-between;align-items:center;gap:4px;font-size:11px;">
+                    <span :style="{color: getBranchHeatmap(b.id).textColor, fontWeight: 900}">{{ getBranchHeatmap(b.id).pct.toFixed(0) }}%</span>
+                    <span style="color:#94a3b8;font-size:10px;">{{ formatSAR(getBranchHeatmap(b.id).sales) }}</span>
+                  </div>
+                  <span class="heatmap-badge" :class="'heatmap-badge-' + getBranchHeatmap(b.id).status" style="font-size:9px;padding:1px 4px;margin-top:2px;align-self:flex-start;">
+                    {{ getBranchHeatmap(b.id).badgeText }}
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ============================================================
+             TAB 3: مركز الرؤى والذكاء (Smart Insights Hub)
+             ============================================================ -->
+        <div v-show="dashboardTab === 'insights'" class="dash-tab-panel dash-tab-insights" role="tabpanel">
+          <!-- ============================================================
+               ⭐ v25.0.0: مركز الرؤى والذكاء الإحصائي والتوقعات (Smart Insights Hub)
+               ============================================================ -->
+          <div class="smart-insights-hub">
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px;">
+              <div style="display:flex;align-items:center;gap:8px;">
+                <span style="font-size:20px;">🧠</span>
+                <div>
+                  <h3 style="margin:0;font-size:14px;font-weight:900;color:#f5cf7a;display:flex;align-items:center;gap:6px;">
+                    <span>{{ t('insights.title') }}</span>
+                    <span style="font-size:10px;padding:2px 6px;border-radius:4px;background:rgba(59,130,246,0.2);color:#93c5fd;font-weight:700;">v25.0</span>
+                  </h3>
+                  <p style="margin:2px 0 0;font-size:11px;color:#94a3b8;">
+                    {{ t('insights.subtitle') }}
+                  </p>
+                </div>
+              </div>
+
+              <!-- Tab Switcher -->
+              <div class="smart-insights-nav" style="margin-bottom:0;padding-bottom:0;border-bottom:none;">
+                <button @click="smartInsightsTab = 'forecast'" class="smart-tab-btn" :class="{ active: smartInsightsTab === 'forecast' }">
+                  <span>📈</span>
+                  <span>{{ t('insights.tabs.forecast') }}</span>
+                </button>
+                <button @click="smartInsightsTab = 'diagnostics'" class="smart-tab-btn" :class="{ active: smartInsightsTab === 'diagnostics' }">
+                  <span>🔍</span>
+                  <span>{{ t('insights.tabs.diagnostics') }}</span>
+                </button>
+                <button @click="smartInsightsTab = 'matrix'" class="smart-tab-btn" :class="{ active: smartInsightsTab === 'matrix' }">
+                  <span>👥</span>
+                  <span>{{ t('insights.tabs.matrix') }}</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- TAB 1: SALES FORECASTING ENGINE -->
+            <div v-show="smartInsightsTab === 'forecast'">
+              <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;padding:8px 12px;background:rgba(255,255,255,0.03);border-radius:8px;">
+                <div style="font-size:12px;color:#cbd5e1;">
+                  <span>🎯 {{ t('insights.forecast.scope') }} </span>
+                  <strong style="color:#e6c074;">{{ smartSalesForecast.scopeName }}</strong>
+                  <span style="color:#94a3b8;font-size:11px;margin:0 4px;">• {{ smartSalesForecast.monthName }} ({{ smartSalesForecast.currentDay }} / {{ smartSalesForecast.daysInMonth }})</span>
+                </div>
+                <div style="display:flex;align-items:center;gap:6px;">
+                  <span style="font-size:11px;color:#94a3b8;">{{ t('insights.forecast.probability') }}</span>
+                  <span class="heatmap-badge" :class="smartSalesForecast.statusClass" style="font-size:11px;padding:3px 8px;font-weight:800;">
+                    {{ smartSalesForecast.statusIcon }} {{ smartSalesForecast.probability }}% — {{ smartSalesForecast.statusText }}
+                  </span>
+                </div>
+              </div>
+
+              <div class="forecast-kpi-grid">
+                <!-- Projected Month-End Sales -->
+                <div class="forecast-kpi-card">
+                  <p style="font-size:11px;color:#94a3b8;margin:0 0 4px;font-weight:700;">🚀 {{ t('insights.forecast.projectedSales') }}</p>
+                  <p style="font-size:22px;font-weight:900;color:#fff;margin:2px 0 6px;">{{ formatSAR(smartSalesForecast.projectedMonthEnd) }}</p>
+                  <div style="display:flex;justify-content:space-between;align-items:center;font-size:11px;color:#cbd5e1;padding-top:6px;border-top:1px dashed rgba(255,255,255,0.08);">
+                    <span>{{ t('insights.forecast.projectedPct') }}</span>
+                    <strong :style="{ color: smartSalesForecast.projectedPct >= 95 ? '#34d399' : (smartSalesForecast.projectedPct >= 80 ? '#fbbf24' : '#fb7185') }">
+                      {{ smartSalesForecast.projectedPct }}%
+                    </strong>
+                  </div>
+                </div>
+
+                <!-- Actual Sales Achieved -->
+                <div class="forecast-kpi-card">
+                  <p style="font-size:11px;color:#94a3b8;margin:0 0 4px;font-weight:700;">💰 {{ t('insights.forecast.actualSales') }}</p>
+                  <p style="font-size:22px;font-weight:900;color:#34d399;margin:2px 0 6px;">{{ formatSAR(smartSalesForecast.actual) }}</p>
+                  <div style="display:flex;justify-content:space-between;align-items:center;font-size:11px;color:#cbd5e1;padding-top:6px;border-top:1px dashed rgba(255,255,255,0.08);">
+                    <span>{{ t('insights.forecast.ofBaseTarget') }}</span>
+                    <strong style="color:#e6c074;">{{ formatSAR(smartSalesForecast.target) }}</strong>
+                  </div>
+                </div>
+
+                <!-- Required Daily Run-Rate -->
+                <div class="forecast-kpi-card">
+                  <p style="font-size:11px;color:#94a3b8;margin:0 0 4px;font-weight:700;">⚡ {{ t('insights.forecast.requiredDaily') }}</p>
+                  <p style="font-size:22px;font-weight:900;color:#f5cf7a;margin:2px 0 6px;">{{ formatSAR(smartSalesForecast.requiredDailyRate) }} <span style="font-size:12px;font-weight:normal;color:#94a3b8;">/ {{ t('insights.forecast.perDay') }}</span></p>
+                  <div style="display:flex;justify-content:space-between;align-items:center;font-size:11px;color:#cbd5e1;padding-top:6px;border-top:1px dashed rgba(255,255,255,0.08);">
+                    <span>{{ t('insights.forecast.remainingDays') }}</span>
+                    <strong style="color:#93c5fd;">{{ smartSalesForecast.remainingDays }} {{ t('insights.forecast.daysUnit') }}</strong>
+                  </div>
+                </div>
+
+                <!-- Current Daily Avg & Gap -->
+                <div class="forecast-kpi-card">
+                  <p style="font-size:11px;color:#94a3b8;margin:0 0 4px;font-weight:700;">📅 {{ t('insights.forecast.currentDailyAvg') }}</p>
+                  <p style="font-size:22px;font-weight:900;color:#60a5fa;margin:2px 0 6px;">{{ formatSAR(smartSalesForecast.currentDailyAvg) }} <span style="font-size:12px;font-weight:normal;color:#94a3b8;">/ {{ t('insights.forecast.perDay') }}</span></p>
+                  <div style="display:flex;justify-content:space-between;align-items:center;font-size:11px;padding-top:6px;border-top:1px dashed rgba(255,255,255,0.08);">
+                    <span style="color:#cbd5e1;">{{ t('insights.forecast.runRateGap') }}</span>
+                    <strong :style="{ color: smartSalesForecast.runRateGap <= 0 ? '#34d399' : '#fb7185' }">
+                      {{ smartSalesForecast.runRateGap <= 0 ? '✓ ' + t('insights.forecast.ahead') : '▲ ' + formatSAR(smartSalesForecast.runRateGap) }}
+                    </strong>
+                  </div>
+                </div>
+              </div>
+
+              <div style="margin-top:10px;padding:8px 12px;background:rgba(59,130,246,0.08);border:1px solid rgba(59,130,246,0.2);border-radius:8px;font-size:11px;color:#93c5fd;display:flex;align-items:center;gap:6px;">
+                <span>ℹ️</span>
+                <span>{{ t('insights.forecast.weightsNote') }}</span>
+              </div>
+            </div>
+
+            <!-- TAB 2: INSTANT AI DIAGNOSTICS ASSISTANT -->
+            <div v-show="smartInsightsTab === 'diagnostics'">
+              <div style="background:rgba(212,168,75,0.1);border:1px solid rgba(212,168,75,0.3);border-radius:10px;padding:12px 14px;margin-bottom:12px;">
+                <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:6px;">
+                  <span style="font-size:13px;font-weight:800;color:#f5cf7a;">🧠 {{ smartAIDiagnostics.headline }}</span>
+                  <div style="display:flex;align-items:center;gap:8px;">
+                    <span class="heatmap-badge heatmap-badge-good" style="font-size:11px;">
+                      💳 ATV: {{ formatSAR(smartAIDiagnostics.atv) }}
+                    </span>
+                    <span class="heatmap-badge heatmap-badge-excellent" style="font-size:11px;">
+                      🛍️ UPT: {{ smartAIDiagnostics.upt }}
+                    </span>
+                  </div>
+                </div>
+                <p style="margin:0;font-size:11px;color:#cbd5e1;">
+                  {{ t('insights.diag.subtitle', { branch: smartAIDiagnostics.branchName }) }}
+                </p>
+              </div>
+
+              <!-- Observations Grid -->
+              <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:12px;">
+                <div v-for="(obs, idx) in smartAIDiagnostics.observations" :key="idx"
+                     class="diagnostic-box"
+                     :style="{ borderColor: obs.type === 'warning' ? 'rgba(245,158,11,0.35)' : (obs.type === 'success' ? 'rgba(16,185,129,0.35)' : 'rgba(59,130,246,0.35)') }">
+                  <div style="display:flex;align-items:flex-start;gap:10px;">
+                    <span style="font-size:18px;">{{ obs.icon }}</span>
+                    <div style="flex:1;">
+                      <p style="margin:0 0 2px;font-size:12px;font-weight:800;" :style="{ color: obs.type === 'warning' ? '#fbbf24' : (obs.type === 'success' ? '#34d399' : '#93c5fd') }">
+                        {{ obs.title }}
+                      </p>
+                      <p style="margin:0;font-size:11px;color:#cbd5e1;line-height:1.4;">{{ obs.text }}</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Practical Recommendations Box -->
+              <div class="diagnostic-recommendation-box">
+                <div style="font-weight:800;font-size:12px;margin-bottom:6px;color:#f5cf7a;display:flex;align-items:center;gap:6px;">
+                  <span>💡</span>
+                  <span>{{ t('insights.diag.recommendationsTitle') }}</span>
+                </div>
+                <ul style="margin:0;padding-right:20px;padding-left:20px;font-size:12px;line-height:1.5;">
+                  <li v-for="(rec, rIdx) in smartAIDiagnostics.recommendations" :key="rIdx" style="margin-bottom:4px;">
+                    {{ rec }}
+                  </li>
+                </ul>
+              </div>
+            </div>
+
+            <!-- TAB 3: FAIR STAFF PERFORMANCE MATRIX -->
+            <div v-show="smartInsightsTab === 'matrix'">
+              <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px;">
+                <span style="font-size:12px;color:#cbd5e1;font-weight:700;">
+                  👥 {{ t('insights.matrix.title') }}
+                </span>
+                <!-- Category Filter Chips -->
+                <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                  <button @click="staffMatrixCategory = 'all'" class="smart-tab-btn" :class="{ active: staffMatrixCategory === 'all' }" style="font-size:11px;padding:3px 8px;">
+                    {{ t('insights.matrix.all') }} ({{ staffPerformanceMatrix.counts.all }})
+                  </button>
+                  <button @click="staffMatrixCategory = 'top'" class="smart-tab-btn" :class="{ active: staffMatrixCategory === 'top' }" style="font-size:11px;padding:3px 8px;">
+                    🏆 {{ t('insights.matrix.top') }} ({{ staffPerformanceMatrix.counts.top }})
+                  </button>
+                  <button @click="staffMatrixCategory = 'improved'" class="smart-tab-btn" :class="{ active: staffMatrixCategory === 'improved' }" style="font-size:11px;padding:3px 8px;">
+                    📈 {{ t('insights.matrix.improved') }} ({{ staffPerformanceMatrix.counts.improved }})
+                  </button>
+                  <button @click="staffMatrixCategory = 'coaching'" class="smart-tab-btn" :class="{ active: staffMatrixCategory === 'coaching' }" style="font-size:11px;padding:3px 8px;">
+                    ⚠️ {{ t('insights.matrix.coaching') }} ({{ staffPerformanceMatrix.counts.coaching }})
+                  </button>
+                </div>
+              </div>
+
+              <div class="matrix-grid">
+                <div v-for="m in staffPerformanceMatrix.filteredItems" :key="m.id" class="matrix-card">
+                  <div style="display:flex;justify-content:space-between;align-items:start;gap:8px;margin-bottom:8px;">
+                    <div style="display:flex;align-items:center;gap:8px;min-width:0;">
+                      <div class="staff-avatar small" style="width:32px;height:32px;font-size:13px;flex-shrink:0;">
+                        <img v-if="getStaffPhoto(m.id)" :src="getStaffPhoto(m.id)" :alt="m.name">
+                        <span v-else>{{ m.name.charAt(0) }}</span>
+                      </div>
+                      <div style="min-width:0;">
+                        <p style="margin:0;font-size:12px;font-weight:800;color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">{{ m.name }}</p>
+                        <p style="margin:2px 0 0;font-size:10px;color:#94a3b8;">{{ m.code }} • {{ m.jobTitle }}</p>
+                      </div>
+                    </div>
+                    <span class="matrix-badge" :class="m.badgeClass">
+                      {{ m.badge }}
+                    </span>
+                  </div>
+
+                  <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;background:rgba(0,0,0,0.2);padding:6px 8px;border-radius:6px;font-size:11px;margin-bottom:6px;">
+                    <div>
+                      <span style="color:#94a3b8;font-size:10px;">{{ t('insights.matrix.todaySales') }}</span>
+                      <strong style="display:block;color:#34d399;">{{ formatSAR(m.daySales) }}</strong>
+                    </div>
+                    <div>
+                      <span style="color:#94a3b8;font-size:10px;">{{ t('insights.matrix.monthSales') }}</span>
+                      <strong style="display:block;color:#60a5fa;">{{ formatSAR(m.monthSales) }}</strong>
+                    </div>
+                  </div>
+
+                  <div style="display:flex;justify-content:space-between;align-items:center;font-size:10px;color:#cbd5e1;margin-bottom:4px;">
+                    <span>{{ t('insights.matrix.achievement') }}</span>
+                    <strong :style="{ color: m.effectivePct >= 90 ? '#34d399' : (m.effectivePct >= 70 ? '#fbbf24' : '#fb7185') }">
+                      {{ m.effectivePct }}%
+                    </strong>
+                  </div>
+                  <div class="executive-progress-container" style="height:4px;">
+                    <div class="executive-progress-bar" :style="{
+                      width: Math.min(m.effectivePct, 100) + '%',
+                      background: m.effectivePct >= 90 ? '#10b981' : (m.effectivePct >= 70 ? '#f59e0b' : '#ef4444')
+                    }"></div>
+                  </div>
+                </div>
+              </div>
+
+              <div v-if="staffPerformanceMatrix.filteredItems.length === 0" style="text-align:center;padding:24px;color:#94a3b8;font-size:12px;">
+                {{ t('insights.matrix.empty') }}
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
       <!-- ============================================================
            VIEW: KPI
@@ -5311,9 +5523,129 @@
       </div>
     </div>
   </transition>
+  <!-- ⭐ v25.3.15: درج مركز التنبيهات الجانبي (Alerts Slide-over Drawer) -->
+  <transition name="alerts-drawer-fade">
+    <div
+      v-if="alertsDrawerOpen"
+      class="alerts-drawer-backdrop"
+      :dir="langDir"
+      role="dialog"
+      aria-modal="true"
+      :aria-label="t('alertsCenter.title')"
+      @click.self="closeAlertsDrawer"
+      data-testid="alerts-drawer"
+    >
+      <aside class="alerts-drawer-panel" :class="langDir === 'rtl' ? 'from-left' : 'from-right'" @click.stop>
+        <div class="alerts-drawer-header">
+          <div class="alerts-drawer-title-group">
+            <span class="alerts-drawer-title-icon" aria-hidden="true">🔔</span>
+            <h3 class="alerts-drawer-title">{{ t('alertsCenter.title') }}</h3>
+            <span class="alerts-drawer-total-badge">{{ dashboardAlertsSummary.totalCount }}</span>
+          </div>
+          <button
+            type="button"
+            class="alerts-drawer-close-btn"
+            @click="closeAlertsDrawer"
+            :aria-label="t('alertsCenter.close')"
+            :title="t('alertsCenter.close')"
+          >✕</button>
+        </div>
+
+        <div class="alerts-drawer-filters" role="tablist" :aria-label="t('alertsCenter.title')">
+          <button
+            type="button"
+            role="tab"
+            :aria-selected="alertsDrawerFilter === 'all'"
+            class="alerts-filter-chip"
+            :class="{ active: alertsDrawerFilter === 'all' }"
+            @click="alertsDrawerFilter = 'all'"
+          >
+            <span>{{ t('alertsCenter.all') }}</span>
+            <span class="alerts-filter-count">{{ dashboardAlertsSummary.totalCount }}</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            :aria-selected="alertsDrawerFilter === 'critical'"
+            class="alerts-filter-chip chip-critical"
+            :class="{ active: alertsDrawerFilter === 'critical' }"
+            @click="alertsDrawerFilter = 'critical'"
+          >
+            <span class="alert-dot dot-critical" aria-hidden="true"></span>
+            <span>{{ t('alertsCenter.critical') }}</span>
+            <span class="alerts-filter-count">{{ dashboardAlertsSummary.criticalCount }}</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            :aria-selected="alertsDrawerFilter === 'warning'"
+            class="alerts-filter-chip chip-warning"
+            :class="{ active: alertsDrawerFilter === 'warning' }"
+            @click="alertsDrawerFilter = 'warning'"
+          >
+            <span class="alert-dot dot-warning" aria-hidden="true"></span>
+            <span>{{ t('alertsCenter.warning') }}</span>
+            <span class="alerts-filter-count">{{ dashboardAlertsSummary.warningCount }}</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            :aria-selected="alertsDrawerFilter === 'info'"
+            class="alerts-filter-chip chip-info"
+            :class="{ active: alertsDrawerFilter === 'info' }"
+            @click="alertsDrawerFilter = 'info'"
+          >
+            <span class="alert-dot dot-info" aria-hidden="true"></span>
+            <span>{{ t('alertsCenter.info') }}</span>
+            <span class="alerts-filter-count">{{ dashboardAlertsSummary.infoCount }}</span>
+          </button>
+        </div>
+
+        <div class="alerts-drawer-body">
+          <div v-if="filteredDrawerAlerts.length === 0" class="alerts-drawer-empty">
+            <span style="font-size:32px;opacity:0.65;" aria-hidden="true">✅</span>
+            <p>{{ t('alertsCenter.emptyFilter') }}</p>
+          </div>
+          <div v-else class="alerts-drawer-list">
+            <template v-for="alt in filteredDrawerAlerts" :key="alt.uid">
+              <div
+                v-if="alt.source === 'executive'"
+                class="executive-alert-card alerts-drawer-card"
+                :class="'alert-' + alt.type"
+              >
+                <div class="alerts-drawer-card-main">
+                  <span class="alerts-drawer-card-icon" aria-hidden="true">{{ alt.icon }}</span>
+                  <div class="alerts-drawer-card-text">
+                    <p class="alerts-drawer-card-title">{{ alt.title }}</p>
+                    <p class="alerts-drawer-card-desc">{{ alt.text }}</p>
+                  </div>
+                </div>
+                <button
+                  v-if="alt.branchId"
+                  type="button"
+                  @click="handleAlertAction(alt)"
+                  class="executive-alert-btn alerts-drawer-action-btn"
+                >
+                  {{ alt.actionLabel }} →
+                </button>
+              </div>
+              <div
+                v-else
+                class="alerts-drawer-branch-card"
+                :style="{ background: alt.bg, border: '1px solid ' + alt.border, color: alt.color }"
+              >
+                <span class="alerts-drawer-card-icon" aria-hidden="true">{{ alt.icon }}</span>
+                <span class="alerts-drawer-branch-text">{{ alt.text }}</span>
+              </div>
+            </template>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </transition>
 </div>
 
-<script src="app.js?v=25.3.14"></script>
+<script src="app.js?v=25.3.15"></script>
 <script>
 // v19: تحديث شاشة التحميل بالهوية المخصصة
 (function() {
