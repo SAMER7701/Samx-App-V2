@@ -8336,12 +8336,21 @@ body.alerts-drawer-locked {
 /* Extra-narrow phones (360px - 400px): fit all 3 tabs crisply on one row */
 @media (max-width: 400px) {
   .dash-tab-btn {
-    padding: 5px 4px;
-    font-size: 10.5px;
+    padding: 6px 4px;
+    font-size: 10px;
+    line-height: 1.2;
     gap: 3px;
+    white-space: normal;
+    text-align: center;
+  }
+  .dash-tab-btn .dash-tab-label {
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
   }
   .dash-tab-icon {
     font-size: 11.5px;
+    flex-shrink: 0;
   }
   .alert-counter-chip {
     padding: 3px 5px;
@@ -10814,3 +10823,1527 @@ html.light .dock-btn-status.is-closed {
   color: #0b1220 !important;
   font-weight: 800;
 }
+
+/* ========================================================================
+   ⭐ v25.3.18: مركز الذكاء الإحصائي (Statistical Intelligence Center)
+   Calm Dark UI + html.light + RTL/LTR + Zero Horizontal Overflow
+   ======================================================================== */
+
+.sic-shell {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  overflow-x: clip;
+}
+
+.sic-shell *,
+.sic-shell *::before,
+.sic-shell *::after {
+  box-sizing: border-box;
+}
+
+.sic-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.sic-title-group {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+  flex: 1 1 260px;
+}
+
+.sic-title-icon {
+  font-size: 22px;
+  line-height: 1.2;
+  flex-shrink: 0;
+}
+
+.sic-title-text {
+  min-width: 0;
+}
+
+.sic-title-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.sic-heading {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 900;
+  color: #f5cf7a;
+  letter-spacing: -0.01em;
+}
+
+.sic-version-tag {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: rgba(212, 168, 75, 0.14);
+  border: 1px solid rgba(212, 168, 75, 0.34);
+  color: #e6c074;
+}
+
+.sic-subtitle {
+  margin: 3px 0 0;
+  font-size: 12px;
+  color: #94a3b8;
+  line-height: 1.45;
+}
+
+.sic-header-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  max-width: 100%;
+}
+
+.sic-branch-select-wrap {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.sic-branch-select {
+  min-height: 38px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: rgba(11, 18, 32, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: #e2e8f0;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  max-width: 100%;
+  cursor: pointer;
+}
+
+.sic-branch-fixed {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 12px;
+  color: #cbd5e1;
+}
+
+.sic-completeness-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  font-size: 11.5px;
+  font-weight: 700;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  background: rgba(11, 18, 32, 0.6);
+  color: #cbd5e1;
+  white-space: nowrap;
+}
+
+.sic-completeness-badge .sic-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.sic-completeness-badge.is-high .sic-dot { background: #10b981; }
+.sic-completeness-badge.is-med .sic-dot { background: #f59e0b; }
+.sic-completeness-badge.is-low .sic-dot { background: #ef4444; }
+.sic-completeness-pct { color: #94a3b8; font-weight: 600; }
+
+/* Period Bar */
+.sic-period-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: rgba(11, 18, 32, 0.56);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.sic-preset-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+
+.sic-preset-btn {
+  min-height: 36px;
+  padding: 6px 11px;
+  border-radius: 9px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.04);
+  color: #cbd5e1;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 150ms ease, border-color 150ms ease, color 150ms ease;
+}
+
+.sic-preset-btn:hover {
+  background: rgba(255, 255, 255, 0.09);
+  color: #ffffff;
+}
+
+.sic-preset-btn.active {
+  background: rgba(212, 168, 75, 0.16);
+  border-color: rgba(212, 168, 75, 0.65);
+  color: #f5cf7a;
+}
+
+.sic-active-range-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #94a3b8;
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.sic-custom-dates {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(11, 18, 32, 0.45);
+  border: 1px solid rgba(212, 168, 75, 0.25);
+}
+
+.sic-date-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #cbd5e1;
+  flex: 1 1 170px;
+  min-width: 0;
+}
+
+.sic-date-input {
+  flex: 1;
+  min-width: 0;
+  min-height: 38px;
+  padding: 6px 10px;
+  border-radius: 9px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(15, 23, 42, 0.85);
+  color: #f8fafc;
+  font-family: inherit;
+  font-size: 12.5px;
+}
+
+/* Generic Calm Card inside SIC */
+.sic-card {
+  background: rgba(11, 18, 32, 0.58);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 14px;
+  padding: 14px 16px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.sic-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.sic-card-title {
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 800;
+  color: #f8fafc;
+}
+
+.sic-card-sub {
+  margin: 3px 0 0;
+  font-size: 11.5px;
+  color: #94a3b8;
+}
+
+/* Hero Grid: Health + Drivers */
+.sic-hero-grid {
+  display: grid;
+  grid-template-columns: minmax(280px, 0.9fr) minmax(360px, 1.35fr);
+  gap: 14px;
+  align-items: stretch;
+}
+
+.sic-health-body {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-width: 0;
+}
+
+.sic-gauge-wrap {
+  position: relative;
+  width: 116px;
+  height: 116px;
+  flex-shrink: 0;
+}
+
+.sic-gauge-svg {
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+}
+
+.sic-gauge-track {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.08);
+  stroke-width: 8;
+}
+
+.sic-gauge-fill {
+  fill: none;
+  stroke-width: 8;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 280ms ease;
+}
+
+.sic-gauge-wrap.grade-excellent .sic-gauge-fill { stroke: #10b981; }
+.sic-gauge-wrap.grade-good .sic-gauge-fill { stroke: #3b82f6; }
+.sic-gauge-wrap.grade-watch .sic-gauge-fill { stroke: #f59e0b; }
+.sic-gauge-wrap.grade-critical .sic-gauge-fill { stroke: #ef4444; }
+
+.sic-gauge-center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+
+.sic-gauge-score {
+  font-size: 28px;
+  font-weight: 900;
+  line-height: 1;
+  color: #ffffff;
+}
+
+.sic-gauge-sub {
+  font-size: 10px;
+  color: #94a3b8;
+  margin-top: 3px;
+}
+
+.sic-grade-badge {
+  font-size: 11px;
+  font-weight: 800;
+  padding: 3px 9px;
+  border-radius: 7px;
+  border: 1px solid transparent;
+}
+
+.sic-grade-badge.grade-excellent { background: rgba(16, 185, 129, 0.14); border-color: rgba(16, 185, 129, 0.4); color: #34d399; }
+.sic-grade-badge.grade-good { background: rgba(59, 130, 246, 0.14); border-color: rgba(59, 130, 246, 0.4); color: #93c5fd; }
+.sic-grade-badge.grade-watch { background: rgba(245, 158, 11, 0.14); border-color: rgba(245, 158, 11, 0.4); color: #fbbf24; }
+.sic-grade-badge.grade-critical { background: rgba(239, 68, 68, 0.14); border-color: rgba(239, 68, 68, 0.4); color: #fca5a5; }
+
+.sic-dim-list {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.sic-dim-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.sic-dim-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 11.5px;
+  color: #cbd5e1;
+}
+
+.sic-dim-meta strong {
+  color: #f8fafc;
+  font-weight: 800;
+}
+
+.sic-dim-track {
+  width: 100%;
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+
+.sic-dim-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 240ms ease;
+}
+
+.sic-dim-fill.is-gold { background: linear-gradient(90deg, #d4a84b, #f5cf7a); }
+.sic-dim-fill.is-blue { background: linear-gradient(90deg, #3b82f6, #60a5fa); }
+.sic-dim-fill.is-emerald { background: linear-gradient(90deg, #10b981, #34d399); }
+.sic-dim-fill.is-violet { background: linear-gradient(90deg, #8b5cf6, #a78bfa); }
+
+/* Drivers Card */
+.sic-atv-pill {
+  font-size: 11.5px;
+  color: #cbd5e1;
+  padding: 4px 9px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.sic-atv-pill strong {
+  color: #f5cf7a;
+}
+
+.sic-sales-headline {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.sic-sales-label {
+  display: block;
+  font-size: 11px;
+  color: #94a3b8;
+  font-weight: 700;
+}
+
+.sic-sales-val {
+  font-size: 24px;
+  font-weight: 900;
+  color: #ffffff;
+  line-height: 1.15;
+}
+
+.sic-growth-box {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 3px;
+}
+
+.sic-growth-pill {
+  font-size: 12px;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 7px;
+}
+
+.sic-growth-pill.is-pos { background: rgba(16, 185, 129, 0.16); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.36); }
+.sic-growth-pill.is-neg { background: rgba(239, 68, 68, 0.16); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.36); }
+.sic-growth-diff { font-size: 12px; font-weight: 700; color: #e2e8f0; }
+.sic-growth-sub, .sic-growth-empty { font-size: 10.5px; color: #94a3b8; }
+
+.sic-targets-mini-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.sic-target-mini {
+  padding: 7px 9px;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.sic-target-mini span { font-size: 10.5px; color: #94a3b8; font-weight: 700; }
+.sic-target-mini strong { font-size: 14px; font-weight: 900; color: #f8fafc; }
+.sic-target-mini small { font-size: 10.5px; color: #94a3b8; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.sic-triple-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.sic-driver-tile {
+  padding: 9px 10px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.035);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.sic-driver-tile.is-primary.is-up {
+  background: rgba(16, 185, 129, 0.09);
+  border-color: rgba(16, 185, 129, 0.42);
+}
+
+.sic-driver-tile.is-primary.is-down {
+  background: rgba(239, 68, 68, 0.09);
+  border-color: rgba(239, 68, 68, 0.42);
+}
+
+.sic-driver-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.sic-driver-name {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #94a3b8;
+}
+
+.sic-driver-primary-tag {
+  font-size: 9.5px;
+  font-weight: 800;
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: rgba(212, 168, 75, 0.2);
+  color: #f5cf7a;
+}
+
+.sic-driver-val {
+  font-size: 16px;
+  font-weight: 900;
+  color: #f8fafc;
+}
+
+.sic-driver-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.sic-driver-sar {
+  color: #cbd5e1;
+  font-size: 10.5px;
+}
+
+.sic-driver-diag-note {
+  margin: 10px 0 0;
+  font-size: 12px;
+  color: #cbd5e1;
+  padding: 8px 10px;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  line-height: 1.45;
+}
+
+.sic-shell .is-pos { color: #34d399; }
+.sic-shell .is-neg { color: #fb7185; }
+
+/* Internal Sub-tabs */
+.sic-subtabs {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 5px;
+  border-radius: 12px;
+  background: rgba(11, 18, 32, 0.56);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.sic-subtab-btn {
+  flex: 1 1 150px;
+  min-height: 40px;
+  padding: 8px 12px;
+  border-radius: 9px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #94a3b8;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 800;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  transition: background 150ms ease, border-color 150ms ease, color 150ms ease;
+}
+
+.sic-subtab-btn:hover {
+  background: rgba(255, 255, 255, 0.05);
+  color: #f8fafc;
+}
+
+.sic-subtab-btn.active {
+  background: rgba(212, 168, 75, 0.16);
+  border-color: rgba(212, 168, 75, 0.55);
+  color: #f5cf7a;
+}
+
+.sic-subpanel {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.sic-two-col {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+/* Recommendations Grid (3-col desktop -> 2-col tablet -> 1-col mobile) */
+.sic-recs-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.sic-rec-card {
+  padding: 11px 12px;
+  border-radius: 11px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sic-rec-card.prio-critical { border-color: rgba(239, 68, 68, 0.35); background: rgba(239, 68, 68, 0.06); }
+.sic-rec-card.prio-high { border-color: rgba(245, 158, 11, 0.32); background: rgba(245, 158, 11, 0.05); }
+.sic-rec-card.prio-positive { border-color: rgba(16, 185, 129, 0.32); background: rgba(16, 185, 129, 0.05); }
+
+.sic-rec-top {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.sic-rec-icon { font-size: 16px; flex-shrink: 0; }
+.sic-rec-title { font-size: 12.5px; font-weight: 800; color: #f8fafc; flex: 1; min-width: 0; line-height: 1.35; }
+.sic-rec-desc { margin: 0; font-size: 11.5px; color: #cbd5e1; line-height: 1.5; }
+
+.sic-prio-tag {
+  font-size: 10px;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 6px;
+  flex-shrink: 0;
+}
+
+.sic-prio-tag.prio-critical { background: rgba(239, 68, 68, 0.2); color: #fca5a5; }
+.sic-prio-tag.prio-high { background: rgba(245, 158, 11, 0.2); color: #fbbf24; }
+.sic-prio-tag.prio-medium { background: rgba(59, 130, 246, 0.2); color: #93c5fd; }
+.sic-prio-tag.prio-positive { background: rgba(16, 185, 129, 0.2); color: #34d399; }
+
+/* Momentum & Anomalies */
+.sic-trend-badge {
+  font-size: 11px;
+  font-weight: 800;
+  padding: 3px 9px;
+  border-radius: 7px;
+}
+
+.sic-trend-badge.trend-up { background: rgba(16, 185, 129, 0.16); color: #34d399; }
+.sic-trend-badge.trend-stable { background: rgba(59, 130, 246, 0.16); color: #93c5fd; }
+.sic-trend-badge.trend-down { background: rgba(239, 68, 68, 0.16); color: #fca5a5; }
+
+.sic-alert-banner {
+  padding: 10px 12px;
+  border-radius: 10px;
+  margin-bottom: 10px;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.sic-alert-banner.is-warning {
+  background: rgba(245, 158, 11, 0.12);
+  border: 1px solid rgba(245, 158, 11, 0.36);
+  color: #fde68a;
+}
+
+.sic-alert-banner.is-danger {
+  background: rgba(239, 68, 68, 0.12);
+  border: 1px solid rgba(239, 68, 68, 0.38);
+  color: #fecaca;
+}
+
+.sic-alert-banner-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 4px;
+}
+
+.sic-alert-banner p { margin: 0; font-size: 11.5px; }
+
+.sic-streak-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.sic-streak-pill {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 3px 7px;
+  border-radius: 6px;
+  background: rgba(11, 18, 32, 0.55);
+  color: #f8fafc;
+}
+
+.sic-quiet-note {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  background: rgba(16, 185, 129, 0.08);
+  border: 1px solid rgba(16, 185, 129, 0.22);
+  color: #6ee7b7;
+  font-size: 11.5px;
+  font-weight: 700;
+  margin-bottom: 10px;
+}
+
+.sic-subblock-title {
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #94a3b8;
+  margin: 10px 0 8px;
+}
+
+.sic-anomalies-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.sic-anomaly-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.sic-anomaly-row.is-spike { border-color: rgba(16, 185, 129, 0.35); }
+.sic-anomaly-row.is-drop { border-color: rgba(239, 68, 68, 0.35); }
+
+.sic-anomaly-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.sic-anomaly-type {
+  font-size: 10.5px;
+  font-weight: 800;
+}
+
+.sic-anomaly-row.is-spike .sic-anomaly-type { color: #34d399; }
+.sic-anomaly-row.is-drop .sic-anomaly-type { color: #fca5a5; }
+.sic-anomaly-date { font-size: 12px; color: #f8fafc; }
+
+.sic-anomaly-nums {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  font-size: 12px;
+  color: #f8fafc;
+}
+
+.sic-anomaly-nums small {
+  font-size: 10.5px;
+  color: #94a3b8;
+}
+
+.sic-muted-line {
+  margin: 6px 0 0;
+  font-size: 12px;
+  color: #94a3b8;
+}
+
+/* Market Rhythm */
+.sic-rhythm-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.sic-rhythm-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.sic-rhythm-box {
+  padding: 10px 11px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  min-width: 0;
+}
+
+.sic-rhythm-box.is-accent { border-color: rgba(212, 168, 75, 0.3); background: rgba(212, 168, 75, 0.06); }
+.sic-rhythm-box.is-emerald { border-color: rgba(16, 185, 129, 0.3); background: rgba(16, 185, 129, 0.06); }
+
+.sic-rhythm-box-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #cbd5e1;
+  margin-bottom: 5px;
+}
+
+.sic-rhythm-box-head small { color: #94a3b8; }
+
+.sic-rhythm-val {
+  font-size: 16px;
+  font-weight: 900;
+  color: #ffffff;
+  margin-bottom: 4px;
+}
+
+.sic-rhythm-sub {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  font-size: 10.5px;
+  color: #94a3b8;
+}
+
+.sic-rhythm-sub strong { color: #e2e8f0; }
+
+/* Network Benchmark */
+.sic-opp-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 9px;
+  background: rgba(212, 168, 75, 0.14);
+  border: 1px solid rgba(212, 168, 75, 0.4);
+  font-size: 12px;
+  color: #f5cf7a;
+}
+
+.sic-bench-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.sic-bench-cell {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sic-bench-metric {
+  font-size: 11px;
+  font-weight: 800;
+  color: #94a3b8;
+}
+
+.sic-bench-values {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.sic-bench-values small { display: block; font-size: 10px; color: #94a3b8; }
+.sic-bench-values strong { font-size: 14px; font-weight: 900; color: #f8fafc; }
+.sic-bench-values span { font-size: 13px; font-weight: 700; color: #cbd5e1; }
+.sic-bench-gap { font-size: 11.5px; font-weight: 800; }
+
+.sic-bench-note {
+  margin: 10px 0 0;
+  font-size: 12px;
+  color: #cbd5e1;
+}
+
+/* Forecast & DOW Weights */
+.sic-conf-pill {
+  font-size: 11.5px;
+  font-weight: 800;
+  padding: 4px 10px;
+  border-radius: 8px;
+}
+
+.sic-conf-pill.conf-high { background: rgba(16, 185, 129, 0.16); color: #34d399; }
+.sic-conf-pill.conf-medium { background: rgba(245, 158, 11, 0.16); color: #fbbf24; }
+.sic-conf-pill.conf-low { background: rgba(148, 163, 184, 0.16); color: #cbd5e1; }
+
+.sic-scenarios-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.sic-scenario-card {
+  padding: 12px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sic-scenario-card.is-realistic {
+  background: rgba(212, 168, 75, 0.1);
+  border-color: rgba(212, 168, 75, 0.5);
+}
+
+.sic-scenario-card.is-optimistic {
+  background: rgba(16, 185, 129, 0.07);
+  border-color: rgba(16, 185, 129, 0.35);
+}
+
+.sic-scenario-label { font-size: 11.5px; font-weight: 800; color: #cbd5e1; }
+.sic-scenario-card.is-realistic .sic-scenario-label { color: #f5cf7a; }
+.sic-scenario-card.is-optimistic .sic-scenario-label { color: #34d399; }
+
+.sic-scenario-val {
+  font-size: 20px;
+  font-weight: 900;
+  color: #ffffff;
+}
+
+.sic-scenario-tiers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 11px;
+  color: #94a3b8;
+  padding-top: 6px;
+  border-top: 1px dashed rgba(255, 255, 255, 0.08);
+}
+
+.sic-scenario-tiers strong { color: #f8fafc; }
+
+.sic-forecast-rate-bar {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 8px 12px;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.03);
+  font-size: 12px;
+  color: #cbd5e1;
+}
+
+.sic-forecast-rate-bar strong { color: #f5cf7a; margin-inline-start: 4px; }
+
+.sic-dow-weights-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.sic-dow-tile {
+  padding: 8px 6px;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.sic-dow-tile.is-peak {
+  background: rgba(212, 168, 75, 0.12);
+  border-color: rgba(212, 168, 75, 0.45);
+}
+
+.sic-dow-name { font-size: 10.5px; color: #94a3b8; font-weight: 700; }
+.sic-dow-mult { font-size: 13px; font-weight: 900; color: #f8fafc; }
+.sic-dow-tile.is-peak .sic-dow-mult { color: #f5cf7a; }
+.sic-dow-tile small { font-size: 10px; color: #94a3b8; }
+
+/* What-If Simulator */
+.sic-reset-btn {
+  min-height: 36px;
+  padding: 6px 12px;
+  border-radius: 9px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.05);
+  color: #e2e8f0;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.sic-reset-btn:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.sic-whatif-layout {
+  display: grid;
+  grid-template-columns: minmax(260px, 1fr) minmax(280px, 1.15fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.sic-sliders-col {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.sic-slider-item {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sic-slider-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: #cbd5e1;
+  font-weight: 700;
+}
+
+.sic-range-input {
+  width: 100%;
+  accent-color: #d4a84b;
+  cursor: pointer;
+  min-height: 28px;
+}
+
+.sic-whatif-results {
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.sic-whatif-headline {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.sic-whatif-projected {
+  font-size: 22px;
+  font-weight: 900;
+  color: #f5cf7a;
+}
+
+.sic-whatif-delta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.sic-whatif-delta span { font-size: 11px; }
+
+.sic-whatif-kpis {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  font-size: 11.5px;
+  color: #94a3b8;
+  padding: 7px 0;
+  border-top: 1px dashed rgba(255, 255, 255, 0.08);
+  border-bottom: 1px dashed rgba(255, 255, 255, 0.08);
+}
+
+.sic-whatif-kpis strong { color: #f8fafc; }
+
+.sic-whatif-tiers {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sic-whatif-tier-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.sic-whatif-tier-top {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11.5px;
+  color: #cbd5e1;
+}
+
+/* Team Intelligence: Desktop Table (>= 1024px) & Mobile Cards (<= 1023px) */
+.sic-team-table-wrap {
+  display: block;
+  width: 100%;
+  overflow-x: auto;
+}
+
+.sic-team-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+
+.sic-team-table th {
+  text-align: start;
+  padding: 9px 10px;
+  font-size: 11px;
+  font-weight: 800;
+  color: #94a3b8;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.09);
+  white-space: nowrap;
+}
+
+.sic-team-table td {
+  padding: 10px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+  color: #e2e8f0;
+  vertical-align: middle;
+}
+
+.sic-cell-strong { font-weight: 800; color: #ffffff; }
+.sic-muted-dash { color: #64748b; }
+
+.sic-member-cell {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+
+.sic-avatar {
+  width: 32px;
+  height: 32px;
+  font-size: 12.5px;
+  flex-shrink: 0;
+}
+
+.sic-member-info {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.sic-member-info strong {
+  font-size: 12.5px;
+  color: #f8fafc;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sic-member-info small {
+  font-size: 10.5px;
+  color: #94a3b8;
+}
+
+.sic-cons-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 82px;
+}
+
+.sic-cons-track {
+  width: 100%;
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+
+.sic-cons-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #3b82f6, #10b981);
+}
+
+.sic-status-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 8px;
+  border-radius: 7px;
+  font-size: 11px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.sic-status-pill.st-champions { background: rgba(212, 168, 75, 0.18); color: #f5cf7a; }
+.sic-status-pill.st-achieved { background: rgba(16, 185, 129, 0.16); color: #34d399; }
+.sic-status-pill.st-on_track { background: rgba(59, 130, 246, 0.16); color: #93c5fd; }
+.sic-status-pill.st-below { background: rgba(239, 68, 68, 0.16); color: #fca5a5; }
+.sic-status-pill.st-inactive { background: rgba(148, 163, 184, 0.14); color: #94a3b8; }
+
+.sic-team-cards {
+  display: none;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.sic-team-card {
+  padding: 12px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  min-width: 0;
+}
+
+.sic-team-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.sic-team-card-metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.sic-tc-metric {
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: rgba(11, 18, 32, 0.45);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.sic-tc-metric span { font-size: 10px; color: #94a3b8; }
+.sic-tc-metric strong { font-size: 12.5px; color: #f8fafc; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.sic-tc-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 11px;
+  color: #cbd5e1;
+  padding-top: 6px;
+  border-top: 1px dashed rgba(255, 255, 255, 0.08);
+}
+
+/* ============ Light Mode (html.light) Full Adaptation ============ */
+html.light .sic-heading { color: #855b10; }
+html.light .sic-version-tag { background: rgba(212, 168, 75, 0.14); border-color: rgba(180, 132, 36, 0.35); color: #855b10; }
+html.light .sic-subtitle,
+html.light .sic-card-sub,
+html.light .sic-sales-label,
+html.light .sic-growth-sub,
+html.light .sic-growth-empty,
+html.light .sic-driver-name,
+html.light .sic-subblock-title,
+html.light .sic-muted-line,
+html.light .sic-rhythm-sub,
+html.light .sic-dow-name,
+html.light .sic-dow-tile small,
+html.light .sic-bench-metric,
+html.light .sic-bench-values small,
+html.light .sic-tc-metric span,
+html.light .sic-member-info small { color: #64748b; }
+
+html.light .sic-branch-select,
+html.light .sic-date-input {
+  background: #ffffff;
+  border-color: rgba(15, 23, 42, 0.14);
+  color: #0f172a;
+}
+
+html.light .sic-branch-fixed,
+html.light .sic-completeness-badge,
+html.light .sic-period-bar,
+html.light .sic-subtabs,
+html.light .sic-card {
+  background: #f8fafc;
+  border-color: rgba(15, 23, 42, 0.09);
+}
+
+html.light .sic-completeness-badge { color: #334155; }
+html.light .sic-active-range-label { background: #eef2f7; color: #475569; }
+
+html.light .sic-preset-btn {
+  background: #ffffff;
+  border-color: rgba(15, 23, 42, 0.1);
+  color: #334155;
+}
+
+html.light .sic-preset-btn:hover { background: #f1f5f9; color: #0f172a; }
+html.light .sic-preset-btn.active {
+  background: rgba(212, 168, 75, 0.16);
+  border-color: rgba(180, 132, 36, 0.55);
+  color: #855b10;
+}
+
+html.light .sic-custom-dates { background: #f8fafc; border-color: rgba(180, 132, 36, 0.35); }
+html.light .sic-date-field { color: #334155; }
+
+html.light .sic-card-title,
+html.light .sic-gauge-score,
+html.light .sic-dim-meta strong,
+html.light .sic-sales-val,
+html.light .sic-target-mini strong,
+html.light .sic-driver-val,
+html.light .sic-rec-title,
+html.light .sic-anomaly-date,
+html.light .sic-anomaly-nums,
+html.light .sic-rhythm-val,
+html.light .sic-bench-values strong,
+html.light .sic-scenario-val,
+html.light .sic-scenario-tiers strong,
+html.light .sic-dow-mult,
+html.light .sic-whatif-kpis strong,
+html.light .sic-cell-strong,
+html.light .sic-member-info strong,
+html.light .sic-tc-metric strong { color: #0f172a; }
+
+html.light .sic-dim-meta,
+html.light .sic-growth-diff,
+html.light .sic-driver-sar,
+html.light .sic-driver-diag-note,
+html.light .sic-rec-desc,
+html.light .sic-rhythm-box-head,
+html.light .sic-rhythm-sub strong,
+html.light .sic-bench-values span,
+html.light .sic-bench-note,
+html.light .sic-forecast-rate-bar,
+html.light .sic-slider-head,
+html.light .sic-whatif-tier-top,
+html.light .sic-team-table td,
+html.light .sic-tc-foot { color: #334155; }
+
+html.light .sic-gauge-track,
+html.light .sic-dim-track,
+html.light .sic-cons-track { background: rgba(15, 23, 42, 0.09); }
+
+html.light .sic-atv-pill,
+html.light .sic-target-mini,
+html.light .sic-driver-tile,
+html.light .sic-driver-diag-note,
+html.light .sic-rec-card,
+html.light .sic-anomaly-row,
+html.light .sic-rhythm-box,
+html.light .sic-bench-cell,
+html.light .sic-scenario-card,
+html.light .sic-forecast-rate-bar,
+html.light .sic-dow-tile,
+html.light .sic-whatif-results,
+html.light .sic-team-card {
+  background: #ffffff;
+  border-color: rgba(15, 23, 42, 0.09);
+}
+
+html.light .sic-tc-metric { background: #f1f5f9; }
+html.light .sic-atv-pill strong,
+html.light .sic-whatif-projected,
+html.light .sic-forecast-rate-bar strong,
+html.light .sic-dow-tile.is-peak .sic-dow-mult,
+html.light .sic-scenario-card.is-realistic .sic-scenario-label { color: #855b10; }
+
+html.light .sic-opp-pill { color: #855b10; background: rgba(212, 168, 75, 0.14); }
+html.light .sic-driver-primary-tag { color: #855b10; }
+html.light .sic-subtab-btn { color: #475569; }
+html.light .sic-subtab-btn:hover { background: #e2e8f0; color: #0f172a; }
+html.light .sic-subtab-btn.active { background: #ffffff; border-color: rgba(180, 132, 36, 0.55); color: #855b10; }
+html.light .sic-reset-btn { background: #ffffff; border-color: rgba(15, 23, 42, 0.14); color: #1e293b; }
+
+html.light .sic-shell .is-pos { color: #047857; }
+html.light .sic-shell .is-neg { color: #be123c; }
+html.light .sic-atv-pill { color: #334155; background: #f8fafc; border-color: rgba(15, 23, 42, 0.12); }
+html.light .sic-target-mini span,
+html.light .sic-target-mini small,
+html.light .sic-anomaly-nums small,
+html.light .sic-scenario-tiers,
+html.light .sic-whatif-kpis { color: #475569; }
+html.light .sic-scenario-label { color: #334155; }
+html.light .sic-scenario-card.is-optimistic .sic-scenario-label { color: #047857; }
+html.light .sic-growth-pill.is-pos { background: rgba(16, 185, 129, 0.14); color: #047857; border-color: rgba(16, 185, 129, 0.35); }
+html.light .sic-growth-pill.is-neg { background: rgba(239, 68, 68, 0.14); color: #b91c1c; border-color: rgba(239, 68, 68, 0.35); }
+html.light .sic-prio-tag.prio-critical { background: rgba(239, 68, 68, 0.14); color: #991b1b; }
+html.light .sic-prio-tag.prio-high { background: rgba(245, 158, 11, 0.18); color: #92400e; }
+html.light .sic-prio-tag.prio-medium { background: rgba(59, 130, 246, 0.14); color: #1d4ed8; }
+html.light .sic-prio-tag.prio-positive { background: rgba(16, 185, 129, 0.14); color: #047857; }
+html.light .sic-trend-badge.trend-up { background: rgba(16, 185, 129, 0.14); color: #047857; }
+html.light .sic-trend-badge.trend-stable { background: rgba(59, 130, 246, 0.14); color: #1d4ed8; }
+html.light .sic-trend-badge.trend-down { background: rgba(239, 68, 68, 0.14); color: #b91c1c; }
+html.light .sic-conf-pill.conf-high { background: rgba(16, 185, 129, 0.14); color: #047857; }
+html.light .sic-conf-pill.conf-medium { background: rgba(245, 158, 11, 0.18); color: #92400e; }
+html.light .sic-conf-pill.conf-low { background: rgba(100, 116, 139, 0.16); color: #334155; }
+html.light .sic-anomaly-row.is-spike .sic-anomaly-type { color: #047857; }
+html.light .sic-anomaly-row.is-drop .sic-anomaly-type { color: #b91c1c; }
+html.light .sic-grade-badge.grade-excellent,
+html.light .sic-status-pill.st-achieved { color: #047857; }
+html.light .sic-grade-badge.grade-good,
+html.light .sic-status-pill.st-on_track { color: #1d4ed8; }
+html.light .sic-grade-badge.grade-watch,
+html.light .sic-status-pill.st-champions { color: #92400e; }
+html.light .sic-grade-badge.grade-critical,
+html.light .sic-status-pill.st-below { color: #b91c1c; }
+html.light .sic-status-pill.st-inactive { background: rgba(100, 116, 139, 0.14); color: #475569; }
+
+html.light .sic-alert-banner.is-warning { background: #fffbeb; border-color: #f59e0b; color: #78350f; }
+html.light .sic-alert-banner.is-danger { background: #fef2f2; border-color: #ef4444; color: #991b1b; }
+html.light .sic-streak-pill { background: rgba(255, 255, 255, 0.8); color: #0f172a; }
+html.light .sic-quiet-note { background: #ecfdf5; border-color: rgba(16, 185, 129, 0.3); color: #047857; }
+html.light .sic-team-table th { border-bottom-color: rgba(15, 23, 42, 0.1); color: #475569; }
+html.light .sic-team-table td { border-bottom-color: rgba(15, 23, 42, 0.06); }
+
+/* ============ Responsive Breakpoints (Tablet <= 1023px & Mobile <= 640px) ============ */
+@media (max-width: 1023px) {
+  .sic-hero-grid,
+  .sic-two-col,
+  .sic-whatif-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .sic-recs-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .sic-team-table-wrap {
+    display: none;
+  }
+
+  .sic-team-cards {
+    display: grid;
+  }
+
+  .sic-dow-weights-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .dash-tab-insights .smart-insights-hub {
+    padding: 14px 12px;
+  }
+
+  .sic-card {
+    padding: 12px;
+  }
+
+  .sic-preset-btn,
+  .sic-subtab-btn,
+  .sic-reset-btn,
+  .sic-branch-select,
+  .sic-date-input {
+    min-height: 40px;
+  }
+
+  .sic-health-body {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .sic-gauge-wrap {
+    margin: 0 auto;
+  }
+
+  .sic-sales-headline {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .sic-growth-box {
+    align-items: flex-start;
+  }
+
+  .sic-recs-grid,
+  .sic-triple-grid,
+  .sic-scenarios-grid,
+  .sic-bench-grid,
+  .sic-rhythm-pair,
+  .sic-team-cards {
+    grid-template-columns: 1fr;
+  }
+
+  .sic-targets-mini-row {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .sic-dow-weights-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .sic-subtabs {
+    display: grid;
+    grid-template-columns: 1fr;
+  }
+}
+

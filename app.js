@@ -4,7 +4,7 @@
 //  © 2026 SAMX - جميع الحقوق محفوظة
 // ================================================================
 
-const APP_VERSION = '25.3.17';
+const APP_VERSION = '25.3.18';
 const APP_NAME = 'SAMX';
 
 // ================================================================
@@ -12,7 +12,7 @@ const APP_NAME = 'SAMX';
 //  (In-App Interactive Living Documentation Schema)
 // ================================================================
 const SAMX_HELP_CENTER = Object.freeze({
-  version: '25.3.17',
+  version: '25.3.18',
   categories: [
     {
       id: 'routine',
@@ -350,11 +350,11 @@ const SAMX_HELP_CENTER = Object.freeze({
           id: 'ver-25-0',
           badge: 'v25.0.0',
           badgeType: 'major',
-          title: { ar: 'إصدار v25.0.0 — مركز الرؤى ومحرك الذكاء الإحصائي', en: 'v25.0.0 — Smart Insights & AI Diagnostics' },
+          title: { ar: 'إصدار v25.0.0 — مركز الذكاء الإحصائي ومحرك التوقعات', en: 'v25.0.0 — Statistical Intelligence Center & Forecasting' },
           tags: ['25.0.0', 'توقعات', 'ذكاء', 'تشخيص', 'مصفوفة', 'insights', 'forecasting'],
           content: {
-            ar: '• محرك توقع المبيعات بنهاية الشهر المبني على أوزان التجزئة السعودية الأسبوعية.\n• المساعد التشخيصي الذكي لتحليل السلة والقوى العاملة وتفاوت البائعين وتوصيات الإدارة.\n• مصفوفة تصنيف أداء البائعين العادلة (المتصدرون 🏆، الأكثر تطوراً 📈، بحاجة لتوجيه ⚠️).\n• مولد وتوزيع التارجت الذكي للنمو المقترح بنسب مبيعات الأساس.',
-            en: '• Weighted Month-End sales forecasting engine.\n• Built-in operational AI diagnostic assistant with basket & staffing insights.\n• Fair Staff Performance Matrix categorization.\n• Proportional Smart Target Generator with baseline growth rates.'
+            ar: '• محرك توقع المبيعات بنهاية الشهر المبني على أوزان التجزئة الأسبوعية.\n• مركز الذكاء الإحصائي لتحليل السلة والقوى العاملة وتفاوت البائعين وتوصيات الإدارة.\n• مصفوفة تصنيف أداء البائعين العادلة (المتصدرون 🏆، الأكثر تطوراً 📈، بحاجة لتوجيه ⚠️).\n• مولد وتوزيع التارجت الذكي للنمو المقترح بنسب مبيعات الأساس.',
+            en: '• Weighted Month-End sales forecasting engine.\n• Statistical Intelligence Center with basket & staffing diagnostics.\n• Fair Staff Performance Matrix categorization.\n• Proportional Smart Target Generator with baseline growth rates.'
           }
         },
         {
@@ -1246,9 +1246,18 @@ const appInstance = createApp({
       _dockInputFocused: false,
       previewLoading: false,
 
-      // ⭐ v25.0.0: مركز الرؤى والذكاء الإحصائي والأهداف الذكية
+      // ⭐ v25.0.0 / v25.3.18: مركز الذكاء الإحصائي والأهداف الذكية
       smartInsightsTab: 'forecast',
       staffMatrixCategory: 'all',
+      insightsSubTab: 'diagnostics', // 'diagnostics' | 'forecast' | 'team'
+      insightsPeriodPreset: 'mtd',   // 'mtd' | 'last7' | 'last14' | 'lastMonth' | 'custom'
+      insightsCustomStart: '',
+      insightsCustomEnd: '',
+      whatIfAdjustments: {
+        invoicesDeltaPct: 0,
+        uptDelta: 0,
+        aurDelta: 0,
+      },
       showSmartTargetModal: false,
       smartTargetForm: {
         targetMonth: '',
@@ -3578,6 +3587,80 @@ const appInstance = createApp({
     },
 
     // ================================================================
+    //  ⭐ v25.3.18: مركز الذكاء الإحصائي (Statistical Intelligence Center)
+    //  يستهلك المحرك الإحصائي المحلي الموحّد window.SAMXStatsEngine
+    // ================================================================
+    insightsDateRange() {
+      const engine = typeof window !== 'undefined' ? window.SAMXStatsEngine : null;
+      const anchor = (typeof this.normalizeDateStr === 'function' ? this.normalizeDateStr(this.selectedDate) : normalizeDateStr(this.selectedDate)) || this.todayStr;
+      const fallback = engine
+        ? engine.getPresetRange('mtd', anchor)
+        : { startDate: anchor, endDate: anchor };
+
+      if (this.insightsPeriodPreset === 'custom') {
+        const s = this.insightsCustomStart || fallback.startDate;
+        const e = this.insightsCustomEnd || fallback.endDate;
+        return s <= e ? { startDate: s, endDate: e } : { startDate: e, endDate: s };
+      }
+
+      return engine
+        ? engine.getPresetRange(this.insightsPeriodPreset || 'mtd', anchor)
+        : fallback;
+    },
+
+    statisticalIntelligence() {
+      const engine = typeof window !== 'undefined' ? window.SAMXStatsEngine : null;
+      const range = this.insightsDateRange;
+      // Track reactive inputs cleanly for Vue 3 dependency collection
+      const _branchId = this.selectedBranchId;
+      const _daily = this.daily;
+      const _staff = this.staff;
+      const _attendance = this.attendance;
+      const _mBase = this.monthlyTargets;
+      const _mHero = this.monthlyHeroesTargets;
+      const _mChamp = this.monthlyChampionsTargets;
+      const _branches = this.allowedBranches || [];
+      const _today = this.selectedDate || this.todayStr;
+
+      if (!engine || typeof engine.analyzePeriod !== 'function') {
+        return null;
+      }
+
+      return engine.analyzePeriod({
+        startDate: range.startDate,
+        endDate: range.endDate,
+        branchId: _branchId,
+        branches: _branches,
+        staff: _staff,
+        daily: _daily,
+        monthlyTargets: _mBase,
+        monthlyHeroesTargets: _mHero,
+        monthlyChampionsTargets: _mChamp,
+        attendance: _attendance,
+        preset: this.insightsPeriodPreset,
+        todayStr: _today,
+      });
+    },
+
+    whatIfSimulation() {
+      const engine = typeof window !== 'undefined' ? window.SAMXStatsEngine : null;
+      const intel = this.statisticalIntelligence;
+      if (!engine || !intel || typeof engine.simulateWhatIf !== 'function') return null;
+      return engine.simulateWhatIf(
+        {
+          sales: intel.summary.sales,
+          invoices: intel.summary.invoices,
+          pieces: intel.summary.pieces,
+          atv: intel.summary.atv,
+          upt: intel.summary.upt,
+          aur: intel.summary.aur,
+          targets: intel.targets,
+        },
+        this.whatIfAdjustments
+      );
+    },
+
+    // ================================================================
     //  ⭐ v25.1.0: مركز المساعدة والدليل الحي التفاعلي (Computed Properties)
     // ================================================================
     hasUnreadHelpUpdate() {
@@ -5000,6 +5083,66 @@ const appInstance = createApp({
         return this.t('heroKpi.target.exceededShort', '', { amount: this.formatSAR(diff) });
       }
       return this.t('heroKpi.target.remainingShort', '', { amount: this.formatSAR(Math.abs(diff)) });
+    },
+
+    // ⭐ v25.3.18: دوال مساعدة لمركز الذكاء الإحصائي ومحاكي «ماذا لو؟»
+    setInsightsPreset(preset) {
+      this.insightsPeriodPreset = preset;
+      if (preset === 'custom') {
+        const engine = typeof window !== 'undefined' ? window.SAMXStatsEngine : null;
+        const anchor = (typeof this.normalizeDateStr === 'function' ? this.normalizeDateStr(this.selectedDate) : normalizeDateStr(this.selectedDate)) || this.todayStr;
+        if (!this.insightsCustomStart || !this.insightsCustomEnd) {
+          const def = engine ? engine.getPresetRange('mtd', anchor) : { startDate: anchor, endDate: anchor };
+          this.insightsCustomStart = def.startDate;
+          this.insightsCustomEnd = def.endDate;
+        }
+      }
+    },
+
+    resetWhatIf() {
+      this.whatIfAdjustments = {
+        invoicesDeltaPct: 0,
+        uptDelta: 0,
+        aurDelta: 0,
+      };
+    },
+
+    formatSicRecText(key, params) {
+      const moneyKeys = new Set([
+        'deficit', 'surplus', 'gainSar', 'aurStep', 'currentAur',
+        'branchAtv', 'networkAtv', 'opportunitySar', 'sales', 'expected',
+        'weekendAvg', 'weekdayAvg', 'requiredDaily', 'currentDaily',
+      ]);
+      const formatted = {};
+      if (params && typeof params === 'object') {
+        for (const [k, v] of Object.entries(params)) {
+          formatted[k] = moneyKeys.has(k) ? this.formatSAR(v) : v;
+        }
+      }
+      return this.t(key, '', formatted);
+    },
+
+    sicDayLabel(dow) {
+      const dayKeys = ['days.sun', 'days.mon', 'days.tue', 'days.wed', 'days.thu', 'days.fri', 'days.sat'];
+      return this.t(dayKeys[Number(dow) || 0] || 'days.sun');
+    },
+
+    formatSignedPct(val) {
+      if (val === null || val === undefined || !Number.isFinite(Number(val))) return '—';
+      const n = Number(val);
+      return (n > 0 ? '+' : '') + n.toFixed(1) + '%';
+    },
+
+    formatSignedSAR(val) {
+      const n = Math.round(Number(val) || 0);
+      if (n === 0) return this.formatSAR(0);
+      return (n > 0 ? '+' : '-') + this.formatSAR(Math.abs(n));
+    },
+
+    healthGaugeDashOffset(score) {
+      const circ = 2 * Math.PI * 44; // r = 44 => ~276.46
+      const pct = Math.max(0, Math.min(100, Number(score) || 0)) / 100;
+      return (circ * (1 - pct)).toFixed(2);
     },
 
     // ⭐ v23.4-FIX: showToast — كانت مفقودة! تُستدعى من 30+ مكان

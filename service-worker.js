@@ -1,11 +1,11 @@
 // ================================================================
-//  SAMX — Service Worker v25.3.17
+//  SAMX — Service Worker v25.3.18
 //  المالك: Smeer.S.A | المطور: SAMX Team
 //  © 2026 SAMX - جميع الحقوق محفوظة
 //  يعمل: Network-First للتنقل مع Fallback للكاش، Offline-First للأصول، Network-Only لـ /api/*
 // ================================================================
 
-const CACHE_VERSION = 'samx-v25.3.17';
+const CACHE_VERSION = 'samx-v25.3.18';
 const CACHE_STATIC = `${CACHE_VERSION}-static`;
 const CACHE_RUNTIME = `${CACHE_VERSION}-runtime`;
 const CACHE_EXPORT_TEMP = 'samx-export-temp';
@@ -37,6 +37,7 @@ const STATIC_ASSETS = [
   './libs/i18n/index.js',
   './libs/i18n/ar.js',
   './libs/i18n/en.js',
+  './libs/stats-engine.js',
 ];
 
 // مكتبات التصدير والطباعة الثقيلة المحمّلة كسولاً — تُخزَّن في الخلفية بدون حجب التثبيت
@@ -228,9 +229,9 @@ async function handleSameOrigin(request) {
     return offlineFallback(request);
   }
 
-  // 2. كود التطبيق الأساسي (app.js و db.js و seed-data.js): استراتيجية Network-First صارمة
+  // 2. كود التطبيق الأساسي (app.js و db.js و seed-data.js و stats-engine.js): استراتيجية Network-First صارمة
   // يضمن حصول كافة الهواتف على أحدث كود فور نشره بدون أن يعلق في الكاش القديم
-  const isCoreScript = url.pathname.endsWith('app.js') || url.pathname.endsWith('db.js') || url.pathname.endsWith('seed-data.js');
+  const isCoreScript = url.pathname.endsWith('app.js') || url.pathname.endsWith('db.js') || url.pathname.endsWith('seed-data.js') || url.pathname.endsWith('stats-engine.js');
   if (isCoreScript) {
     try {
       const networkResponse = await fetch(request);

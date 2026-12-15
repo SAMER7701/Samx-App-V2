@@ -53,8 +53,8 @@
 <!-- ⭐ v23.13: خط رمز الريال السعودي مضمّن كـ base64 — يعمل بدون إنترنت وعلى كافة الهواتف (iOS / Android) -->
 <link rel="stylesheet" href="libs/saudi-riyal-font.css">
 
-<!-- ⭐ v25.3.17: أنماط التطبيق المحدثة -->
-<link href="styles.css?v=25.3.17" rel="stylesheet">
+<!-- ⭐ v25.3.18: أنماط التطبيق المحدثة -->
+<link href="styles.css?v=25.3.18" rel="stylesheet">
 <!-- Vue 3 -->
 <script src="libs/vue.global.prod.js"></script>
 <!-- Chart.js -->
@@ -2043,232 +2043,961 @@
         </div>
 
         <!-- ============================================================
-             TAB 3: مركز الرؤى والذكاء (Smart Insights Hub)
+             TAB 3: مركز الذكاء الإحصائي (Statistical Intelligence Center — v25.3.18)
              ============================================================ -->
-        <div v-show="dashboardTab === 'insights'" class="dash-tab-panel dash-tab-insights" role="tabpanel">
-          <!-- ============================================================
-               ⭐ v25.0.0: مركز الرؤى والذكاء الإحصائي والتوقعات (Smart Insights Hub)
-               ============================================================ -->
-          <div class="smart-insights-hub">
-            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px;">
-              <div style="display:flex;align-items:center;gap:8px;">
-                <span style="font-size:20px;">🧠</span>
-                <div>
-                  <h3 style="margin:0;font-size:14px;font-weight:900;color:#f5cf7a;display:flex;align-items:center;gap:6px;">
-                    <span>{{ t('insights.title') }}</span>
-                    <span style="font-size:10px;padding:2px 6px;border-radius:4px;background:rgba(59,130,246,0.2);color:#93c5fd;font-weight:700;">v25.0</span>
-                  </h3>
-                  <p style="margin:2px 0 0;font-size:11px;color:#94a3b8;">
-                    {{ t('insights.subtitle') }}
-                  </p>
+        <div v-show="dashboardTab === 'insights'" class="dash-tab-panel dash-tab-insights" role="tabpanel" data-testid="sic-panel">
+          <div class="smart-insights-hub sic-shell" v-if="statisticalIntelligence">
+            <!-- 1. الترويسة وشريط الفترة والموثوقية -->
+            <div class="sic-header">
+              <div class="sic-title-group">
+                <span class="sic-title-icon" aria-hidden="true">🧠</span>
+                <div class="sic-title-text">
+                  <div class="sic-title-row">
+                    <h3 class="sic-heading">{{ t('sic.title') }}</h3>
+                    <span class="sic-version-tag tabular-num">v25.3.18</span>
+                  </div>
+                  <p class="sic-subtitle">{{ t('sic.subtitle') }}</p>
                 </div>
               </div>
 
-              <!-- Tab Switcher -->
-              <div class="smart-insights-nav" style="margin-bottom:0;padding-bottom:0;border-bottom:none;">
-                <button @click="smartInsightsTab = 'forecast'" class="smart-tab-btn" :class="{ active: smartInsightsTab === 'forecast' }">
-                  <span>📈</span>
-                  <span>{{ t('insights.tabs.forecast') }}</span>
-                </button>
-                <button @click="smartInsightsTab = 'diagnostics'" class="smart-tab-btn" :class="{ active: smartInsightsTab === 'diagnostics' }">
-                  <span>🔍</span>
-                  <span>{{ t('insights.tabs.diagnostics') }}</span>
-                </button>
-                <button @click="smartInsightsTab = 'matrix'" class="smart-tab-btn" :class="{ active: smartInsightsTab === 'matrix' }">
-                  <span>👥</span>
-                  <span>{{ t('insights.tabs.matrix') }}</span>
-                </button>
+              <div class="sic-header-meta">
+                <!-- اختيار الفرع السريع داخل المركز (يحترم RBAC) -->
+                <div v-if="allowedBranches.length > 1" class="sic-branch-select-wrap">
+                  <select
+                    v-model="selectedBranchId"
+                    class="sic-branch-select"
+                    :aria-label="t('dashboard.filter.branch')"
+                    data-testid="sic-branch-select"
+                  >
+                    <option value="">{{ t('sic.scope.allBranches') }}</option>
+                    <option v-for="b in allowedBranches" :key="'sic-b-' + b.id" :value="b.id">
+                      {{ b.name }} ({{ b.code }})
+                    </option>
+                  </select>
+                </div>
+                <div v-else-if="selectedBranch" class="sic-branch-fixed">
+                  <span>{{ t('sic.scope.branchPrefix') }}</span>
+                  <strong>{{ selectedBranch.name }}</strong>
+                </div>
+
+                <!-- شارة موثوقية واكتمال البيانات -->
+                <div
+                  class="sic-completeness-badge tabular-num"
+                  :class="statisticalIntelligence.period.completenessPct >= 80 ? 'is-high' : (statisticalIntelligence.period.completenessPct >= 40 ? 'is-med' : 'is-low')"
+                  data-testid="sic-completeness-badge"
+                >
+                  <span class="sic-dot" aria-hidden="true"></span>
+                  <span>{{ t('sic.period.completeness', { recorded: statisticalIntelligence.period.recordedDays, total: statisticalIntelligence.period.totalDays }) }}</span>
+                  <span class="sic-completeness-pct">({{ statisticalIntelligence.period.completenessPct }}%)</span>
+                </div>
               </div>
             </div>
 
-            <!-- TAB 1: SALES FORECASTING ENGINE -->
-            <div v-show="smartInsightsTab === 'forecast'">
-              <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;padding:8px 12px;background:rgba(255,255,255,0.03);border-radius:8px;">
-                <div style="font-size:12px;color:#cbd5e1;">
-                  <span>🎯 {{ t('insights.forecast.scope') }} </span>
-                  <strong style="color:#e6c074;">{{ smartSalesForecast.scopeName }}</strong>
-                  <span style="color:#94a3b8;font-size:11px;margin:0 4px;">• {{ smartSalesForecast.monthName }} ({{ smartSalesForecast.currentDay }} / {{ smartSalesForecast.daysInMonth }})</span>
-                </div>
-                <div style="display:flex;align-items:center;gap:6px;">
-                  <span style="font-size:11px;color:#94a3b8;">{{ t('insights.forecast.probability') }}</span>
-                  <span class="heatmap-badge" :class="smartSalesForecast.statusClass" style="font-size:11px;padding:3px 8px;font-weight:800;">
-                    {{ smartSalesForecast.statusIcon }} {{ smartSalesForecast.probability }}% — {{ smartSalesForecast.statusText }}
+            <!-- شريط أزرار الفترات السريعة + الفترة المخصصة -->
+            <div class="sic-period-bar" data-testid="sic-period-bar">
+              <div class="sic-preset-group" role="group" :aria-label="t('sic.period.mtd')">
+                <button
+                  type="button"
+                  class="sic-preset-btn"
+                  :class="{ active: insightsPeriodPreset === 'mtd' }"
+                  @click="setInsightsPreset('mtd')"
+                  data-testid="sic-preset-mtd"
+                >{{ t('sic.period.mtd') }}</button>
+                <button
+                  type="button"
+                  class="sic-preset-btn"
+                  :class="{ active: insightsPeriodPreset === 'last7' }"
+                  @click="setInsightsPreset('last7')"
+                  data-testid="sic-preset-last7"
+                >{{ t('sic.period.last7') }}</button>
+                <button
+                  type="button"
+                  class="sic-preset-btn"
+                  :class="{ active: insightsPeriodPreset === 'last14' }"
+                  @click="setInsightsPreset('last14')"
+                  data-testid="sic-preset-last14"
+                >{{ t('sic.period.last14') }}</button>
+                <button
+                  type="button"
+                  class="sic-preset-btn"
+                  :class="{ active: insightsPeriodPreset === 'lastMonth' }"
+                  @click="setInsightsPreset('lastMonth')"
+                  data-testid="sic-preset-lastMonth"
+                >{{ t('sic.period.lastMonth') }}</button>
+                <button
+                  type="button"
+                  class="sic-preset-btn"
+                  :class="{ active: insightsPeriodPreset === 'custom' }"
+                  @click="setInsightsPreset('custom')"
+                  data-testid="sic-preset-custom"
+                >{{ t('sic.period.custom') }}</button>
+              </div>
+
+              <div class="sic-active-range-label tabular-num">
+                <span>{{ statisticalIntelligence.period.startDate }}</span>
+                <span aria-hidden="true">↔</span>
+                <span>{{ statisticalIntelligence.period.endDate }}</span>
+              </div>
+            </div>
+
+            <!-- حقول الفترة المخصصة -->
+            <div v-if="insightsPeriodPreset === 'custom'" class="sic-custom-dates" data-testid="sic-custom-dates">
+              <label class="sic-date-field">
+                <span>{{ t('sic.period.from') }}</span>
+                <input type="date" v-model="insightsCustomStart" class="sic-date-input tabular-num" data-testid="sic-custom-start">
+              </label>
+              <label class="sic-date-field">
+                <span>{{ t('sic.period.to') }}</span>
+                <input type="date" v-model="insightsCustomEnd" class="sic-date-input tabular-num" data-testid="sic-custom-end">
+              </label>
+            </div>
+
+            <!-- 2. بطاقة الملخص التنفيذي العليا (Hero Health & Drivers) -->
+            <div class="sic-hero-grid" data-testid="sic-hero-grid">
+              <!-- أ) مؤشر صحة المعرض الموحّد (0–100) -->
+              <section class="sic-card sic-health-card" data-testid="sic-health-card">
+                <div class="sic-card-head">
+                  <h4 class="sic-card-title">{{ t('sic.health.title') }}</h4>
+                  <span
+                    class="sic-grade-badge"
+                    :class="'grade-' + statisticalIntelligence.health.grade"
+                  >
+                    {{ statisticalIntelligence.health.hasData ? t('sic.health.grade.' + statisticalIntelligence.health.grade) : t('sic.health.noData') }}
                   </span>
                 </div>
-              </div>
 
-              <div class="forecast-kpi-grid">
-                <!-- Projected Month-End Sales -->
-                <div class="forecast-kpi-card">
-                  <p style="font-size:11px;color:#94a3b8;margin:0 0 4px;font-weight:700;">🚀 {{ t('insights.forecast.projectedSales') }}</p>
-                  <p style="font-size:22px;font-weight:900;color:#fff;margin:2px 0 6px;">{{ formatSAR(smartSalesForecast.projectedMonthEnd) }}</p>
-                  <div style="display:flex;justify-content:space-between;align-items:center;font-size:11px;color:#cbd5e1;padding-top:6px;border-top:1px dashed rgba(255,255,255,0.08);">
-                    <span>{{ t('insights.forecast.projectedPct') }}</span>
-                    <strong :style="{ color: smartSalesForecast.projectedPct >= 95 ? '#34d399' : (smartSalesForecast.projectedPct >= 80 ? '#fbbf24' : '#fb7185') }">
-                      {{ smartSalesForecast.projectedPct }}%
+                <div class="sic-health-body">
+                  <div class="sic-gauge-wrap" :class="'grade-' + statisticalIntelligence.health.grade">
+                    <svg class="sic-gauge-svg" viewBox="0 0 100 100" aria-hidden="true">
+                      <circle class="sic-gauge-track" cx="50" cy="50" r="44"></circle>
+                      <circle
+                        class="sic-gauge-fill"
+                        cx="50"
+                        cy="50"
+                        r="44"
+                        stroke-dasharray="276.46"
+                        :stroke-dashoffset="healthGaugeDashOffset(statisticalIntelligence.health.score)"
+                      ></circle>
+                    </svg>
+                    <div class="sic-gauge-center tabular-num">
+                      <strong class="sic-gauge-score" data-testid="sic-health-score">{{ statisticalIntelligence.health.score }}</strong>
+                      <span class="sic-gauge-sub">{{ t('sic.health.outOf') }}</span>
+                    </div>
+                  </div>
+
+                  <div class="sic-dim-list">
+                    <div class="sic-dim-row">
+                      <div class="sic-dim-meta">
+                        <span>{{ t('sic.health.dim.pace') }}</span>
+                        <strong class="tabular-num">{{ statisticalIntelligence.health.breakdown.pace.score }} / 40</strong>
+                      </div>
+                      <div class="sic-dim-track">
+                        <div class="sic-dim-fill is-gold" :style="{ width: Math.min(100, (statisticalIntelligence.health.breakdown.pace.score / 40) * 100) + '%' }"></div>
+                      </div>
+                    </div>
+
+                    <div class="sic-dim-row">
+                      <div class="sic-dim-meta">
+                        <span>{{ t('sic.health.dim.quality') }}</span>
+                        <strong class="tabular-num">{{ statisticalIntelligence.health.breakdown.quality.score }} / 25</strong>
+                      </div>
+                      <div class="sic-dim-track">
+                        <div class="sic-dim-fill is-blue" :style="{ width: Math.min(100, (statisticalIntelligence.health.breakdown.quality.score / 25) * 100) + '%' }"></div>
+                      </div>
+                    </div>
+
+                    <div class="sic-dim-row">
+                      <div class="sic-dim-meta">
+                        <span>{{ t('sic.health.dim.team') }}</span>
+                        <strong class="tabular-num">{{ statisticalIntelligence.health.breakdown.team.score }} / 20</strong>
+                      </div>
+                      <div class="sic-dim-track">
+                        <div class="sic-dim-fill is-emerald" :style="{ width: Math.min(100, (statisticalIntelligence.health.breakdown.team.score / 20) * 100) + '%' }"></div>
+                      </div>
+                    </div>
+
+                    <div class="sic-dim-row">
+                      <div class="sic-dim-meta">
+                        <span>{{ t('sic.health.dim.momentum') }}</span>
+                        <strong class="tabular-num">{{ statisticalIntelligence.health.breakdown.momentum.score }} / 15</strong>
+                      </div>
+                      <div class="sic-dim-track">
+                        <div class="sic-dim-fill is-violet" :style="{ width: Math.min(100, (statisticalIntelligence.health.breakdown.momentum.score / 15) * 100) + '%' }"></div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </section>
+
+              <!-- ب) بطاقة النمو والتفكيك الثلاثي لمحركات المبيعات -->
+              <section class="sic-card sic-drivers-card" data-testid="sic-drivers-card">
+                <div class="sic-card-head">
+                  <h4 class="sic-card-title">{{ t('sic.drivers.title') }}</h4>
+                  <span class="sic-atv-pill tabular-num">
+                    {{ t('sic.drivers.atv') }}: <strong>{{ formatSAR(statisticalIntelligence.summary.atv) }}</strong>
+                  </span>
+                </div>
+
+                <!-- المبيعات الفعلية ونسبة النمو مقابل الفترة السابقة -->
+                <div class="sic-sales-headline">
+                  <div class="sic-sales-primary">
+                    <span class="sic-sales-label">{{ t('sic.drivers.actualSales') }}</span>
+                    <div class="sic-sales-val tabular-num" data-testid="sic-period-sales">
+                      {{ formatSAR(statisticalIntelligence.summary.sales) }}
+                    </div>
+                  </div>
+
+                  <div class="sic-growth-box tabular-num">
+                    <template v-if="statisticalIntelligence.drivers.hasPrevious">
+                      <span
+                        class="sic-growth-pill"
+                        :class="statisticalIntelligence.drivers.salesGrowthPct >= 0 ? 'is-pos' : 'is-neg'"
+                      >
+                        {{ formatSignedPct(statisticalIntelligence.drivers.salesGrowthPct) }}
+                      </span>
+                      <span class="sic-growth-diff">
+                        {{ formatSignedSAR(statisticalIntelligence.drivers.salesDeltaSar) }}
+                      </span>
+                      <span class="sic-growth-sub">
+                        {{ t('sic.period.prevComparison', { start: statisticalIntelligence.period.previousStartDate, end: statisticalIntelligence.period.previousEndDate }) }}
+                      </span>
+                    </template>
+                    <span v-else class="sic-growth-empty">{{ t('sic.drivers.noPrev') }}</span>
+                  </div>
+                </div>
+
+                <!-- شريط مستويات التارجت المحدد للنطاق -->
+                <div class="sic-targets-mini-row tabular-num">
+                  <div class="sic-target-mini">
+                    <span>{{ t('sic.drivers.targetBasic') }}</span>
+                    <strong :class="statisticalIntelligence.targets.basic.reached ? 'is-pos' : ''">
+                      {{ statisticalIntelligence.targets.basic.achievementPct }}%
                     </strong>
+                    <small>{{ formatSAR(statisticalIntelligence.targets.basic.target) }}</small>
                   </div>
-                </div>
-
-                <!-- Actual Sales Achieved -->
-                <div class="forecast-kpi-card">
-                  <p style="font-size:11px;color:#94a3b8;margin:0 0 4px;font-weight:700;">💰 {{ t('insights.forecast.actualSales') }}</p>
-                  <p style="font-size:22px;font-weight:900;color:#34d399;margin:2px 0 6px;">{{ formatSAR(smartSalesForecast.actual) }}</p>
-                  <div style="display:flex;justify-content:space-between;align-items:center;font-size:11px;color:#cbd5e1;padding-top:6px;border-top:1px dashed rgba(255,255,255,0.08);">
-                    <span>{{ t('insights.forecast.ofBaseTarget') }}</span>
-                    <strong style="color:#e6c074;">{{ formatSAR(smartSalesForecast.target) }}</strong>
-                  </div>
-                </div>
-
-                <!-- Required Daily Run-Rate -->
-                <div class="forecast-kpi-card">
-                  <p style="font-size:11px;color:#94a3b8;margin:0 0 4px;font-weight:700;">⚡ {{ t('insights.forecast.requiredDaily') }}</p>
-                  <p style="font-size:22px;font-weight:900;color:#f5cf7a;margin:2px 0 6px;">{{ formatSAR(smartSalesForecast.requiredDailyRate) }} <span style="font-size:12px;font-weight:normal;color:#94a3b8;">/ {{ t('insights.forecast.perDay') }}</span></p>
-                  <div style="display:flex;justify-content:space-between;align-items:center;font-size:11px;color:#cbd5e1;padding-top:6px;border-top:1px dashed rgba(255,255,255,0.08);">
-                    <span>{{ t('insights.forecast.remainingDays') }}</span>
-                    <strong style="color:#93c5fd;">{{ smartSalesForecast.remainingDays }} {{ t('insights.forecast.daysUnit') }}</strong>
-                  </div>
-                </div>
-
-                <!-- Current Daily Avg & Gap -->
-                <div class="forecast-kpi-card">
-                  <p style="font-size:11px;color:#94a3b8;margin:0 0 4px;font-weight:700;">📅 {{ t('insights.forecast.currentDailyAvg') }}</p>
-                  <p style="font-size:22px;font-weight:900;color:#60a5fa;margin:2px 0 6px;">{{ formatSAR(smartSalesForecast.currentDailyAvg) }} <span style="font-size:12px;font-weight:normal;color:#94a3b8;">/ {{ t('insights.forecast.perDay') }}</span></p>
-                  <div style="display:flex;justify-content:space-between;align-items:center;font-size:11px;padding-top:6px;border-top:1px dashed rgba(255,255,255,0.08);">
-                    <span style="color:#cbd5e1;">{{ t('insights.forecast.runRateGap') }}</span>
-                    <strong :style="{ color: smartSalesForecast.runRateGap <= 0 ? '#34d399' : '#fb7185' }">
-                      {{ smartSalesForecast.runRateGap <= 0 ? '✓ ' + t('insights.forecast.ahead') : '▲ ' + formatSAR(smartSalesForecast.runRateGap) }}
+                  <div class="sic-target-mini">
+                    <span>{{ t('sic.drivers.targetChallenge') }}</span>
+                    <strong :class="statisticalIntelligence.targets.challenge.reached ? 'is-pos' : ''">
+                      {{ statisticalIntelligence.targets.challenge.achievementPct }}%
                     </strong>
+                    <small>{{ formatSAR(statisticalIntelligence.targets.challenge.target) }}</small>
+                  </div>
+                  <div class="sic-target-mini">
+                    <span>{{ t('sic.drivers.targetChampions') }}</span>
+                    <strong :class="statisticalIntelligence.targets.champions.reached ? 'is-pos' : ''">
+                      {{ statisticalIntelligence.targets.champions.achievementPct }}%
+                    </strong>
+                    <small>{{ formatSAR(statisticalIntelligence.targets.champions.target) }}</small>
                   </div>
                 </div>
-              </div>
 
-              <div style="margin-top:10px;padding:8px 12px;background:rgba(59,130,246,0.08);border:1px solid rgba(59,130,246,0.2);border-radius:8px;font-size:11px;color:#93c5fd;display:flex;align-items:center;gap:6px;">
-                <span>ℹ️</span>
-                <span>{{ t('insights.forecast.weightsNote') }}</span>
-              </div>
-            </div>
+                <!-- بطاقات التفكيك الثلاثي (Invoices × UPT × AUR) -->
+                <div class="sic-triple-grid">
+                  <div
+                    class="sic-driver-tile"
+                    :class="{
+                      'is-primary': statisticalIntelligence.drivers.primaryDriver === 'invoices',
+                      'is-up': statisticalIntelligence.drivers.primaryDriver === 'invoices' && statisticalIntelligence.drivers.driverDirection === 'up',
+                      'is-down': statisticalIntelligence.drivers.primaryDriver === 'invoices' && statisticalIntelligence.drivers.driverDirection === 'down'
+                    }"
+                  >
+                    <div class="sic-driver-head">
+                      <span class="sic-driver-name">{{ t('sic.drivers.invoices') }}</span>
+                      <span v-if="statisticalIntelligence.drivers.primaryDriver === 'invoices'" class="sic-driver-primary-tag">{{ t('sic.drivers.primaryBadge') }}</span>
+                    </div>
+                    <div class="sic-driver-val tabular-num">{{ formatNum(statisticalIntelligence.summary.invoices) }}</div>
+                    <div class="sic-driver-foot tabular-num">
+                      <span :class="(statisticalIntelligence.drivers.deltas.invoicesPct || 0) >= 0 ? 'is-pos' : 'is-neg'">
+                        {{ formatSignedPct(statisticalIntelligence.drivers.deltas.invoicesPct) }}
+                      </span>
+                      <span v-if="statisticalIntelligence.drivers.hasPrevious" class="sic-driver-sar">
+                        {{ formatSignedSAR(statisticalIntelligence.drivers.decomposition.invoicesSar) }}
+                      </span>
+                    </div>
+                  </div>
 
-            <!-- TAB 2: INSTANT AI DIAGNOSTICS ASSISTANT -->
-            <div v-show="smartInsightsTab === 'diagnostics'">
-              <div style="background:rgba(212,168,75,0.1);border:1px solid rgba(212,168,75,0.3);border-radius:10px;padding:12px 14px;margin-bottom:12px;">
-                <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:6px;">
-                  <span style="font-size:13px;font-weight:800;color:#f5cf7a;">🧠 {{ smartAIDiagnostics.headline }}</span>
-                  <div style="display:flex;align-items:center;gap:8px;">
-                    <span class="heatmap-badge heatmap-badge-good" style="font-size:11px;">
-                      💳 ATV: {{ formatSAR(smartAIDiagnostics.atv) }}
-                    </span>
-                    <span class="heatmap-badge heatmap-badge-excellent" style="font-size:11px;">
-                      🛍️ UPT: {{ smartAIDiagnostics.upt }}
-                    </span>
+                  <div
+                    class="sic-driver-tile"
+                    :class="{
+                      'is-primary': statisticalIntelligence.drivers.primaryDriver === 'upt',
+                      'is-up': statisticalIntelligence.drivers.primaryDriver === 'upt' && statisticalIntelligence.drivers.driverDirection === 'up',
+                      'is-down': statisticalIntelligence.drivers.primaryDriver === 'upt' && statisticalIntelligence.drivers.driverDirection === 'down'
+                    }"
+                  >
+                    <div class="sic-driver-head">
+                      <span class="sic-driver-name">{{ t('sic.drivers.upt') }}</span>
+                      <span v-if="statisticalIntelligence.drivers.primaryDriver === 'upt'" class="sic-driver-primary-tag">{{ t('sic.drivers.primaryBadge') }}</span>
+                    </div>
+                    <div class="sic-driver-val tabular-num">{{ statisticalIntelligence.summary.upt.toFixed(2) }}</div>
+                    <div class="sic-driver-foot tabular-num">
+                      <span :class="(statisticalIntelligence.drivers.deltas.uptPct || 0) >= 0 ? 'is-pos' : 'is-neg'">
+                        {{ formatSignedPct(statisticalIntelligence.drivers.deltas.uptPct) }}
+                      </span>
+                      <span v-if="statisticalIntelligence.drivers.hasPrevious" class="sic-driver-sar">
+                        {{ formatSignedSAR(statisticalIntelligence.drivers.decomposition.uptSar) }}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div
+                    class="sic-driver-tile"
+                    :class="{
+                      'is-primary': statisticalIntelligence.drivers.primaryDriver === 'aur',
+                      'is-up': statisticalIntelligence.drivers.primaryDriver === 'aur' && statisticalIntelligence.drivers.driverDirection === 'up',
+                      'is-down': statisticalIntelligence.drivers.primaryDriver === 'aur' && statisticalIntelligence.drivers.driverDirection === 'down'
+                    }"
+                  >
+                    <div class="sic-driver-head">
+                      <span class="sic-driver-name">{{ t('sic.drivers.aur') }}</span>
+                      <span v-if="statisticalIntelligence.drivers.primaryDriver === 'aur'" class="sic-driver-primary-tag">{{ t('sic.drivers.primaryBadge') }}</span>
+                    </div>
+                    <div class="sic-driver-val tabular-num">{{ formatSAR(statisticalIntelligence.summary.aur) }}</div>
+                    <div class="sic-driver-foot tabular-num">
+                      <span :class="(statisticalIntelligence.drivers.deltas.aurPct || 0) >= 0 ? 'is-pos' : 'is-neg'">
+                        {{ formatSignedPct(statisticalIntelligence.drivers.deltas.aurPct) }}
+                      </span>
+                      <span v-if="statisticalIntelligence.drivers.hasPrevious" class="sic-driver-sar">
+                        {{ formatSignedSAR(statisticalIntelligence.drivers.decomposition.aurSar) }}
+                      </span>
+                    </div>
                   </div>
                 </div>
-                <p style="margin:0;font-size:11px;color:#cbd5e1;">
-                  {{ t('insights.diag.subtitle', { branch: smartAIDiagnostics.branchName }) }}
+
+                <!-- السطر التشخيصي للمحرك الرئيسي -->
+                <p class="sic-driver-diag-note">
+                  {{ t('sic.drivers.diag.' + statisticalIntelligence.drivers.diagnosticKey) }}
                 </p>
-              </div>
-
-              <!-- Observations Grid -->
-              <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:12px;">
-                <div v-for="(obs, idx) in smartAIDiagnostics.observations" :key="idx"
-                     class="diagnostic-box"
-                     :style="{ borderColor: obs.type === 'warning' ? 'rgba(245,158,11,0.35)' : (obs.type === 'success' ? 'rgba(16,185,129,0.35)' : 'rgba(59,130,246,0.35)') }">
-                  <div style="display:flex;align-items:flex-start;gap:10px;">
-                    <span style="font-size:18px;">{{ obs.icon }}</span>
-                    <div style="flex:1;">
-                      <p style="margin:0 0 2px;font-size:12px;font-weight:800;" :style="{ color: obs.type === 'warning' ? '#fbbf24' : (obs.type === 'success' ? '#34d399' : '#93c5fd') }">
-                        {{ obs.title }}
-                      </p>
-                      <p style="margin:0;font-size:11px;color:#cbd5e1;line-height:1.4;">{{ obs.text }}</p>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <!-- Practical Recommendations Box -->
-              <div class="diagnostic-recommendation-box">
-                <div style="font-weight:800;font-size:12px;margin-bottom:6px;color:#f5cf7a;display:flex;align-items:center;gap:6px;">
-                  <span>💡</span>
-                  <span>{{ t('insights.diag.recommendationsTitle') }}</span>
-                </div>
-                <ul style="margin:0;padding-right:20px;padding-left:20px;font-size:12px;line-height:1.5;">
-                  <li v-for="(rec, rIdx) in smartAIDiagnostics.recommendations" :key="rIdx" style="margin-bottom:4px;">
-                    {{ rec }}
-                  </li>
-                </ul>
-              </div>
+              </section>
             </div>
 
-            <!-- TAB 3: FAIR STAFF PERFORMANCE MATRIX -->
-            <div v-show="smartInsightsTab === 'matrix'">
-              <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px;">
-                <span style="font-size:12px;color:#cbd5e1;font-weight:700;">
-                  👥 {{ t('insights.matrix.title') }}
-                </span>
-                <!-- Category Filter Chips -->
-                <div style="display:flex;gap:6px;flex-wrap:wrap;">
-                  <button @click="staffMatrixCategory = 'all'" class="smart-tab-btn" :class="{ active: staffMatrixCategory === 'all' }" style="font-size:11px;padding:3px 8px;">
-                    {{ t('insights.matrix.all') }} ({{ staffPerformanceMatrix.counts.all }})
-                  </button>
-                  <button @click="staffMatrixCategory = 'top'" class="smart-tab-btn" :class="{ active: staffMatrixCategory === 'top' }" style="font-size:11px;padding:3px 8px;">
-                    🏆 {{ t('insights.matrix.top') }} ({{ staffPerformanceMatrix.counts.top }})
-                  </button>
-                  <button @click="staffMatrixCategory = 'improved'" class="smart-tab-btn" :class="{ active: staffMatrixCategory === 'improved' }" style="font-size:11px;padding:3px 8px;">
-                    📈 {{ t('insights.matrix.improved') }} ({{ staffPerformanceMatrix.counts.improved }})
-                  </button>
-                  <button @click="staffMatrixCategory = 'coaching'" class="smart-tab-btn" :class="{ active: staffMatrixCategory === 'coaching' }" style="font-size:11px;padding:3px 8px;">
-                    ⚠️ {{ t('insights.matrix.coaching') }} ({{ staffPerformanceMatrix.counts.coaching }})
-                  </button>
-                </div>
-              </div>
+            <!-- 3. التبويبات الداخلية الخفيفة لمنع الازدحام -->
+            <div class="sic-subtabs" role="tablist" :aria-label="t('sic.subTabs.ariaLabel')" data-testid="sic-subtabs">
+              <button
+                type="button"
+                role="tab"
+                :aria-selected="insightsSubTab === 'diagnostics'"
+                class="sic-subtab-btn"
+                :class="{ active: insightsSubTab === 'diagnostics' }"
+                @click="insightsSubTab = 'diagnostics'"
+                data-testid="sic-subtab-diagnostics"
+              >
+                <span aria-hidden="true">🔍</span>
+                <span>{{ t('sic.subTabs.diagnostics') }}</span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                :aria-selected="insightsSubTab === 'forecast'"
+                class="sic-subtab-btn"
+                :class="{ active: insightsSubTab === 'forecast' }"
+                @click="insightsSubTab = 'forecast'"
+                data-testid="sic-subtab-forecast"
+              >
+                <span aria-hidden="true">📈</span>
+                <span>{{ t('sic.subTabs.forecast') }}</span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                :aria-selected="insightsSubTab === 'team'"
+                class="sic-subtab-btn"
+                :class="{ active: insightsSubTab === 'team' }"
+                @click="insightsSubTab = 'team'"
+                data-testid="sic-subtab-team"
+              >
+                <span aria-hidden="true">👥</span>
+                <span>{{ t('sic.subTabs.team') }}</span>
+              </button>
+            </div>
 
-              <div class="matrix-grid">
-                <div v-for="m in staffPerformanceMatrix.filteredItems" :key="m.id" class="matrix-card">
-                  <div style="display:flex;justify-content:space-between;align-items:start;gap:8px;margin-bottom:8px;">
-                    <div style="display:flex;align-items:center;gap:8px;min-width:0;">
-                      <div class="staff-avatar small" style="width:32px;height:32px;font-size:13px;flex-shrink:0;">
-                        <img v-if="getStaffPhoto(m.id)" :src="getStaffPhoto(m.id)" :alt="m.name">
-                        <span v-else>{{ m.name.charAt(0) }}</span>
-                      </div>
-                      <div style="min-width:0;">
-                        <p style="margin:0;font-size:12px;font-weight:800;color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">{{ m.name }}</p>
-                        <p style="margin:2px 0 0;font-size:10px;color:#94a3b8;">{{ m.code }} • {{ m.jobTitle }}</p>
-                      </div>
+            <!-- ========================================================
+                 SUB-TAB 1: التشخيص والإيقاع (Diagnostics & Rhythm)
+                 ======================================================== -->
+            <div v-show="insightsSubTab === 'diagnostics'" class="sic-subpanel" role="tabpanel" data-testid="sic-panel-diagnostics">
+              <!-- التوصيات الكمّية القابلة للتنفيذ -->
+              <section class="sic-card">
+                <div class="sic-card-head">
+                  <h4 class="sic-card-title">💡 {{ t('sic.diag.recsTitle') }}</h4>
+                </div>
+                <div class="sic-recs-grid">
+                  <article
+                    v-for="rec in statisticalIntelligence.recommendations"
+                    :key="rec.id"
+                    class="sic-rec-card"
+                    :class="'prio-' + rec.priority"
+                  >
+                    <div class="sic-rec-top">
+                      <span class="sic-rec-icon" aria-hidden="true">{{ rec.icon }}</span>
+                      <strong class="sic-rec-title">{{ formatSicRecText(rec.titleKey, rec.params) }}</strong>
+                      <span class="sic-prio-tag" :class="'prio-' + rec.priority">
+                        {{ t('sic.diag.priority.' + rec.priority) }}
+                      </span>
                     </div>
-                    <span class="matrix-badge" :class="m.badgeClass">
-                      {{ m.badge }}
+                    <p class="sic-rec-desc">{{ formatSicRecText(rec.descKey, rec.params) }}</p>
+                  </article>
+                </div>
+              </section>
+
+              <div class="sic-two-col">
+                <!-- الزخم الخفي والشذوذ الإحصائي (Z-Score) -->
+                <section class="sic-card">
+                  <div class="sic-card-head">
+                    <h4 class="sic-card-title">⚡ {{ t('sic.diag.momentumTitle') }}</h4>
+                    <span
+                      class="sic-trend-badge tabular-num"
+                      :class="'trend-' + statisticalIntelligence.momentum.trendDirection"
+                    >
+                      {{ t('sic.diag.trend.' + statisticalIntelligence.momentum.trendDirection) }}
+                      ({{ formatSignedPct(statisticalIntelligence.momentum.slopePct) }})
                     </span>
                   </div>
 
-                  <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;background:rgba(0,0,0,0.2);padding:6px 8px;border-radius:6px;font-size:11px;margin-bottom:6px;">
-                    <div>
-                      <span style="color:#94a3b8;font-size:10px;">{{ t('insights.matrix.todaySales') }}</span>
-                      <strong style="display:block;color:#34d399;">{{ formatSAR(m.daySales) }}</strong>
+                  <!-- تنبيه التباطؤ المبكر -->
+                  <div
+                    v-if="statisticalIntelligence.momentum.earlySlowdownWarning"
+                    class="sic-alert-banner is-warning"
+                    data-testid="sic-slowdown-alert"
+                  >
+                    <div class="sic-alert-banner-head">
+                      <span aria-hidden="true">📉</span>
+                      <strong>{{ t('sic.diag.earlySlowdownBadge') }}</strong>
                     </div>
-                    <div>
-                      <span style="color:#94a3b8;font-size:10px;">{{ t('insights.matrix.monthSales') }}</span>
-                      <strong style="display:block;color:#60a5fa;">{{ formatSAR(m.monthSales) }}</strong>
+                    <p>{{ t('sic.diag.earlySlowdownDesc', { dropPct: statisticalIntelligence.momentum.slowdownDropPct }) }}</p>
+                    <div class="sic-streak-pills tabular-num">
+                      <span v-for="pt in statisticalIntelligence.momentum.slowdownStreak" :key="pt.date" class="sic-streak-pill">
+                        {{ pt.date.slice(5) }}: {{ formatSAR(pt.sales) }}
+                      </span>
                     </div>
+                  </div>
+                  <div v-else class="sic-quiet-note">
+                    <span>✓</span>
+                    <span>{{ t('sic.diag.momentumHealthy') }}</span>
                   </div>
 
-                  <div style="display:flex;justify-content:space-between;align-items:center;font-size:10px;color:#cbd5e1;margin-bottom:4px;">
-                    <span>{{ t('insights.matrix.achievement') }}</span>
-                    <strong :style="{ color: m.effectivePct >= 90 ? '#34d399' : (m.effectivePct >= 70 ? '#fbbf24' : '#fb7185') }">
-                      {{ m.effectivePct }}%
-                    </strong>
+                  <!-- الأيام الشاذة (Z-Score) -->
+                  <div class="sic-subblock-title">{{ t('sic.diag.anomaliesTitle') }}</div>
+                  <div v-if="statisticalIntelligence.momentum.anomalies.length > 0" class="sic-anomalies-list">
+                    <div
+                      v-for="an in statisticalIntelligence.momentum.anomalies.slice(0, 4)"
+                      :key="an.date"
+                      class="sic-anomaly-row tabular-num"
+                      :class="'is-' + an.type"
+                    >
+                      <div class="sic-anomaly-main">
+                        <span class="sic-anomaly-type">{{ an.type === 'spike' ? t('sic.diag.anomalySpike') : t('sic.diag.anomalyDrop') }}</span>
+                        <strong class="sic-anomaly-date">{{ an.date }} ({{ sicDayLabel(an.dow) }})</strong>
+                      </div>
+                      <div class="sic-anomaly-nums">
+                        <strong>{{ formatSAR(an.sales) }}</strong>
+                        <small>{{ t('sic.diag.expectedAvg') }} {{ formatSAR(an.expectedSales) }} • Z={{ an.zScore > 0 ? '+' : '' }}{{ an.zScore }}</small>
+                      </div>
+                    </div>
                   </div>
-                  <div class="executive-progress-container" style="height:4px;">
-                    <div class="executive-progress-bar" :style="{
-                      width: Math.min(m.effectivePct, 100) + '%',
-                      background: m.effectivePct >= 90 ? '#10b981' : (m.effectivePct >= 70 ? '#f59e0b' : '#ef4444')
-                    }"></div>
+                  <p v-else class="sic-muted-line">{{ t('sic.diag.noAnomalies') }}</p>
+                </section>
+
+                <!-- إيقاع السوق المحلي -->
+                <section class="sic-card">
+                  <div class="sic-card-head">
+                    <h4 class="sic-card-title">📅 {{ t('sic.rhythm.title') }}</h4>
+                  </div>
+
+                  <div v-if="statisticalIntelligence.rhythm.hasData" class="sic-rhythm-groups">
+                    <!-- نهاية الأسبوع مقابل أيام العمل -->
+                    <div class="sic-rhythm-pair">
+                      <div class="sic-rhythm-box is-accent">
+                        <div class="sic-rhythm-box-head">
+                          <span>{{ t('sic.rhythm.weekend') }}</span>
+                          <small class="tabular-num">{{ t('sic.rhythm.daysCount', { days: statisticalIntelligence.rhythm.weekend.days }) }}</small>
+                        </div>
+                        <div class="sic-rhythm-val tabular-num">{{ formatSAR(statisticalIntelligence.rhythm.weekend.avgDailySales) }}</div>
+                        <div class="sic-rhythm-sub tabular-num">
+                          <span>{{ t('sic.rhythm.dailyAvg') }}</span>
+                          <strong>{{ t('sic.rhythm.share') }}: {{ statisticalIntelligence.rhythm.weekend.sharePct }}%</strong>
+                        </div>
+                      </div>
+
+                      <div class="sic-rhythm-box">
+                        <div class="sic-rhythm-box-head">
+                          <span>{{ t('sic.rhythm.weekdays') }}</span>
+                          <small class="tabular-num">{{ t('sic.rhythm.daysCount', { days: statisticalIntelligence.rhythm.weekdays.days }) }}</small>
+                        </div>
+                        <div class="sic-rhythm-val tabular-num">{{ formatSAR(statisticalIntelligence.rhythm.weekdays.avgDailySales) }}</div>
+                        <div class="sic-rhythm-sub tabular-num">
+                          <span>{{ t('sic.rhythm.dailyAvg') }}</span>
+                          <strong>{{ t('sic.rhythm.share') }}: {{ statisticalIntelligence.rhythm.weekdays.sharePct }}%</strong>
+                        </div>
+                      </div>
+                    </div>
+
+                    <!-- نافذة الرواتب مقابل منتصف الشهر -->
+                    <div class="sic-rhythm-pair">
+                      <div class="sic-rhythm-box is-emerald">
+                        <div class="sic-rhythm-box-head">
+                          <span>{{ t('sic.rhythm.salaryWindow') }}</span>
+                          <small class="tabular-num">{{ t('sic.rhythm.daysCount', { days: statisticalIntelligence.rhythm.salaryWindow.days }) }}</small>
+                        </div>
+                        <div class="sic-rhythm-val tabular-num">{{ formatSAR(statisticalIntelligence.rhythm.salaryWindow.avgDailySales) }}</div>
+                        <div class="sic-rhythm-sub tabular-num">
+                          <span>{{ t('sic.rhythm.dailyAvg') }}</span>
+                          <strong>{{ t('sic.rhythm.share') }}: {{ statisticalIntelligence.rhythm.salaryWindow.sharePct }}%</strong>
+                        </div>
+                      </div>
+
+                      <div class="sic-rhythm-box">
+                        <div class="sic-rhythm-box-head">
+                          <span>{{ t('sic.rhythm.midMonth') }}</span>
+                          <small class="tabular-num">{{ t('sic.rhythm.daysCount', { days: statisticalIntelligence.rhythm.midMonth.days }) }}</small>
+                        </div>
+                        <div class="sic-rhythm-val tabular-num">{{ formatSAR(statisticalIntelligence.rhythm.midMonth.avgDailySales) }}</div>
+                        <div class="sic-rhythm-sub tabular-num">
+                          <span>{{ t('sic.rhythm.dailyAvg') }}</span>
+                          <strong>{{ t('sic.rhythm.share') }}: {{ statisticalIntelligence.rhythm.midMonth.sharePct }}%</strong>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                  <p v-else class="sic-muted-line">{{ t('sic.rhythm.noData') }}</p>
+                </section>
+              </div>
+
+              <!-- المقارنة المرجعية بالشبكة (Network Benchmark) -->
+              <section v-if="statisticalIntelligence.networkBenchmark.available" class="sic-card sic-benchmark-card" data-testid="sic-benchmark-card">
+                <div class="sic-card-head">
+                  <div>
+                    <h4 class="sic-card-title">🌐 {{ t('sic.benchmark.title') }}</h4>
+                    <p class="sic-card-sub">{{ t('sic.benchmark.peersCount', { count: statisticalIntelligence.networkBenchmark.peerBranchCount }) }}</p>
+                  </div>
+                  <div
+                    v-if="statisticalIntelligence.networkBenchmark.opportunitySar > 0"
+                    class="sic-opp-pill tabular-num"
+                  >
+                    <span>{{ t('sic.benchmark.opportunityTitle') }}:</span>
+                    <strong>+{{ formatSAR(statisticalIntelligence.networkBenchmark.opportunitySar) }}</strong>
                   </div>
                 </div>
-              </div>
 
-              <div v-if="staffPerformanceMatrix.filteredItems.length === 0" style="text-align:center;padding:24px;color:#94a3b8;font-size:12px;">
-                {{ t('insights.matrix.empty') }}
-              </div>
+                <div class="sic-bench-grid tabular-num">
+                  <div class="sic-bench-cell">
+                    <span class="sic-bench-metric">ATV</span>
+                    <div class="sic-bench-values">
+                      <div>
+                        <small>{{ t('sic.benchmark.branch') }}</small>
+                        <strong>{{ formatSAR(statisticalIntelligence.networkBenchmark.branch.atv) }}</strong>
+                      </div>
+                      <div>
+                        <small>{{ t('sic.benchmark.network') }}</small>
+                        <span>{{ formatSAR(statisticalIntelligence.networkBenchmark.network.atv) }}</span>
+                      </div>
+                    </div>
+                    <span class="sic-bench-gap" :class="statisticalIntelligence.networkBenchmark.gaps.atvPct >= 0 ? 'is-pos' : 'is-neg'">
+                      {{ formatSignedPct(statisticalIntelligence.networkBenchmark.gaps.atvPct) }}
+                    </span>
+                  </div>
+
+                  <div class="sic-bench-cell">
+                    <span class="sic-bench-metric">UPT</span>
+                    <div class="sic-bench-values">
+                      <div>
+                        <small>{{ t('sic.benchmark.branch') }}</small>
+                        <strong>{{ statisticalIntelligence.networkBenchmark.branch.upt.toFixed(2) }}</strong>
+                      </div>
+                      <div>
+                        <small>{{ t('sic.benchmark.network') }}</small>
+                        <span>{{ statisticalIntelligence.networkBenchmark.network.upt.toFixed(2) }}</span>
+                      </div>
+                    </div>
+                    <span class="sic-bench-gap" :class="statisticalIntelligence.networkBenchmark.gaps.uptPct >= 0 ? 'is-pos' : 'is-neg'">
+                      {{ formatSignedPct(statisticalIntelligence.networkBenchmark.gaps.uptPct) }}
+                    </span>
+                  </div>
+
+                  <div class="sic-bench-cell">
+                    <span class="sic-bench-metric">AUR</span>
+                    <div class="sic-bench-values">
+                      <div>
+                        <small>{{ t('sic.benchmark.branch') }}</small>
+                        <strong>{{ formatSAR(statisticalIntelligence.networkBenchmark.branch.aur) }}</strong>
+                      </div>
+                      <div>
+                        <small>{{ t('sic.benchmark.network') }}</small>
+                        <span>{{ formatSAR(statisticalIntelligence.networkBenchmark.network.aur) }}</span>
+                      </div>
+                    </div>
+                    <span class="sic-bench-gap" :class="statisticalIntelligence.networkBenchmark.gaps.aurPct >= 0 ? 'is-pos' : 'is-neg'">
+                      {{ formatSignedPct(statisticalIntelligence.networkBenchmark.gaps.aurPct) }}
+                    </span>
+                  </div>
+                </div>
+
+                <p class="sic-bench-note">
+                  {{ statisticalIntelligence.networkBenchmark.opportunitySar > 0
+                    ? t('sic.benchmark.opportunityDesc', { amount: formatSAR(statisticalIntelligence.networkBenchmark.opportunitySar) })
+                    : t('sic.benchmark.outperforming') }}
+                </p>
+              </section>
+            </div>
+
+            <!-- ========================================================
+                 SUB-TAB 2: التوقع ومحاكي «ماذا لو؟» (Forecast & What-If)
+                 ======================================================== -->
+            <div v-show="insightsSubTab === 'forecast'" class="sic-subpanel" role="tabpanel" data-testid="sic-panel-forecast">
+              <!-- التوقع الموزون بأيام الأسبوع بـ 3 سيناريوهات -->
+              <section class="sic-card">
+                <div class="sic-card-head">
+                  <div>
+                    <h4 class="sic-card-title">📈 {{ t('sic.forecast.title') }}</h4>
+                    <p class="sic-card-sub tabular-num">
+                      {{ statisticalIntelligence.forecast.horizonType === 'month_end'
+                        ? t('sic.forecast.horizonMonthEnd', { month: statisticalIntelligence.forecast.monthKey, days: statisticalIntelligence.forecast.remainingDays })
+                        : t('sic.forecast.horizonNextPeriod', { days: statisticalIntelligence.forecast.remainingDays }) }}
+                      •
+                      {{ statisticalIntelligence.forecast.method === 'dow_weighted'
+                        ? t('sic.forecast.methodWeighted', { days: statisticalIntelligence.forecast.historyDaysUsed })
+                        : t('sic.forecast.methodLinear') }}
+                    </p>
+                  </div>
+                  <span
+                    class="sic-conf-pill tabular-num"
+                    :class="'conf-' + statisticalIntelligence.forecast.confidenceLevel"
+                  >
+                    {{ t('sic.forecast.confidence', { pct: statisticalIntelligence.forecast.confidencePct }) }}
+                  </span>
+                </div>
+
+                <div class="sic-scenarios-grid tabular-num">
+                  <div class="sic-scenario-card is-conservative">
+                    <span class="sic-scenario-label">{{ t('sic.forecast.conservative') }}</span>
+                    <div class="sic-scenario-val">{{ formatSAR(statisticalIntelligence.forecast.scenarios.conservative.projectedSales) }}</div>
+                    <div class="sic-scenario-tiers">
+                      <span>{{ t('sic.drivers.targetBasic') }}: <strong>{{ statisticalIntelligence.forecast.scenarios.conservative.basicPct }}%</strong></span>
+                      <span>{{ t('sic.drivers.targetChallenge') }}: <strong>{{ statisticalIntelligence.forecast.scenarios.conservative.challengePct }}%</strong></span>
+                    </div>
+                  </div>
+
+                  <div class="sic-scenario-card is-realistic">
+                    <span class="sic-scenario-label">{{ t('sic.forecast.realistic') }}</span>
+                    <div class="sic-scenario-val">{{ formatSAR(statisticalIntelligence.forecast.scenarios.realistic.projectedSales) }}</div>
+                    <div class="sic-scenario-tiers">
+                      <span>{{ t('sic.drivers.targetBasic') }}: <strong>{{ statisticalIntelligence.forecast.scenarios.realistic.basicPct }}%</strong></span>
+                      <span>{{ t('sic.drivers.targetChallenge') }}: <strong>{{ statisticalIntelligence.forecast.scenarios.realistic.challengePct }}%</strong></span>
+                      <span>{{ t('sic.drivers.targetChampions') }}: <strong>{{ statisticalIntelligence.forecast.scenarios.realistic.championsPct }}%</strong></span>
+                    </div>
+                  </div>
+
+                  <div class="sic-scenario-card is-optimistic">
+                    <span class="sic-scenario-label">{{ t('sic.forecast.optimistic') }}</span>
+                    <div class="sic-scenario-val">{{ formatSAR(statisticalIntelligence.forecast.scenarios.optimistic.projectedSales) }}</div>
+                    <div class="sic-scenario-tiers">
+                      <span>{{ t('sic.drivers.targetBasic') }}: <strong>{{ statisticalIntelligence.forecast.scenarios.optimistic.basicPct }}%</strong></span>
+                      <span>{{ t('sic.drivers.targetChampions') }}: <strong>{{ statisticalIntelligence.forecast.scenarios.optimistic.championsPct }}%</strong></span>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="sic-forecast-rate-bar tabular-num">
+                  <div>
+                    <span>{{ t('sic.forecast.currentDaily') }}:</span>
+                    <strong>{{ formatSAR(statisticalIntelligence.forecast.currentDailyAvg) }}</strong>
+                  </div>
+                  <div>
+                    <span>{{ t('sic.forecast.requiredDaily') }}:</span>
+                    <strong>{{ formatSAR(statisticalIntelligence.forecast.requiredDailyRate) }}</strong>
+                  </div>
+                </div>
+
+                <!-- أوزان أيام الأسبوع المستخرجة -->
+                <div class="sic-subblock-title">{{ t('sic.forecast.weightsTitle') }}</div>
+                <div class="sic-dow-weights-grid tabular-num">
+                  <div
+                    v-for="dw in statisticalIntelligence.forecast.dayWeights"
+                    :key="'dow-' + dw.dow"
+                    class="sic-dow-tile"
+                    :class="{ 'is-peak': dw.isPeak }"
+                  >
+                    <span class="sic-dow-name">{{ sicDayLabel(dw.dow) }}</span>
+                    <strong class="sic-dow-mult">{{ dw.weight.toFixed(2) }}x</strong>
+                    <small v-if="dw.avgSales > 0">{{ formatNum(dw.avgSales) }}</small>
+                    <small v-else>—</small>
+                  </div>
+                </div>
+              </section>
+
+              <!-- محاكي «ماذا لو؟» التفاعلي -->
+              <section class="sic-card sic-whatif-card" v-if="whatIfSimulation" data-testid="sic-whatif-card">
+                <div class="sic-card-head">
+                  <div>
+                    <h4 class="sic-card-title">🎛️ {{ t('sic.whatIf.title') }}</h4>
+                    <p class="sic-card-sub">{{ t('sic.whatIf.subtitle') }}</p>
+                  </div>
+                  <button
+                    type="button"
+                    class="sic-reset-btn"
+                    @click="resetWhatIf"
+                    data-testid="sic-whatif-reset"
+                  >↺ {{ t('sic.whatIf.reset') }}</button>
+                </div>
+
+                <div class="sic-whatif-layout">
+                  <!-- المنزلقات الثلاثة -->
+                  <div class="sic-sliders-col">
+                    <div class="sic-slider-item">
+                      <div class="sic-slider-head">
+                        <label for="sic-slider-invoices">{{ t('sic.whatIf.invoicesLabel') }}</label>
+                        <strong class="tabular-num" :class="whatIfAdjustments.invoicesDeltaPct > 0 ? 'is-pos' : (whatIfAdjustments.invoicesDeltaPct < 0 ? 'is-neg' : '')">
+                          {{ whatIfAdjustments.invoicesDeltaPct > 0 ? '+' : '' }}{{ whatIfAdjustments.invoicesDeltaPct }}%
+                        </strong>
+                      </div>
+                      <input
+                        id="sic-slider-invoices"
+                        type="range"
+                        min="-30"
+                        max="50"
+                        step="1"
+                        v-model.number="whatIfAdjustments.invoicesDeltaPct"
+                        class="sic-range-input"
+                        data-testid="sic-slider-invoices"
+                      >
+                    </div>
+
+                    <div class="sic-slider-item">
+                      <div class="sic-slider-head">
+                        <label for="sic-slider-upt">{{ t('sic.whatIf.uptLabel') }}</label>
+                        <strong class="tabular-num" :class="whatIfAdjustments.uptDelta > 0 ? 'is-pos' : (whatIfAdjustments.uptDelta < 0 ? 'is-neg' : '')">
+                          {{ whatIfAdjustments.uptDelta > 0 ? '+' : '' }}{{ Number(whatIfAdjustments.uptDelta).toFixed(2) }}
+                        </strong>
+                      </div>
+                      <input
+                        id="sic-slider-upt"
+                        type="range"
+                        min="-0.5"
+                        max="1.0"
+                        step="0.05"
+                        v-model.number="whatIfAdjustments.uptDelta"
+                        class="sic-range-input"
+                        data-testid="sic-slider-upt"
+                      >
+                    </div>
+
+                    <div class="sic-slider-item">
+                      <div class="sic-slider-head">
+                        <label for="sic-slider-aur">{{ t('sic.whatIf.aurLabel') }}</label>
+                        <strong class="tabular-num" :class="whatIfAdjustments.aurDelta > 0 ? 'is-pos' : (whatIfAdjustments.aurDelta < 0 ? 'is-neg' : '')">
+                          {{ whatIfAdjustments.aurDelta > 0 ? '+' : '' }}{{ formatSAR(whatIfAdjustments.aurDelta) }}
+                        </strong>
+                      </div>
+                      <input
+                        id="sic-slider-aur"
+                        type="range"
+                        min="-50"
+                        max="150"
+                        step="5"
+                        v-model.number="whatIfAdjustments.aurDelta"
+                        class="sic-range-input"
+                        data-testid="sic-slider-aur"
+                      >
+                    </div>
+                  </div>
+
+                  <!-- نتائج المحاكاة اللحظية -->
+                  <div class="sic-whatif-results tabular-num">
+                    <div class="sic-whatif-headline">
+                      <div>
+                        <span class="sic-sales-label">{{ t('sic.whatIf.projectedSales') }}</span>
+                        <div class="sic-whatif-projected" data-testid="sic-whatif-projected">
+                          {{ formatSAR(whatIfSimulation.projectedSales) }}
+                        </div>
+                      </div>
+                      <div class="sic-whatif-delta" :class="whatIfSimulation.deltaSar >= 0 ? 'is-pos' : 'is-neg'" data-testid="sic-whatif-delta">
+                        <strong>{{ formatSignedSAR(whatIfSimulation.deltaSar) }}</strong>
+                        <span>{{ formatSignedPct(whatIfSimulation.deltaPct) }}</span>
+                      </div>
+                    </div>
+
+                    <div class="sic-whatif-kpis">
+                      <span>{{ t('sic.whatIf.newAtv') }}: <strong>{{ formatSAR(whatIfSimulation.projectedAtv) }}</strong></span>
+                      <span>{{ t('sic.whatIf.newUpt') }}: <strong>{{ whatIfSimulation.projectedUpt.toFixed(2) }}</strong></span>
+                      <span>{{ t('sic.whatIf.newAur') }}: <strong>{{ formatSAR(whatIfSimulation.projectedAur) }}</strong></span>
+                    </div>
+
+                    <!-- مؤشرات تحقيق التارجت الأساسي والتحدي والأبطال -->
+                    <div class="sic-whatif-tiers">
+                      <div class="sic-whatif-tier-row">
+                        <div class="sic-whatif-tier-top">
+                          <span>{{ t('sic.drivers.targetBasic') }}</span>
+                          <strong :class="whatIfSimulation.targets.basic.reached ? 'is-pos' : ''">
+                            {{ whatIfSimulation.targets.basic.achievementPct }}%
+                          </strong>
+                        </div>
+                        <div class="sic-dim-track">
+                          <div class="sic-dim-fill is-gold" :style="{ width: Math.min(100, whatIfSimulation.targets.basic.achievementPct) + '%' }"></div>
+                        </div>
+                      </div>
+
+                      <div class="sic-whatif-tier-row">
+                        <div class="sic-whatif-tier-top">
+                          <span>{{ t('sic.drivers.targetChallenge') }}</span>
+                          <strong :class="whatIfSimulation.targets.challenge.reached ? 'is-pos' : ''">
+                            {{ whatIfSimulation.targets.challenge.achievementPct }}%
+                          </strong>
+                        </div>
+                        <div class="sic-dim-track">
+                          <div class="sic-dim-fill is-blue" :style="{ width: Math.min(100, whatIfSimulation.targets.challenge.achievementPct) + '%' }"></div>
+                        </div>
+                      </div>
+
+                      <div class="sic-whatif-tier-row">
+                        <div class="sic-whatif-tier-top">
+                          <span>{{ t('sic.drivers.targetChampions') }}</span>
+                          <strong :class="whatIfSimulation.targets.champions.reached ? 'is-pos' : ''">
+                            {{ whatIfSimulation.targets.champions.achievementPct }}%
+                          </strong>
+                        </div>
+                        <div class="sic-dim-track">
+                          <div class="sic-dim-fill is-emerald" :style="{ width: Math.min(100, whatIfSimulation.targets.champions.achievementPct) + '%' }"></div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </section>
+            </div>
+
+            <!-- ========================================================
+                 SUB-TAB 3: ذكاء الفريق (Fair Team Intelligence)
+                 ======================================================== -->
+            <div v-show="insightsSubTab === 'team'" class="sic-subpanel" role="tabpanel" data-testid="sic-panel-team">
+              <section class="sic-card">
+                <div class="sic-card-head">
+                  <h4 class="sic-card-title">👥 {{ t('sic.team.title') }}</h4>
+                  <span class="sic-atv-pill tabular-num">
+                    {{ t('sic.team.avgConsistency', { score: statisticalIntelligence.staff.avgConsistency }) }}
+                  </span>
+                </div>
+
+                <!-- شارة تنبيه مخاطر التركّز (> 50%) -->
+                <div
+                  v-if="statisticalIntelligence.staff.concentrationRisk"
+                  class="sic-alert-banner is-danger"
+                  data-testid="sic-concentration-alert"
+                >
+                  <div class="sic-alert-banner-head">
+                    <span aria-hidden="true">⚖️</span>
+                    <strong>{{ t('sic.team.concentrationAlert', { pct: statisticalIntelligence.staff.concentrationTop1Pct }) }}</strong>
+                  </div>
+                  <p>{{ t('sic.team.concentrationDesc', { name: statisticalIntelligence.staff.topSellerName, pct: statisticalIntelligence.staff.concentrationTop1Pct }) }}</p>
+                </div>
+                <div v-else-if="statisticalIntelligence.staff.activeStaff > 1" class="sic-quiet-note">
+                  <span>✓</span>
+                  <span>{{ t('sic.team.balancedBadge', { pct: statisticalIntelligence.staff.concentrationTop1Pct }) }}</span>
+                </div>
+
+                <template v-if="statisticalIntelligence.staff.members.length > 0">
+                  <!-- جدول الكمبيوتر التنفيذي (>= 1024px) -->
+                  <div class="sic-team-table-wrap" data-testid="sic-team-table">
+                    <table class="sic-team-table tabular-num">
+                      <thead>
+                        <tr>
+                          <th>{{ t('sic.team.col.member') }}</th>
+                          <th>{{ t('sic.team.col.days') }}</th>
+                          <th>{{ t('sic.team.col.sales') }}</th>
+                          <th>{{ t('sic.team.col.perDay') }}</th>
+                          <th>{{ t('sic.team.col.consistency') }}</th>
+                          <th>{{ t('sic.team.col.growth') }}</th>
+                          <th>{{ t('sic.team.col.target') }}</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        <tr v-for="m in statisticalIntelligence.staff.members" :key="'sic-row-' + m.id">
+                          <td>
+                            <div class="sic-member-cell">
+                              <div class="staff-avatar small sic-avatar">
+                                <img v-if="getStaffPhoto(m.id)" :src="getStaffPhoto(m.id)" :alt="m.name">
+                                <span v-else>{{ m.name.charAt(0) }}</span>
+                              </div>
+                              <div class="sic-member-info">
+                                <strong>{{ m.name }}</strong>
+                                <small>{{ m.code }} • {{ jobTitleLabel(m.jobTitle) }}</small>
+                              </div>
+                            </div>
+                          </td>
+                          <td>{{ m.workingDays }}</td>
+                          <td class="sic-cell-strong">{{ formatSAR(m.sales) }}</td>
+                          <td>{{ formatSAR(m.salesPerWorkingDay) }}</td>
+                          <td>
+                            <div class="sic-cons-cell">
+                              <span>{{ m.consistencyScore }}/100</span>
+                              <div class="sic-cons-track">
+                                <div class="sic-cons-fill" :style="{ width: m.consistencyScore + '%' }"></div>
+                              </div>
+                            </div>
+                          </td>
+                          <td>
+                            <span
+                              v-if="m.personalGrowthPct !== null"
+                              :class="m.personalGrowthPct >= 0 ? 'is-pos' : 'is-neg'"
+                            >{{ formatSignedPct(m.personalGrowthPct) }}</span>
+                            <span v-else class="sic-muted-dash">{{ t('sic.team.noPrev') }}</span>
+                          </td>
+                          <td>
+                            <span class="sic-status-pill" :class="'st-' + m.status">
+                              {{ t('sic.team.status.' + m.status) }} ({{ m.achievementPct }}%)
+                            </span>
+                          </td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
+
+                  <!-- بطاقات التابلت والجوال (<= 1023px — يشمل 768px و 360px) -->
+                  <div class="sic-team-cards" data-testid="sic-team-cards">
+                    <article v-for="m in statisticalIntelligence.staff.members" :key="'sic-card-' + m.id" class="sic-team-card tabular-num">
+                      <div class="sic-team-card-head">
+                        <div class="sic-member-cell">
+                          <div class="staff-avatar small sic-avatar">
+                            <img v-if="getStaffPhoto(m.id)" :src="getStaffPhoto(m.id)" :alt="m.name">
+                            <span v-else>{{ m.name.charAt(0) }}</span>
+                          </div>
+                          <div class="sic-member-info">
+                            <strong>{{ m.name }}</strong>
+                            <small>{{ m.code }} • {{ t('sic.team.col.days') }}: {{ m.workingDays }}</small>
+                          </div>
+                        </div>
+                        <span class="sic-status-pill" :class="'st-' + m.status">
+                          {{ t('sic.team.status.' + m.status) }}
+                        </span>
+                      </div>
+
+                      <div class="sic-team-card-metrics">
+                        <div class="sic-tc-metric">
+                          <span>{{ t('sic.team.col.sales') }}</span>
+                          <strong>{{ formatSAR(m.sales) }}</strong>
+                        </div>
+                        <div class="sic-tc-metric">
+                          <span>{{ t('sic.team.col.perDay') }}</span>
+                          <strong>{{ formatSAR(m.salesPerWorkingDay) }}</strong>
+                        </div>
+                        <div class="sic-tc-metric">
+                          <span>{{ t('sic.team.col.consistency') }}</span>
+                          <strong>{{ m.consistencyScore }}/100</strong>
+                        </div>
+                        <div class="sic-tc-metric">
+                          <span>{{ t('sic.team.col.growth') }}</span>
+                          <strong :class="m.personalGrowthPct === null ? '' : (m.personalGrowthPct >= 0 ? 'is-pos' : 'is-neg')">
+                            {{ m.personalGrowthPct !== null ? formatSignedPct(m.personalGrowthPct) : t('sic.team.noPrev') }}
+                          </strong>
+                        </div>
+                      </div>
+
+                      <div class="sic-tc-foot">
+                        <span>{{ t('sic.team.col.target') }}: {{ formatSAR(m.target) }}</span>
+                        <strong>{{ m.achievementPct }}%</strong>
+                      </div>
+                    </article>
+                  </div>
+                </template>
+                <p v-else class="sic-muted-line">{{ t('sic.team.empty') }}</p>
+              </section>
             </div>
           </div>
         </div>
@@ -6072,7 +6801,8 @@
   </transition>
 </div>
 
-<script src="app.js?v=25.3.17"></script>
+<script src="libs/stats-engine.js?v=25.3.18"></script>
+<script src="app.js?v=25.3.18"></script>
 <script>
 // v19: تحديث شاشة التحميل بالهوية المخصصة
 (function() {
