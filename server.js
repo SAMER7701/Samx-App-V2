@@ -10,8 +10,16 @@ const __dirname = path.dirname(__filename);
 const cryptoApi = (globalThis.crypto && globalThis.crypto.subtle) ? globalThis.crypto : webcrypto;
 
 const app = express();
-const PORT = process.env.PORT || 3000;
-const SERVER_VERSION = '25.3.19';
+const cliArgs = process.argv.slice(2);
+const readCliArg = (flag) => {
+  const idx = cliArgs.indexOf(flag);
+  if (idx !== -1 && cliArgs[idx + 1]) return cliArgs[idx + 1];
+  const eq = cliArgs.find(a => a.startsWith(`${flag}=`));
+  return eq ? eq.slice(flag.length + 1) : '';
+};
+const PORT = Number(readCliArg('--port') || process.env.PORT) || 3000;
+const HOST = readCliArg('--host') || process.env.HOST || '0.0.0.0';
+const SERVER_VERSION = '25.3.20';
 const SESSION_TTL_DEFAULT_MS = 24 * 60 * 60 * 1000;
 const SESSION_TTL_REMEMBER_MS = 30 * 24 * 60 * 60 * 1000;
 const PBKDF2_ITERATIONS = 100000;
@@ -1523,7 +1531,14 @@ app.get('*', (req, res) => {
   res.sendFile(path.join(__dirname, 'index.html'));
 });
 
-app.listen(PORT, '0.0.0.0', () => {
-  console.log(`[SAMX Server v${SERVER_VERSION}] Serving SAMX app on http://0.0.0.0:${PORT}`);
+const server = app.listen(PORT, HOST, () => {
+  console.log(`[SAMX Server v${SERVER_VERSION}] Serving SAMX app on http://${HOST}:${PORT}`);
 });
+
+const shutdown = () => {
+  server.close(() => process.exit(0));
+  setTimeout(() => process.exit(0), 2000).unref();
+};
+process.on('SIGTERM', shutdown);
+process.on('SIGINT', shutdown);
 

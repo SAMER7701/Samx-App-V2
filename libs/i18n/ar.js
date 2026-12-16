@@ -2194,6 +2194,8 @@
     'pr.targets.achievement': 'الإنجاز',
     'pr.targets.surplus': 'فائض {amount}',
     'pr.targets.deficit': 'عجز {amount}',
+    'pr.targets.surplusLabel': 'فائض',
+    'pr.targets.deficitLabel': 'عجز',
     'pr.targets.noTarget': 'غير محدد',
 
     'pr.staff.title': 'أداء ومبيعات الموظفين والدوام',
@@ -2205,7 +2207,7 @@
     'pr.staff.col.sales': 'المبيعات الفعلية',
     'pr.staff.col.achievement': 'الإنجاز والفارق',
     'pr.staff.daysRatio': '{worked} / {total} يوم',
-    'pr.staff.absentTag': 'غياب/إجازة {days} ي',
+    'pr.staff.absentTag': 'راحة / غير مسجّل: {days} ي',
     'pr.staff.teamTotal': 'إجمالي الفريق والمعرض',
     'pr.staff.unassignedExtra': 'شامل {amount} مبيعات عامة غير موزعة',
     'pr.staff.empty': 'لا يوجد موظفون مرتبطون بهذا النطاق حالياً.',

@@ -2194,6 +2194,8 @@
     'pr.targets.achievement': 'Achievement',
     'pr.targets.surplus': 'Surplus {amount}',
     'pr.targets.deficit': 'Deficit {amount}',
+    'pr.targets.surplusLabel': 'Surplus',
+    'pr.targets.deficitLabel': 'Deficit',
     'pr.targets.noTarget': 'Not set',
 
     'pr.staff.title': 'Staff Sales & Attendance',
@@ -2205,7 +2207,7 @@
     'pr.staff.col.sales': 'Actual Sales',
     'pr.staff.col.achievement': 'Achievement & Diff',
     'pr.staff.daysRatio': '{worked} / {total} d',
-    'pr.staff.absentTag': '{days}d off',
+    'pr.staff.absentTag': 'Off / Unrecorded: {days} d',
     'pr.staff.teamTotal': 'Team & Branch Total',
     'pr.staff.unassignedExtra': 'Includes {amount} general store sales',
     'pr.staff.empty': 'No staff members assigned in this scope.',

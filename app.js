@@ -4,7 +4,7 @@
 //  © 2026 SAMX - جميع الحقوق محفوظة
 // ================================================================
 
-const APP_VERSION = '25.3.19';
+const APP_VERSION = '25.3.20';
 const APP_NAME = 'SAMX';
 
 // ================================================================
@@ -12,7 +12,7 @@ const APP_NAME = 'SAMX';
 //  (In-App Interactive Living Documentation Schema)
 // ================================================================
 const SAMX_HELP_CENTER = Object.freeze({
-  version: '25.3.19',
+  version: '25.3.20',
   categories: [
     {
       id: 'routine',
@@ -3824,6 +3824,7 @@ const appInstance = createApp({
             absentDays++;
           }
         }
+        const offDays = Math.max(absentDays, Math.max(0, totalDays - (Number(m.workingDays) || 0)));
         const isTopSeller = idx === 0 && m.sales > 0;
         const pct = Number(m.achievementPct || 0);
         const statusTone = m.workingDays === 0 && m.sales === 0
@@ -3834,6 +3835,7 @@ const appInstance = createApp({
           rank: idx + 1,
           totalPeriodDays: totalDays,
           absentDays,
+          offDays,
           isTopSeller,
           statusTone,
         };
@@ -3866,6 +3868,25 @@ const appInstance = createApp({
       const analysis = this.periodReportAnalysis;
       if (!analysis || !Array.isArray(analysis.recommendations)) return [];
       return analysis.recommendations.slice(0, 4);
+    },
+
+    periodReportRecPairs() {
+      const recs = this.periodReportTopRecs || [];
+      const pairs = [];
+      for (let i = 0; i < recs.length; i += 2) {
+        pairs.push([recs[i], recs[i + 1] || null]);
+      }
+      return pairs;
+    },
+
+    periodReportHasPrevious() {
+      const dr = this.periodReportAnalysis?.drivers;
+      return !!(dr && dr.hasPrevious && dr.salesGrowthPct !== null);
+    },
+
+    periodReportHasDriversComparison() {
+      const dr = this.periodReportAnalysis?.drivers;
+      return !!(dr && dr.hasPrevious);
     },
 
     // ================================================================
@@ -5330,6 +5351,21 @@ const appInstance = createApp({
       return this.t(key, '', formatted);
     },
 
+    formatPrintRecText(key, params) {
+      const moneyKeys = new Set([
+        'deficit', 'surplus', 'gainSar', 'aurStep', 'currentAur',
+        'branchAtv', 'networkAtv', 'opportunitySar', 'sales', 'expected',
+        'weekendAvg', 'weekdayAvg', 'requiredDaily', 'currentDaily',
+      ]);
+      const formatted = {};
+      if (params && typeof params === 'object') {
+        for (const [k, v] of Object.entries(params)) {
+          formatted[k] = moneyKeys.has(k) ? this._formatReportPlainMoney(v) : v;
+        }
+      }
+      return this.t(key, '', formatted);
+    },
+
     sicDayLabel(dow) {
       const dayKeys = ['days.sun', 'days.mon', 'days.tue', 'days.wed', 'days.thu', 'days.fri', 'days.sat'];
       return this.t(dayKeys[Number(dow) || 0] || 'days.sun');
@@ -5339,6 +5375,12 @@ const appInstance = createApp({
       if (val === null || val === undefined || !Number.isFinite(Number(val))) return '—';
       const n = Number(val);
       return (n > 0 ? '+' : '') + n.toFixed(1) + '%';
+    },
+
+    formatSignedNum(val) {
+      const n = Math.round(Number(val) || 0);
+      if (n === 0) return '0';
+      return (n > 0 ? '+' : '-') + this.formatNum(Math.abs(n));
     },
 
     formatSignedSAR(val) {
@@ -5419,6 +5461,10 @@ const appInstance = createApp({
       }
     },
 
+    formatReportPlainMoney(amount) {
+      return this._formatReportPlainMoney(amount);
+    },
+
     _formatReportPlainMoney(amount) {
       const val = Math.round(Number(amount) || 0);
       const unit = this.currentLang === 'en' ? 'SAR' : 'ر.س';
@@ -5476,8 +5522,6 @@ const appInstance = createApp({
             pct: Number(dr.salesGrowthPct).toFixed(1),
             diff: this._formatReportSignedPlainMoney(dr.salesDeltaSar),
           }));
-        } else {
-          lines.push(this.t('pr.text.noGrowth'));
         }
       }
 
@@ -5514,8 +5558,8 @@ const appInstance = createApp({
         lines.push(this.t('pr.text.sectionStaff'));
         for (const row of this.periodReportStaffRows) {
           const crown = row.isTopSeller ? ' 👑' : '';
-          const absent = row.absentDays > 0
-            ? (isEn ? ` (${row.absentDays}d off)` : ` (غياب ${row.absentDays} ي)`)
+          const absent = row.offDays > 0
+            ? ` (${this.t('pr.staff.absentTag', '', { days: row.offDays })})`
             : '';
           lines.push(this.t('pr.text.staffLine', '', {
             rank: row.rank,
@@ -5544,17 +5588,19 @@ const appInstance = createApp({
           score: analysis.health?.score || 0,
           grade: gradeLabel,
         }));
-        const diagKey = analysis.drivers?.diagnosticKey || 'no_comparison';
-        lines.push(this.t('pr.text.driverLine', '', {
-          diag: this.t('sic.drivers.diag.' + diagKey),
-        }));
+        if (analysis.drivers && analysis.drivers.hasPrevious) {
+          const diagKey = analysis.drivers.diagnosticKey || 'no_comparison';
+          lines.push(this.t('pr.text.driverLine', '', {
+            diag: this.t('sic.drivers.diag.' + diagKey),
+          }));
+        }
 
-        const recs = (this.periodReportTopRecs || []).slice(0, 3);
+        const recs = (this.periodReportTopRecs || []).slice(0, 4);
         if (recs.length > 0) {
           lines.push(this.t('pr.text.recsHeader'));
           for (const rec of recs) {
-            const title = this.formatSicRecText(rec.titleKey, rec.params);
-            const desc = this.formatSicRecText(rec.descKey, rec.params);
+            const title = this.formatPrintRecText(rec.titleKey, rec.params);
+            const desc = this.formatPrintRecText(rec.descKey, rec.params);
             lines.push(this.t('pr.text.recItem', '', { title, desc }));
           }
         }
@@ -5599,9 +5645,13 @@ const appInstance = createApp({
     },
 
     async generatePeriodReportCanvas() {
-      const targetEl = this.$refs.comprehensiveReportCard || document.querySelector('.comprehensive-report-card');
+      const targetEl =
+        this.$refs.periodExportDesktopCard ||
+        document.querySelector('.period-export-desktop-card') ||
+        this.$refs.comprehensiveReportCard ||
+        document.querySelector('.comprehensive-report-card');
       if (!targetEl) {
-        console.error('[PeriodReport] comprehensive-report-card DOM element not found');
+        console.error('[PeriodReport] period-export-desktop-card DOM element not found');
         return null;
       }
 
@@ -5613,41 +5663,44 @@ const appInstance = createApp({
         console.error('[PeriodReport] html2canvas load error:', e);
       }
 
-      const exportWidth = 540; // 540px @2x = 1080px WhatsApp HD width, dynamic height with zero clipping
+      // ⭐ v25.3.20: قالب تنفيذي عريض معزول بعرض ثابت 1080px (@2x = 2160px) يتجاوز كلياً قواعد الجوال
+      const exportWidth = 1080;
       const exportContainer = document.createElement('div');
+      exportContainer.className = 'period-export-offscreen-host';
       exportContainer.style.position = 'fixed';
       exportContainer.style.top = '0';
-      exportContainer.style.left = '-10000px';
+      exportContainer.style.left = '-14000px';
       exportContainer.style.width = `${exportWidth}px`;
+      exportContainer.style.minWidth = `${exportWidth}px`;
+      exportContainer.style.maxWidth = `${exportWidth}px`;
       exportContainer.style.height = 'auto';
       exportContainer.style.zIndex = '-1';
       exportContainer.style.pointerEvents = 'none';
       exportContainer.style.overflow = 'visible';
       exportContainer.style.opacity = '1';
-      exportContainer.style.background = '#060d1b';
+      exportContainer.style.background = '#081123';
 
       const clone = targetEl.cloneNode(true);
-      clone.classList.add('is-export-card');
+      clone.classList.add('period-export-desktop-card', 'is-export-live-clone');
+      clone.removeAttribute('id');
       clone.style.display = 'flex';
       clone.style.flexDirection = 'column';
       clone.style.width = `${exportWidth}px`;
+      clone.style.minWidth = `${exportWidth}px`;
       clone.style.maxWidth = `${exportWidth}px`;
       clone.style.height = 'auto';
-      clone.style.minHeight = '760px';
+      clone.style.minHeight = '0';
       clone.style.maxHeight = 'none';
       clone.style.overflow = 'visible';
       clone.style.margin = '0';
-      clone.style.borderRadius = '0';
       clone.style.boxShadow = 'none';
       clone.style.transform = 'none';
       clone.style.transition = 'none';
       clone.style.boxSizing = 'border-box';
-      clone.style.background = 'linear-gradient(170deg, #060d1b 0%, #091529 55%, #060e1d 100%)';
-      clone.style.color = '#ffffff';
       clone.style.letterSpacing = '0px';
       clone.setAttribute('dir', this.currentLang === 'en' ? 'ltr' : 'rtl');
 
-      const logoImg = clone.querySelector('.pr-logo img');
+      const logoImg = clone.querySelector('.ped-logo img, .pr-logo img');
       if (logoImg) {
         try {
           const logoData = await getLogoDataURL(this.activeLogo);
@@ -5678,7 +5731,7 @@ const appInstance = createApp({
 
         const measuredScroll = Math.ceil(clone.scrollHeight || 0);
         const measuredRect = Math.ceil(clone.getBoundingClientRect ? clone.getBoundingClientRect().height : 0);
-        const exportHeight = Math.max(760, measuredScroll, measuredRect) + 8;
+        const exportHeight = Math.max(540, measuredScroll, measuredRect) + 4;
         clone.style.height = `${exportHeight}px`;
         exportContainer.style.height = `${exportHeight}px`;
 
@@ -5691,7 +5744,7 @@ const appInstance = createApp({
                 height: exportHeight,
                 useCORS: true,
                 allowTaint: false,
-                backgroundColor: '#060d1b',
+                backgroundColor: '#081123',
                 logging: false,
                 scrollX: 0,
                 scrollY: 0,
@@ -5726,7 +5779,7 @@ const appInstance = createApp({
                     windowWidth: exportWidth,
                     windowHeight: exportHeight,
                     pixelRatio,
-                    backgroundColor: '#060d1b',
+                    backgroundColor: '#081123',
                     cacheBust: false,
                   });
                   if (dataUrl) {

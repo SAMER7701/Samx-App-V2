@@ -12994,6 +12994,13 @@ html.light .pr-quick-shortcut-btn:hover {
   color: #94a3b8;
 }
 
+.signed-num {
+  direction: ltr;
+  unicode-bidi: isolate;
+  display: inline-block;
+  font-variant-numeric: tabular-nums;
+}
+
 .tone-surplus { color: #34d399; }
 .tone-warn { color: #fbbf24; }
 .tone-deficit { color: #f87171; }
@@ -13072,8 +13079,13 @@ html.light .pr-quick-shortcut-btn:hover {
 .pr-target-fill.tone-muted { background: #64748b; }
 
 .pr-target-diff {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  flex-wrap: nowrap;
   font-size: 12.5px;
   font-weight: 800;
+  white-space: nowrap;
 }
 
 /* ---------- Block 4: Staff Sales & Attendance ---------- */
@@ -13743,6 +13755,9 @@ html.light .comprehensive-report-card:not(.is-export-card) .pr-health-badge.grad
 html.light .comprehensive-report-card:not(.is-export-card) .pr-health-badge.grade-critical {
   background: #fef2f2; border-color: #fca5a5; color: #b91c1c;
 }
+html.light .comprehensive-report-card:not(.is-export-card) .pr-health-badge.grade-neutral {
+  background: #f1f5f9; border-color: #cbd5e1; color: #334155;
+}
 
 html.light .comprehensive-report-card:not(.is-export-card) .pr-inline-alert.is-danger {
   background: #fef2f2; border-color: #fca5a5; color: #991b1b;
@@ -13758,122 +13773,7 @@ html.light .comprehensive-report-card:not(.is-export-card) .pr-rec-prio.prio-med
 html.light .comprehensive-report-card:not(.is-export-card) .pr-rec-prio.prio-positive { background: #d1fae5; color: #065f46; }
 
 /* ========================================================================
-   WHATSAPP EXPORT CARD (540px @2x = 1080px) — Always Crisp Luxury Dark
-   ======================================================================== */
-.comprehensive-report-card.is-export-card,
-.comprehensive-report-card.is-export-card * {
-  letter-spacing: 0 !important;
-}
-
-.comprehensive-report-card.is-export-card {
-  width: 540px !important;
-  max-width: 540px !important;
-  padding: 18px !important;
-  gap: 12px !important;
-  border-radius: 18px !important;
-  background: #0b1427 !important;
-  border: 1.5px solid rgba(212, 168, 75, 0.38) !important;
-  color: #f1f5f9 !important;
-  box-shadow: none !important;
-}
-
-.comprehensive-report-card.is-export-card .pr-block {
-  padding: 13px 14px !important;
-  background: #101d36 !important;
-  border: 1px solid rgba(148, 163, 184, 0.18) !important;
-}
-
-.comprehensive-report-card.is-export-card .pr-header-bar {
-  background: #0a172b !important;
-  border-color: rgba(212, 168, 75, 0.42) !important;
-  flex-direction: row !important;
-  align-items: center !important;
-  justify-content: space-between !important;
-  gap: 12px !important;
-}
-
-.comprehensive-report-card.is-export-card .pr-header-identity {
-  flex: 1 1 auto !important;
-  min-width: 0 !important;
-  width: auto !important;
-}
-
-.comprehensive-report-card.is-export-card .pr-header-meta {
-  flex: 0 0 auto !important;
-  width: auto !important;
-  max-width: 52% !important;
-  align-items: flex-end !important;
-  text-align: end !important;
-  padding-top: 0 !important;
-  border-top: none !important;
-}
-
-.comprehensive-report-card.is-export-card .pr-branch-name {
-  font-size: 18px !important;
-  color: #ffffff !important;
-  word-break: normal !important;
-  overflow-wrap: break-word !important;
-}
-
-.comprehensive-report-card.is-export-card .pr-hero-top {
-  flex-direction: row !important;
-  align-items: flex-start !important;
-  justify-content: space-between !important;
-  flex-wrap: nowrap !important;
-  gap: 10px !important;
-}
-
-.comprehensive-report-card.is-export-card .pr-hero-growth-col {
-  width: auto !important;
-  align-items: flex-end !important;
-  text-align: end !important;
-  flex-shrink: 0 !important;
-}
-
-.comprehensive-report-card.is-export-card .pr-hero-amount {
-  font-size: 28px !important;
-}
-
-.comprehensive-report-card.is-export-card .pr-quality-strip {
-  grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
-  gap: 6px !important;
-}
-
-.comprehensive-report-card.is-export-card .pr-quality-cell {
-  padding: 7px 6px !important;
-  text-align: center;
-  grid-column: auto !important;
-}
-
-.comprehensive-report-card.is-export-card .pr-q-label {
-  font-size: 10px !important;
-}
-
-.comprehensive-report-card.is-export-card .pr-q-val {
-  font-size: 13px !important;
-}
-
-.comprehensive-report-card.is-export-card .pr-targets-grid {
-  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
-  gap: 8px !important;
-}
-
-.comprehensive-report-card.is-export-card .pr-target-card {
-  padding: 10px !important;
-}
-
-/* Use stacked staff cards inside 540px WhatsApp export so zero columns ever clip */
-.comprehensive-report-card.is-export-card .pr-staff-table-wrap {
-  display: none !important;
-}
-
-.comprehensive-report-card.is-export-card .pr-staff-cards {
-  display: flex !important;
-  gap: 8px !important;
-}
-
-/* ========================================================================
-   RESPONSIVE BREAKPOINTS (Tablet <= 1023px & Mobile <= 640px)
+   RESPONSIVE BREAKPOINTS (Tablet <= 1023px & Mobile <= 640px) — Interactive Screen Only
    ======================================================================== */
 @media (max-width: 1023px) {
   .pr-controls-top {
@@ -13987,168 +13887,1379 @@ html.light .comprehensive-report-card:not(.is-export-card) .pr-rec-prio.prio-pos
 }
 
 /* ========================================================================
-   🖨️ OFFICIAL A4 PDF PRINT LAYOUT (Isolated via body.printing-period-report)
+   🖼️ v25.3.20: ISOLATED 1080px EXECUTIVE DESKTOP IMAGE EXPORT CARD
+   Placed AFTER all @media queries — immune to mobile breakpoints & html.light
    ======================================================================== */
+.pr-export-template-host {
+  display: none !important;
+  position: fixed !important;
+  left: -20000px !important;
+  top: 0 !important;
+  width: 0 !important;
+  height: 0 !important;
+  overflow: hidden !important;
+  pointer-events: none !important;
+}
+
+.period-export-desktop-card,
+.period-export-desktop-card * {
+  box-sizing: border-box !important;
+  letter-spacing: 0 !important;
+}
+
+.period-export-desktop-card {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 12px !important;
+  width: 1080px !important;
+  min-width: 1080px !important;
+  max-width: 1080px !important;
+  padding: 20px 22px 16px !important;
+  background: linear-gradient(168deg, #071022 0%, #0b1730 52%, #071021 100%) !important;
+  color: #f1f5f9 !important;
+  font-family: 'SaudiRiyal', 'Cairo', 'Tajawal', system-ui, -apple-system, sans-serif !important;
+  border: 1.5px solid rgba(212, 168, 75, 0.34) !important;
+  border-radius: 0 !important;
+  overflow: visible !important;
+}
+
+.period-export-desktop-card .ped-block {
+  width: 100% !important;
+  padding: 13px 16px !important;
+  border-radius: 13px !important;
+  background: rgba(15, 27, 50, 0.88) !important;
+  border: 1px solid rgba(148, 163, 184, 0.2) !important;
+}
+
+/* Block 1: Compact Single-Row Header */
+.period-export-desktop-card .ped-header {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 16px !important;
+  padding: 13px 18px !important;
+  background: linear-gradient(135deg, #0a172d 0%, #122446 100%) !important;
+  border: 1px solid rgba(212, 168, 75, 0.44) !important;
+}
+
+.period-export-desktop-card .ped-header-start {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  gap: 13px !important;
+  min-width: 0 !important;
+  flex: 1 1 auto !important;
+}
+
+.period-export-desktop-card .ped-logo {
+  width: 44px !important;
+  height: 44px !important;
+  border-radius: 11px !important;
+  background: #ffffff !important;
+  border: 1.5px solid rgba(212, 168, 75, 0.65) !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  padding: 5px !important;
+  flex-shrink: 0 !important;
+  overflow: hidden !important;
+}
+
+.period-export-desktop-card .ped-logo img {
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: contain !important;
+}
+
+.period-export-desktop-card .ped-brand-text {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 2px !important;
+  min-width: 0 !important;
+}
+
+.period-export-desktop-card .ped-company-name {
+  font-size: 13px !important;
+  font-weight: 800 !important;
+  color: #e6c074 !important;
+  line-height: 1.2 !important;
+}
+
+.period-export-desktop-card .ped-branch-name {
+  margin: 0 !important;
+  font-size: 22px !important;
+  font-weight: 900 !important;
+  color: #ffffff !important;
+  line-height: 1.2 !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+}
+
+.period-export-desktop-card .ped-header-end {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: flex-end !important;
+  gap: 4px !important;
+  text-align: end !important;
+  flex-shrink: 0 !important;
+}
+
+.period-export-desktop-card .ped-report-badge {
+  display: inline-flex !important;
+  align-items: center !important;
+  padding: 4px 12px !important;
+  border-radius: 999px !important;
+  background: rgba(212, 168, 75, 0.18) !important;
+  border: 1px solid rgba(212, 168, 75, 0.55) !important;
+  color: #f3d48c !important;
+  font-size: 12px !important;
+  font-weight: 800 !important;
+  white-space: nowrap !important;
+}
+
+.period-export-desktop-card .ped-date-range {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 7px !important;
+  font-size: 14px !important;
+  font-weight: 800 !important;
+  color: #ffffff !important;
+}
+
+.period-export-desktop-card .ped-range-sep {
+  color: #d4a84b !important;
+}
+
+.period-export-desktop-card .ped-days-line {
+  font-size: 12px !important;
+  font-weight: 700 !important;
+  color: #94a3b8 !important;
+}
+
+/* Block 2: Unified Overall Performance + 5 Quality Boxes Row */
+.period-export-desktop-card .ped-hero-row {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 18px !important;
+  padding: 14px 16px !important;
+}
+
+.period-export-desktop-card .ped-hero-main {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 5px !important;
+  flex: 0 0 430px !important;
+  min-width: 0 !important;
+}
+
+.period-export-desktop-card .ped-hero-label {
+  font-size: 12px !important;
+  font-weight: 700 !important;
+  color: #94a3b8 !important;
+}
+
+.period-export-desktop-card .ped-hero-value-line {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: baseline !important;
+  gap: 8px !important;
+  flex-wrap: wrap !important;
+}
+
+.period-export-desktop-card .ped-hero-amount {
+  font-size: 36px !important;
+  font-weight: 900 !important;
+  line-height: 1.08 !important;
+  color: #ffffff !important;
+}
+
+.period-export-desktop-card .ped-hero-currency {
+  font-family: 'SaudiRiyal', 'Cairo', sans-serif !important;
+  font-size: 21px !important;
+  font-weight: 800 !important;
+  color: #e6c074 !important;
+}
+
+.period-export-desktop-card .ped-growth-badge {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 5px !important;
+  padding: 3px 9px !important;
+  border-radius: 8px !important;
+  font-size: 12px !important;
+  font-weight: 800 !important;
+  border: 1px solid transparent !important;
+}
+
+.period-export-desktop-card .ped-growth-badge.is-up {
+  background: rgba(16, 185, 129, 0.16) !important;
+  border-color: rgba(16, 185, 129, 0.42) !important;
+  color: #34d399 !important;
+}
+
+.period-export-desktop-card .ped-growth-badge.is-down {
+  background: rgba(239, 68, 68, 0.16) !important;
+  border-color: rgba(239, 68, 68, 0.42) !important;
+  color: #f87171 !important;
+}
+
+.period-export-desktop-card .ped-hero-meta-line {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  gap: 6px !important;
+  font-size: 12.5px !important;
+  color: #cbd5e1 !important;
+}
+
+.period-export-desktop-card .ped-avg-daily strong {
+  color: #ffffff !important;
+  font-weight: 800 !important;
+}
+
+.period-export-desktop-card .ped-month-ref {
+  font-size: 11.5px !important;
+  color: #94a3b8 !important;
+}
+
+.period-export-desktop-card .ped-quality-row {
+  display: grid !important;
+  grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+  gap: 8px !important;
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+}
+
+.period-export-desktop-card .ped-q-box {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 4px !important;
+  padding: 10px 8px !important;
+  border-radius: 10px !important;
+  background: rgba(8, 16, 33, 0.85) !important;
+  border: 1px solid rgba(148, 163, 184, 0.16) !important;
+  text-align: center !important;
+}
+
+.period-export-desktop-card .ped-q-label {
+  font-size: 11px !important;
+  font-weight: 700 !important;
+  color: #94a3b8 !important;
+  white-space: nowrap !important;
+}
+
+.period-export-desktop-card .ped-q-val {
+  font-size: 16px !important;
+  font-weight: 900 !important;
+  color: #f8fafc !important;
+  white-space: nowrap !important;
+}
+
+.period-export-desktop-card .ped-q-val small {
+  font-family: 'SaudiRiyal', 'Cairo', sans-serif !important;
+  font-size: 12px !important;
+  color: #e6c074 !important;
+  font-weight: 700 !important;
+}
+
+/* Section Headers */
+.period-export-desktop-card .ped-sec-head {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 12px !important;
+  margin-bottom: 10px !important;
+}
+
+.period-export-desktop-card .ped-sec-title {
+  margin: 0 !important;
+  font-size: 15px !important;
+  font-weight: 800 !important;
+  color: #ffffff !important;
+}
+
+.period-export-desktop-card .ped-sec-sub {
+  font-size: 12px !important;
+  font-weight: 700 !important;
+  color: #94a3b8 !important;
+}
+
+/* Block 3: Forced 3-Column Target Grid */
+.period-export-desktop-card .ped-targets-grid {
+  display: grid !important;
+  grid-template-columns: repeat(3, 1fr) !important;
+  gap: 12px !important;
+  width: 100% !important;
+}
+
+.period-export-desktop-card .ped-target-card {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 8px !important;
+  padding: 12px 14px !important;
+  border-radius: 11px !important;
+  background: rgba(8, 16, 33, 0.85) !important;
+  border: 1px solid rgba(148, 163, 184, 0.18) !important;
+}
+
+.period-export-desktop-card .ped-target-card.status-surplus {
+  border-color: rgba(16, 185, 129, 0.42) !important;
+}
+
+.period-export-desktop-card .ped-target-head {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 8px !important;
+}
+
+.period-export-desktop-card .ped-target-name {
+  font-size: 13.5px !important;
+  font-weight: 800 !important;
+  color: #e2e8f0 !important;
+  white-space: nowrap !important;
+}
+
+.period-export-desktop-card .ped-target-pct {
+  font-size: 17px !important;
+  font-weight: 900 !important;
+  white-space: nowrap !important;
+}
+
+.period-export-desktop-card .ped-target-req {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 8px !important;
+  font-size: 12px !important;
+  color: #94a3b8 !important;
+  white-space: nowrap !important;
+}
+
+.period-export-desktop-card .ped-target-req strong {
+  color: #f8fafc !important;
+  font-size: 13px !important;
+  font-weight: 800 !important;
+  white-space: nowrap !important;
+}
+
+.period-export-desktop-card .ped-target-track {
+  height: 7px !important;
+  border-radius: 999px !important;
+  background: rgba(148, 163, 184, 0.18) !important;
+  overflow: hidden !important;
+}
+
+.period-export-desktop-card .ped-target-fill {
+  height: 100% !important;
+  border-radius: 999px !important;
+}
+
+.period-export-desktop-card .ped-target-fill.tone-surplus { background: #10b981 !important; }
+.period-export-desktop-card .ped-target-fill.tone-warn { background: #f59e0b !important; }
+.period-export-desktop-card .ped-target-fill.tone-deficit { background: #ef4444 !important; }
+.period-export-desktop-card .ped-target-fill.tone-muted { background: #64748b !important; }
+
+.period-export-desktop-card .ped-target-diff {
+  display: inline-flex !important;
+  align-items: baseline !important;
+  gap: 5px !important;
+  font-size: 12.5px !important;
+  font-weight: 800 !important;
+  white-space: nowrap !important;
+}
+
+/* Block 4: Forced Horizontal Executive Staff Table */
+.period-export-desktop-card .ped-staff-table {
+  display: table !important;
+  width: 100% !important;
+  table-layout: fixed !important;
+  border-collapse: collapse !important;
+  font-size: 13px !important;
+}
+
+.period-export-desktop-card .ped-staff-table thead { display: table-header-group !important; }
+.period-export-desktop-card .ped-staff-table tbody { display: table-row-group !important; }
+.period-export-desktop-card .ped-staff-table tfoot { display: table-footer-group !important; }
+.period-export-desktop-card .ped-staff-table tr { display: table-row !important; }
+.period-export-desktop-card .ped-staff-table th,
+.period-export-desktop-card .ped-staff-table td { display: table-cell !important; }
+
+.period-export-desktop-card .ped-col-emp { width: 32% !important; }
+.period-export-desktop-card .ped-col-att { width: 14% !important; }
+.period-export-desktop-card .ped-col-target { width: 16% !important; }
+.period-export-desktop-card .ped-col-sales { width: 16% !important; }
+.period-export-desktop-card .ped-col-ach { width: 22% !important; }
+
+.period-export-desktop-card .ped-staff-table th {
+  padding: 8px 10px !important;
+  text-align: start !important;
+  font-size: 11.5px !important;
+  font-weight: 800 !important;
+  color: #94a3b8 !important;
+  background: rgba(8, 16, 33, 0.72) !important;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.24) !important;
+  white-space: nowrap !important;
+}
+
+.period-export-desktop-card .ped-staff-table td {
+  padding: 8px 10px !important;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.12) !important;
+  color: #e2e8f0 !important;
+  vertical-align: middle !important;
+  white-space: nowrap !important;
+}
+
+.period-export-desktop-card .ped-staff-table tbody tr.is-top-seller {
+  background: rgba(212, 168, 75, 0.09) !important;
+}
+
+.period-export-desktop-card .ped-emp-cell {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  gap: 8px !important;
+  min-width: 0 !important;
+}
+
+.period-export-desktop-card .ped-emp-rank {
+  width: 22px !important;
+  height: 22px !important;
+  border-radius: 6px !important;
+  background: rgba(148, 163, 184, 0.16) !important;
+  color: #cbd5e1 !important;
+  font-size: 11.5px !important;
+  font-weight: 800 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  flex-shrink: 0 !important;
+}
+
+.period-export-desktop-card .is-top-seller .ped-emp-rank {
+  background: rgba(212, 168, 75, 0.26) !important;
+  color: #f3d48c !important;
+}
+
+.period-export-desktop-card .ped-emp-name {
+  font-weight: 800 !important;
+  color: #ffffff !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+}
+
+.period-export-desktop-card .ped-top-tag {
+  display: inline-flex !important;
+  align-items: center !important;
+  padding: 2px 7px !important;
+  border-radius: 6px !important;
+  background: rgba(212, 168, 75, 0.2) !important;
+  border: 1px solid rgba(212, 168, 75, 0.45) !important;
+  color: #f3d48c !important;
+  font-size: 10.5px !important;
+  font-weight: 800 !important;
+  flex-shrink: 0 !important;
+}
+
+.period-export-desktop-card .ped-ach-inline {
+  display: inline-flex !important;
+  align-items: baseline !important;
+  gap: 5px !important;
+}
+
+.period-export-desktop-card .ped-ach-inline small {
+  font-size: 11.5px !important;
+  font-weight: 700 !important;
+  opacity: 0.92 !important;
+}
+
+.period-export-desktop-card .ped-team-total-row td {
+  padding: 10px 10px !important;
+  border-top: 1.5px solid rgba(212, 168, 75, 0.48) !important;
+  border-bottom: none !important;
+  background: rgba(212, 168, 75, 0.1) !important;
+  color: #ffffff !important;
+}
+
+.period-export-desktop-card .ped-total-sales {
+  color: #f3d48c !important;
+  font-size: 14px !important;
+}
+
+.period-export-desktop-card .ped-extra-note {
+  margin-inline-start: 6px !important;
+  color: #94a3b8 !important;
+  font-size: 11px !important;
+  font-weight: 600 !important;
+}
+
+.period-export-desktop-card .ped-empty-note {
+  padding: 12px !important;
+  text-align: center !important;
+  color: #94a3b8 !important;
+  font-size: 12.5px !important;
+}
+
+/* Block 5: Stats Summary & Forced 2x2 Recommendations Grid */
+.period-export-desktop-card .ped-health-badge {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  padding: 4px 12px !important;
+  border-radius: 999px !important;
+  font-size: 12.5px !important;
+  font-weight: 800 !important;
+  border: 1px solid rgba(148, 163, 184, 0.3) !important;
+  background: rgba(148, 163, 184, 0.14) !important;
+  color: #e2e8f0 !important;
+}
+
+.period-export-desktop-card .ped-health-badge.grade-excellent { background: rgba(16, 185, 129, 0.18) !important; border-color: rgba(16, 185, 129, 0.46) !important; color: #34d399 !important; }
+.period-export-desktop-card .ped-health-badge.grade-good { background: rgba(56, 189, 248, 0.18) !important; border-color: rgba(56, 189, 248, 0.46) !important; color: #7dd3fc !important; }
+.period-export-desktop-card .ped-health-badge.grade-watch { background: rgba(245, 158, 11, 0.18) !important; border-color: rgba(245, 158, 11, 0.46) !important; color: #fbbf24 !important; }
+.period-export-desktop-card .ped-health-badge.grade-critical { background: rgba(239, 68, 68, 0.18) !important; border-color: rgba(239, 68, 68, 0.46) !important; color: #f87171 !important; }
+
+.period-export-desktop-card .ped-driver-bar {
+  padding: 9px 12px !important;
+  border-radius: 10px !important;
+  background: rgba(8, 16, 33, 0.85) !important;
+  border: 1px solid rgba(148, 163, 184, 0.16) !important;
+  margin-bottom: 10px !important;
+}
+
+.period-export-desktop-card .ped-driver-top {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 10px !important;
+  margin-bottom: 4px !important;
+}
+
+.period-export-desktop-card .ped-driver-kicker {
+  font-size: 12px !important;
+  font-weight: 800 !important;
+  color: #e6c074 !important;
+}
+
+.period-export-desktop-card .ped-driver-impacts {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 7px !important;
+  font-size: 11.5px !important;
+  font-weight: 700 !important;
+  color: #94a3b8 !important;
+}
+
+.period-export-desktop-card .ped-driver-text {
+  margin: 0 !important;
+  font-size: 12px !important;
+  line-height: 1.45 !important;
+  color: #cbd5e1 !important;
+}
+
+.period-export-desktop-card .ped-alerts-row {
+  display: flex !important;
+  flex-direction: row !important;
+  gap: 10px !important;
+  margin-bottom: 10px !important;
+}
+
+.period-export-desktop-card .ped-alert-pill {
+  flex: 1 1 0 !important;
+  display: flex !important;
+  align-items: center !important;
+  gap: 7px !important;
+  padding: 7px 11px !important;
+  border-radius: 9px !important;
+  font-size: 12px !important;
+  font-weight: 700 !important;
+}
+
+.period-export-desktop-card .ped-alert-pill.is-danger {
+  background: rgba(239, 68, 68, 0.16) !important;
+  border: 1px solid rgba(239, 68, 68, 0.4) !important;
+  color: #fca5a5 !important;
+}
+
+.period-export-desktop-card .ped-alert-pill.is-warning {
+  background: rgba(245, 158, 11, 0.16) !important;
+  border: 1px solid rgba(245, 158, 11, 0.4) !important;
+  color: #fcd34d !important;
+}
+
+.period-export-desktop-card .ped-recs-grid {
+  display: grid !important;
+  grid-template-columns: repeat(2, 1fr) !important;
+  gap: 10px !important;
+  width: 100% !important;
+}
+
+.period-export-desktop-card .ped-rec-card {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 5px !important;
+  padding: 10px 12px !important;
+  border-radius: 10px !important;
+  background: rgba(8, 16, 33, 0.85) !important;
+  border: 1px solid rgba(148, 163, 184, 0.16) !important;
+  border-inline-start: 3.5px solid #64748b !important;
+}
+
+.period-export-desktop-card .ped-rec-card.prio-critical { border-inline-start-color: #ef4444 !important; }
+.period-export-desktop-card .ped-rec-card.prio-high { border-inline-start-color: #f59e0b !important; }
+.period-export-desktop-card .ped-rec-card.prio-medium { border-inline-start-color: #38bdf8 !important; }
+.period-export-desktop-card .ped-rec-card.prio-low,
+.period-export-desktop-card .ped-rec-card.prio-positive { border-inline-start-color: #10b981 !important; }
+
+.period-export-desktop-card .ped-rec-head {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 8px !important;
+}
+
+.period-export-desktop-card .ped-rec-title {
+  font-size: 12.5px !important;
+  font-weight: 800 !important;
+  color: #f8fafc !important;
+  line-height: 1.3 !important;
+}
+
+.period-export-desktop-card .ped-rec-prio {
+  font-size: 10px !important;
+  font-weight: 800 !important;
+  padding: 2px 7px !important;
+  border-radius: 6px !important;
+  background: rgba(148, 163, 184, 0.16) !important;
+  color: #cbd5e1 !important;
+  white-space: nowrap !important;
+  flex-shrink: 0 !important;
+}
+
+.period-export-desktop-card .ped-rec-prio.prio-critical { background: rgba(239, 68, 68, 0.2) !important; color: #fca5a5 !important; }
+.period-export-desktop-card .ped-rec-prio.prio-high { background: rgba(245, 158, 11, 0.2) !important; color: #fcd34d !important; }
+.period-export-desktop-card .ped-rec-prio.prio-medium { background: rgba(56, 189, 248, 0.2) !important; color: #7dd3fc !important; }
+.period-export-desktop-card .ped-rec-prio.prio-positive { background: rgba(16, 185, 129, 0.2) !important; color: #6ee7b7 !important; }
+
+.period-export-desktop-card .ped-rec-desc {
+  margin: 0 !important;
+  font-size: 11.5px !important;
+  line-height: 1.45 !important;
+  color: #94a3b8 !important;
+}
+
+.period-export-desktop-card .ped-footer {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  padding-top: 8px !important;
+  border-top: 1px solid rgba(148, 163, 184, 0.18) !important;
+  font-size: 11.5px !important;
+  font-weight: 700 !important;
+  color: #94a3b8 !important;
+}
+
+.period-export-desktop-card .tone-surplus { color: #34d399 !important; }
+.period-export-desktop-card .tone-warn { color: #fbbf24 !important; }
+.period-export-desktop-card .tone-deficit { color: #f87171 !important; }
+.period-export-desktop-card .tone-muted,
+.period-export-desktop-card .tone-inactive,
+.period-export-desktop-card .tone-neutral { color: #94a3b8 !important; }
+
+/* ========================================================================
+   🖨️ v25.3.20: ISOLATED SINGLE-PAGE A4 PDF PRINT SHEET (#periodReportPrintSheet)
+   Hidden on screen; shown exclusively inside @media print with classic HTML tables
+   ======================================================================== */
+#periodReportPrintSheet {
+  display: none;
+}
+
+.pr-print-sar-svg {
+  display: inline-block;
+  width: 0.92em;
+  height: 0.92em;
+  vertical-align: -0.1em;
+  fill: currentColor;
+  flex-shrink: 0;
+  margin-inline-start: 0.22em;
+}
+
 @media print {
   @page {
     size: A4 portrait;
-    margin: 12mm;
+    margin: 9mm 10mm;
   }
 
+  html,
   body.printing-period-report {
+    margin: 0 !important;
+    padding: 0 !important;
     background: #ffffff !important;
     color: #0f172a !important;
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;
   }
 
-  body.printing-period-report .app-header,
-  body.printing-period-report .mobile-bottom-nav,
-  body.printing-period-report .bottom-nav,
-  body.printing-period-report .dashboard-floating-dock,
-  body.printing-period-report .alerts-drawer-backdrop,
-  body.printing-period-report .bottom-sheet-overlay,
-  body.printing-period-report .modal-overlay,
-  body.printing-period-report .toast-host,
-  body.printing-period-report .welcome-screen,
-  body.printing-period-report .inner-page:not(.period-report-page),
-  body.printing-period-report .pr-no-print {
+  /* عزل تام: إخفاء كل ما عدا #app وكل ما داخل #app عدا ورقة الطباعة المعزولة */
+  body.printing-period-report > :not(#app) {
     display: none !important;
   }
 
-  body.printing-period-report .period-report-page {
+  body.printing-period-report #app {
     display: block !important;
-    max-width: 100% !important;
     width: 100% !important;
+    max-width: 100% !important;
     margin: 0 !important;
+    padding: 0 !important;
+    min-height: 0 !important;
+    background: #ffffff !important;
+  }
+
+  body.printing-period-report #app > :not(#periodReportPrintSheet) {
+    display: none !important;
+  }
+
+  body.printing-period-report #periodReportPrintSheet {
+    display: block !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+    color: #0f172a !important;
+    font-family: 'Cairo', 'Tajawal', system-ui, -apple-system, 'Segoe UI', Tahoma, Arial, sans-serif !important;
+    font-size: 9pt !important;
+    line-height: 1.35 !important;
+    box-sizing: border-box !important;
+  }
+
+  body.printing-period-report #periodReportPrintSheet *,
+  body.printing-period-report #periodReportPrintSheet *::before,
+  body.printing-period-report #periodReportPrintSheet *::after {
+    box-sizing: border-box !important;
+    font-family: 'Cairo', 'Tajawal', system-ui, -apple-system, 'Segoe UI', Tahoma, Arial, sans-serif !important;
+  }
+
+  body.printing-period-report .prp-table {
+    width: 100% !important;
+    table-layout: fixed !important;
+    border-collapse: collapse !important;
+    margin: 0 !important;
+  }
+
+  /* Block 1: Header Table */
+  body.printing-period-report .prp-header-table {
+    background: #f8fafc !important;
+    border: 1px solid #cbd5e1 !important;
+    border-top: 3px solid #b48629 !important;
+    margin-bottom: 8px !important;
+  }
+
+  body.printing-period-report .prp-header-start {
+    width: 58% !important;
+    padding: 8px 10px !important;
+    vertical-align: middle !important;
+  }
+
+  body.printing-period-report .prp-header-end {
+    width: 42% !important;
+    padding: 8px 10px !important;
+    vertical-align: middle !important;
+    text-align: end !important;
+  }
+
+  body.printing-period-report .prp-brand-inner {
+    width: auto !important;
+    border-collapse: collapse !important;
+  }
+
+  body.printing-period-report .prp-logo-cell {
+    width: 36px !important;
+    vertical-align: middle !important;
     padding: 0 !important;
   }
 
-  body.printing-period-report .comprehensive-report-card {
+  body.printing-period-report .prp-logo-box {
+    width: 32px !important;
+    height: 32px !important;
+    border: 1px solid #d4a84b !important;
+    border-radius: 7px !important;
     background: #ffffff !important;
-    color: #0f172a !important;
-    border: 1px solid #cbd5e1 !important;
-    border-radius: 10px !important;
-    box-shadow: none !important;
-    padding: 14px !important;
-    gap: 12px !important;
-    font-family: 'SaudiRiyal', 'Cairo', 'Tajawal', sans-serif !important;
+    padding: 3px !important;
+    text-align: center !important;
   }
 
-  body.printing-period-report .pr-block {
-    background: #ffffff !important;
-    border: 1px solid #cbd5e1 !important;
-    border-radius: 8px !important;
-    padding: 12px 14px !important;
-    break-inside: avoid;
-    page-break-inside: avoid;
+  body.printing-period-report .prp-logo-box img {
+    width: 24px !important;
+    height: 24px !important;
+    object-fit: contain !important;
+    display: block !important;
+    margin: 0 auto !important;
   }
 
-  body.printing-period-report .pr-header-bar {
-    background: #f8fafc !important;
-    border: 1.5px solid #94a3b8 !important;
-    color: #0f172a !important;
+  body.printing-period-report .prp-brand-meta {
+    padding-inline-start: 8px !important;
+    vertical-align: middle !important;
   }
 
-  body.printing-period-report .pr-company-name,
-  body.printing-period-report .pr-hero-currency,
-  body.printing-period-report .pr-q-val small,
-  body.printing-period-report .pr-driver-kicker,
-  body.printing-period-report .pr-total-sales-val {
+  body.printing-period-report .prp-company-name {
+    font-size: 8.5pt !important;
+    font-weight: 800 !important;
     color: #92400e !important;
+    line-height: 1.2 !important;
   }
 
-  body.printing-period-report .pr-branch-name,
-  body.printing-period-report .pr-period-range,
-  body.printing-period-report .pr-hero-amount,
-  body.printing-period-report .pr-section-title,
-  body.printing-period-report .pr-q-val,
-  body.printing-period-report .pr-target-name,
-  body.printing-period-report .pr-target-req strong,
-  body.printing-period-report .pr-emp-name,
-  body.printing-period-report .pr-rec-title,
-  body.printing-period-report .pr-driver-text {
+  body.printing-period-report .prp-branch-name {
+    font-size: 13pt !important;
+    font-weight: 900 !important;
     color: #0f172a !important;
+    line-height: 1.2 !important;
   }
 
-  body.printing-period-report .pr-report-badge {
+  body.printing-period-report .prp-badge-wrap {
+    margin-bottom: 3px !important;
+  }
+
+  body.printing-period-report .prp-report-badge {
+    display: inline-block !important;
+    padding: 2px 9px !important;
+    border-radius: 999px !important;
     background: #fef3c7 !important;
-    border-color: #d97706 !important;
+    border: 1px solid #d97706 !important;
     color: #92400e !important;
+    font-size: 8pt !important;
+    font-weight: 800 !important;
   }
 
-  body.printing-period-report .pr-days-coverage,
-  body.printing-period-report .pr-hero-label,
-  body.printing-period-report .pr-hero-sub-metrics,
-  body.printing-period-report .pr-single-month-ref,
-  body.printing-period-report .pr-growth-caption,
-  body.printing-period-report .pr-q-label,
-  body.printing-period-report .pr-section-sub,
-  body.printing-period-report .pr-target-req,
-  body.printing-period-report .pr-rec-desc,
-  body.printing-period-report .pr-card-footer {
+  body.printing-period-report .prp-date-range {
+    font-size: 9.5pt !important;
+    font-weight: 800 !important;
+    color: #0f172a !important;
+    line-height: 1.25 !important;
+  }
+
+  body.printing-period-report .prp-days-line {
+    font-size: 8pt !important;
+    font-weight: 700 !important;
     color: #475569 !important;
   }
 
-  body.printing-period-report .pr-quality-cell,
-  body.printing-period-report .pr-target-card,
-  body.printing-period-report .pr-driver-box,
-  body.printing-period-report .pr-rec-item {
+  /* Section Boxes */
+  body.printing-period-report .prp-section-box {
+    border: 1px solid #cbd5e1 !important;
+    border-radius: 6px !important;
+    background: #ffffff !important;
+    padding: 7px 9px !important;
+    margin-bottom: 8px !important;
+  }
+
+  body.printing-period-report .prp-sec-head-table {
+    margin-bottom: 6px !important;
+    border-bottom: 1px solid #e2e8f0 !important;
+  }
+
+  body.printing-period-report .prp-sec-title {
+    width: 56% !important;
+    padding: 0 0 4px !important;
+    font-size: 10pt !important;
+    font-weight: 900 !important;
+    color: #0f172a !important;
+    text-align: start !important;
+    vertical-align: middle !important;
+  }
+
+  body.printing-period-report .prp-sec-sub {
+    width: 44% !important;
+    padding: 0 0 4px !important;
+    font-size: 8pt !important;
+    font-weight: 700 !important;
+    color: #475569 !important;
+    text-align: end !important;
+    vertical-align: middle !important;
+  }
+
+  /* Block 2: Hero & Quality Tables */
+  body.printing-period-report .prp-hero-table {
+    margin-bottom: 7px !important;
+  }
+
+  body.printing-period-report .prp-hero-sales-cell {
+    vertical-align: middle !important;
+    padding: 0 !important;
+  }
+
+  body.printing-period-report .prp-hero-growth-cell {
+    width: 42% !important;
+    vertical-align: middle !important;
+    text-align: end !important;
+    padding: 0 !important;
+  }
+
+  body.printing-period-report .prp-hero-label {
+    font-size: 8pt !important;
+    font-weight: 700 !important;
+    color: #475569 !important;
+  }
+
+  body.printing-period-report .prp-hero-amount-line {
+    margin: 1px 0 3px !important;
+    line-height: 1.15 !important;
+  }
+
+  body.printing-period-report .prp-hero-amount {
+    font-size: 19pt !important;
+    font-weight: 900 !important;
+    color: #0f172a !important;
+  }
+
+  body.printing-period-report .prp-hero-sar,
+  body.printing-period-report .prp-hero-curr-text {
+    color: #92400e !important;
+    font-size: 13pt !important;
+    font-weight: 800 !important;
+    margin-inline-start: 4px !important;
+  }
+
+  body.printing-period-report .prp-hero-sub-line {
+    font-size: 8.5pt !important;
+    color: #334155 !important;
+  }
+
+  body.printing-period-report .prp-avg-daily strong {
+    color: #0f172a !important;
+    font-weight: 800 !important;
+  }
+
+  body.printing-period-report .prp-month-ref {
+    font-size: 8pt !important;
+    color: #475569 !important;
+    margin-inline-start: 4px !important;
+  }
+
+  body.printing-period-report .prp-growth-pill {
+    display: inline-block !important;
+    padding: 3px 8px !important;
+    border-radius: 6px !important;
+    font-size: 8.5pt !important;
+    font-weight: 800 !important;
+    border: 1px solid transparent !important;
+    margin-bottom: 2px !important;
+  }
+
+  body.printing-period-report .prp-growth-pill.is-up {
+    background: #ecfdf5 !important;
+    border-color: #6ee7b7 !important;
+    color: #047857 !important;
+  }
+
+  body.printing-period-report .prp-growth-pill.is-down {
+    background: #fef2f2 !important;
+    border-color: #fca5a5 !important;
+    color: #b91c1c !important;
+  }
+
+  body.printing-period-report .prp-growth-caption {
+    font-size: 7.5pt !important;
+    color: #475569 !important;
+  }
+
+  body.printing-period-report .prp-quality-table {
+    border-top: 1px solid #e2e8f0 !important;
+  }
+
+  body.printing-period-report .prp-q-cell {
+    width: 20% !important;
+    padding: 5px 4px !important;
+    text-align: center !important;
+    background: #f8fafc !important;
+    border: 1px solid #e2e8f0 !important;
+  }
+
+  body.printing-period-report .prp-q-label {
+    font-size: 7.5pt !important;
+    font-weight: 700 !important;
+    color: #475569 !important;
+    margin-bottom: 1px !important;
+  }
+
+  body.printing-period-report .prp-q-val {
+    font-size: 10pt !important;
+    font-weight: 900 !important;
+    color: #0f172a !important;
+  }
+
+  body.printing-period-report .prp-q-sar,
+  body.printing-period-report .prp-q-unit {
+    color: #92400e !important;
+    font-size: 8.5pt !important;
+    font-weight: 700 !important;
+  }
+
+  /* Block 3: Target Status 3-Column Table */
+  body.printing-period-report .prp-targets-table {
+    border-collapse: separate !important;
+    border-spacing: 6px 0 !important;
+    margin: 0 -6px !important;
+    width: calc(100% + 12px) !important;
+  }
+
+  body.printing-period-report .prp-target-td {
+    width: 33.333% !important;
+    vertical-align: top !important;
+    padding: 0 !important;
+  }
+
+  body.printing-period-report .prp-target-card {
     background: #f8fafc !important;
     border: 1px solid #cbd5e1 !important;
-    break-inside: avoid;
-    page-break-inside: avoid;
+    border-radius: 6px !important;
+    padding: 6px 8px !important;
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
   }
 
-  body.printing-period-report .pr-targets-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  body.printing-period-report .prp-target-card.status-surplus {
+    border-color: #6ee7b7 !important;
   }
 
-  body.printing-period-report .pr-quality-strip {
-    grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+  body.printing-period-report .prp-target-top-table {
+    margin-bottom: 3px !important;
   }
 
-  body.printing-period-report .pr-staff-table-wrap {
-    display: block !important;
-    overflow: visible !important;
+  body.printing-period-report .prp-target-name {
+    font-size: 8.8pt !important;
+    font-weight: 800 !important;
+    color: #0f172a !important;
+    text-align: start !important;
+    padding: 0 !important;
   }
 
-  body.printing-period-report .pr-staff-cards {
-    display: none !important;
+  body.printing-period-report .prp-target-pct {
+    font-size: 10.5pt !important;
+    font-weight: 900 !important;
+    text-align: end !important;
+    padding: 0 !important;
+    width: 42% !important;
   }
 
-  body.printing-period-report .pr-staff-table th {
+  body.printing-period-report .prp-target-req {
+    font-size: 8pt !important;
+    color: #475569 !important;
+    margin-bottom: 4px !important;
+  }
+
+  body.printing-period-report .prp-target-req strong {
+    color: #0f172a !important;
+    font-weight: 800 !important;
+  }
+
+  body.printing-period-report .prp-target-track {
+    width: 100% !important;
+    height: 5px !important;
+    background: #e2e8f0 !important;
+    border-radius: 999px !important;
+    overflow: hidden !important;
+    margin-bottom: 4px !important;
+  }
+
+  body.printing-period-report .prp-target-fill {
+    height: 5px !important;
+    border-radius: 999px !important;
+  }
+
+  body.printing-period-report .prp-target-fill.tone-surplus { background: #10b981 !important; }
+  body.printing-period-report .prp-target-fill.tone-warn { background: #f59e0b !important; }
+  body.printing-period-report .prp-target-fill.tone-deficit { background: #ef4444 !important; }
+  body.printing-period-report .prp-target-fill.tone-muted { background: #94a3b8 !important; }
+
+  body.printing-period-report .prp-target-diff {
+    font-size: 8.3pt !important;
+    font-weight: 800 !important;
+    white-space: nowrap !important;
+  }
+
+  body.printing-period-report .prp-target-diff .signed-num {
+    margin-inline-start: 4px !important;
+  }
+
+  /* Block 4: Staff Table */
+  body.printing-period-report .prp-staff-table thead {
+    display: table-header-group !important;
+  }
+
+  body.printing-period-report .prp-staff-table tr {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+
+  body.printing-period-report .prp-col-emp { width: 32% !important; }
+  body.printing-period-report .prp-col-att { width: 13% !important; }
+  body.printing-period-report .prp-col-target { width: 16% !important; }
+  body.printing-period-report .prp-col-sales { width: 17% !important; }
+  body.printing-period-report .prp-col-ach { width: 22% !important; }
+
+  body.printing-period-report .prp-staff-table th {
+    padding: 5px 6px !important;
+    text-align: start !important;
+    font-size: 8pt !important;
+    font-weight: 800 !important;
     background: #f1f5f9 !important;
     color: #0f172a !important;
     border-bottom: 1.5px solid #94a3b8 !important;
+    white-space: nowrap !important;
   }
 
-  body.printing-period-report .pr-staff-table td {
+  body.printing-period-report .prp-staff-table td {
+    padding: 5px 6px !important;
+    font-size: 8.5pt !important;
     color: #0f172a !important;
-    border-bottom: 1px solid #cbd5e1 !important;
+    border-bottom: 1px solid #e2e8f0 !important;
+    vertical-align: middle !important;
+    white-space: nowrap !important;
   }
 
-  body.printing-period-report .pr-staff-table tr {
-    break-inside: avoid;
-    page-break-inside: avoid;
+  body.printing-period-report .prp-staff-table tbody tr.is-top-seller td {
+    background: #fffbeb !important;
   }
 
-  body.printing-period-report .pr-team-total-row td {
+  body.printing-period-report .prp-rank {
+    display: inline-block !important;
+    width: 17px !important;
+    height: 17px !important;
+    line-height: 17px !important;
+    text-align: center !important;
+    border-radius: 4px !important;
+    background: #e2e8f0 !important;
+    color: #334155 !important;
+    font-size: 7.5pt !important;
+    font-weight: 800 !important;
+    margin-inline-end: 5px !important;
+  }
+
+  body.printing-period-report .is-top-seller .prp-rank {
+    background: #fde68a !important;
+    color: #92400e !important;
+  }
+
+  body.printing-period-report .prp-emp-name {
+    font-weight: 800 !important;
+    color: #0f172a !important;
+  }
+
+  body.printing-period-report .prp-top-tag {
+    display: inline-block !important;
+    margin-inline-start: 5px !important;
+    padding: 1px 5px !important;
+    border-radius: 4px !important;
+    background: #fef3c7 !important;
+    border: 1px solid #d97706 !important;
+    color: #92400e !important;
+    font-size: 7pt !important;
+    font-weight: 800 !important;
+  }
+
+  body.printing-period-report .prp-ach-diff {
+    font-size: 7.8pt !important;
+    font-weight: 700 !important;
+    margin-inline-start: 3px !important;
+  }
+
+  body.printing-period-report .prp-team-total-row td {
+    padding: 6px 6px !important;
     background: #fef9ec !important;
     border-top: 1.5px solid #b45309 !important;
+    border-bottom: none !important;
+    color: #0f172a !important;
+    font-weight: 800 !important;
+  }
+
+  body.printing-period-report .prp-total-sales {
+    color: #92400e !important;
+    font-size: 9pt !important;
+  }
+
+  body.printing-period-report .prp-extra-note {
+    font-size: 7.5pt !important;
+    font-weight: 600 !important;
+    color: #475569 !important;
+    margin-inline-start: 4px !important;
+  }
+
+  body.printing-period-report .prp-empty-note {
+    padding: 8px !important;
+    text-align: center !important;
+    color: #64748b !important;
+    font-size: 8.5pt !important;
+  }
+
+  /* Block 5: Statistical Intelligence Summary (2x2 Table) */
+  body.printing-period-report .prp-health-badge {
+    display: inline-block !important;
+    padding: 2px 9px !important;
+    border-radius: 999px !important;
+    font-size: 8pt !important;
+    font-weight: 800 !important;
+    border: 1px solid #cbd5e1 !important;
+    background: #f1f5f9 !important;
+    color: #334155 !important;
+  }
+
+  body.printing-period-report .prp-health-badge.grade-excellent { background: #ecfdf5 !important; border-color: #6ee7b7 !important; color: #047857 !important; }
+  body.printing-period-report .prp-health-badge.grade-good { background: #eff6ff !important; border-color: #93c5fd !important; color: #1d4ed8 !important; }
+  body.printing-period-report .prp-health-badge.grade-watch { background: #fffbeb !important; border-color: #fcd34d !important; color: #b45309 !important; }
+  body.printing-period-report .prp-health-badge.grade-critical { background: #fef2f2 !important; border-color: #fca5a5 !important; color: #b91c1c !important; }
+
+  body.printing-period-report .prp-driver-box {
+    background: #f8fafc !important;
+    border: 1px solid #cbd5e1 !important;
+    border-radius: 5px !important;
+    padding: 5px 8px !important;
+    margin-bottom: 6px !important;
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+
+  body.printing-period-report .prp-driver-line {
+    font-size: 8pt !important;
+    margin-bottom: 2px !important;
+  }
+
+  body.printing-period-report .prp-driver-kicker {
+    color: #92400e !important;
+    margin-inline-end: 6px !important;
+  }
+
+  body.printing-period-report .prp-driver-impacts {
+    font-weight: 700 !important;
+    color: #475569 !important;
+  }
+
+  body.printing-period-report .prp-driver-text {
+    font-size: 8pt !important;
+    color: #1e293b !important;
+  }
+
+  body.printing-period-report .prp-alerts-box {
+    margin-bottom: 6px !important;
+  }
+
+  body.printing-period-report .prp-alert-item {
+    padding: 4px 8px !important;
+    border-radius: 5px !important;
+    font-size: 8pt !important;
+    font-weight: 700 !important;
+    margin-bottom: 3px !important;
+  }
+
+  body.printing-period-report .prp-alert-item.is-danger {
+    background: #fef2f2 !important;
+    border: 1px solid #fca5a5 !important;
+    color: #991b1b !important;
+  }
+
+  body.printing-period-report .prp-alert-item.is-warning {
+    background: #fffbeb !important;
+    border: 1px solid #fcd34d !important;
+    color: #92400e !important;
+  }
+
+  body.printing-period-report .prp-recs-table {
+    border-collapse: separate !important;
+    border-spacing: 6px 5px !important;
+    margin: -3px -6px !important;
+    width: calc(100% + 12px) !important;
+  }
+
+  body.printing-period-report .prp-rec-td {
+    width: 50% !important;
+    vertical-align: top !important;
+    padding: 0 !important;
+  }
+
+  body.printing-period-report .prp-rec-card {
+    background: #f8fafc !important;
+    border: 1px solid #cbd5e1 !important;
+    border-inline-start: 3px solid #64748b !important;
+    border-radius: 5px !important;
+    padding: 6px 8px !important;
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+
+  body.printing-period-report .prp-rec-card.prio-critical { border-inline-start-color: #dc2626 !important; }
+  body.printing-period-report .prp-rec-card.prio-high { border-inline-start-color: #d97706 !important; }
+  body.printing-period-report .prp-rec-card.prio-medium { border-inline-start-color: #0284c7 !important; }
+  body.printing-period-report .prp-rec-card.prio-low,
+  body.printing-period-report .prp-rec-card.prio-positive { border-inline-start-color: #059669 !important; }
+
+  body.printing-period-report .prp-rec-head {
+    margin-bottom: 2px !important;
+    line-height: 1.28 !important;
+  }
+
+  body.printing-period-report .prp-rec-title {
+    font-size: 8.3pt !important;
+    font-weight: 800 !important;
     color: #0f172a !important;
   }
+
+  body.printing-period-report .prp-rec-prio {
+    display: inline-block !important;
+    margin-inline-start: 5px !important;
+    padding: 0 5px !important;
+    border-radius: 4px !important;
+    font-size: 7pt !important;
+    font-weight: 800 !important;
+    background: #e2e8f0 !important;
+    color: #334155 !important;
+  }
+
+  body.printing-period-report .prp-rec-prio.prio-critical { background: #fee2e2 !important; color: #991b1b !important; }
+  body.printing-period-report .prp-rec-prio.prio-high { background: #fef3c7 !important; color: #92400e !important; }
+  body.printing-period-report .prp-rec-prio.prio-medium { background: #e0f2fe !important; color: #075985 !important; }
+  body.printing-period-report .prp-rec-prio.prio-positive { background: #d1fae5 !important; color: #065f46 !important; }
+
+  body.printing-period-report .prp-rec-desc {
+    font-size: 7.8pt !important;
+    line-height: 1.38 !important;
+    color: #334155 !important;
+  }
+
+  /* Footer */
+  body.printing-period-report .prp-footer-table {
+    border-top: 1px solid #cbd5e1 !important;
+    margin-top: 4px !important;
+  }
+
+  body.printing-period-report .prp-footer-start,
+  body.printing-period-report .prp-footer-end {
+    padding-top: 4px !important;
+    font-size: 7.8pt !important;
+    font-weight: 700 !important;
+    color: #475569 !important;
+  }
+
+  body.printing-period-report .prp-footer-start { text-align: start !important; }
+  body.printing-period-report .prp-footer-end { text-align: end !important; }
 
   body.printing-period-report .tone-surplus { color: #047857 !important; }
   body.printing-period-report .tone-warn { color: #b45309 !important; }
   body.printing-period-report .tone-deficit { color: #b91c1c !important; }
-
-  body.printing-period-report .pr-growth-pill.is-up {
-    background: #ecfdf5 !important; border-color: #6ee7b7 !important; color: #047857 !important;
-  }
-  body.printing-period-report .pr-growth-pill.is-down {
-    background: #fef2f2 !important; border-color: #fca5a5 !important; color: #b91c1c !important;
-  }
+  body.printing-period-report .tone-muted,
+  body.printing-period-report .tone-inactive,
+  body.printing-period-report .tone-neutral { color: #64748b !important; }
 }
 
 
