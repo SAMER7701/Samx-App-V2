@@ -53,8 +53,8 @@
 <!-- ⭐ v23.13: خط رمز الريال السعودي مضمّن كـ base64 — يعمل بدون إنترنت وعلى كافة الهواتف (iOS / Android) -->
 <link rel="stylesheet" href="libs/saudi-riyal-font.css">
 
-<!-- ⭐ v25.3.20: أنماط التطبيق المحدثة -->
-<link href="styles.css?v=25.3.20" rel="stylesheet">
+<!-- ⭐ v25.4.0: أنماط التطبيق المحدثة -->
+<link href="styles.css?v=25.4.0" rel="stylesheet">
 <!-- Vue 3 -->
 <script src="libs/vue.global.prod.js"></script>
 <!-- Chart.js -->
@@ -315,7 +315,7 @@
   <div v-else class="app-shell" style="min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;width:100%;max-width:100%;">
 
     <!-- ============ HEADER ============ -->
-    <header style="background:#111a2e;border-bottom:1px solid #243356;position:sticky;top:0;z-index:40;padding-top:env(safe-area-inset-top);">
+    <header style="background:#111a2e;border-bottom:1px solid #243356;position:sticky;top:0;z-index:var(--z-header);padding-top:env(safe-area-inset-top);">
       <div style="width:100%;max-width:100%;margin:0;padding:10px 16px;display:flex;align-items:center;justify-content:space-between;gap:8px;">
                 <!-- ⭐ v23.11.2: كتلة المستخدم القابلة للنقر + قائمة منسدلة -->
         <div style="position:relative;min-width:0;flex:1;">
@@ -426,7 +426,7 @@
 
       <!-- Notifications Panel -->
       <transition name="scale">
-        <div v-if="showNotificationsPanel" style="position:absolute;top:100%;left:16px;right:16px;max-width:400px;margin-right:auto;background:#111a2e;border:1px solid #243356;border-radius:12px;padding:12px;z-index:50;box-shadow:0 20px 40px rgba(0,0,0,.5);max-height:400px;overflow-y:auto;">
+        <div v-if="showNotificationsPanel" style="position:absolute;top:100%;left:16px;right:16px;max-width:400px;margin-right:auto;background:var(--surface-1);border:1px solid var(--border-default);border-radius:12px;padding:12px;z-index:var(--z-drawer);box-shadow:var(--shadow-lg);max-height:400px;overflow-y:auto;">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
             <h3 style="font-size:13px;font-weight:bold;color:#e6c074;margin:0;">{{ t('header.notifications.title') }}</h3>
             <button @click="clearNotifications" style="background:none;border:none;color:#94a3b8;font-size:11px;cursor:pointer;">{{ t('header.notifications.clearAll') }}</button>
@@ -5329,7 +5329,7 @@
          DRAWER: التوزيع اليدوي
          ============================================================ -->
     <transition name="fade">
-      <div v-if="drawerOpen" style="position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:50;" @click.self="drawerOpen=false"></div>
+      <div v-if="drawerOpen" style="position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:var(--z-drawer-backdrop);" @click.self="drawerOpen=false"></div>
     </transition>
     <transition name="slide">
       <aside v-if="drawerOpen" class="drawer" :dir="langDir">
@@ -7446,7 +7446,7 @@
     <div
       v-if="showReopenDayModal"
       class="bottom-sheet-overlay"
-      style="position: fixed !important; inset: 0 !important; display: flex !important; align-items: center !important; justify-content: center !important; background: rgba(0,0,0,0.75) !important; z-index: 99999 !important; padding: 16px;"
+      style="position: fixed !important; inset: 0 !important; display: flex !important; align-items: center !important; justify-content: center !important; background: rgba(0,0,0,0.75) !important; z-index: var(--z-modal-backdrop) !important; padding: 16px;"
       @click.self="showReopenDayModal = false"
     >
       <div
@@ -8096,8 +8096,8 @@
   </section>
 </div>
 
-<script src="libs/stats-engine.js?v=25.3.20"></script>
-<script src="app.js?v=25.3.20"></script>
+<script src="libs/stats-engine.js?v=25.4.0"></script>
+<script src="app.js?v=25.4.0"></script>
 <script>
 // v19: تحديث شاشة التحميل بالهوية المخصصة
 (function() {
