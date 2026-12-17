@@ -4,7 +4,7 @@
 //  © 2026 SAMX - جميع الحقوق محفوظة
 // ================================================================
 
-const APP_VERSION = '25.4.0';
+const APP_VERSION = '25.4.1';
 const APP_NAME = 'SAMX';
 
 // ================================================================
@@ -12,7 +12,7 @@ const APP_NAME = 'SAMX';
 //  (In-App Interactive Living Documentation Schema)
 // ================================================================
 const SAMX_HELP_CENTER = Object.freeze({
-  version: '25.4.0',
+  version: '25.4.1',
   categories: [
     {
       id: 'routine',
@@ -1209,6 +1209,8 @@ const appInstance = createApp({
       // ============ التنقل ============
       currentView: 'welcome',
       previousView: 'welcome',
+      sidebarCollapsed: (typeof localStorage !== 'undefined' && localStorage.getItem('samx_sidebar_collapsed') === '1'),
+      mobileHeroDetailsOpen: false,
 
       // ============ البيانات ============
       branches: [],
@@ -1566,6 +1568,84 @@ const appInstance = createApp({
         !this.mobileKeyboardVisible &&
         !this._dockInputFocused
       );
+    },
+
+    // ⭐ v25.4.1: صلاحيات وهندسة الغلاف التكيّفي (Adaptive App Shell)
+    canViewExecutive() {
+      if (!this.currentUser) return false;
+      return Boolean(this.isManagement || (Array.isArray(this.allowedBranches) && this.allowedBranches.length > 1));
+    },
+
+    canAccessAdminGroup() {
+      if (!this.currentUser) return false;
+      return Boolean(this.canManageBranches || this.canManageStaff || this.isManagement || this.currentUser.role === 'admin');
+    },
+
+    activeShellSection() {
+      if (this.showSettings) return 'settings';
+      if (this.currentView === 'dashboard') {
+        if (this.dashboardTab === 'executive') return 'executive';
+        if (this.dashboardTab === 'insights') return 'insights';
+        return 'daily';
+      }
+      if (this.currentView === 'periodReport') return 'periodReport';
+      if (this.currentView === 'monthly') return 'monthly';
+      if (['branches', 'staff', 'users', 'admin'].includes(this.currentView)) return 'branchesStaff';
+      return this.currentView || 'welcome';
+    },
+
+    // ⭐ v25.4.1: مؤشرات حية مخزّنة مؤقتاً (Vue-cached computed) لشبكة البطاقات الحية (Live Bento Hub)
+    bentoLiveStats() {
+      const intel = this.statisticalIntelligence;
+      const health = intel && intel.health ? intel.health : null;
+      const hasHealthData = Boolean(health && health.hasData);
+      const healthScore = hasHealthData ? Math.round(Number(health.score) || 0) : 0;
+      const healthGrade = hasHealthData && health.grade ? health.grade : 'watch';
+      const healthGradeLabel = hasHealthData
+        ? this.t('sic.health.grade.' + healthGrade)
+        : this.t('sic.health.noData');
+      const recsCount = Array.isArray(intel && intel.recommendations) ? intel.recommendations.length : 0;
+
+      const mtdSales = (intel && intel.summary && Number(intel.summary.sales) > 0)
+        ? Math.round(Number(intel.summary.sales))
+        : Math.round(Number(this.branchMtdSalesTotal) || Number(this.monthlySummary?.totalSales) || 0);
+
+      const monthlyPct = Number(this.monthlySummary?.basePct) || 0;
+      const monthlySales = Math.round(Number(this.monthlySummary?.totalSales) || 0);
+      const monthlyTarget = Math.round(Number(this.monthlyBaseTarget) || 0);
+
+      const execKpis = this.executiveKpis || {};
+      const execTotal = Number(execKpis.branchesCount) || (this.allowedBranches || []).length;
+      const execRecorded = Number(execKpis.recordedBranchesCount) || 0;
+      const execLate = Number(this.branchesLate) || 0;
+
+      return {
+        todaySales: Math.round(Number(this.branchSales) || 0),
+        todayPct: Number(this.basePct) || 0,
+        presentCount: Number(this.presentCount) || 0,
+        totalStaff: Array.isArray(this.branchStaff) ? this.branchStaff.length : 0,
+        invoices: Number(this.branchInvoices) || 0,
+        mtdSales,
+        healthScore,
+        healthGrade,
+        healthGradeLabel,
+        hasHealthData,
+        recsCount,
+        monthlyPct,
+        monthlySales,
+        monthlyTarget,
+        execTotal,
+        execRecorded,
+        execLate,
+        execOverallPct: Number(execKpis.overallPct) || 0,
+      };
+    },
+
+    // ⭐ v25.4.1: إزاحة حلقة التقدم الدائرية للتشغيل الميداني المضغوط على الجوال (r=30, C≈188.5)
+    mobileHeroRingDashOffset() {
+      const C = 188.4956;
+      const clamped = Math.max(0, Math.min(Number(this.basePct) || 0, 100));
+      return Number((C * (1 - clamped / 100)).toFixed(2));
     },
 
     previewDeviceDiagText() {
@@ -6100,7 +6180,7 @@ const appInstance = createApp({
       return true;
     },
 
-    openView(viewName) {
+    openView(viewName, opts) {
       this.showMoreMenu = false;
       this.alertsDrawerOpen = false;
       this.setAlertsBodyScrollLock(false);
@@ -6110,7 +6190,8 @@ const appInstance = createApp({
         return;
       }
       if (viewName === 'dashboard') {
-        this.dashboardTab = 'daily';
+        const requestedTab = opts && opts.tab ? opts.tab : 'daily';
+        this.dashboardTab = (requestedTab === 'executive' && !this.canViewExecutive) ? 'daily' : requestedTab;
       }
       if (viewName === 'periodReport') {
         const allowed = this.allowedBranches || [];
@@ -6147,6 +6228,57 @@ const appInstance = createApp({
           if (viewName === 'yoy')       this.renderYoYChart();
         }, 100);
       });
+    },
+
+    // ⭐ v25.4.1: تنقل فوري بنقرة واحدة لتبويبات لوحة المتابعة (اليومي / التنفيذية / الذكاء الإحصائي)
+    openDashboardTab(tabName) {
+      const targetTab = (tabName === 'executive' && !this.canViewExecutive) ? 'daily' : (tabName || 'daily');
+      this.showSettings = false;
+      this.showMoreMenu = false;
+      this.alertsDrawerOpen = false;
+      this.setAlertsBodyScrollLock(false);
+      if (this.currentView === 'dashboard') {
+        this.dashboardTab = targetTab;
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        if (targetTab === 'daily') {
+          nextTick(() => setTimeout(() => this.renderStaffChart(), 80));
+        }
+      } else {
+        this.openView('dashboard', { tab: targetTab });
+      }
+    },
+
+    // ⭐ v25.4.1: فتح قسم الفروع والموظفين مع احترام صلاحيات RBAC
+    openBranchesAndStaff() {
+      this.showSettings = false;
+      if (this.canManageBranches) {
+        this.openView('branches');
+      } else if (this.canManageStaff) {
+        this.openView('staff');
+      } else if (this.isManagement) {
+        this.openView('admin');
+      } else {
+        this.showToast(this.t('toast.permissionDenied', 'غير مصرح لك بالوصول إلى هذه الشاشة ⛔'), 'warning');
+      }
+    },
+
+    // ⭐ v25.4.1: طي/توسيع القائمة الجانبية على الكمبيوتر مع حفظ الحالة في localStorage
+    toggleSidebar() {
+      this.sidebarCollapsed = !this.sidebarCollapsed;
+      try {
+        localStorage.setItem('samx_sidebar_collapsed', this.sidebarCollapsed ? '1' : '0');
+      } catch (e) {}
+      nextTick(() => {
+        setTimeout(() => this.refreshCharts(), 220);
+      });
+    },
+
+    // ⭐ v25.4.1: المسار الافتراضي بعد الدخول (التشغيل اليومي على الكمبيوتر >=1024px، وBento Hub على الجوال/التابلت)
+    getDefaultLandingView() {
+      if (typeof window !== 'undefined' && window.innerWidth >= 1024) {
+        return 'dashboard';
+      }
+      return 'welcome';
     },
 
     closeView() {
@@ -8808,7 +8940,8 @@ this.settings = {
         this.loginForm = { username: '', password: '' };
         this.load();
         this.setDefaultSelections();
-        this.currentView = 'welcome';
+        this.dashboardTab = 'daily';
+        this.currentView = this.getDefaultLandingView();
         nextTick(() => this.refreshCharts());
         this.showToast(this.t('toast.login.welcome', '', { name: user.fullName }), 'success');
         this.logActivity(this.t('log.login'), `${user.fullName} (${user.username})`);
@@ -8897,7 +9030,8 @@ this.settings = {
             delete this.currentUser.passwordHash;
             if (!this._dataLoaded) this.load();
             this.setDefaultSelections();
-            this.currentView = 'welcome';
+            this.dashboardTab = 'daily';
+            this.currentView = this.getDefaultLandingView();
           }
         }
       } catch (e) {}
@@ -9105,7 +9239,7 @@ this.settings = {
       this._syncHeaderRaf = requestAnimationFrame(() => {
         this._syncHeaderRaf = null;
         try {
-          const header = document.querySelector('header');
+          const header = document.querySelector('header.app-top-header') || document.querySelector('header');
           if (header) {
             const h = header.getBoundingClientRect().height;
             if (h > 0) {

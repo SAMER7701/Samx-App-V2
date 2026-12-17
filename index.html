@@ -53,8 +53,8 @@
 <!-- ⭐ v23.13: خط رمز الريال السعودي مضمّن كـ base64 — يعمل بدون إنترنت وعلى كافة الهواتف (iOS / Android) -->
 <link rel="stylesheet" href="libs/saudi-riyal-font.css">
 
-<!-- ⭐ v25.4.0: أنماط التطبيق المحدثة -->
-<link href="styles.css?v=25.4.0" rel="stylesheet">
+<!-- ⭐ v25.4.1: أنماط التطبيق المحدثة -->
+<link href="styles.css?v=25.4.1" rel="stylesheet">
 <!-- Vue 3 -->
 <script src="libs/vue.global.prod.js"></script>
 <!-- Chart.js -->
@@ -311,323 +311,876 @@
       <p style="text-align:center;font-size:11px;color:#64748b;margin-top:20px;">{{ activeCopyright }} — {{ t('meta.copyright') }}</p>
     </div>
   </div>
-  <!-- ============ MAIN APP ============ -->
-  <div v-else class="app-shell" style="min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;width:100%;max-width:100%;">
+  <!-- ============ MAIN APP (v25.4.1 Adaptive App Shell) ============ -->
+  <div v-else class="app-shell" :class="{ 'sidebar-collapsed': sidebarCollapsed }" data-testid="app-shell">
 
-    <!-- ============ HEADER ============ -->
-    <header style="background:#111a2e;border-bottom:1px solid #243356;position:sticky;top:0;z-index:var(--z-header);padding-top:env(safe-area-inset-top);">
-      <div style="width:100%;max-width:100%;margin:0;padding:10px 16px;display:flex;align-items:center;justify-content:space-between;gap:8px;">
-                <!-- ⭐ v23.11.2: كتلة المستخدم القابلة للنقر + قائمة منسدلة -->
-        <div style="position:relative;min-width:0;flex:1;">
-          <button @click="showUserMenu = !showUserMenu"
-                  class="user-info-btn"
-                  :class="{ active: showUserMenu }"
-                  :aria-expanded="showUserMenu">
-            <div class="logo-badge" style="width:44px;height:44px;border-radius:11px;padding:5px;flex-shrink:0;">
-              <img :src="activeLogo" :alt="activeCompanyName" onerror="this.style.display='none'">
-            </div>
-            <div style="min-width:0;text-align:start;">
-              <h1 class="user-info-company">{{ activeCompanyName }}</h1>
-              <p class="user-info-user">{{ currentUser.fullName }} • {{ roleLabel(currentUser.role) }}</p>
-            </div>
-          </button>
-
-          <!-- Backdrop لإغلاق القائمة عند النقر خارجها -->
-          <div v-if="showUserMenu" class="user-menu-backdrop" @click="showUserMenu = false"></div>
-
-          <!-- قائمة المستخدم المنسدلة -->
-          <transition name="scale">
-            <div v-if="showUserMenu" class="user-menu" @click.stop>
-              <div class="user-menu-header">
-                <div class="logo-badge" style="width:56px;height:56px;border-radius:14px;padding:6px;margin:0 auto 10px;">
-                  <img :src="activeLogo" :alt="activeCompanyName" onerror="this.style.display='none'">
-                </div>
-                <p class="user-menu-name">{{ currentUser.fullName }}</p>
-                <p class="user-menu-role">{{ roleLabel(currentUser.role) }}</p>
-                <p class="user-menu-username">@{{ currentUser.username }}</p>
-              </div>
-
-              <div class="user-menu-actions">
-                <button @click="openHelpCenter(); showUserMenu = false" class="user-menu-item">
-                  <span class="user-menu-icon" style="position:relative;">
-                    📘
-                    <span v-if="hasUnreadHelpUpdate" style="position:absolute;top:-2px;right:-2px;background:#ef4444;width:6px;height:6px;border-radius:50%;display:inline-block;"></span>
-                  </span>
-                  <span>{{ t('header.helpGuide') }}</span>
-                </button>
-                <button @click="showSettings = true; showUserMenu = false" class="user-menu-item">
-                  <span class="user-menu-icon">⚙️</span>
-                  <span>{{ t('settings.title').replace('⚙️ ', '') }}</span>
-                </button>
-                <button @click="doLogout(); showUserMenu = false" class="user-menu-item user-menu-item-danger">
-                  <span class="user-menu-icon">🚪</span>
-                  <span>{{ t('auth.logout') }}</span>
-                </button>
-              </div>
-
-              <div class="user-menu-footer">
-                <span>{{ activeCompanyName }} • v{{ appVersion }}</span>
-              </div>
-            </div>
-          </transition>
-        </div>
-        <div style="display:flex;align-items:center;gap:6px;">
-
-          <!-- Help Guide Button -->
-          <div class="tooltip-container" :data-tooltip="t('header.helpGuideVer', { version: appVersion })">
-            <button @click="openHelpCenter()" class="btn-ghost header-icon-btn" style="position:relative;" aria-label="Help Guide">
-              📘
-              <span v-if="hasUnreadHelpUpdate" class="badge" style="position:absolute;top:-2px;right:-2px;background:#ef4444;width:8px;height:8px;padding:0;min-width:unset;border-radius:50%;border:1px solid #111a2e;" title="تحديث جديد"></span>
-            </button>
+    <!-- ============================================================
+         DESKTOP COLLAPSIBLE SIDEBAR (>= 1024px)
+         RTL: right | LTR: left | z-index: var(--z-sidebar: 35)
+         ============================================================ -->
+    <aside
+      class="desktop-sidebar"
+      :class="{ 'is-collapsed': sidebarCollapsed }"
+      :aria-label="t('shell.nav.ariaLabel')"
+      data-testid="desktop-sidebar"
+    >
+      <!-- Sidebar Top Brand & Collapse Toggle -->
+      <div class="sidebar-head">
+        <button
+          type="button"
+          class="sidebar-brand-btn"
+          @click="closeView()"
+          :title="activeCompanyName + ' — ' + t('shell.nav.hub')"
+        >
+          <div class="sidebar-logo-box">
+            <img :src="activeLogo" :alt="activeCompanyName" onerror="this.style.display='none'">
           </div>
-
-          <!-- Search -->
-          <div class="tooltip-container" :data-tooltip="t('header.tooltips.search')">
-            <button @click="openSearch" class="btn-ghost header-icon-btn" aria-label="Search">🔍</button>
+          <div class="sidebar-brand-text" v-show="!sidebarCollapsed">
+            <span class="sidebar-brand-code">SAMX</span>
+            <span class="sidebar-brand-company">{{ activeCompanyName }}</span>
           </div>
+        </button>
 
-          <!-- Notifications -->
-          <div class="tooltip-container" :data-tooltip="t('header.tooltips.notifications')">
-            <button @click="showNotificationsPanel = !showNotificationsPanel" class="btn-ghost header-icon-btn" style="position:relative;" aria-label="Notifications">
-              🔔
-              <span v-if="unreadNotificationsCount > 0" class="badge" style="position:absolute;top:-4px;right:-4px;">{{ unreadNotificationsCount }}</span>
-            </button>
-          </div>
-
-          <!-- Offline Indicator -->
-          <div v-if="!onlineStatus" class="tooltip-container" :data-tooltip="t('header.tooltips.offline')">
-            <span style="font-size:11px;color:#fcd34d;background:none;border:none;padding:4px;">🔴</span>
-          </div>
-
-          <!-- Fullscreen Toggle -->
-          <div class="tooltip-container" :data-tooltip="isFullscreen ? t('header.fullscreenExit') : t('header.fullscreenEnter')">
-            <button @click="toggleFullscreen" class="btn-ghost header-icon-btn" :class="{ 'is-fullscreen-active': isFullscreen }" style="font-size:16px;" :aria-label="isFullscreen ? 'Exit Fullscreen' : 'Fullscreen'">
-              <span v-if="isFullscreen" style="line-height:1;">🗗</span>
-              <span v-else style="line-height:1;">⛶</span>
-            </button>
-          </div>
-
-          <!-- Language Toggle -->
-          <div class="tooltip-container" :data-tooltip="currentLang === 'ar' ? t('header.tooltips.language.toEn') : t('header.tooltips.language.toAr')">
-            <button @click="setLanguage(currentLang === 'ar' ? 'en' : 'ar')" class="btn-ghost header-icon-btn" style="font-weight:800;font-size:14px;" aria-label="Language">🌍</button>
-          </div>
-
-          <!-- Activity Log -->
-          <div v-if="canViewActivityLog" class="tooltip-container hide-mobile" :data-tooltip="t('header.tooltips.activity')">
-            <button @click="openActivityLog" class="btn-ghost header-icon-btn" aria-label="Activity Log">📜</button>
-          </div>
-
-          <!-- Backup -->
-          <div class="tooltip-container hide-mobile" :data-tooltip="t('header.tooltips.backup')">
-            <button @click="showBackupModal=true" class="btn-ghost header-icon-btn" aria-label="Backup">💾</button>
-          </div>
-        </div>
+        <button
+          type="button"
+          class="sidebar-collapse-btn"
+          @click="toggleSidebar()"
+          :aria-expanded="!sidebarCollapsed"
+          :aria-label="sidebarCollapsed ? t('shell.sidebar.expand') : t('shell.sidebar.collapse')"
+          :title="sidebarCollapsed ? t('shell.sidebar.expand') : t('shell.sidebar.collapse')"
+          data-testid="sidebar-collapse-btn"
+        >
+          <svg class="sidebar-svg-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="4" width="18" height="16" rx="2" />
+            <line x1="9" y1="4" x2="9" y2="20" />
+            <polyline v-if="!sidebarCollapsed" points="14 9 11 12 14 15" />
+            <polyline v-else points="12 9 15 12 12 15" />
+          </svg>
+        </button>
       </div>
 
-      <!-- Notifications Panel -->
-      <transition name="scale">
-        <div v-if="showNotificationsPanel" style="position:absolute;top:100%;left:16px;right:16px;max-width:400px;margin-right:auto;background:var(--surface-1);border:1px solid var(--border-default);border-radius:12px;padding:12px;z-index:var(--z-drawer);box-shadow:var(--shadow-lg);max-height:400px;overflow-y:auto;">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-            <h3 style="font-size:13px;font-weight:bold;color:#e6c074;margin:0;">{{ t('header.notifications.title') }}</h3>
-            <button @click="clearNotifications" style="background:none;border:none;color:#94a3b8;font-size:11px;cursor:pointer;">{{ t('header.notifications.clearAll') }}</button>
-          </div>
-          <div v-if="notifications.length===0" style="text-align:center;color:#94a3b8;padding:20px;font-size:12px;">{{ t('header.notifications.empty') }}</div>
-          <div v-else style="display:flex;flex-direction:column;gap:8px;">
-            <div v-for="(n, i) in notifications" :key="i" :class="['notification-item', !n.read ? 'unread' : '']">
-              <div v-if="!n.read" class="notification-dot"></div>
-              <div style="flex:1;min-width:0;">
-                <p style="font-size:12px;color:#fff;margin:0;font-weight:600;">{{ n.title }}</p>
-                <p style="font-size:11px;color:#94a3b8;margin:4px 0 0;">{{ n.body }}</p>
-                <p style="font-size:10px;color:#64748b;margin:4px 0 0;">{{ n.time }}</p>
-              </div>
-            </div>
-          </div>
-        </div>
-      </transition>
-    </header>
-    <!-- ============ MAIN ============ -->
-    <main class="main-container" style="flex:1;max-width:100%;width:100%;margin:0;padding:8px 10px 70px;box-sizing:border-box;">
+      <!-- Sidebar Primary & Admin Navigation -->
+      <nav class="sidebar-nav" :aria-label="t('shell.nav.ariaLabel')">
+        <!-- Group 1: Core Operations & Analytics -->
+        <div class="sidebar-group">
+          <div v-show="!sidebarCollapsed" class="sidebar-group-label">{{ t('shell.nav.groupCore') }}</div>
 
-      <!-- ============================================================
-           WELCOME SCREEN
-           ============================================================ -->
-      <div v-show="currentView==='welcome'" class="welcome-screen">
-
-        <div v-if="morningAlert" class="morning-alert-banner" style="max-width:100%;width:100%;">
-          <span class="icon">🌅</span>
-          <div class="content">
-            <p class="title">{{ t('notif.morning.title') }}</p>
-            <p class="body">{{ morningAlert }}</p>
-          </div>
-          <button @click="morningAlert=''; dismissMorningAlert()">{{ t('notif.morning.ok') }}</button>
-        </div>
-
-        <div class="welcome-header">
-          <h1 class="welcome-title">{{ t('service.welcome.title', '', { name: currentUser.fullName }) }}</h1>
-          <p class="welcome-subtitle">{{ t('service.welcome.subtitle') }}</p>
-        </div>
-
-        <div class="services-grid">
-
-          <!-- ⭐ PRIMARY #1: لوحة المتابعة -->
-          <div class="service-card service-card-primary" @click="openView('dashboard')" :data-tooltip="t('service.dashboard.tooltip')">
-            <div class="service-card-icon">📊</div>
-            <div class="service-card-body">
-              <p class="service-card-title">{{ t('service.dashboard.title').replace('📊 ', '') }}</p>
-              <p class="service-card-subtitle">{{ t('service.dashboard.sub') }}</p>
-            </div>
-            <span class="service-card-arrow">→</span>
-          </div>
-
-          <!-- ⭐ PRIMARY #2: مؤشرات الأداء -->
-          <div class="service-card service-card-primary" @click="openView('kpi')" :data-tooltip="t('service.kpi.tooltip')">
-            <div class="service-card-icon">🎯</div>
-            <div class="service-card-body">
-              <p class="service-card-title">{{ t('service.kpi.title').replace('🎯 ', '') }}</p>
-              <p class="service-card-subtitle">{{ t('service.kpi.sub') }}</p>
-            </div>
-            <span class="service-card-arrow">→</span>
-          </div>
-
-          <!-- SECONDARY: تقرير أداء المعرض الشامل (v25.3.19) -->
-          <div class="service-card" @click="openPeriodReport()" :data-tooltip="t('service.periodReport.tooltip')" data-testid="welcome-period-report-card">
-            <div class="service-card-icon">📑</div>
-            <p class="service-card-title">{{ t('service.periodReport.title').replace('📑 ', '') }}</p>
-            <p class="service-card-subtitle">{{ t('service.periodReport.sub') }}</p>
-          </div>
-
-          <!-- SECONDARY: المتابعة الشهرية -->
-          <div class="service-card" @click="openView('monthly')" :data-tooltip="t('service.monthly.tooltip')">
-            <div class="service-card-icon">📅</div>
-            <p class="service-card-title">{{ t('service.monthly.title').replace('📅 ', '') }}</p>
-            <p class="service-card-subtitle">{{ t('service.monthly.sub') }}</p>
-          </div>
-
-          <!-- SECONDARY: لوحة المدير -->
-          <div v-if="isManagement" class="service-card" @click="openView('admin')" :data-tooltip="t('service.admin.tooltip')">
-            <div class="service-card-icon">👑</div>
-            <p class="service-card-title">{{ t('service.admin.title').replace('👑 ', '') }}</p>
-            <p class="service-card-subtitle">{{ t('service.admin.sub') }}</p>
-          </div>
-
-          <!-- SECONDARY: التحليلات -->
-          <div class="service-card" @click="openView('analytics')" :data-tooltip="t('service.analytics.tooltip')">
-            <div class="service-card-icon">📈</div>
-            <p class="service-card-title">{{ t('service.analytics.title').replace('📈 ', '') }}</p>
-            <p class="service-card-subtitle">{{ t('service.analytics.sub') }}</p>
-          </div>
-
-          <!-- SECONDARY: ترتيب الفروع -->
-          <div class="service-card" @click="openView('leaderboard')" :data-tooltip="t('service.leaderboard.tooltip')">
-            <div class="service-card-icon">🏆</div>
-            <p class="service-card-title">{{ t('service.leaderboard.title').replace('🏆 ', '') }}</p>
-            <p class="service-card-subtitle">{{ t('service.leaderboard.sub') }}</p>
-          </div>
-
-          <!-- TERTIARY: مقارنة سنوية -->
-          <div class="service-card service-card-compact" @click="openView('yoy')" :data-tooltip="t('service.yoy.tooltip')">
-            <div class="service-card-icon">⇄</div>
-            <p class="service-card-title">{{ t('service.yoy.title').replace('📆 ', '').replace('⇄ ', '') }}</p>
-            <span class="service-card-arrow">→</span>
-          </div>
-
-          <!-- TERTIARY: إدارة الفروع -->
-          <div v-if="canManageBranches" class="service-card service-card-compact" @click="openView('branches')" :data-tooltip="t('service.branches.tooltip')">
-            <div class="service-card-icon">🏬</div>
-            <p class="service-card-title">{{ t('service.branches.title').replace('🏬 ', '') }}</p>
-            <span class="service-card-count-badge">{{ branchCountLabel }}</span>
-            <span class="service-card-arrow">→</span>
-          </div>
-
-          <!-- TERTIARY: إدارة الموظفين -->
-          <div v-if="canManageStaff" class="service-card service-card-compact" @click="openView('staff')" :data-tooltip="t('service.staff.tooltip')">
-            <div class="service-card-icon">👥</div>
-            <p class="service-card-title">{{ t('service.staff.title').replace('👥 ', '') }}</p>
-            <span class="service-card-count-badge">{{ staffCountLabel }}</span>
-            <span class="service-card-arrow">→</span>
-          </div>
-
-          <!-- TERTIARY: إدارة المستخدمين -->
-          <div v-if="currentUser && currentUser.role==='admin'" class="service-card service-card-compact" @click="openView('users')" :data-tooltip="t('service.users.tooltip')">
-            <div class="service-card-icon">🔐</div>
-            <p class="service-card-title">{{ t('service.users.title').replace('🔐 ', '') }}</p>
-            <span class="service-card-count-badge">{{ userCountLabel }}</span>
-            <span class="service-card-arrow">→</span>
-          </div>
-
-        </div>
-      </div>
-      <!-- ============================================================
-           VIEW: DASHBOARD
-           ============================================================ -->
-      <div v-show="currentView==='dashboard'" class="inner-page">
-
-        <div class="page-header page-header-with-action">
-          <button @click="closeView" class="back-btn tooltip-container" :data-tooltip="t('dashboard.backTooltip')">
-            <span>→</span>
-            <span>{{ t('common.back') }}</span>
+          <button
+            type="button"
+            class="sidebar-nav-item"
+            :class="{ active: activeShellSection === 'daily' }"
+            @click="openDashboardTab('daily')"
+            :title="t('shell.nav.daily')"
+            data-testid="sidebar-nav-daily"
+          >
+            <span class="sidebar-nav-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="4" width="18" height="16" rx="2" />
+                <line x1="8" y1="9" x2="16" y2="9" />
+                <line x1="8" y1="13" x2="16" y2="13" />
+                <line x1="8" y1="17" x2="12" y2="17" />
+              </svg>
+            </span>
+            <span v-show="!sidebarCollapsed" class="sidebar-nav-label">{{ t('shell.nav.daily') }}</span>
           </button>
-          <div class="page-header-title">
-            <h2>{{ t('dashboard.title') }}</h2>
-            <p>{{ t('dashboard.subtitle') }}</p>
+
+          <button
+            v-if="canViewExecutive"
+            type="button"
+            class="sidebar-nav-item"
+            :class="{ active: activeShellSection === 'executive' }"
+            @click="openDashboardTab('executive')"
+            :title="t('shell.nav.executive')"
+            data-testid="sidebar-nav-executive"
+          >
+            <span class="sidebar-nav-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M3 18h18" />
+                <path d="M5 18V9l4 3 3-6 3 6 4-3v9" />
+              </svg>
+            </span>
+            <span v-show="!sidebarCollapsed" class="sidebar-nav-label">{{ t('shell.nav.executive') }}</span>
+            <span
+              v-if="branchesLate > 0 || bentoLiveStats.execRecorded > 0"
+              class="sidebar-nav-badge tabular-num"
+              :class="branchesLate > 0 ? 'is-warn' : 'is-neutral'"
+              :title="branchesLate > 0 ? t('dashTabs.lateBranchesTooltip', { count: branchesLate }) : t('bento.exec.coverage', '', { recorded: bentoLiveStats.execRecorded, total: bentoLiveStats.execTotal })"
+            >{{ branchesLate > 0 ? branchesLate : bentoLiveStats.execRecorded }}</span>
+          </button>
+
+          <button
+            type="button"
+            class="sidebar-nav-item"
+            :class="{ active: activeShellSection === 'insights' }"
+            @click="openDashboardTab('insights')"
+            :title="t('shell.nav.insights')"
+            data-testid="sidebar-nav-insights"
+          >
+            <span class="sidebar-nav-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="22 12 18 12 15 21 9 3 6 12 2 12" />
+              </svg>
+            </span>
+            <span v-show="!sidebarCollapsed" class="sidebar-nav-label">{{ t('shell.nav.insights') }}</span>
+          </button>
+
+          <button
+            type="button"
+            class="sidebar-nav-item"
+            :class="{ active: activeShellSection === 'periodReport' }"
+            @click="showSettings = false; openPeriodReport(selectedBranchId)"
+            :title="t('shell.nav.periodReport')"
+            data-testid="sidebar-nav-periodReport"
+          >
+            <span class="sidebar-nav-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                <polyline points="14 2 14 8 20 8" />
+                <line x1="8" y1="13" x2="16" y2="13" />
+                <line x1="8" y1="17" x2="14" y2="17" />
+              </svg>
+            </span>
+            <span v-show="!sidebarCollapsed" class="sidebar-nav-label">{{ t('shell.nav.periodReport') }}</span>
+          </button>
+
+          <button
+            type="button"
+            class="sidebar-nav-item"
+            :class="{ active: activeShellSection === 'monthly' }"
+            @click="showSettings = false; openView('monthly')"
+            :title="t('shell.nav.monthly')"
+            data-testid="sidebar-nav-monthly"
+          >
+            <span class="sidebar-nav-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="4" width="18" height="18" rx="2" />
+                <line x1="16" y1="2" x2="16" y2="6" />
+                <line x1="8" y1="2" x2="8" y2="6" />
+                <line x1="3" y1="10" x2="21" y2="10" />
+              </svg>
+            </span>
+            <span v-show="!sidebarCollapsed" class="sidebar-nav-label">{{ t('shell.nav.monthly') }}</span>
+          </button>
+        </div>
+
+        <!-- Divider -->
+        <div class="sidebar-divider" aria-hidden="true"></div>
+
+        <!-- Group 2: Administration -->
+        <div class="sidebar-group">
+          <div v-show="!sidebarCollapsed" class="sidebar-group-label">{{ t('shell.nav.groupAdmin') }}</div>
+
+          <button
+            v-if="canAccessAdminGroup"
+            type="button"
+            class="sidebar-nav-item"
+            :class="{ active: activeShellSection === 'branchesStaff' }"
+            @click="openBranchesAndStaff()"
+            :title="canManageBranches ? t('shell.nav.branchesStaff') : t('shell.nav.staffOnly')"
+            data-testid="sidebar-nav-branchesStaff"
+          >
+            <span class="sidebar-nav-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+                <circle cx="9" cy="7" r="4" />
+                <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+                <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+              </svg>
+            </span>
+            <span v-show="!sidebarCollapsed" class="sidebar-nav-label">{{ canManageBranches ? t('shell.nav.branchesStaff') : t('shell.nav.staffOnly') }}</span>
+          </button>
+
+          <button
+            type="button"
+            class="sidebar-nav-item"
+            :class="{ active: activeShellSection === 'settings' }"
+            @click="showSettings = true"
+            :title="t('shell.nav.settings')"
+            data-testid="sidebar-nav-settings"
+          >
+            <span class="sidebar-nav-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="3" />
+                <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+              </svg>
+            </span>
+            <span v-show="!sidebarCollapsed" class="sidebar-nav-label">{{ t('shell.nav.settings') }}</span>
+          </button>
+        </div>
+      </nav>
+
+      <!-- Sidebar Footer: Theme/Lang Quick Row + Compact User Card -->
+      <div class="sidebar-footer">
+        <div class="sidebar-quick-controls">
+          <button
+            type="button"
+            class="sidebar-ctrl-btn"
+            @click="toggleTheme()"
+            :title="darkMode ? t('shell.sidebar.themeLight') : t('shell.sidebar.themeDark')"
+            :aria-label="darkMode ? t('shell.sidebar.themeLight') : t('shell.sidebar.themeDark')"
+            data-testid="sidebar-theme-btn"
+          >
+            <svg v-if="darkMode" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="5" />
+              <line x1="12" y1="1" x2="12" y2="3" />
+              <line x1="12" y1="21" x2="12" y2="23" />
+              <line x1="4.22" y1="4.22" x2="5.64" y2="5.64" />
+              <line x1="18.36" y1="18.36" x2="19.78" y2="19.78" />
+              <line x1="1" y1="12" x2="3" y2="12" />
+              <line x1="21" y1="12" x2="23" y2="12" />
+              <line x1="4.22" y1="19.78" x2="5.64" y2="18.36" />
+              <line x1="18.36" y1="5.64" x2="19.78" y2="4.22" />
+            </svg>
+            <svg v-else viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+            </svg>
+            <span v-show="!sidebarCollapsed">{{ darkMode ? t('shell.sidebar.themeLight') : t('shell.sidebar.themeDark') }}</span>
+          </button>
+
+          <button
+            type="button"
+            class="sidebar-ctrl-btn"
+            @click="setLanguage(currentLang === 'ar' ? 'en' : 'ar')"
+            :title="currentLang === 'ar' ? t('header.tooltips.language.toEn') : t('header.tooltips.language.toAr')"
+            :aria-label="currentLang === 'ar' ? 'Switch to English' : 'التبديل للعربية'"
+            data-testid="sidebar-lang-btn"
+          >
+            <span class="sidebar-lang-code">{{ currentLang === 'ar' ? 'EN' : 'ع' }}</span>
+            <span v-show="!sidebarCollapsed">{{ currentLang === 'ar' ? 'English' : 'العربية' }}</span>
+          </button>
+        </div>
+
+        <div class="sidebar-user-card">
+          <div class="sidebar-user-avatar" :title="currentUser.fullName + ' • ' + roleLabel(currentUser.role)">
+            <span>{{ (currentUser.fullName || currentUser.username || 'U').charAt(0) }}</span>
+            <span
+              class="sidebar-conn-dot"
+              :class="onlineStatus ? 'is-online' : 'is-offline'"
+              :title="onlineStatus ? t('shell.sidebar.online') : t('shell.sidebar.offline')"
+            ></span>
+          </div>
+          <div v-show="!sidebarCollapsed" class="sidebar-user-meta">
+            <div class="sidebar-user-name">{{ currentUser.fullName }}</div>
+            <div class="sidebar-user-sub">
+              <span>{{ roleLabel(currentUser.role) }}</span>
+              <span aria-hidden="true">·</span>
+              <span :class="onlineStatus ? 'text-status-online' : 'text-status-offline'">
+                {{ onlineStatus ? t('shell.sidebar.online') : t('shell.sidebar.offline') }}
+              </span>
+            </div>
           </div>
           <button
             type="button"
-            class="pr-quick-shortcut-btn"
-            @click="openPeriodReport(selectedBranchId)"
-            :title="t('pr.quickBtnTitle')"
-            data-testid="dashboard-period-report-btn"
+            class="sidebar-logout-btn"
+            @click="doLogout()"
+            :title="t('shell.sidebar.logout')"
+            :aria-label="t('shell.sidebar.logout')"
+            data-testid="sidebar-logout-btn"
           >
-            <span aria-hidden="true">📑</span>
-            <span>{{ t('pr.quickBtn') }}</span>
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+              <polyline points="16 17 21 12 16 7" />
+              <line x1="21" y1="12" x2="9" y2="12" />
+            </svg>
           </button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- ============================================================
+         SHELL BODY (Shifts smoothly beside sidebar on >= 1024px)
+         ============================================================ -->
+    <div class="app-shell-body">
+
+      <!-- ============ ADAPTIVE TOP CONTEXT BAR ============ -->
+      <header class="app-top-header" data-testid="app-top-header">
+        <!-- 1) DESKTOP SLIM TOP CONTEXT BAR (>= 1024px) -->
+        <div class="desktop-topbar-inner">
+          <div class="topbar-context-zone">
+            <!-- Branch Selector (RBAC-aware) -->
+            <div v-if="allowedBranches.length === 1 && selectedBranch" class="topbar-fixed-branch" data-testid="topbar-fixed-branch">
+              <span class="topbar-branch-dot" :style="{ background: getBranchHeatmap(selectedBranch.id).dotColor }" aria-hidden="true"></span>
+              <span class="topbar-branch-name">{{ selectedBranch.name }}</span>
+              <span class="topbar-branch-code tabular-num">#{{ selectedBranch.code }}</span>
+            </div>
+            <div v-else-if="allowedBranches.length > 1" class="topbar-branch-select-wrap">
+              <select
+                v-model="selectedBranchId"
+                class="topbar-select"
+                :aria-label="t('dashboard.filter.branch')"
+                data-testid="topbar-branch-select"
+              >
+                <option value="">{{ t('common.chooseBranch') }}</option>
+                <option v-for="b in allowedBranches" :key="'tb-' + b.id" :value="b.id">
+                  {{ b.name }} ({{ b.code }}) — {{ getBranchHeatmap(b.id).pct.toFixed(0) }}%
+                </option>
+              </select>
+            </div>
+
+            <!-- Date Picker & Day Status on Operational Screens -->
+            <template v-if="currentView === 'dashboard'">
+              <div class="topbar-date-wrap">
+                <input
+                  type="date"
+                  v-model="selectedDate"
+                  :max="maxDate"
+                  class="topbar-date-input tabular-num"
+                  :aria-label="t('dashboard.filter.date')"
+                  data-testid="topbar-date-input"
+                >
+              </div>
+              <span
+                v-if="selectedBranch"
+                class="topbar-status-chip"
+                :class="isDayClosed ? 'status-closed' : (isPastDateLocked ? 'status-locked' : 'status-open')"
+              >
+                <span class="topbar-status-dot" aria-hidden="true"></span>
+                <span>{{ isDayClosed ? t('contextBar.statusClosed') : (isPastDateLocked ? t('contextBar.statusLocked') : t('contextBar.statusOpen')) }}</span>
+              </span>
+            </template>
+
+            <!-- Quick Management Segmented Switcher when on Admin/Branches/Staff/Users -->
+            <div
+              v-if="['branches', 'staff', 'users', 'admin'].includes(currentView)"
+              class="topbar-seg-group"
+              role="group"
+              data-testid="topbar-admin-switcher"
+            >
+              <button
+                v-if="canManageBranches"
+                type="button"
+                class="topbar-seg-btn"
+                :class="{ active: currentView === 'branches' }"
+                @click="openView('branches')"
+              >{{ t('shell.adminTabs.branches') }}</button>
+              <button
+                v-if="canManageStaff"
+                type="button"
+                class="topbar-seg-btn"
+                :class="{ active: currentView === 'staff' }"
+                @click="openView('staff')"
+              >{{ t('shell.adminTabs.staff') }}</button>
+              <button
+                v-if="currentUser && currentUser.role === 'admin'"
+                type="button"
+                class="topbar-seg-btn"
+                :class="{ active: currentView === 'users' }"
+                @click="openView('users')"
+              >{{ t('shell.adminTabs.users') }}</button>
+              <button
+                v-if="isManagement"
+                type="button"
+                class="topbar-seg-btn"
+                :class="{ active: currentView === 'admin' }"
+                @click="openView('admin')"
+              >{{ t('shell.adminTabs.overview') }}</button>
+            </div>
+          </div>
+
+          <div class="topbar-actions-zone">
+            <!-- Gold Primary Shortcut: Period Report -->
+            <button
+              type="button"
+              class="topbar-gold-cta"
+              @click="showSettings = false; openPeriodReport(selectedBranchId)"
+              :title="t('pr.quickBtnTitle')"
+              data-testid="topbar-period-report-btn"
+            >
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                <polyline points="14 2 14 8 20 8" />
+                <line x1="8" y1="13" x2="16" y2="13" />
+                <line x1="8" y1="17" x2="13" y2="17" />
+              </svg>
+              <span>{{ t('shell.topbar.periodReport') }}</span>
+            </button>
+
+            <!-- Quick Search -->
+            <button
+              type="button"
+              class="topbar-icon-btn"
+              @click="openSearch"
+              :title="t('shell.topbar.search')"
+              :aria-label="t('shell.topbar.search')"
+            >
+              <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="11" cy="11" r="8" />
+                <line x1="21" y1="21" x2="16.65" y2="16.65" />
+              </svg>
+            </button>
+
+            <!-- Alerts Bell (opens Alerts Slide-over Drawer) -->
+            <button
+              type="button"
+              class="topbar-icon-btn"
+              @click="openAlertsDrawer('all')"
+              :title="t('shell.topbar.alerts')"
+              :aria-label="t('shell.topbar.alerts')"
+              data-testid="topbar-alerts-btn"
+            >
+              <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
+                <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+              </svg>
+              <span v-if="dashboardAlertsSummary.totalCount > 0" class="topbar-badge tabular-num">{{ dashboardAlertsSummary.totalCount }}</span>
+            </button>
+
+            <!-- Help Center -->
+            <button
+              type="button"
+              class="topbar-icon-btn"
+              @click="openHelpCenter()"
+              :title="t('header.helpGuideVer', { version: appVersion })"
+              :aria-label="t('shell.topbar.help')"
+              data-testid="topbar-help-btn"
+            >
+              <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="10" />
+                <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" />
+                <line x1="12" y1="17" x2="12.01" y2="17" />
+              </svg>
+              <span v-if="hasUnreadHelpUpdate" class="topbar-dot" aria-hidden="true"></span>
+            </button>
+          </div>
+        </div>
+
+        <!-- 2) MOBILE & TABLET COMPACT TOP BAR (<= 1023px) -->
+        <div class="mobile-topbar-inner">
+          <div class="mobile-topbar-start">
+            <button
+              type="button"
+              class="mobile-brand-btn"
+              @click="closeView()"
+              :aria-label="activeCompanyName"
+            >
+              <div class="mobile-logo-box">
+                <img :src="activeLogo" :alt="activeCompanyName" onerror="this.style.display='none'">
+              </div>
+            </button>
+
+            <!-- Compact Branch Selector (RBAC-aware) -->
+            <div v-if="allowedBranches.length === 1 && selectedBranch" class="mobile-fixed-branch" data-testid="mobile-topbar-branch">
+              <span class="mobile-branch-name">{{ selectedBranch.name }}</span>
+            </div>
+            <div v-else-if="allowedBranches.length > 1" class="mobile-branch-select-wrap">
+              <select
+                v-model="selectedBranchId"
+                class="mobile-branch-select"
+                :aria-label="t('dashboard.filter.branch')"
+                data-testid="mobile-topbar-branch"
+              >
+                <option value="">{{ t('common.chooseBranch') }}</option>
+                <option v-for="b in allowedBranches" :key="'mb-' + b.id" :value="b.id">
+                  {{ b.name }}
+                </option>
+              </select>
+            </div>
+          </div>
+
+          <div class="mobile-topbar-end">
+            <!-- Alerts Bell -->
+            <button
+              type="button"
+              class="mobile-icon-btn"
+              @click="openAlertsDrawer('all')"
+              :aria-label="t('shell.topbar.alerts')"
+              data-testid="mobile-alerts-btn"
+            >
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
+                <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+              </svg>
+              <span v-if="dashboardAlertsSummary.totalCount > 0" class="topbar-badge tabular-num">{{ dashboardAlertsSummary.totalCount }}</span>
+            </button>
+
+            <!-- Theme Toggle -->
+            <button
+              type="button"
+              class="mobile-icon-btn"
+              @click="toggleTheme()"
+              :aria-label="darkMode ? t('shell.sidebar.themeLight') : t('shell.sidebar.themeDark')"
+              data-testid="mobile-theme-btn"
+            >
+              <svg v-if="darkMode" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="5" />
+                <line x1="12" y1="1" x2="12" y2="3" />
+                <line x1="12" y1="21" x2="12" y2="23" />
+                <line x1="4.22" y1="4.22" x2="5.64" y2="5.64" />
+                <line x1="18.36" y1="18.36" x2="19.78" y2="19.78" />
+                <line x1="1" y1="12" x2="3" y2="12" />
+                <line x1="21" y1="12" x2="23" y2="12" />
+                <line x1="4.22" y1="19.78" x2="5.64" y2="18.36" />
+                <line x1="18.36" y1="5.64" x2="19.78" y2="4.22" />
+              </svg>
+              <svg v-else viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+              </svg>
+            </button>
+
+            <!-- Language Toggle -->
+            <button
+              type="button"
+              class="mobile-icon-btn mobile-lang-btn"
+              @click="setLanguage(currentLang === 'ar' ? 'en' : 'ar')"
+              :aria-label="currentLang === 'ar' ? 'Switch to English' : 'التبديل للعربية'"
+              data-testid="mobile-lang-btn"
+            >
+              {{ currentLang === 'ar' ? 'EN' : 'ع' }}
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <!-- ============ MAIN ============ -->
+      <main class="main-container app-shell-main">
+
+        <!-- ============================================================
+             MOBILE LIVE BENTO HUB (Home / Welcome Screen — v25.4.1)
+             Displays real live figures from app state & SAMXStatsEngine
+             ============================================================ -->
+        <div v-show="currentView==='welcome'" class="welcome-screen bento-hub" data-testid="mobile-bento-hub">
+
+          <!-- Thin Live Status Strip (Date • Today Sales • Online/Offline) -->
+          <div class="bento-status-strip" data-testid="bento-status-strip">
+            <span class="bento-status-item tabular-num">{{ selectedDate }}</span>
+            <span class="bento-status-sep" aria-hidden="true">•</span>
+            <span class="bento-status-item bento-status-sales tabular-num">
+              {{ t('bento.status.todaySales') }}: <strong>{{ formatSAR(bentoLiveStats.todaySales) }}</strong>
+            </span>
+            <span class="bento-status-sep" aria-hidden="true">•</span>
+            <span class="bento-status-conn" :class="onlineStatus ? 'is-online' : 'is-offline'">
+              <span class="bento-conn-dot" aria-hidden="true"></span>
+              <span>{{ onlineStatus ? t('shell.sidebar.online') : t('shell.sidebar.offline') }}</span>
+            </span>
+          </div>
+
+          <div v-if="morningAlert" class="morning-alert-banner" style="max-width:100%;width:100%;">
+            <span class="icon">🌅</span>
+            <div class="content">
+              <p class="title">{{ t('notif.morning.title') }}</p>
+              <p class="body">{{ morningAlert }}</p>
+            </div>
+            <button @click="morningAlert=''; dismissMorningAlert()">{{ t('notif.morning.ok') }}</button>
+          </div>
+
+          <!-- 1) FULL-WIDTH GOLD-ACCENTED HERO CARD: Daily Operations -->
+          <button
+            type="button"
+            class="bento-card bento-hero-card"
+            @click="openDashboardTab('daily')"
+            data-testid="bento-card-daily"
+          >
+            <div class="bento-hero-top">
+              <div class="bento-hero-title-group">
+                <span class="bento-card-icon bento-icon-gold" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="3" y="4" width="18" height="16" rx="2" />
+                    <line x1="8" y1="9" x2="16" y2="9" />
+                    <line x1="8" y1="13" x2="16" y2="13" />
+                    <line x1="8" y1="17" x2="12" y2="17" />
+                  </svg>
+                </span>
+                <div class="bento-hero-headings">
+                  <h2 class="bento-hero-title">{{ t('bento.hero.title') }}</h2>
+                  <span class="bento-hero-branch" v-if="selectedBranch">{{ selectedBranch.name }}</span>
+                </div>
+              </div>
+              <span
+                class="bento-day-status"
+                :class="isDayClosed ? 'status-closed' : (isPastDateLocked ? 'status-locked' : 'status-open')"
+              >
+                {{ isDayClosed ? t('contextBar.statusClosed') : (isPastDateLocked ? t('contextBar.statusLocked') : t('contextBar.statusOpen')) }}
+              </span>
+            </div>
+
+            <div class="bento-hero-metrics">
+              <div class="bento-hero-amount tabular-num" data-testid="bento-today-sales">{{ formatSAR(bentoLiveStats.todaySales) }}</div>
+              <div
+                class="bento-hero-pct tabular-num"
+                :class="bentoLiveStats.todayPct >= 100 ? 'is-good' : bentoLiveStats.todayPct >= 70 ? 'is-warn' : 'is-low'"
+              >
+                {{ bentoLiveStats.todayPct.toFixed(1) }}%
+              </div>
+            </div>
+
+            <div class="bento-progress-track" aria-hidden="true">
+              <div
+                class="bento-progress-fill"
+                :class="bentoLiveStats.todayPct >= 100 ? 'fill-good' : bentoLiveStats.todayPct >= 70 ? 'fill-gold' : 'fill-low'"
+                :style="{ width: Math.min(bentoLiveStats.todayPct, 100) + '%' }"
+              ></div>
+            </div>
+
+            <div class="bento-hero-foot">
+              <span class="bento-meta-inline tabular-num">
+                {{ bentoLiveStats.presentCount }}/{{ bentoLiveStats.totalStaff }} {{ t('bento.hero.present') }}
+                <span aria-hidden="true">·</span>
+                {{ formatNum(bentoLiveStats.invoices) }} {{ t('bento.hero.invoices') }}
+              </span>
+              <span class="bento-hero-cta">{{ t('bento.hero.cta') }}</span>
+            </div>
+          </button>
+
+          <!-- 2) ANALYTICAL ROW (2 Equal Columns) -->
+          <div class="bento-row-2">
+            <!-- Comprehensive Period Report -->
+            <button
+              type="button"
+              class="bento-card bento-analytic-card"
+              @click="openPeriodReport(selectedBranchId)"
+              data-testid="bento-card-periodReport"
+            >
+              <div class="bento-card-head">
+                <span class="bento-card-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                    <polyline points="14 2 14 8 20 8" />
+                    <line x1="8" y1="13" x2="16" y2="13" />
+                    <line x1="8" y1="17" x2="13" y2="17" />
+                  </svg>
+                </span>
+                <span class="bento-card-title">{{ t('bento.period.title') }}</span>
+              </div>
+              <div class="bento-metric-primary tabular-num" data-testid="bento-mtd-sales">{{ formatSAR(bentoLiveStats.mtdSales) }}</div>
+              <div class="bento-metric-sub">{{ t('bento.period.mtdLabel') }}</div>
+              <div class="bento-format-tags">{{ t('bento.period.formats') }}</div>
+            </button>
+
+            <!-- Statistical Intelligence Center -->
+            <button
+              type="button"
+              class="bento-card bento-analytic-card"
+              @click="openDashboardTab('insights')"
+              data-testid="bento-card-insights"
+            >
+              <div class="bento-card-head">
+                <span class="bento-card-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="22 12 18 12 15 21 9 3 6 12 2 12" />
+                  </svg>
+                </span>
+                <span class="bento-card-title">{{ t('bento.insights.title') }}</span>
+              </div>
+              <div class="bento-health-row">
+                <span
+                  class="bento-health-score tabular-num"
+                  :class="'grade-' + bentoLiveStats.healthGrade"
+                  data-testid="bento-health-score"
+                >{{ bentoLiveStats.healthScore }}<small>/100</small></span>
+                <span class="bento-health-grade" :class="'grade-' + bentoLiveStats.healthGrade">{{ bentoLiveStats.healthGradeLabel }}</span>
+              </div>
+              <div class="bento-metric-sub">{{ t('bento.insights.healthLabel') }}</div>
+              <div class="bento-format-tags tabular-num">
+                {{ bentoLiveStats.recsCount > 0 ? t('bento.insights.recsCount', '', { count: bentoLiveStats.recsCount }) : t('bento.insights.noRecs') }}
+              </div>
+            </button>
+          </div>
+
+          <!-- 3) EXECUTIVE & MONTHLY ROW (2 Equal Columns — RBAC-aware) -->
+          <div class="bento-row-2" :class="{ 'is-single': !canViewExecutive }">
+            <!-- Executive Overview (RBAC) -->
+            <button
+              v-if="canViewExecutive"
+              type="button"
+              class="bento-card bento-mgmt-card"
+              @click="openDashboardTab('executive')"
+              data-testid="bento-card-executive"
+            >
+              <div class="bento-card-head">
+                <span class="bento-card-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M3 18h18" />
+                    <path d="M5 18V9l4 3 3-6 3 6 4-3v9" />
+                  </svg>
+                </span>
+                <span class="bento-card-title">{{ t('bento.exec.title') }}</span>
+              </div>
+              <div class="bento-metric-primary tabular-num">{{ bentoLiveStats.execRecorded }} / {{ bentoLiveStats.execTotal }}</div>
+              <div class="bento-metric-sub tabular-num">{{ t('bento.exec.coverage', '', { recorded: bentoLiveStats.execRecorded, total: bentoLiveStats.execTotal }) }}</div>
+              <div class="bento-format-tags tabular-num" :class="bentoLiveStats.execLate > 0 ? 'is-warn' : 'is-good'">
+                {{ bentoLiveStats.execLate > 0 ? t('bento.exec.lateCount', '', { count: bentoLiveStats.execLate }) : t('bento.exec.allRecorded') }}
+              </div>
+            </button>
+
+            <!-- Monthly Report -->
+            <button
+              type="button"
+              class="bento-card bento-mgmt-card"
+              @click="openView('monthly')"
+              data-testid="bento-card-monthly"
+            >
+              <div class="bento-card-head">
+                <span class="bento-card-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="3" y="4" width="18" height="18" rx="2" />
+                    <line x1="16" y1="2" x2="16" y2="6" />
+                    <line x1="8" y1="2" x2="8" y2="6" />
+                    <line x1="3" y1="10" x2="21" y2="10" />
+                  </svg>
+                </span>
+                <span class="bento-card-title">{{ t('bento.monthly.title') }}</span>
+              </div>
+              <div class="bento-metric-primary tabular-num" data-testid="bento-monthly-pct">{{ bentoLiveStats.monthlyPct.toFixed(1) }}%</div>
+              <div class="bento-progress-track bento-progress-sm" aria-hidden="true">
+                <div
+                  class="bento-progress-fill"
+                  :class="bentoLiveStats.monthlyPct >= 100 ? 'fill-good' : bentoLiveStats.monthlyPct >= 70 ? 'fill-gold' : 'fill-low'"
+                  :style="{ width: Math.min(bentoLiveStats.monthlyPct, 100) + '%' }"
+                ></div>
+              </div>
+              <div class="bento-metric-sub tabular-num">
+                {{ formatSAR(bentoLiveStats.monthlySales) }} / {{ formatSAR(bentoLiveStats.monthlyTarget) }}
+              </div>
+            </button>
+          </div>
+
+          <!-- 4) COMPACT TOOLS ROW (Branches & Staff + Settings — RBAC-aware) -->
+          <div class="bento-row-2 bento-row-tools" :class="{ 'is-single': !canAccessAdminGroup }">
+            <button
+              v-if="canAccessAdminGroup"
+              type="button"
+              class="bento-card bento-tool-card"
+              @click="openBranchesAndStaff()"
+              data-testid="bento-card-branchesStaff"
+            >
+              <span class="bento-card-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+                  <circle cx="9" cy="7" r="4" />
+                  <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+                  <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+                </svg>
+              </span>
+              <div class="bento-tool-text">
+                <span class="bento-tool-title">{{ canManageBranches ? t('bento.tools.branchesStaff') : t('shell.nav.staffOnly') }}</span>
+                <span class="bento-tool-meta tabular-num">
+                  {{ canManageBranches ? t('bento.tools.branchesStaffMeta', '', { branches: branches.length, staff: staff.length }) : t('bento.tools.staffOnlyMeta', '', { staff: branchStaff.length }) }}
+                </span>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              class="bento-card bento-tool-card"
+              @click="showSettings = true"
+              data-testid="bento-card-settings"
+            >
+              <span class="bento-card-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="12" cy="12" r="3" />
+                  <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+                </svg>
+              </span>
+              <div class="bento-tool-text">
+                <span class="bento-tool-title">{{ t('bento.tools.settings') }}</span>
+                <span class="bento-tool-meta">{{ t('bento.tools.settingsMeta') }}</span>
+              </div>
+            </button>
+          </div>
+
+          <!-- Compact Secondary Analytics Links Strip (preserves quick access to KPI / Analytics / Leaderboard / YoY / Users) -->
+          <div class="bento-secondary-strip" :aria-label="t('bento.moreTools.title')">
+            <button type="button" class="bento-sec-link" @click="openView('kpi')">{{ t('service.kpi.title').replace('🎯 ', '') }}</button>
+            <button type="button" class="bento-sec-link" @click="openView('analytics')">{{ t('service.analytics.title').replace('📈 ', '') }}</button>
+            <button type="button" class="bento-sec-link" @click="openView('leaderboard')">{{ t('service.leaderboard.title').replace('🏆 ', '') }}</button>
+            <button type="button" class="bento-sec-link" @click="openView('yoy')">{{ t('service.yoy.title').replace('📆 ', '').replace('⇄ ', '') }}</button>
+            <button v-if="isManagement" type="button" class="bento-sec-link" @click="openView('admin')">{{ t('service.admin.title').replace('👑 ', '') }}</button>
+            <button v-if="currentUser && currentUser.role==='admin'" type="button" class="bento-sec-link" @click="openView('users')">{{ t('service.users.title').replace('🔐 ', '') }}</button>
+            <button type="button" class="bento-sec-link" @click="openHelpCenter()">{{ t('shell.topbar.help') }}</button>
+          </div>
+
+          <!-- Account & Sign Out Footer on Hub -->
+          <div class="bento-account-footer">
+            <div class="bento-account-info">
+              <div class="bento-account-avatar">{{ (currentUser.fullName || currentUser.username || 'U').charAt(0) }}</div>
+              <div class="bento-account-meta">
+                <span class="bento-account-name">{{ currentUser.fullName }}</span>
+                <span class="bento-account-role">{{ roleLabel(currentUser.role) }} · v{{ appVersion }}</span>
+              </div>
+            </div>
+            <button
+              type="button"
+              class="bento-logout-btn"
+              @click="doLogout()"
+              data-testid="bento-logout-btn"
+            >
+              <span>{{ t('shell.sidebar.logout') }}</span>
+            </button>
+          </div>
         </div>
 
         <!-- ============================================================
-             ⭐ v25.3.15: تبويبات التشغيل الذكية (Dashboard Segmented Tabs)
+             VIEW: DASHBOARD
              ============================================================ -->
-        <div class="dash-segmented-tabs" role="tablist" :aria-label="t('dashTabs.navLabel')">
-          <button
-            type="button"
-            role="tab"
-            :aria-selected="dashboardTab === 'daily'"
-            class="dash-tab-btn"
-            :class="{ active: dashboardTab === 'daily' }"
-            @click="dashboardTab = 'daily'"
-          >
-            <span class="dash-tab-icon" aria-hidden="true">📋</span>
-            <span class="dash-tab-label">{{ t('dashTabs.daily') }}</span>
-          </button>
+        <div v-show="currentView==='dashboard'" class="inner-page">
 
-          <button
-            type="button"
-            role="tab"
-            :aria-selected="dashboardTab === 'executive'"
-            class="dash-tab-btn"
-            :class="{ active: dashboardTab === 'executive' }"
-            @click="dashboardTab = 'executive'"
-          >
-            <span class="dash-tab-icon" aria-hidden="true">👑</span>
-            <span class="dash-tab-label">{{ t('dashTabs.executive') }}</span>
-            <span
-              v-if="branchesLate > 0"
-              class="dash-tab-badge"
-              :title="t('dashTabs.lateBranchesTooltip', { count: branchesLate })"
-            >{{ branchesLate }}</span>
-          </button>
+          <div class="page-header page-header-with-action dashboard-legacy-header">
+            <button @click="closeView" class="back-btn tooltip-container" :data-tooltip="t('dashboard.backTooltip')">
+              <span>→</span>
+              <span>{{ t('common.back') }}</span>
+            </button>
+            <div class="page-header-title">
+              <h2>{{ t('dashboard.title') }}</h2>
+              <p>{{ t('dashboard.subtitle') }}</p>
+            </div>
+            <button
+              type="button"
+              class="pr-quick-shortcut-btn"
+              @click="openPeriodReport(selectedBranchId)"
+              :title="t('pr.quickBtnTitle')"
+              data-testid="dashboard-period-report-btn"
+            >
+              <span aria-hidden="true">📑</span>
+              <span>{{ t('pr.quickBtn') }}</span>
+            </button>
+          </div>
 
-          <button
-            type="button"
-            role="tab"
-            :aria-selected="dashboardTab === 'insights'"
-            class="dash-tab-btn"
-            :class="{ active: dashboardTab === 'insights' }"
-            @click="dashboardTab = 'insights'"
-          >
-            <span class="dash-tab-icon" aria-hidden="true">🧠</span>
-            <span class="dash-tab-label">{{ t('dashTabs.insights') }}</span>
-          </button>
-        </div>
+          <!-- ============================================================
+               ⭐ v25.3.15: تبويبات التشغيل الذكية (Dashboard Segmented Tabs)
+               ============================================================ -->
+          <div class="dash-segmented-tabs" role="tablist" :aria-label="t('dashTabs.navLabel')">
+            <button
+              type="button"
+              role="tab"
+              :aria-selected="dashboardTab === 'daily'"
+              class="dash-tab-btn"
+              :class="{ active: dashboardTab === 'daily' }"
+              @click="dashboardTab = 'daily'"
+            >
+              <span class="dash-tab-icon" aria-hidden="true">📋</span>
+              <span class="dash-tab-label">{{ t('dashTabs.daily') }}</span>
+            </button>
+
+            <button
+              v-if="canViewExecutive"
+              type="button"
+              role="tab"
+              :aria-selected="dashboardTab === 'executive'"
+              class="dash-tab-btn"
+              :class="{ active: dashboardTab === 'executive' }"
+              @click="dashboardTab = 'executive'"
+            >
+              <span class="dash-tab-icon" aria-hidden="true">👑</span>
+              <span class="dash-tab-label">{{ t('dashTabs.executive') }}</span>
+              <span
+                v-if="branchesLate > 0"
+                class="dash-tab-badge"
+                :title="t('dashTabs.lateBranchesTooltip', { count: branchesLate })"
+              >{{ branchesLate }}</span>
+            </button>
+
+            <button
+              type="button"
+              role="tab"
+              :aria-selected="dashboardTab === 'insights'"
+              class="dash-tab-btn"
+              :class="{ active: dashboardTab === 'insights' }"
+              @click="dashboardTab = 'insights'"
+            >
+              <span class="dash-tab-icon" aria-hidden="true">🧠</span>
+              <span class="dash-tab-label">{{ t('dashTabs.insights') }}</span>
+            </button>
+          </div>
 
         <!-- ============================================================
              TAB 1: التشغيل اليومي (Daily Operations)
@@ -832,9 +1385,160 @@
           </div>
 
           <!-- ============================================================
+               ⭐ v25.4.1: التشغيل الميداني المضغوط على الجوال (<= 768px)
+               ============================================================ -->
+          <div class="field-ops-mobile-wrap" data-testid="mobile-field-ops">
+            <!-- 1. سطر التاريخ المضغوط (< التاريخ >) + حالة اليومية -->
+            <div class="field-ops-date-bar">
+              <div class="field-ops-stepper">
+                <button
+                  type="button"
+                  class="field-ops-step-btn"
+                  @click="shiftDate(-1)"
+                  :aria-label="t('fieldOps.prevDay')"
+                  :title="t('fieldOps.prevDay')"
+                >‹</button>
+                <input
+                  type="date"
+                  v-model="selectedDate"
+                  :max="maxDate"
+                  class="field-ops-date-input tabular-num"
+                  :aria-label="t('dashboard.filter.date')"
+                >
+                <button
+                  type="button"
+                  class="field-ops-step-btn"
+                  @click="shiftDate(1)"
+                  :disabled="isTodaySelected"
+                  :aria-label="t('fieldOps.nextDay')"
+                  :title="t('fieldOps.nextDay')"
+                >›</button>
+              </div>
+              <span
+                class="field-ops-status-pill"
+                :class="isDayClosed ? 'status-closed' : (isPastDateLocked ? 'status-locked' : 'status-open')"
+              >
+                <span class="dash-ctx-status-dot" aria-hidden="true"></span>
+                <span>{{ isDayClosed ? t('contextBar.statusClosed') : (isPastDateLocked ? t('contextBar.statusLocked') : t('contextBar.statusOpen')) }}</span>
+              </span>
+            </div>
+
+            <!-- 2. بطاقة إنجاز اليوم المضغوطة (حلقة دائرية + إجمالي اليوم + الفارق + 3 شارات تارجت) -->
+            <section class="field-ops-hero-card" data-testid="mobile-field-hero">
+              <div class="field-ops-hero-main">
+                <div class="field-ops-ring-wrap" :aria-label="t('fieldOps.todayProgress')">
+                  <svg class="field-ops-ring-svg" viewBox="0 0 72 72" width="68" height="68" aria-hidden="true">
+                    <circle class="field-ops-ring-track" cx="36" cy="36" r="30" />
+                    <circle
+                      class="field-ops-ring-fill"
+                      :class="basePct >= 100 ? 'is-good' : basePct >= 70 ? 'is-warn' : 'is-low'"
+                      cx="36"
+                      cy="36"
+                      r="30"
+                      stroke-dasharray="188.5"
+                      :stroke-dashoffset="mobileHeroRingDashOffset"
+                    />
+                  </svg>
+                  <span class="field-ops-ring-val tabular-num">{{ basePct.toFixed(0) }}%</span>
+                </div>
+
+                <div class="field-ops-hero-info">
+                  <div class="field-ops-hero-label">{{ t('heroKpi.totalToday') }}</div>
+                  <div class="field-ops-hero-sales tabular-num">{{ formatSAR(branchSales) }}</div>
+                  <div class="field-ops-hero-diff tabular-num">{{ heroTargetDiffText(dayData.baseTarget) }}</div>
+                </div>
+              </div>
+
+              <!-- 3 شارات مدمجة على سطر واحد لمستويات التارجت -->
+              <div class="field-ops-tiers-row tabular-num">
+                <span class="field-ops-tier-item">
+                  <span class="field-ops-tier-name">{{ t('fieldOps.tierBasic') }}</span>
+                  <strong :class="basePct >= 100 ? 'is-good' : basePct >= 70 ? 'is-warn' : 'is-low'">{{ basePct.toFixed(0) }}%</strong>
+                </span>
+                <span class="field-ops-tier-sep" aria-hidden="true">|</span>
+                <span class="field-ops-tier-item">
+                  <span class="field-ops-tier-name">{{ t('fieldOps.tierChallenge') }}</span>
+                  <strong :class="heroesPct >= 100 ? 'is-good' : heroesPct >= 70 ? 'is-warn' : 'is-low'">{{ heroesPct.toFixed(0) }}%</strong>
+                </span>
+                <span class="field-ops-tier-sep" aria-hidden="true">|</span>
+                <span class="field-ops-tier-item">
+                  <span class="field-ops-tier-name">{{ t('fieldOps.tierChampions') }}</span>
+                  <strong :class="championsPct >= 100 ? 'is-good' : championsPct >= 70 ? 'is-purple' : 'is-low'">{{ championsPct.toFixed(0) }}%</strong>
+                </span>
+              </div>
+
+              <div class="field-ops-hero-foot">
+                <button
+                  type="button"
+                  class="field-ops-toggle-details"
+                  @click="mobileHeroDetailsOpen = !mobileHeroDetailsOpen"
+                  :aria-expanded="mobileHeroDetailsOpen"
+                >
+                  <span>{{ mobileHeroDetailsOpen ? t('fieldOps.hideTargets') : t('fieldOps.editTargets') }}</span>
+                  <span aria-hidden="true">{{ mobileHeroDetailsOpen ? '▲' : '▼' }}</span>
+                </button>
+                <button
+                  v-if="(!isDayClosed && canCloseDay) || (isDayClosed && canReopenDay)"
+                  type="button"
+                  data-action="close-day"
+                  @click.stop="forceCloseCurrentDay($event)"
+                  class="field-ops-close-btn"
+                  :class="isDayClosed ? 'is-closed' : 'is-open'"
+                >
+                  {{ isDayClosed ? t('dock.reopenDay') : t('dock.closeDay') }}
+                </button>
+              </div>
+            </section>
+
+            <!-- 3. شريط الاختصارات الأفقي السريع (4 أزرار كبسولية >= 40px تحلّ محل الشريط العائم على الجوال) -->
+            <div class="field-ops-shortcuts" role="toolbar" :aria-label="t('dock.ariaLabel')" data-testid="mobile-daily-shortcuts">
+              <button
+                type="button"
+                class="field-shortcut-btn is-gold"
+                @click="openShareModal()"
+                data-testid="mobile-shortcut-daycard"
+              >
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8" />
+                  <polyline points="16 6 12 2 8 6" />
+                  <line x1="12" y1="2" x2="12" y2="15" />
+                </svg>
+                <span>{{ t('fieldOps.shortcut.dayCard') }}</span>
+              </button>
+
+              <button
+                type="button"
+                class="field-shortcut-btn"
+                @click="openPeriodReport(selectedBranchId)"
+                data-testid="mobile-shortcut-period"
+              >
+                <span>{{ t('fieldOps.shortcut.periodReport') }}</span>
+              </button>
+
+              <button
+                type="button"
+                class="field-shortcut-btn"
+                @click="dashboardTab = 'insights'"
+                data-testid="mobile-shortcut-insights"
+              >
+                <span>{{ t('fieldOps.shortcut.insights') }}</span>
+              </button>
+
+              <button
+                type="button"
+                class="field-shortcut-btn"
+                @click="openView('monthly')"
+                data-testid="mobile-shortcut-monthly"
+              >
+                <span>{{ t('fieldOps.shortcut.monthly') }}</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- ============================================================
                ⭐ v25.3.16: بطاقة البطل الموحدة (Unified Hero KPI Card)
                ============================================================ -->
-          <section class="hero-kpi-card" data-testid="hero-kpi-card" :aria-label="t('heroKpi.totalToday')">
+          <section class="hero-kpi-card" :class="{ 'is-mobile-collapsed': !mobileHeroDetailsOpen }" data-testid="hero-kpi-card" :aria-label="t('heroKpi.totalToday')">
             <!-- الطبقة 1: الرقم البطل + شارة الحالة المدمجة + أدوات التحكم السريعة -->
             <div class="hero-kpi-header">
               <div class="hero-kpi-primary">
@@ -3317,12 +4021,19 @@
            VIEW: MONTHLY
            ============================================================ -->
       <div v-show="currentView==='monthly'" class="inner-page">
-        <div class="page-header">
+        <div class="page-header page-header-with-action">
           <button @click="closeView" class="back-btn"><span>→</span><span>{{ t('common.back') }}</span></button>
           <div class="page-header-title">
             <h2>{{ t('monthly.title') }}</h2>
             <p>{{ t('monthly.subtitle') }}</p>
           </div>
+          <button
+            type="button"
+            class="pr-quick-shortcut-btn"
+            @click="openPeriodReport(monthlyBranchId || selectedBranchId)"
+          >
+            <span>{{ t('shell.topbar.periodSwitch') }}</span>
+          </button>
         </div>
 
         <div class="card" style="border-radius:16px;padding:16px;">
@@ -3955,12 +4666,20 @@
            VIEW: COMPREHENSIVE BRANCH PERFORMANCE REPORT (v25.3.19)
            ============================================================ -->
       <div v-show="currentView==='periodReport'" class="inner-page period-report-page" data-testid="period-report-view">
-        <div class="page-header pr-no-print">
+        <div class="page-header page-header-with-action pr-no-print">
           <button @click="closeView" class="back-btn"><span>→</span><span>{{ t('common.back') }}</span></button>
           <div class="page-header-title">
             <h2>{{ t('pr.pageTitle') }}</h2>
             <p>{{ t('pr.pageSubtitle') }}</p>
           </div>
+          <button
+            type="button"
+            class="btn-ghost btn-sm"
+            @click="openView('monthly')"
+            data-testid="pr-switch-monthly-btn"
+          >
+            <span>{{ t('shell.topbar.monthlySwitch') }}</span>
+          </button>
         </div>
 
         <!-- شريط التحكم والمرونة أعلى التقرير -->
@@ -4821,6 +5540,13 @@
           </div>
         </div>
 
+        <div class="admin-subnav-bar" role="tablist">
+          <button v-if="canManageBranches" type="button" class="admin-subnav-btn active" @click="openView('branches')">{{ t('shell.adminTabs.branches') }}</button>
+          <button v-if="canManageStaff" type="button" class="admin-subnav-btn" @click="openView('staff')">{{ t('shell.adminTabs.staff') }}</button>
+          <button v-if="currentUser && currentUser.role==='admin'" type="button" class="admin-subnav-btn" @click="openView('users')">{{ t('shell.adminTabs.users') }}</button>
+          <button v-if="isManagement" type="button" class="admin-subnav-btn" @click="openView('admin')">{{ t('shell.adminTabs.overview') }}</button>
+        </div>
+
         <div v-if="!canManageBranches" class="card" style="border-radius:12px;padding:24px;text-align:center;color:#fda4af;">{{ t('branches.noPermission') }}</div>
 
         <template v-else>
@@ -4887,6 +5613,13 @@
             <h2>{{ t('staffView.title') }}</h2>
             <p>{{ t('staffView.subtitle', '', { count: staff.length }) }}</p>
           </div>
+        </div>
+
+        <div v-if="canManageBranches || (currentUser && currentUser.role==='admin')" class="admin-subnav-bar" role="tablist">
+          <button v-if="canManageBranches" type="button" class="admin-subnav-btn" @click="openView('branches')">{{ t('shell.adminTabs.branches') }}</button>
+          <button v-if="canManageStaff" type="button" class="admin-subnav-btn active" @click="openView('staff')">{{ t('shell.adminTabs.staff') }}</button>
+          <button v-if="currentUser && currentUser.role==='admin'" type="button" class="admin-subnav-btn" @click="openView('users')">{{ t('shell.adminTabs.users') }}</button>
+          <button v-if="isManagement" type="button" class="admin-subnav-btn" @click="openView('admin')">{{ t('shell.adminTabs.overview') }}</button>
         </div>
 
         <div v-if="!canManageStaff" class="card" style="border-radius:12px;padding:24px;text-align:center;color:#fda4af;">{{ t('staffView.noPermission') }}</div>
@@ -4982,6 +5715,13 @@
             <h2>{{ t('users.title') }}</h2>
             <p>{{ t('users.subtitle', '', { count: users.length }) }}</p>
           </div>
+        </div>
+
+        <div class="admin-subnav-bar" role="tablist">
+          <button v-if="canManageBranches" type="button" class="admin-subnav-btn" @click="openView('branches')">{{ t('shell.adminTabs.branches') }}</button>
+          <button v-if="canManageStaff" type="button" class="admin-subnav-btn" @click="openView('staff')">{{ t('shell.adminTabs.staff') }}</button>
+          <button v-if="currentUser && currentUser.role==='admin'" type="button" class="admin-subnav-btn active" @click="openView('users')">{{ t('shell.adminTabs.users') }}</button>
+          <button v-if="isManagement" type="button" class="admin-subnav-btn" @click="openView('admin')">{{ t('shell.adminTabs.overview') }}</button>
         </div>
 
         <div v-if="currentUser.role!=='admin'" class="card" style="border-radius:12px;padding:24px;text-align:center;color:#fda4af;">{{ t('users.noPermission') }}</div>
@@ -5166,48 +5906,84 @@
         </template>
       </div>
 
-    </main>
+      </main>
+    </div><!-- /.app-shell-body -->
+
     <!-- ============================================================
-         MOBILE BOTTOM NAV — ⭐ v23.11.5 (معاد تصميمه)
-         الترتيب (RTL من اليمين): 🏠 → 🎯 → 📊 → 📅 → 🏆
-         "المتابعة" في المنتصف = Hero position
+         MOBILE FROSTED BOTTOM NAV (<= 1023px — v25.4.1)
+         4 clear thumb-friendly destinations: Home | Daily | Reports | Insights
+         z-index: var(--z-bottom-nav: 40)
          ============================================================ -->
-    <nav class="hide-desktop bottom-nav">
-      <div class="bottom-nav-inner">
+    <nav class="mobile-bottom-nav-shell bottom-nav" :aria-label="t('shell.nav.ariaLabel')" data-testid="mobile-bottom-nav">
+      <div class="bottom-nav-inner mobile-bottom-nav-grid">
 
-        <button @click="closeView"
-                class="bottom-nav-btn"
-                :class="{ 'active': currentView === 'welcome' && !showMoreMenu }">
-          <span class="bottom-nav-icon">🏠</span>
-          <span class="bottom-nav-label">{{ t('nav.mobile.home') }}</span>
+        <button
+          type="button"
+          @click="closeView()"
+          class="bottom-nav-btn"
+          :class="{ active: currentView === 'welcome' }"
+          data-testid="mobile-nav-home"
+        >
+          <span class="bottom-nav-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="3" width="7" height="7" rx="1.5" />
+              <rect x="14" y="3" width="7" height="7" rx="1.5" />
+              <rect x="14" y="14" width="7" height="7" rx="1.5" />
+              <rect x="3" y="14" width="7" height="7" rx="1.5" />
+            </svg>
+          </span>
+          <span class="bottom-nav-label">{{ t('shell.mobileNav.home') }}</span>
         </button>
 
-        <button @click="showMoreMenu = false; openView('kpi')"
-                class="bottom-nav-btn"
-                :class="{ 'active': currentView === 'kpi' && !showMoreMenu }">
-          <span class="bottom-nav-icon">🎯</span>
-          <span class="bottom-nav-label">{{ t('nav.mobile.kpi') }}</span>
+        <button
+          type="button"
+          @click="openDashboardTab('daily')"
+          class="bottom-nav-btn"
+          :class="{ active: currentView === 'dashboard' && dashboardTab === 'daily' }"
+          data-testid="mobile-nav-daily"
+        >
+          <span class="bottom-nav-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="4" width="18" height="16" rx="2" />
+              <line x1="8" y1="9" x2="16" y2="9" />
+              <line x1="8" y1="13" x2="16" y2="13" />
+              <line x1="8" y1="17" x2="12" y2="17" />
+            </svg>
+          </span>
+          <span class="bottom-nav-label">{{ t('shell.mobileNav.daily') }}</span>
         </button>
 
-        <button @click="showMoreMenu = false; openView('dashboard')"
-                class="bottom-nav-btn bottom-nav-btn-primary"
-                :class="{ 'active': currentView === 'dashboard' && !showMoreMenu }">
-          <span class="bottom-nav-icon">📊</span>
-          <span class="bottom-nav-label">{{ t('nav.mobile.dashboard') }}</span>
+        <button
+          type="button"
+          @click="showSettings = false; openPeriodReport(selectedBranchId)"
+          class="bottom-nav-btn"
+          :class="{ active: currentView === 'periodReport' || currentView === 'monthly' }"
+          data-testid="mobile-nav-reports"
+        >
+          <span class="bottom-nav-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+              <polyline points="14 2 14 8 20 8" />
+              <line x1="8" y1="13" x2="16" y2="13" />
+              <line x1="8" y1="17" x2="13" y2="17" />
+            </svg>
+          </span>
+          <span class="bottom-nav-label">{{ t('shell.mobileNav.reports') }}</span>
         </button>
 
-        <button @click="showMoreMenu = false; openView('monthly')"
-                class="bottom-nav-btn"
-                :class="{ 'active': currentView === 'monthly' && !showMoreMenu }">
-          <span class="bottom-nav-icon">📅</span>
-          <span class="bottom-nav-label">{{ t('nav.mobile.monthly') }}</span>
-        </button>
-
-        <button @click="showMoreMenu = !showMoreMenu"
-                class="bottom-nav-btn"
-                :class="{ 'active': showMoreMenu || !['welcome', 'kpi', 'dashboard', 'monthly'].includes(currentView) }">
-          <span class="bottom-nav-icon">⚡</span>
-          <span class="bottom-nav-label">{{ t('nav.mobile.more', 'المزيد') }}</span>
+        <button
+          type="button"
+          @click="openDashboardTab('insights')"
+          class="bottom-nav-btn"
+          :class="{ active: currentView === 'dashboard' && dashboardTab === 'insights' }"
+          data-testid="mobile-nav-insights"
+        >
+          <span class="bottom-nav-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="22 12 18 12 15 21 9 3 6 12 2 12" />
+            </svg>
+          </span>
+          <span class="bottom-nav-label">{{ t('shell.mobileNav.insights') }}</span>
         </button>
 
       </div>
@@ -8096,8 +8872,8 @@
   </section>
 </div>
 
-<script src="libs/stats-engine.js?v=25.4.0"></script>
-<script src="app.js?v=25.4.0"></script>
+<script src="libs/stats-engine.js?v=25.4.1"></script>
+<script src="app.js?v=25.4.1"></script>
 <script>
 // v19: تحديث شاشة التحميل بالهوية المخصصة
 (function() {
