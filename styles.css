@@ -1,5 +1,5 @@
 /* ========================================================================
-   SAMX v25.4.3 — styles.css
+   SAMX v25.4.4 — styles.css
    Phase 4: Standalone Tabbed Settings Workspace + Live White-Label Preview,
             Executive Split-Screen Login, Modernized Views & Microinteractions
    المالك: Smeer.S.A | المطور: SAMX Team
@@ -17254,6 +17254,13 @@ html[dir="rtl"] .bento-cta-arrow {
     display: none !important;
   }
 
+  /* v25.4.4: On mobile <=768px, collapsible drawer is strictly dedicated to the 3 Target Tiers */
+  .hero-kpi-card .hero-kpi-header,
+  .hero-kpi-card .hero-manual-extra-row,
+  .hero-kpi-card .hero-ops-bar {
+    display: none !important;
+  }
+
   /* End overlap: replace crowded floating dock with inline quick shortcuts on mobile <=768px */
   .dashboard-floating-dock {
     display: none !important;
@@ -17464,27 +17471,116 @@ html[dir="rtl"] .bento-cta-arrow {
     color: var(--border-strong);
   }
 
+  /* v25.4.4: Always-visible Invoices & Pieces compact 2-column row + live ATV/UPT summary */
+  .field-ops-quick-ops {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .field-ops-quick-field {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+  }
+
+  .field-ops-quick-label {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--text-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .field-ops-quick-input {
+    width: 100%;
+    min-height: 44px;
+    height: 44px;
+    padding: 0 10px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border-default);
+    background: var(--surface-2);
+    color: var(--text-primary);
+    font-family: inherit;
+    font-size: 16px;
+    font-weight: 800;
+    text-align: center;
+    box-sizing: border-box;
+    transition: border-color 140ms ease, box-shadow 140ms ease;
+  }
+
+  .field-ops-quick-input:focus {
+    outline: none;
+    border-color: var(--theme-primary, #d4a84b);
+    box-shadow: 0 0 0 3px rgba(var(--theme-primary-rgb, 212, 168, 75), 0.18);
+  }
+
+  .field-ops-quick-input:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+
+  .field-ops-live-ratios {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    padding: 4px 8px;
+    border-radius: var(--radius-sm);
+    background: rgba(var(--theme-primary-rgb, 212, 168, 75), 0.06);
+    border: 1px solid var(--border-subtle);
+    font-size: 11.5px;
+    color: var(--text-secondary);
+  }
+
+  .field-ops-ratio-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    white-space: nowrap;
+  }
+
+  .field-ops-ratio-k {
+    color: var(--text-muted);
+    font-weight: 700;
+  }
+
+  .field-ops-ratio-v {
+    color: var(--text-primary);
+    font-weight: 800;
+  }
+
   .field-ops-hero-foot {
     display: flex;
     align-items: center;
-    justify-content: space-between;
+    justify-content: center;
     gap: 8px;
   }
 
   .field-ops-toggle-details {
     display: inline-flex;
     align-items: center;
+    justify-content: center;
     gap: 6px;
-    min-height: 36px;
-    padding: 4px 10px;
+    width: 100%;
+    min-height: 40px;
+    padding: 6px 12px;
     border-radius: var(--radius-sm);
     border: 1px solid var(--border-subtle);
     background: var(--surface-2);
     color: var(--text-secondary);
     font-family: inherit;
-    font-size: 12px;
+    font-size: 12.5px;
     font-weight: 700;
     cursor: pointer;
+    transition: border-color 140ms ease, color 140ms ease;
+  }
+
+  .field-ops-toggle-details:hover {
+    border-color: var(--brand-gold-border);
+    color: var(--text-primary);
   }
 
   .field-ops-close-btn {
@@ -18614,9 +18710,11 @@ html.light .tier-champions { color: #6d28d9; }
 .samx-login-showcase {
   position: relative;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 48px 40px;
+  min-height: 100%;
+  padding: 36px 40px;
   background:
     radial-gradient(circle at 20% 20%, rgba(var(--theme-primary-rgb, 212, 168, 75), 0.16), transparent 55%),
     linear-gradient(155deg, #0d1629 0%, #111d36 52%, #0a1222 100%);
@@ -18651,8 +18749,9 @@ html.light .samx-login-geo-svg {
   width: 100%;
   display: flex;
   flex-direction: column;
+  justify-content: center;
   align-items: flex-start;
-  gap: 20px;
+  gap: 18px;
 }
 
 .samx-login-brand-frame {
@@ -18742,9 +18841,10 @@ html.light .samx-login-value-pill {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  padding: 24px 36px;
+  padding: 16px 32px;
   background: var(--surface-bg);
   min-width: 0;
+  box-sizing: border-box;
 }
 
 .samx-login-desktop-topbar {
@@ -18832,21 +18932,21 @@ html.light .samx-login-value-pill {
   width: 100%;
   max-width: 400px;
   margin: auto;
-  padding: 20px 0;
+  padding: 8px 0;
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 10px;
 }
 
 .samx-login-card {
   background: var(--surface-1);
   border: 1px solid var(--border-subtle);
   border-radius: 20px;
-  padding: 28px 26px;
+  padding: 20px 24px;
   box-shadow: 0 18px 40px rgba(0, 0, 0, 0.22);
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 12px;
 }
 
 html.light .samx-login-card {
@@ -18858,21 +18958,21 @@ html.light .samx-login-card {
 .samx-login-card-head {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 4px;
 }
 
 .samx-login-title {
   margin: 0;
-  font-size: 22px;
+  font-size: 20px;
   font-weight: 900;
   color: var(--text-primary);
 }
 
 .samx-login-sub {
   margin: 0;
-  font-size: 13px;
+  font-size: 12.5px;
   color: var(--text-muted);
-  line-height: 1.5;
+  line-height: 1.45;
 }
 
 .samx-login-field {
@@ -19005,6 +19105,115 @@ html.light .samx-login-error {
 html.light .samx-login-sync-msg.is-success { color: #059669; }
 html.light .samx-login-sync-msg.is-error { color: #e11d48; }
 
+/* v25.4.4: Integrated Compact Quick Biometric Sign-In inside Login Card */
+.samx-login-bio-section {
+  border-top: 1px solid var(--border-subtle);
+  padding-top: 12px;
+  margin-top: 2px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.samx-login-bio-btn {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(var(--theme-primary-rgb, 212, 168, 75), 0.34);
+  background: rgba(var(--theme-primary-rgb, 212, 168, 75), 0.08);
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  transition: border-color 150ms ease, background-color 150ms ease, transform 120ms ease;
+}
+
+.samx-login-bio-btn:hover {
+  border-color: var(--theme-primary, #d4a84b);
+  background: rgba(var(--theme-primary-rgb, 212, 168, 75), 0.14);
+}
+
+.samx-login-bio-btn:active {
+  transform: scale(0.99);
+}
+
+html.light .samx-login-bio-btn {
+  background: #f8fafc;
+  border-color: rgba(var(--theme-primary-rgb, 212, 168, 75), 0.45);
+  color: #0f172a;
+}
+
+html.light .samx-login-bio-btn:hover {
+  background: #f1f5f9;
+}
+
+.samx-login-bio-icon {
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  background: rgba(var(--theme-primary-rgb, 212, 168, 75), 0.16);
+  color: var(--theme-primary, #d4a84b);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.samx-login-bio-icon.pulsing {
+  animation: samxPulseBio 1.4s ease-in-out infinite;
+}
+
+@keyframes samxPulseBio {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(var(--theme-primary-rgb, 212, 168, 75), 0.45); }
+  50% { box-shadow: 0 0 0 6px rgba(var(--theme-primary-rgb, 212, 168, 75), 0); }
+}
+
+.samx-login-bio-copy {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.samx-login-bio-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.samx-login-bio-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #10b981;
+  flex-shrink: 0;
+}
+
+.samx-login-bio-dot.active {
+  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.28);
+}
+
+.samx-login-bio-user {
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.samx-login-bio-hint {
+  margin: 0;
+  font-size: 11.5px;
+  color: var(--text-muted);
+  text-align: center;
+  line-height: 1.4;
+}
+
 .samx-login-footer {
   display: flex;
   align-items: center;
@@ -19012,7 +19221,7 @@ html.light .samx-login-sync-msg.is-error { color: #e11d48; }
   gap: 8px;
   font-size: 12px;
   color: var(--text-muted);
-  padding-top: 8px;
+  padding-top: 4px;
 }
 
 /* Mobile & Tablet Login Layout (<= 1023px) */

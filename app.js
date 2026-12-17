@@ -1,10 +1,10 @@
 // ================================================================
-//  SAMX v25.4.3 — app.js
+//  SAMX v25.4.4 — app.js
 //  المالك: Smeer.S.A | المطور: SAMX Team
 //  © 2026 SAMX - جميع الحقوق محفوظة
 // ================================================================
 
-const APP_VERSION = '25.4.3';
+const APP_VERSION = '25.4.4';
 const APP_NAME = 'SAMX';
 
 // ================================================================
@@ -12,7 +12,7 @@ const APP_NAME = 'SAMX';
 //  (In-App Interactive Living Documentation Schema)
 // ================================================================
 const SAMX_HELP_CENTER = Object.freeze({
-  version: '25.4.3',
+  version: '25.4.4',
   categories: [
     {
       id: 'routine',
@@ -6261,6 +6261,21 @@ const appInstance = createApp({
       if (document.body) {
         document.body.setAttribute('dir', dir);
       }
+      this.updateDocumentTitle();
+    },
+    // ⭐ v25.4.4: تحديث عنوان النافذة بشكل نظيف دون تكرار اسم النظام
+    updateDocumentTitle() {
+      try {
+        const company = String(this.activeCompanyName || '').trim();
+        const isAr = this.currentLang === 'ar';
+        if (!company || /^samx$/i.test(company)) {
+          document.title = isAr ? 'SAMX — نظام إدارة مبيعات الفروع' : 'SAMX — Branch Sales Management';
+        } else if (/\bsamx\b/i.test(company)) {
+          document.title = company;
+        } else {
+          document.title = `${company} — SAMX`;
+        }
+      } catch (e) {}
     },
 
     // ================================================================
@@ -8048,9 +8063,11 @@ const appInstance = createApp({
       const sd = this.ensureStaffRecord(key, staffId);
       if (!sd) return;
       const oldVal = sd[field] || 0;
+      const cleanStr = (typeof normalizeDigits === 'function' ? normalizeDigits(String(value ?? '')) : String(value ?? '')).replace(/,/g, '').replace(/[^\d.]/g, '');
+      const parsedVal = Number(cleanStr) || 0;
       const newVal = (field === 'target' || field === 'heroesTarget' || field === 'championsTarget')
-        ? Math.round(Number(value) || 0)
-        : (Number(value) || 0);
+        ? Math.round(parsedVal)
+        : parsedVal;
       if (oldVal !== newVal) {
         sd[field] = newVal;
         if (this.daily && this.daily[key]) {
@@ -13880,6 +13897,7 @@ const appInstance = createApp({
     persistBranding() {
       try { localStorage.setItem('samx_branding', JSON.stringify(this.branding)); }
       catch (e) { console.error('[Branding] Save failed:', e); }
+      this.updateDocumentTitle();
       this.triggerCloudSyncDebounced();
     },
     saveBranding() {
@@ -14754,6 +14772,7 @@ const appInstance = createApp({
         }
       }
 
+      this.updateDocumentTitle();
       console.log('[SAMX] v' + APP_VERSION + ' mounted ✅');
       console.log('© 2026 SAMX - جميع الحقوق محفوظة');
     } catch (e) {

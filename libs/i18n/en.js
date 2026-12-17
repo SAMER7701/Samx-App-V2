@@ -2321,8 +2321,8 @@
     'fieldOps.shortcut.insights': 'Insights',
     'fieldOps.shortcut.monthly': 'Monthly',
     'fieldOps.teamToday': 'Team Today',
-    'fieldOps.editTargets': 'Targets & Operations',
-    'fieldOps.hideTargets': 'Hide Details',
+    'fieldOps.editTargets': 'Edit Targets',
+    'fieldOps.hideTargets': 'Hide Targets',
     'fieldOps.autoSaved': 'Auto-saved',
 
     // ── v25.4.2: Phase 3 — Unified Slide-over Drawer, Compact Bottom Sheet & Centered Confirmations ──

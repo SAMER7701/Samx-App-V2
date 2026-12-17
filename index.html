@@ -53,8 +53,8 @@
 <!-- ⭐ v23.13: خط رمز الريال السعودي مضمّن كـ base64 — يعمل بدون إنترنت وعلى كافة الهواتف (iOS / Android) -->
 <link rel="stylesheet" href="libs/saudi-riyal-font.css">
 
-<!-- ⭐ v25.4.3: أنماط التطبيق المحدثة -->
-<link href="styles.css?v=25.4.3" rel="stylesheet">
+<!-- ⭐ v25.4.4: أنماط التطبيق المحدثة -->
+<link href="styles.css?v=25.4.4" rel="stylesheet">
 <!-- Vue 3 -->
 <script src="libs/vue.global.prod.js"></script>
 <!-- Chart.js -->
@@ -284,7 +284,6 @@
           <div class="samx-login-brand-copy">
             <h1 class="samx-login-brand-name" data-testid="login-company-name">{{ activeCompanyName }}</h1>
             <p class="samx-login-brand-subtitle">{{ t('login.showcase.subtitle') }}</p>
-            <p v-if="activeCompanyDesc && activeCompanyDesc !== t('login.showcase.subtitle')" class="samx-login-brand-desc">{{ activeCompanyDesc }}</p>
           </div>
           <!-- 3 Lightweight Translucent Value Pills (Hidden on <= 768px to keep mobile above the fold) -->
           <div class="samx-login-value-pills" data-testid="login-value-pills">
@@ -436,41 +435,43 @@
                 {{ loginSyncMsg }}
               </p>
             </transition>
-          </form>
 
-          <!-- Floating Glass Biometric Dock (when bound on device) -->
-          <transition name="fade">
-            <div v-if="biometricBinding && biometricsSupported"
-                 class="floating-biometric-dock"
-                 @click="triggerBiometricAuth()">
-              <button type="button"
-                      class="floating-biometric-btn"
-                      :class="{ 'pulsing': isBiometricActive }"
-                      :title="t('login.biometricScanTitle')"
-                      aria-label="Biometric Sign-in">
-                <span class="floating-biometric-pulse-ring" v-if="isBiometricActive"></span>
-                <span class="floating-biometric-pulse-ring ring-delay" v-if="isBiometricActive"></span>
-                <svg class="biometric-glass-svg" viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M12 10a2 2 0 0 0-2 2c0 1.02-.1 2.51-.26 3" />
-                  <path d="M14 13.12c0 2.38 0 6.38-1 8.88" />
-                  <path d="M2 16h.01" />
-                  <path d="M21.8 16c.2-2 .131-5.354 0-6" />
-                  <path d="M9 6.8a6 6 0 0 1 9 5.2v2" />
-                  <path d="M5 10.8A10 10 0 0 1 19 6" />
-                  <path d="M12 2A10 10 0 0 0 2 12c0 2.44.88 4.67 2.33 6.4" />
-                  <path d="M17 19.5a10.9 10.9 0 0 0 2.87-3.5" />
-                </svg>
-              </button>
-              <div class="floating-biometric-info">
-                <div class="floating-biometric-label">
-                  <span class="floating-biometric-dot" :class="{ 'active': isBiometricActive }"></span>
-                  <span>{{ t('login.biometricQuick') }}</span>
-                  <span class="floating-biometric-user">({{ biometricBinding.userName || biometricBinding.username }})</span>
-                </div>
-                <p v-if="biometricHint" class="floating-biometric-subhint">{{ biometricHint }}</p>
+            <!-- Integrated Compact Biometric Sign-In (inside login card under subtle divider) -->
+            <transition name="fade">
+              <div v-if="biometricBinding && biometricsSupported"
+                   class="samx-login-bio-section"
+                   data-testid="login-biometric-section">
+                <button type="button"
+                        class="samx-login-bio-btn"
+                        :class="{ 'is-active': isBiometricActive }"
+                        @click="triggerBiometricAuth()"
+                        :title="t('login.biometricScanTitle')"
+                        aria-label="Biometric Sign-in"
+                        data-testid="login-biometric-btn">
+                  <span class="samx-login-bio-icon" :class="{ 'pulsing': isBiometricActive }" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M12 10a2 2 0 0 0-2 2c0 1.02-.1 2.51-.26 3" />
+                      <path d="M14 13.12c0 2.38 0 6.38-1 8.88" />
+                      <path d="M2 16h.01" />
+                      <path d="M21.8 16c.2-2 .131-5.354 0-6" />
+                      <path d="M9 6.8a6 6 0 0 1 9 5.2v2" />
+                      <path d="M5 10.8A10 10 0 0 1 19 6" />
+                      <path d="M12 2A10 10 0 0 0 2 12c0 2.44.88 4.67 2.33 6.4" />
+                      <path d="M17 19.5a10.9 10.9 0 0 0 2.87-3.5" />
+                    </svg>
+                  </span>
+                  <span class="samx-login-bio-copy">
+                    <span class="samx-login-bio-title">
+                      <span class="samx-login-bio-dot" :class="{ 'active': isBiometricActive }" aria-hidden="true"></span>
+                      <span>{{ t('login.biometricQuick') }}</span>
+                      <span class="samx-login-bio-user">({{ biometricBinding.userName || biometricBinding.username }})</span>
+                    </span>
+                  </span>
+                </button>
+                <p v-if="biometricHint" class="samx-login-bio-hint">{{ biometricHint }}</p>
               </div>
-            </div>
-          </transition>
+            </transition>
+          </form>
         </div>
 
         <!-- Calm Version Footer -->
@@ -1716,25 +1717,68 @@
                 </span>
               </div>
 
+              <!-- ⭐ v25.4.4: حقلا الفواتير والقطع ظاهران دائماً أسفل مستويات التارجت + سطر ATV/UPT لحظي -->
+              <div class="field-ops-quick-ops" data-testid="mobile-quick-ops-row">
+                <div class="field-ops-quick-field">
+                  <label class="field-ops-quick-label" for="mobile-hero-invoices-input">{{ t('heroKpi.ops.invoices') }}</label>
+                  <input
+                    id="mobile-hero-invoices-input"
+                    data-testid="mobile-invoices-input"
+                    type="number"
+                    min="0"
+                    inputmode="numeric"
+                    lang="en"
+                    dir="ltr"
+                    :value="branchInvoicesInput === 0 ? '' : branchInvoicesInput"
+                    @focus="$event.target.select()"
+                    @input="branchInvoicesInput = Number($event.target.value) || 0"
+                    :disabled="!canEnterDailySales"
+                    class="field-ops-quick-input is-invoices tabular-num"
+                    placeholder="0"
+                  >
+                </div>
+                <div class="field-ops-quick-field">
+                  <label class="field-ops-quick-label" for="mobile-hero-pieces-input">{{ t('heroKpi.ops.pieces') }}</label>
+                  <input
+                    id="mobile-hero-pieces-input"
+                    data-testid="mobile-pieces-input"
+                    type="number"
+                    min="0"
+                    inputmode="numeric"
+                    lang="en"
+                    dir="ltr"
+                    :value="branchPiecesInput === 0 ? '' : branchPiecesInput"
+                    @focus="$event.target.select()"
+                    @input="branchPiecesInput = Number($event.target.value) || 0"
+                    :disabled="!canEnterDailySales"
+                    class="field-ops-quick-input is-pieces tabular-num"
+                    placeholder="0"
+                  >
+                </div>
+              </div>
+
+              <div class="field-ops-live-ratios tabular-num" data-testid="mobile-ops-atv-upt">
+                <span class="field-ops-ratio-item">
+                  <span class="field-ops-ratio-k">{{ t('heroKpi.ops.atv') }}:</span>
+                  <strong class="field-ops-ratio-v" data-testid="mobile-atv-value">{{ formatSAR(branchATV) }}</strong>
+                </span>
+                <span class="field-ops-tier-sep" aria-hidden="true">·</span>
+                <span class="field-ops-ratio-item">
+                  <span class="field-ops-ratio-k">{{ t('heroKpi.ops.upt') }}:</span>
+                  <strong class="field-ops-ratio-v" data-testid="mobile-upt-value">{{ branchUPT.toFixed(2) }}</strong>
+                </span>
+              </div>
+
               <div class="field-ops-hero-foot">
                 <button
                   type="button"
                   class="field-ops-toggle-details"
                   @click="mobileHeroDetailsOpen = !mobileHeroDetailsOpen"
                   :aria-expanded="mobileHeroDetailsOpen"
+                  data-testid="mobile-toggle-targets-btn"
                 >
                   <span>{{ mobileHeroDetailsOpen ? t('fieldOps.hideTargets') : t('fieldOps.editTargets') }}</span>
                   <span aria-hidden="true">{{ mobileHeroDetailsOpen ? '▲' : '▼' }}</span>
-                </button>
-                <button
-                  v-if="(!isDayClosed && canCloseDay) || (isDayClosed && canReopenDay)"
-                  type="button"
-                  data-action="close-day"
-                  @click.stop="forceCloseCurrentDay($event)"
-                  class="field-ops-close-btn"
-                  :class="isDayClosed ? 'is-closed' : 'is-open'"
-                >
-                  {{ isDayClosed ? t('dock.reopenDay') : t('dock.closeDay') }}
                 </button>
               </div>
             </section>
@@ -2410,6 +2454,8 @@
                           min="0"
                           step="any"
                           inputmode="decimal"
+                          lang="en"
+                          dir="ltr"
                           :value="s.sales === 0 ? '' : s.sales"
                           @focus="$event.target.select()"
                           @input="updateStaffField(s.id, 'sales', $event.target.value)"
@@ -2439,15 +2485,16 @@
                       ></div>
                     </div>
 
-                    <!-- أسفل البطاقة: سطر مضغوط هادئ لقيم التارجت الثلاث (الأساسي • التحدي • الأبطال) -->
-                    <div class="staff-cc-targets-line">
+                    <!-- أسفل البطاقة: سطر مضغوط هادئ لقيم التارجت الثلاث بأرقام إنجليزية قياسية (en-US: 0-9) -->
+                    <div class="staff-cc-targets-line" data-testid="staff-card-targets-footer">
                       <div class="staff-cc-titem">
                         <span class="staff-cc-tlabel">{{ t('staffSection.tier.basic') }}</span>
                         <input
-                          type="number"
-                          min="0"
-                          inputmode="decimal"
-                          :value="s.target === 0 ? '' : Math.round(s.target)"
+                          type="text"
+                          inputmode="numeric"
+                          lang="en"
+                          dir="ltr"
+                          :value="s.target === 0 ? '' : formatNum(Math.round(s.target))"
                           @focus="$event.target.select()"
                           @input="updateStaffField(s.id, 'target', $event.target.value)"
                           :disabled="!canEditTarget"
@@ -2460,10 +2507,11 @@
                       <div class="staff-cc-titem">
                         <span class="staff-cc-tlabel">{{ t('staffSection.tier.challenge') }}</span>
                         <input
-                          type="number"
-                          min="0"
-                          inputmode="decimal"
-                          :value="s.heroesTarget === 0 ? '' : Math.round(s.heroesTarget)"
+                          type="text"
+                          inputmode="numeric"
+                          lang="en"
+                          dir="ltr"
+                          :value="s.heroesTarget === 0 ? '' : formatNum(Math.round(s.heroesTarget))"
                           @focus="$event.target.select()"
                           @input="updateStaffField(s.id, 'heroesTarget', $event.target.value)"
                           :disabled="!canEditTarget"
@@ -2476,10 +2524,11 @@
                       <div class="staff-cc-titem">
                         <span class="staff-cc-tlabel">{{ t('staffSection.tier.champions') }}</span>
                         <input
-                          type="number"
-                          min="0"
-                          inputmode="decimal"
-                          :value="s.championsTarget === 0 ? '' : Math.round(s.championsTarget)"
+                          type="text"
+                          inputmode="numeric"
+                          lang="en"
+                          dir="ltr"
+                          :value="s.championsTarget === 0 ? '' : formatNum(Math.round(s.championsTarget))"
                           @focus="$event.target.select()"
                           @input="updateStaffField(s.id, 'championsTarget', $event.target.value)"
                           :disabled="!canEditTarget"
@@ -9793,8 +9842,8 @@
   </section>
 </div>
 
-<script src="libs/stats-engine.js?v=25.4.3"></script>
-<script src="app.js?v=25.4.3"></script>
+<script src="libs/stats-engine.js?v=25.4.4"></script>
+<script src="app.js?v=25.4.4"></script>
 <script>
 // v19: تحديث شاشة التحميل بالهوية المخصصة
 (function() {
