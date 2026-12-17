@@ -1,6 +1,6 @@
 /* ========================================================================
-   SAMX v25.4.1 — styles.css
-   Phase 2: Adaptive App Shell & Navigation + Unified Design System
+   SAMX v25.4.2 — styles.css
+   Phase 3: Unified Slide-over & Bottom Sheet Modals + Bento Shell Polish
    المالك: Smeer.S.A | المطور: SAMX Team
    © 2026 SAMX - جميع الحقوق محفوظة
    ======================================================================== */
@@ -16370,6 +16370,16 @@ html[dir="rtl"] .sidebar-collapse-btn .sidebar-svg-icon {
   transition: background var(--transition-fast), color var(--transition-fast), border-color var(--transition-fast);
 }
 
+.sidebar-group-compact {
+  gap: 2px;
+}
+
+.sidebar-nav-item--compact {
+  min-height: 36px;
+  padding: 6px 11px;
+  font-size: 13px;
+}
+
 .desktop-sidebar.is-collapsed .sidebar-nav-item {
   justify-content: center;
   padding: 8px;
@@ -16644,19 +16654,23 @@ html[dir="rtl"] .sidebar-collapse-btn .sidebar-svg-icon {
 }
 
 /* ========================================================================
-   MOBILE LIVE BENTO HUB (Home Screen)
+   LIVE BENTO HUB (Home Screen — Desktop Full-Width & Mobile Crisp Polish)
    ======================================================================== */
-.bento-hub {
+.bento-hub,
+.welcome-screen.bento-hub {
   display: flex;
   flex-direction: column;
+  align-items: stretch;
   gap: 12px;
-  max-width: 920px;
+  max-width: 100%;
   margin: 0 auto;
   width: 100%;
-  padding: 2px 0 8px;
+  padding: 2px 0 12px;
+  box-sizing: border-box;
 }
 
 .bento-status-strip {
+  width: 100%;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -16668,6 +16682,7 @@ html[dir="rtl"] .sidebar-collapse-btn .sidebar-svg-icon {
   border: 1px solid var(--border-subtle);
   font-size: 12px;
   color: var(--text-secondary);
+  box-sizing: border-box;
 }
 
 .bento-status-item strong {
@@ -16775,7 +16790,7 @@ html[dir="rtl"] .sidebar-collapse-btn .sidebar-svg-icon {
   font-size: 16px;
   font-weight: 900;
   color: var(--text-primary);
-  line-height: 1.2;
+  line-height: 1.25;
 }
 
 .bento-hero-branch {
@@ -16857,11 +16872,16 @@ html[dir="rtl"] .sidebar-collapse-btn .sidebar-svg-icon {
 .bento-progress-fill.fill-gold { background: var(--brand-gold); }
 .bento-progress-fill.fill-low { background: var(--status-danger); }
 
+/* Fix 5: Cleanly separated Daily Operations Hero Footer + Soft Gold CTA Badge */
 .bento-hero-foot {
+  width: 100%;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 12px;
+  padding-top: 8px;
+  margin-top: 2px;
+  border-top: 1px solid var(--border-subtle);
   font-size: 12px;
   color: var(--text-secondary);
 }
@@ -16871,40 +16891,71 @@ html[dir="rtl"] .sidebar-collapse-btn .sidebar-svg-icon {
   align-items: center;
   gap: 6px;
   flex-wrap: wrap;
+  min-width: 0;
 }
 
 .bento-hero-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border-radius: var(--radius-pill);
+  background: var(--brand-gold-soft);
+  border: 1px solid var(--brand-gold-border);
   font-size: 12px;
   font-weight: 800;
   color: var(--brand-gold-text);
   white-space: nowrap;
+  flex-shrink: 0;
+  transition: background var(--transition-fast), transform var(--transition-fast);
 }
 
-/* 2-Column Equal Bento Rows */
+.bento-hero-card:hover .bento-hero-cta {
+  background: rgba(212, 168, 75, 0.22);
+}
+
+.bento-cta-arrow {
+  flex-shrink: 0;
+  transition: transform var(--transition-fast);
+}
+
+html[dir="rtl"] .bento-cta-arrow {
+  transform: scaleX(-1);
+}
+
+/* Fix 1: Full-width 2-Column Equal Bento Rows aligned edge-to-edge with Hero Card */
 .bento-row-2 {
+  width: 100%;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
+  gap: 12px;
+  box-sizing: border-box;
 }
 
 .bento-row-2.is-single {
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .bento-card-head {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 8px;
   min-width: 0;
 }
 
+/* Fix 3: Allow clean 2-line wrapping instead of forced single-line ellipsis clipping */
 .bento-card-title {
-  font-size: 13px;
+  font-size: 13.5px;
   font-weight: 800;
   color: var(--text-primary);
-  line-height: 1.25;
+  line-height: 1.3;
+  white-space: normal;
+  word-break: break-word;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
   overflow: hidden;
-  text-overflow: ellipsis;
+  padding-top: 2px;
 }
 
 .bento-metric-primary {
@@ -16920,7 +16971,7 @@ html[dir="rtl"] .sidebar-collapse-btn .sidebar-svg-icon {
 .bento-metric-sub {
   font-size: 11.5px;
   color: var(--text-muted);
-  line-height: 1.3;
+  line-height: 1.35;
 }
 
 .bento-format-tags {
@@ -16967,56 +17018,78 @@ html[dir="rtl"] .sidebar-collapse-btn .sidebar-svg-icon {
 .bento-health-score.grade-critical,
 .bento-health-grade.grade-critical { color: var(--status-danger); }
 
-/* Compact Tools Row */
+/* Compact Tools Row — Fix 3: zero forced single-line clipping on 360px */
 .bento-tool-card {
   flex-direction: row;
   align-items: center;
   gap: 10px;
   padding: 12px;
-  min-height: 62px;
+  min-height: 66px;
 }
 
 .bento-tool-text {
   display: flex;
   flex-direction: column;
   min-width: 0;
-  gap: 2px;
+  flex: 1;
+  gap: 3px;
 }
 
 .bento-tool-title {
   font-size: 13px;
   font-weight: 800;
   color: var(--text-primary);
-  white-space: nowrap;
+  line-height: 1.3;
+  white-space: normal;
+  word-break: break-word;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
   overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .bento-tool-meta {
-  font-size: 11px;
+  font-size: 11.5px;
   color: var(--text-muted);
-  white-space: nowrap;
+  line-height: 1.3;
+  white-space: normal;
+  word-break: break-word;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
   overflow: hidden;
-  text-overflow: ellipsis;
 }
 
-/* Secondary Quick Links Strip */
-.bento-secondary-strip {
+/* Fix 4: Organized Secondary Analytics & Tools Grid (clean 2-col on mobile, full-width on desktop) */
+.bento-secondary-section {
+  width: 100%;
   display: flex;
-  align-items: center;
-  gap: 6px;
-  overflow-x: auto;
-  padding: 2px 0;
-  scrollbar-width: none;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 4px;
+  box-sizing: border-box;
 }
 
-.bento-secondary-strip::-webkit-scrollbar { display: none; }
+.bento-secondary-heading {
+  font-size: 11.5px;
+  font-weight: 800;
+  color: var(--text-muted);
+  padding-inline: 2px;
+}
+
+.bento-secondary-grid {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 10px;
+  box-sizing: border-box;
+}
 
 .bento-sec-link {
-  flex-shrink: 0;
-  min-height: 36px;
-  padding: 6px 12px;
-  border-radius: var(--radius-sm);
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 12px;
+  border-radius: var(--radius-md);
   border: 1px solid var(--border-subtle);
   background: var(--surface-1);
   color: var(--text-secondary);
@@ -17024,17 +17097,25 @@ html[dir="rtl"] .sidebar-collapse-btn .sidebar-svg-icon {
   font-size: 12px;
   font-weight: 700;
   cursor: pointer;
-  white-space: nowrap;
-  transition: border-color var(--transition-fast), color var(--transition-fast);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  line-height: 1.3;
+  white-space: normal;
+  word-break: break-word;
+  transition: border-color var(--transition-fast), color var(--transition-fast), background var(--transition-fast);
 }
 
 .bento-sec-link:hover {
   border-color: var(--brand-gold-border);
+  background: var(--surface-2);
   color: var(--text-primary);
 }
 
 /* Account & Logout Footer on Bento Hub */
 .bento-account-footer {
+  width: 100%;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -17043,6 +17124,7 @@ html[dir="rtl"] .sidebar-collapse-btn .sidebar-svg-icon {
   border-radius: var(--radius-md);
   background: var(--surface-1);
   border: 1px solid var(--border-subtle);
+  box-sizing: border-box;
 }
 
 .bento-account-info {
@@ -17100,6 +17182,26 @@ html[dir="rtl"] .sidebar-collapse-btn .sidebar-svg-icon {
   cursor: pointer;
   white-space: nowrap;
   flex-shrink: 0;
+}
+
+@media (min-width: 1024px) {
+  .bento-hub,
+  .welcome-screen.bento-hub {
+    max-width: 100%;
+    gap: 14px;
+  }
+
+  .bento-row-2 {
+    gap: 14px;
+  }
+
+  .bento-card {
+    padding: 16px 18px;
+  }
+
+  .bento-hero-card {
+    padding: 18px 20px;
+  }
 }
 
 /* ========================================================================
@@ -17464,6 +17566,37 @@ html[dir="rtl"] .sidebar-collapse-btn .sidebar-svg-icon {
     min-height: 44px !important;
     font-size: 16px !important;
   }
+  .bento-hub,
+  .welcome-screen.bento-hub {
+    padding-bottom: 22px;
+  }
+
+  .bento-secondary-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .bento-sec-link {
+    min-height: 42px;
+    padding: 8px 10px;
+    font-size: 12px;
+  }
+
+  .bento-tool-card {
+    padding: 11px;
+    gap: 8px;
+    align-items: flex-start;
+  }
+
+  .bento-tool-title {
+    font-size: 12.5px;
+    line-height: 1.3;
+  }
+
+  .bento-tool-meta {
+    font-size: 11px;
+    line-height: 1.3;
+  }
 }
 
 @media (max-width: 380px) {
@@ -17478,6 +17611,32 @@ html[dir="rtl"] .sidebar-collapse-btn .sidebar-svg-icon {
   }
   .bento-hero-card {
     padding: 13px;
+  }
+  .bento-card-icon {
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+  }
+  .bento-card-title {
+    font-size: 12.5px;
+  }
+  .bento-tool-card {
+    padding: 10px 9px;
+    gap: 7px;
+  }
+  .bento-tool-title {
+    font-size: 12px;
+  }
+  .bento-tool-meta {
+    font-size: 10.5px;
+  }
+  .bento-hero-foot {
+    gap: 8px;
+    font-size: 11.5px;
+  }
+  .bento-hero-cta {
+    padding: 4px 9px;
+    font-size: 11.5px;
   }
   .field-ops-tiers-row {
     font-size: 11px;
@@ -17494,7 +17653,840 @@ html[dir="rtl"] .sidebar-collapse-btn .sidebar-svg-icon {
 }
 
 /* ========================================================================
-   STRICT PRINT ISOLATION (Hide Adaptive Shell Chrome Completely in Print)
+   PHASE 3 (v25.4.2): CONCEPT 2 UNIFIED MODAL & SHEET SYSTEM
+   Desktop (>=1024px): Slide-over Side Drawer (left in RTL, right in LTR)
+   Mobile & Tablet (<=1023px): Compact Bottom Sheet with Drag Handle
+   Confirmations: Centered Compact Dialog (max-width: 420px)
+   Z-Index Tokens: --z-modal-backdrop: 80 | --z-modal: 85 | --z-toast: 100
+   ======================================================================== */
+html.modal-open,
+body.modal-open {
+  overflow: hidden !important;
+  overscroll-behavior: none;
+}
+
+/* Quick Edit Trigger Buttons on Staff Rows & Compact Cards */
+.staff-quick-edit-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  border: 1px solid var(--border-default);
+  background: var(--surface-2);
+  color: var(--text-secondary);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background var(--transition-fast), color var(--transition-fast), border-color var(--transition-fast), transform var(--transition-fast);
+}
+
+.staff-quick-edit-trigger:hover {
+  background: var(--brand-gold-soft);
+  border-color: var(--brand-gold-border);
+  color: var(--brand-gold-text);
+}
+
+.staff-quick-edit-trigger:active {
+  transform: scale(0.95);
+}
+
+.staff-cc-head-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.staff-cc-edit-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+}
+
+/* ── Unified Backdrop (.samx-sheet-modal) ── */
+.samx-sheet-modal,
+.samx-sheet-modal.bottom-sheet-overlay {
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: var(--z-modal-backdrop) !important;
+  background: rgba(5, 10, 20, 0.52) !important;
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
+  display: flex !important;
+  align-items: stretch !important;
+  justify-content: flex-end !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  overflow: hidden !important;
+}
+
+html.light .samx-sheet-modal,
+html.light .samx-sheet-modal.bottom-sheet-overlay {
+  background: rgba(15, 23, 42, 0.34) !important;
+}
+
+/* ── Desktop (>= 1024px): Slide-over Side Drawer opposite the sidebar ── */
+.samx-sheet-panel,
+.samx-sheet-panel.bottom-sheet {
+  position: relative !important;
+  z-index: var(--z-modal) !important;
+  width: min(460px, 92vw) !important;
+  max-width: min(460px, 92vw) !important;
+  height: 100dvh !important;
+  max-height: 100dvh !important;
+  margin: 0 !important;
+  border-radius: 0 !important;
+  background: var(--surface-1) !important;
+  color: var(--text-primary);
+  border: none !important;
+  border-inline-start: 1px solid var(--border-default) !important;
+  display: flex !important;
+  flex-direction: column !important;
+  overflow: hidden !important;
+  overscroll-behavior: contain;
+  box-sizing: border-box;
+}
+
+.samx-sheet-panel.samx-sheet-panel--wide,
+.samx-sheet-panel.samx-sheet-panel--wide.bottom-sheet {
+  width: min(640px, 92vw) !important;
+  max-width: min(640px, 92vw) !important;
+}
+
+@keyframes samxDrawerInLeft {
+  from { transform: translateX(-100%); opacity: 0.85; }
+  to { transform: translateX(0); opacity: 1; }
+}
+
+@keyframes samxDrawerInRight {
+  from { transform: translateX(100%); opacity: 0.85; }
+  to { transform: translateX(0); opacity: 1; }
+}
+
+@keyframes samxSheetUp {
+  from { transform: translateY(100%); opacity: 0.9; }
+  to { transform: translateY(0); opacity: 1; }
+}
+
+@keyframes samxConfirmIn {
+  from { transform: scale(0.95) translateY(8px); opacity: 0; }
+  to { transform: scale(1) translateY(0); opacity: 1; }
+}
+
+@media (min-width: 1024px) {
+  html[dir="rtl"] .samx-sheet-panel {
+    box-shadow: 16px 0 42px rgba(0, 0, 0, 0.42) !important;
+    animation: samxDrawerInLeft 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  html[dir="ltr"] .samx-sheet-panel {
+    box-shadow: -16px 0 42px rgba(0, 0, 0, 0.42) !important;
+    animation: samxDrawerInRight 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  html.light[dir="rtl"] .samx-sheet-panel {
+    box-shadow: 12px 0 36px rgba(15, 23, 42, 0.16) !important;
+  }
+
+  html.light[dir="ltr"] .samx-sheet-panel {
+    box-shadow: -12px 0 36px rgba(15, 23, 42, 0.16) !important;
+  }
+
+  .samx-sheet-handle,
+  .samx-sheet-panel > .bottom-sheet-handle {
+    display: none !important;
+  }
+
+  /* Prevent 4 horizontal Settings tabs from clipping inside the 460px desktop slide-over drawer */
+  .samx-sheet-panel .settings-tabs-nav {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 6px !important;
+    overflow: visible !important;
+  }
+
+  .samx-sheet-panel .settings-tabs-nav > button {
+    width: 100%;
+    min-width: 0;
+    justify-content: center;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
+@media (max-width: 1023px) {
+  .bento-hub {
+    padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+}
+
+@media (max-width: 640px) {
+  .samx-sheet-panel .settings-tabs-nav {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 6px !important;
+    overflow: visible !important;
+  }
+
+  .samx-sheet-panel .settings-tabs-nav > button {
+    width: 100%;
+    min-width: 0;
+    justify-content: center;
+    padding: 8px 6px !important;
+    font-size: 12px !important;
+  }
+}
+
+/* ── 3-Part Fixed Internal Structure: Sticky Header / Scrollable Body / Sticky Footer ── */
+.samx-sheet-header,
+.samx-sheet-panel > .modal-header-pro {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 20px;
+  background: var(--surface-1);
+  border-bottom: 1px solid var(--border-subtle);
+  z-index: 2;
+}
+
+.samx-sheet-heading {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.samx-sheet-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 900;
+  color: var(--text-primary);
+  line-height: 1.25;
+}
+
+.samx-sheet-subtitle {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.samx-sheet-close,
+.samx-sheet-panel .modal-close-btn {
+  width: 38px;
+  height: 38px;
+  min-width: 38px;
+  min-height: 38px;
+  border-radius: 10px;
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-2);
+  color: var(--text-secondary);
+  font-size: 16px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background var(--transition-fast), color var(--transition-fast), border-color var(--transition-fast);
+}
+
+.samx-sheet-close:hover,
+.samx-sheet-panel .modal-close-btn:hover {
+  background: var(--surface-3);
+  border-color: var(--border-default);
+  color: var(--text-primary);
+}
+
+.samx-sheet-body,
+.samx-sheet-panel > .modal-body-pro {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  overflow-y: auto !important;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  padding: 18px 20px;
+  box-sizing: border-box;
+}
+
+.samx-sheet-footer,
+.samx-sheet-panel > .modal-footer-pro {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 14px 20px;
+  background: var(--surface-1);
+  border-top: 1px solid var(--border-subtle);
+  z-index: 2;
+}
+
+/* ── Mobile & Tablet (<= 1023px): Compact Bottom Sheet ── */
+@media (max-width: 1023px) {
+  .samx-sheet-modal,
+  .samx-sheet-modal.bottom-sheet-overlay {
+    align-items: flex-end !important;
+    justify-content: center !important;
+    background: rgba(5, 10, 20, 0.6) !important;
+  }
+
+  .samx-sheet-panel,
+  .samx-sheet-panel.bottom-sheet,
+  .samx-sheet-panel.samx-sheet-panel--wide,
+  .samx-sheet-panel.samx-sheet-panel--wide.bottom-sheet {
+    width: 100% !important;
+    max-width: 100% !important;
+    height: auto !important;
+    max-height: 90dvh !important;
+    border-radius: 20px 20px 0 0 !important;
+    border-inline-start: none !important;
+    border-top: 1px solid var(--border-default) !important;
+    box-shadow: 0 -12px 38px rgba(0, 0, 0, 0.48) !important;
+    animation: samxSheetUp 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  html.light .samx-sheet-panel,
+  html.light .samx-sheet-panel.bottom-sheet {
+    box-shadow: 0 -10px 32px rgba(15, 23, 42, 0.16) !important;
+  }
+
+  .samx-sheet-handle,
+  .samx-sheet-panel > .bottom-sheet-handle {
+    display: block !important;
+    width: 40px !important;
+    height: 4px !important;
+    border-radius: 999px !important;
+    background: var(--border-strong) !important;
+    margin: 10px auto 2px !important;
+    flex-shrink: 0;
+  }
+
+  .samx-sheet-header,
+  .samx-sheet-panel > .modal-header-pro {
+    padding: 12px 16px;
+  }
+
+  .samx-sheet-body,
+  .samx-sheet-panel > .modal-body-pro {
+    padding: 14px 16px;
+  }
+
+  .samx-sheet-footer,
+  .samx-sheet-panel > .modal-footer-pro {
+    padding: 12px 16px calc(14px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+}
+
+@media (max-width: 768px) {
+  .samx-sheet-footer > button,
+  .samx-sheet-panel > .modal-footer-pro > button {
+    flex: 1;
+    min-height: 44px;
+    justify-content: center;
+  }
+
+  /* Prevent iOS/Android auto-zoom on mobile form inputs */
+  .samx-sheet-modal input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  .samx-sheet-modal select,
+  .samx-sheet-modal textarea,
+  .samx-confirm-modal input {
+    font-size: 16px !important;
+  }
+
+  .samx-sheet-modal .samx-hero-num-input {
+    font-size: 24px !important;
+  }
+}
+
+/* ── Smart Forms & Quick Staff Sales Editor ── */
+.samx-quick-edit-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.samx-form-block {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.samx-quick-edit-body .samx-form-block {
+  margin-bottom: 0;
+}
+
+.samx-field-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.samx-field-label {
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--text-secondary);
+}
+
+.samx-field-hint {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.samx-field-note {
+  margin: 2px 0 0;
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+.samx-field-warn {
+  margin: 4px 0 0;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--status-danger);
+}
+
+.samx-sheet-input {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  font-size: 14px;
+  box-sizing: border-box;
+}
+
+/* Segmented Attendance Pills (>= 44px touch height) */
+.samx-seg-pills {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.samx-seg-pill {
+  min-height: 44px;
+  padding: 8px 10px;
+  border-radius: 11px;
+  border: 1.5px solid var(--border-default);
+  background: var(--surface-2);
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  cursor: pointer;
+  transition: background var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast), transform var(--transition-fast);
+}
+
+.samx-seg-pill:active {
+  transform: scale(0.98);
+}
+
+.samx-seg-pill:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.samx-seg-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.samx-seg-pill.is-present.active {
+  background: var(--status-success-bg);
+  border-color: var(--status-success);
+  color: var(--status-success);
+}
+.samx-seg-pill.is-present.active .samx-seg-dot { background: var(--status-success); }
+
+.samx-seg-pill.is-rest.active {
+  background: var(--brand-gold-soft);
+  border-color: var(--brand-gold);
+  color: var(--brand-gold-text);
+}
+.samx-seg-pill.is-rest.active .samx-seg-dot { background: var(--brand-gold); }
+
+.samx-seg-pill.is-leave.active {
+  background: var(--status-danger-bg);
+  border-color: var(--status-danger);
+  color: var(--status-danger);
+}
+.samx-seg-pill.is-leave.active .samx-seg-dot { background: var(--status-danger); }
+
+/* Hero Numeric Sales Input */
+.samx-hero-input-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 14px;
+  border-radius: 14px;
+  border: 2px solid var(--border-default);
+  background: var(--surface-2);
+  transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+.samx-hero-input-wrap:focus-within {
+  border-color: var(--brand-gold);
+  box-shadow: 0 0 0 3px rgba(212, 168, 75, 0.2);
+}
+
+.samx-hero-input-wrap.is-disabled {
+  opacity: 0.55;
+}
+
+.samx-hero-num-input {
+  flex: 1;
+  min-width: 0;
+  min-height: 50px;
+  background: transparent;
+  border: none;
+  outline: none;
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 26px;
+  font-weight: 900;
+  line-height: 1.2;
+}
+
+.samx-hero-input-cur {
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--brand-gold-text);
+  flex-shrink: 0;
+}
+
+/* Compact 2-Column Row (Invoices & Pieces) */
+.samx-two-col-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.samx-sub-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.samx-compact-num-input {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 1.5px solid var(--border-default);
+  background: var(--surface-2);
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 16px;
+  font-weight: 800;
+  box-sizing: border-box;
+  outline: none;
+  transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+.samx-compact-num-input:focus {
+  border-color: var(--brand-gold);
+  box-shadow: 0 0 0 3px rgba(212, 168, 75, 0.16);
+}
+
+/* Live Impact Bar (1 sleek line above sticky footer) */
+.samx-live-impact-bar {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 20px;
+  border-top: 1px solid var(--border-subtle);
+  font-size: 12.5px;
+  font-weight: 700;
+  background: var(--surface-2);
+  color: var(--text-secondary);
+}
+
+.samx-live-impact-bar.tone-good {
+  background: var(--status-success-bg);
+  border-top-color: var(--status-success-border);
+  color: var(--status-success);
+}
+
+.samx-live-impact-bar.tone-warn {
+  background: var(--brand-gold-soft);
+  border-top-color: var(--brand-gold-border);
+  color: var(--brand-gold-text);
+}
+
+.samx-live-impact-bar.tone-low {
+  background: var(--status-danger-bg);
+  border-top-color: var(--status-danger-border);
+  color: var(--status-danger);
+}
+
+.samx-impact-pct-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.samx-impact-pct {
+  font-size: 15px;
+  font-weight: 900;
+}
+
+.samx-impact-diff {
+  text-align: end;
+  font-weight: 800;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Permissions Chips in User Sheet */
+.samx-perm-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.samx-perm-chip {
+  position: relative;
+  min-height: 40px;
+  padding: 6px 10px;
+  border-radius: 9px;
+  border: 1px solid var(--border-default);
+  background: var(--surface-2);
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  cursor: pointer;
+  user-select: none;
+  box-sizing: border-box;
+}
+
+.samx-perm-chip.selected {
+  background: var(--brand-gold-soft);
+  border-color: var(--brand-gold-border);
+  color: var(--brand-gold-text);
+}
+
+.samx-perm-chip-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.samx-perm-check {
+  font-weight: 900;
+  flex-shrink: 0;
+}
+
+.samx-sr-checkbox {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+  width: 0;
+  height: 0;
+}
+
+/* ── Centered Compact Confirmation Modal (.samx-confirm-modal) ── */
+.samx-confirm-modal {
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: var(--z-modal-backdrop) !important;
+  background: rgba(5, 10, 20, 0.62) !important;
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  padding: 16px !important;
+}
+
+html.light .samx-confirm-modal {
+  background: rgba(15, 23, 42, 0.38) !important;
+}
+
+.samx-confirm-card {
+  position: relative;
+  z-index: var(--z-modal);
+  width: 100%;
+  max-width: 420px;
+  border-radius: 18px;
+  background: var(--surface-1);
+  border: 1px solid var(--border-default);
+  box-shadow: 0 24px 56px rgba(0, 0, 0, 0.5);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  animation: samxConfirmIn 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+html.light .samx-confirm-card {
+  box-shadow: 0 20px 44px rgba(15, 23, 42, 0.18);
+}
+
+.samx-confirm-card--danger {
+  border-color: var(--status-danger-border);
+}
+
+.samx-confirm-card--warning {
+  border-color: var(--brand-gold-border);
+}
+
+.samx-confirm-top {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 18px 18px 14px;
+}
+
+.samx-confirm-icon {
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 20px;
+  flex-shrink: 0;
+  background: var(--surface-2);
+  border: 1px solid var(--border-subtle);
+}
+
+.samx-confirm-icon.tone-danger {
+  background: var(--status-danger-bg);
+  border-color: var(--status-danger-border);
+  color: var(--status-danger);
+}
+
+.samx-confirm-icon.tone-warning {
+  background: var(--brand-gold-soft);
+  border-color: var(--brand-gold-border);
+  color: var(--brand-gold-text);
+}
+
+.samx-confirm-icon.tone-info {
+  background: rgba(59, 130, 246, 0.14);
+  border-color: rgba(59, 130, 246, 0.35);
+  color: var(--status-info);
+}
+
+.samx-confirm-head-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.samx-confirm-title {
+  margin: 0 0 6px;
+  font-size: 15.5px;
+  font-weight: 900;
+  color: var(--text-primary);
+  line-height: 1.3;
+}
+
+.samx-confirm-msg {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-secondary);
+  line-height: 1.55;
+  white-space: pre-line;
+}
+
+.samx-confirm-body {
+  padding: 0 18px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.samx-confirm-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  padding: 12px 18px 16px;
+  border-top: 1px solid var(--border-subtle);
+  background: var(--surface-2);
+}
+
+.samx-confirm-actions > button {
+  min-height: 44px;
+  border-radius: 11px;
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 800;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.samx-confirm-btn {
+  border: 1px solid transparent;
+  transition: filter var(--transition-fast), transform var(--transition-fast);
+}
+
+.samx-confirm-btn:active {
+  transform: scale(0.98);
+}
+
+.samx-confirm-btn.tone-danger {
+  background: #e11d48;
+  color: #ffffff;
+  border-color: #f43f5e;
+}
+
+.samx-confirm-btn.tone-warning {
+  background: linear-gradient(135deg, var(--brand-gold) 0%, var(--brand-gold-secondary) 100%);
+  color: #0b1220;
+  border-color: transparent;
+}
+
+.samx-confirm-btn.tone-info {
+  background: #2563eb;
+  color: #ffffff;
+  border-color: #3b82f6;
+}
+
+/* ── Reduced Motion Support ── */
+@media (prefers-reduced-motion: reduce) {
+  .samx-sheet-panel,
+  .samx-confirm-card,
+  .samx-sheet-modal,
+  .samx-confirm-modal {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* ========================================================================
+   STRICT PRINT ISOLATION (Hide Adaptive Shell Chrome & Modals in Print)
    ======================================================================== */
 @media print {
   .desktop-sidebar,
@@ -17502,7 +18494,9 @@ html[dir="rtl"] .sidebar-collapse-btn .sidebar-svg-icon {
   .mobile-bottom-nav-shell,
   .field-ops-mobile-wrap,
   .dashboard-floating-dock,
-  .admin-subnav-bar {
+  .admin-subnav-bar,
+  .samx-sheet-modal,
+  .samx-confirm-modal {
     display: none !important;
   }
 

@@ -53,8 +53,8 @@
 <!-- ⭐ v23.13: خط رمز الريال السعودي مضمّن كـ base64 — يعمل بدون إنترنت وعلى كافة الهواتف (iOS / Android) -->
 <link rel="stylesheet" href="libs/saudi-riyal-font.css">
 
-<!-- ⭐ v25.4.1: أنماط التطبيق المحدثة -->
-<link href="styles.css?v=25.4.1" rel="stylesheet">
+<!-- ⭐ v25.4.2: أنماط التطبيق المحدثة -->
+<link href="styles.css?v=25.4.2" rel="stylesheet">
 <!-- Vue 3 -->
 <script src="libs/vue.global.prod.js"></script>
 <!-- Chart.js -->
@@ -466,7 +466,71 @@
         <!-- Divider -->
         <div class="sidebar-divider" aria-hidden="true"></div>
 
-        <!-- Group 2: Administration -->
+        <!-- Group 2: More Analytics (Secondary routes accessible in 1 click on desktop) -->
+        <div class="sidebar-group sidebar-group-compact" data-testid="sidebar-group-more">
+          <div v-show="!sidebarCollapsed" class="sidebar-group-label">{{ t('shell.nav.groupMore') }}</div>
+
+          <button
+            type="button"
+            class="sidebar-nav-item sidebar-nav-item--compact"
+            :class="{ active: activeShellSection === 'leaderboard' }"
+            @click="showSettings = false; openView('leaderboard')"
+            :title="t('shell.nav.leaderboard')"
+            data-testid="sidebar-nav-leaderboard"
+          >
+            <span class="sidebar-nav-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6" />
+                <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18" />
+                <path d="M4 22h16" />
+                <path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22" />
+                <path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22" />
+                <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z" />
+              </svg>
+            </span>
+            <span v-show="!sidebarCollapsed" class="sidebar-nav-label">{{ t('shell.nav.leaderboard') }}</span>
+          </button>
+
+          <button
+            type="button"
+            class="sidebar-nav-item sidebar-nav-item--compact"
+            :class="{ active: activeShellSection === 'yoy' }"
+            @click="showSettings = false; openView('yoy')"
+            :title="t('shell.nav.yoy')"
+            data-testid="sidebar-nav-yoy"
+          >
+            <span class="sidebar-nav-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="18" y1="20" x2="18" y2="10" />
+                <line x1="12" y1="20" x2="12" y2="4" />
+                <line x1="6" y1="20" x2="6" y2="14" />
+              </svg>
+            </span>
+            <span v-show="!sidebarCollapsed" class="sidebar-nav-label">{{ t('shell.nav.yoy') }}</span>
+          </button>
+
+          <button
+            v-if="isManagement"
+            type="button"
+            class="sidebar-nav-item sidebar-nav-item--compact"
+            :class="{ active: activeShellSection === 'admin' }"
+            @click="showSettings = false; openView('admin')"
+            :title="t('shell.nav.admin')"
+            data-testid="sidebar-nav-admin"
+          >
+            <span class="sidebar-nav-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 2L15.09 8.26L22 9.27L17 14.14L18.18 21.02L12 17.77L5.82 21.02L7 14.14L2 9.27L8.91 8.26L12 2Z" />
+              </svg>
+            </span>
+            <span v-show="!sidebarCollapsed" class="sidebar-nav-label">{{ t('shell.nav.admin') }}</span>
+          </button>
+        </div>
+
+        <!-- Divider -->
+        <div class="sidebar-divider" aria-hidden="true"></div>
+
+        <!-- Group 3: Administration -->
         <div class="sidebar-group">
           <div v-show="!sidebarCollapsed" class="sidebar-group-label">{{ t('shell.nav.groupAdmin') }}</div>
 
@@ -911,13 +975,19 @@
               ></div>
             </div>
 
-            <div class="bento-hero-foot">
+            <div class="bento-hero-foot" data-testid="bento-hero-foot">
               <span class="bento-meta-inline tabular-num">
                 {{ bentoLiveStats.presentCount }}/{{ bentoLiveStats.totalStaff }} {{ t('bento.hero.present') }}
-                <span aria-hidden="true">·</span>
+                <span aria-hidden="true">•</span>
                 {{ formatNum(bentoLiveStats.invoices) }} {{ t('bento.hero.invoices') }}
               </span>
-              <span class="bento-hero-cta">{{ t('bento.hero.cta') }}</span>
+              <span class="bento-hero-cta" data-testid="bento-hero-cta">
+                <span>{{ t('bento.hero.cta') }}</span>
+                <svg class="bento-cta-arrow" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <line x1="5" y1="12" x2="19" y2="12" />
+                  <polyline points="12 5 19 12 12 19" />
+                </svg>
+              </span>
             </div>
           </button>
 
@@ -1078,16 +1148,19 @@
             </button>
           </div>
 
-          <!-- Compact Secondary Analytics Links Strip (preserves quick access to KPI / Analytics / Leaderboard / YoY / Users) -->
-          <div class="bento-secondary-strip" :aria-label="t('bento.moreTools.title')">
-            <button type="button" class="bento-sec-link" @click="openView('kpi')">{{ t('service.kpi.title').replace('🎯 ', '') }}</button>
-            <button type="button" class="bento-sec-link" @click="openView('analytics')">{{ t('service.analytics.title').replace('📈 ', '') }}</button>
-            <button type="button" class="bento-sec-link" @click="openView('leaderboard')">{{ t('service.leaderboard.title').replace('🏆 ', '') }}</button>
-            <button type="button" class="bento-sec-link" @click="openView('yoy')">{{ t('service.yoy.title').replace('📆 ', '').replace('⇄ ', '') }}</button>
-            <button v-if="isManagement" type="button" class="bento-sec-link" @click="openView('admin')">{{ t('service.admin.title').replace('👑 ', '') }}</button>
-            <button v-if="currentUser && currentUser.role==='admin'" type="button" class="bento-sec-link" @click="openView('users')">{{ t('service.users.title').replace('🔐 ', '') }}</button>
-            <button type="button" class="bento-sec-link" @click="openHelpCenter()">{{ t('shell.topbar.help') }}</button>
-          </div>
+          <!-- Organized Secondary Analytics & Tools Grid (2-col on mobile, full-width on desktop) -->
+          <section class="bento-secondary-section" :aria-label="t('bento.moreTools.heading')" data-testid="bento-secondary-section">
+            <div class="bento-secondary-heading">{{ t('bento.moreTools.heading') }}</div>
+            <div class="bento-secondary-grid" data-testid="bento-secondary-grid">
+              <button type="button" class="bento-sec-link" @click="openView('kpi')">{{ t('service.kpi.title').replace('🎯 ', '') }}</button>
+              <button type="button" class="bento-sec-link" @click="openView('analytics')">{{ t('service.analytics.title').replace('📈 ', '') }}</button>
+              <button type="button" class="bento-sec-link" @click="openView('leaderboard')">{{ t('service.leaderboard.title').replace('🏆 ', '') }}</button>
+              <button type="button" class="bento-sec-link" @click="openView('yoy')">{{ t('service.yoy.title').replace('📆 ', '').replace('⇄ ', '') }}</button>
+              <button v-if="isManagement" type="button" class="bento-sec-link" @click="openView('admin')">{{ t('service.admin.title').replace('👑 ', '') }}</button>
+              <button v-if="currentUser && currentUser.role==='admin'" type="button" class="bento-sec-link" @click="openView('users')">{{ t('service.users.title').replace('🔐 ', '') }}</button>
+              <button type="button" class="bento-sec-link" @click="openHelpCenter()">{{ t('shell.topbar.help') }}</button>
+            </div>
+          </section>
 
           <!-- Account & Sign Out Footer on Hub -->
           <div class="bento-account-footer">
@@ -1609,7 +1682,7 @@
                     id="hero-base-target-input"
                     type="number"
                     min="0"
-                    inputmode="numeric"
+                    inputmode="decimal"
                     :value="branchBaseTarget === 0 ? '' : Math.round(branchBaseTarget)"
                     @focus="$event.target.select()"
                     @input="branchBaseTarget = Math.round(Number($event.target.value) || 0)"
@@ -1645,7 +1718,7 @@
                     id="hero-heroes-target-input"
                     type="number"
                     min="0"
-                    inputmode="numeric"
+                    inputmode="decimal"
                     :value="branchHeroesTarget === 0 ? '' : Math.round(branchHeroesTarget)"
                     @focus="$event.target.select()"
                     @input="branchHeroesTarget = Math.round(Number($event.target.value) || 0)"
@@ -1681,7 +1754,7 @@
                     id="hero-champions-target-input"
                     type="number"
                     min="0"
-                    inputmode="numeric"
+                    inputmode="decimal"
                     :value="branchChampionsTarget === 0 ? '' : Math.round(branchChampionsTarget)"
                     @focus="$event.target.select()"
                     @input="branchChampionsTarget = Math.round(Number($event.target.value) || 0)"
@@ -1710,7 +1783,7 @@
                 id="hero-manual-extra-input"
                 type="number"
                 min="0"
-                inputmode="numeric"
+                inputmode="decimal"
                 :value="branchManualExtra === 0 ? '' : Math.round(branchManualExtra)"
                 @focus="$event.target.select()"
                 @input="branchManualExtra = Math.round(Number($event.target.value) || 0)"
@@ -1807,7 +1880,7 @@
                     <input
                       id="hero-monthly-target-input"
                       type="text"
-                      inputmode="numeric"
+                      inputmode="decimal"
                       :value="branchMonthlyTargetInput ? formatNum(branchMonthlyTargetInput) : ''"
                       @focus="$event.target.select()"
                       @input="branchMonthlyTargetInput = Number($event.target.value.replace(/[^\d]/g, '')) || 0"
@@ -1831,7 +1904,7 @@
                     <input
                       id="hero-mtd-sales-input"
                       type="text"
-                      inputmode="numeric"
+                      inputmode="decimal"
                       :value="branchMtdSalesInput ? formatNum(branchMtdSalesInput) : ''"
                       @focus="$event.target.select()"
                       @input="branchMtdSalesInput = Number($event.target.value.replace(/[^\d]/g, '')) || 0"
@@ -1981,7 +2054,7 @@
                         <input
                           type="number"
                           min="0"
-                          inputmode="numeric"
+                          inputmode="decimal"
                           :value="s.target === 0 ? '' : Math.round(s.target)"
                           @focus="$event.target.select()"
                           @input="updateStaffField(s.id, 'target', $event.target.value)"
@@ -1995,7 +2068,7 @@
                         <input
                           type="number"
                           min="0"
-                          inputmode="numeric"
+                          inputmode="decimal"
                           :value="s.heroesTarget === 0 ? '' : Math.round(s.heroesTarget)"
                           @focus="$event.target.select()"
                           @input="updateStaffField(s.id, 'heroesTarget', $event.target.value)"
@@ -2009,7 +2082,7 @@
                         <input
                           type="number"
                           min="0"
-                          inputmode="numeric"
+                          inputmode="decimal"
                           :value="s.championsTarget === 0 ? '' : Math.round(s.championsTarget)"
                           @focus="$event.target.select()"
                           @input="updateStaffField(s.id, 'championsTarget', $event.target.value)"
@@ -2045,6 +2118,19 @@
                               :class="s.pct >= 100 ? 'is-good' : s.pct >= 70 ? 'is-warn' : s.pct > 0 ? 'is-low' : 'is-zero'"
                             >{{ s.pct.toFixed(0) }}%</span>
                             <span class="staff-tier-badge" :class="'tier-' + getStaffTierMeta(s).tone">{{ getStaffTierMeta(s).label }}</span>
+                            <button
+                              type="button"
+                              class="staff-quick-edit-trigger"
+                              @click="openStaffQuickEdit(s)"
+                              :title="t('staffSheet.quickEditBtnTitle')"
+                              :aria-label="t('staffSheet.quickEditBtnTitle') + ' — ' + s.name"
+                              data-testid="staff-quick-edit-desktop-btn"
+                            >
+                              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M12 20h9" />
+                                <path d="M16.5 3.5a2.121 2.121 0 1 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
+                              </svg>
+                            </button>
                           </div>
                           <div class="staff-ach-sub tabular-num">
                             <span v-if="s.heroesTarget > 0">{{ t('staffSection.tier.challenge') }} {{ s.heroesPct.toFixed(0) }}%</span>
@@ -2114,15 +2200,30 @@
                           <span class="staff-emp-role">{{ jobTitleLabel(s.jobTitle) }}</span>
                         </div>
                       </div>
-                      <button
-                        type="button"
-                        @click="toggleAttendance(s.id)"
-                        :disabled="!canManageAttendance"
-                        :class="['attendance-pill-btn staff-cc-att-btn', s.present ? 'is-present' : 'is-absent']"
-                        :title="s.present ? t('monitor.presentTooltip') : t('monitor.absentTooltip')"
-                      >
-                        {{ s.present ? t('monitor.presentBadge') : t('monitor.absentBadge') }}
-                      </button>
+                      <div class="staff-cc-head-actions">
+                        <button
+                          type="button"
+                          class="staff-quick-edit-trigger staff-cc-edit-btn"
+                          @click="openStaffQuickEdit(s)"
+                          :title="t('staffSheet.quickEditBtnTitle')"
+                          :aria-label="t('staffSheet.quickEditBtnTitle') + ' — ' + s.name"
+                          data-testid="staff-quick-edit-btn"
+                        >
+                          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M12 20h9" />
+                            <path d="M16.5 3.5a2.121 2.121 0 1 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
+                          </svg>
+                        </button>
+                        <button
+                          type="button"
+                          @click="toggleAttendance(s.id)"
+                          :disabled="!canManageAttendance"
+                          :class="['attendance-pill-btn staff-cc-att-btn', s.present ? 'is-present' : 'is-absent']"
+                          :title="s.present ? t('monitor.presentTooltip') : t('monitor.absentTooltip')"
+                        >
+                          {{ s.present ? t('monitor.presentBadge') : t('monitor.absentBadge') }}
+                        </button>
+                      </div>
                     </div>
 
                     <!-- الوسط (بؤرة التركيز): حقل إدخال المبيعات (>=42px) + نسبة الإنجاز + شارة المستوى + شريط التقدم المصغّر -->
@@ -2169,7 +2270,7 @@
                         <input
                           type="number"
                           min="0"
-                          inputmode="numeric"
+                          inputmode="decimal"
                           :value="s.target === 0 ? '' : Math.round(s.target)"
                           @focus="$event.target.select()"
                           @input="updateStaffField(s.id, 'target', $event.target.value)"
@@ -2185,7 +2286,7 @@
                         <input
                           type="number"
                           min="0"
-                          inputmode="numeric"
+                          inputmode="decimal"
                           :value="s.heroesTarget === 0 ? '' : Math.round(s.heroesTarget)"
                           @focus="$event.target.select()"
                           @input="updateStaffField(s.id, 'heroesTarget', $event.target.value)"
@@ -2201,7 +2302,7 @@
                         <input
                           type="number"
                           min="0"
-                          inputmode="numeric"
+                          inputmode="decimal"
                           :value="s.championsTarget === 0 ? '' : Math.round(s.championsTarget)"
                           @focus="$event.target.select()"
                           @input="updateStaffField(s.id, 'championsTarget', $event.target.value)"
@@ -5584,7 +5685,10 @@
           <div class="card" style="border-radius:16px;padding:16px;">
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;gap:8px;flex-wrap:wrap;">
               <h3 style="font-size:13px;font-weight:bold;color:#e6c074;margin:0;">{{ t('branches.list.title', '', { count: filteredBranches.length }) }}</h3>
-              <input v-model.trim="searchBranch" :placeholder="t('common.searchPlaceholder')" class="input" style="border-radius:8px;padding:6px 12px;font-size:12px;width:160px;">
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                <input v-model.trim="searchBranch" :placeholder="t('common.searchPlaceholder')" class="input" style="border-radius:8px;padding:6px 12px;font-size:12px;width:160px;">
+                <button type="button" @click="openBranchSheet()" class="btn-gold btn-sm" data-testid="open-branch-sheet-btn">+ {{ t('common.add') }}</button>
+              </div>
             </div>
             <div v-if="filteredBranches.length===0" style="text-align:center;color:#94a3b8;padding:24px;">{{ t('branches.list.empty') }}</div>
             <div v-else style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px;">
@@ -5659,7 +5763,10 @@
           </div>
 
           <div class="card" style="border-radius:16px;padding:16px;">
-            <h3 style="font-size:13px;font-weight:bold;color:#e6c074;margin:0 0 12px;">{{ t('staffView.list.title', '', { count: filteredStaff.length }) }}</h3>
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;gap:8px;flex-wrap:wrap;">
+              <h3 style="font-size:13px;font-weight:bold;color:#e6c074;margin:0;">{{ t('staffView.list.title', '', { count: filteredStaff.length }) }}</h3>
+              <button type="button" @click="openStaffSheet()" class="btn-gold btn-sm" data-testid="open-staff-sheet-btn">+ {{ t('common.add') }}</button>
+            </div>
             <input v-model.trim="searchStaff" :placeholder="t('staffView.list.searchPlaceholder')" class="input" style="width:100%;border-radius:8px;padding:8px 12px;font-size:13px;margin-bottom:12px;">
             <div class="table-responsive" style="max-height:500px;">
               <table style="width:100%;font-size:13px;border-collapse:separate;border-spacing:0;min-width:540px;">
@@ -5829,6 +5936,7 @@
                 <span>👥</span>
                 <span>{{ t('users.listTitle') }} ({{ safeUsersList.length }})</span>
               </h3>
+              <button type="button" @click="openUserSheet()" class="btn-gold btn-sm" data-testid="open-user-sheet-btn">+ {{ t('users.addUserBtn') }}</button>
             </div>
 
             <!-- قائمة المستخدمين كبطاقات مدمجة أنيقة (Compact User Cards) 100% بدون أي سحب أفقي -->
@@ -5992,16 +6100,16 @@
     <!-- ============================================================
          MOBILE MORE MENU BOTTOM SHEET
          ============================================================ -->
-    <div v-if="showMoreMenu" class="bottom-sheet-overlay hide-desktop" @click.self="showMoreMenu = false">
-      <div class="bottom-sheet" style="max-height: 88dvh;">
-        <div class="bottom-sheet-handle"></div>
+    <div v-if="showMoreMenu" class="samx-sheet-modal bottom-sheet-overlay hide-desktop" role="dialog" aria-modal="true" :aria-label="t('mobileMore.title')" @click.self="showMoreMenu = false">
+      <div class="samx-sheet-panel bottom-sheet">
+        <div class="samx-sheet-handle bottom-sheet-handle"></div>
 
-        <div class="modal-header-pro">
+        <div class="samx-sheet-header modal-header-pro">
           <h3 class="modal-title-pro">
             <span>⚡</span>
             <span>{{ t('mobileMore.title') }}</span>
           </h3>
-          <button @click="showMoreMenu = false" class="modal-close-btn" aria-label="Close">✕</button>
+          <button type="button" @click="showMoreMenu = false" class="samx-sheet-close modal-close-btn" :aria-label="t('common.close')">✕</button>
         </div>
 
         <div class="modal-body-pro" style="padding-bottom: calc(env(safe-area-inset-bottom, 24px) + 36px);">
@@ -6102,72 +6210,75 @@
     <div class="version-badge">v{{ appVersion }}</div>
 
     <!-- ============================================================
-         DRAWER: التوزيع اليدوي
+         DRAWER: التوزيع اليدوي (Concept 2 Unified Sheet)
          ============================================================ -->
     <transition name="fade">
-      <div v-if="drawerOpen" style="position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:var(--z-drawer-backdrop);" @click.self="drawerOpen=false"></div>
-    </transition>
-    <transition name="slide">
-      <aside v-if="drawerOpen" class="drawer" :dir="langDir">
-        <div style="position:sticky;top:0;background:#111a2e;border-bottom:1px solid #243356;padding:12px 16px;display:flex;justify-content:space-between;align-items:center;z-index:10;">
-          <h3 style="font-weight:bold;color:#e6c074;margin:0;font-size:15px;">{{ t('drawer.title') }}</h3>
-          <button @click="drawerOpen=false" style="color:#94a3b8;font-size:22px;background:none;border:none;cursor:pointer;">✕</button>
-        </div>
-        <div style="padding:16px;display:flex;flex-direction:column;gap:16px;">
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-            <div><label style="display:block;font-size:11px;color:#94a3b8;margin-bottom:4px;">{{ t('drawer.filter.month') }}</label><input type="month" v-model="distMonth" class="input" style="width:100%;border-radius:8px;padding:8px;font-size:13px;"></div>
-            <div><label style="display:block;font-size:11px;color:#94a3b8;margin-bottom:4px;">{{ t('drawer.filter.branch') }}</label>
-              <select v-model="distBranchId" class="input" style="width:100%;border-radius:8px;padding:8px;font-size:13px;">
-                <option value="">{{ t('drawer.filter.choose') }}</option>
-                <option v-for="b in allowedBranches" :key="b.id" :value="b.id">{{ b.name }}</option>
-              </select>
+      <div v-if="drawerOpen" class="samx-sheet-modal" role="dialog" aria-modal="true" :aria-label="t('drawer.title')" :dir="langDir" @click.self="drawerOpen=false" data-testid="manual-dist-sheet">
+        <aside class="samx-sheet-panel" @click.stop>
+          <div class="samx-sheet-handle" aria-hidden="true"></div>
+          <div class="samx-sheet-header">
+            <div class="samx-sheet-heading">
+              <h3 class="samx-sheet-title">{{ t('drawer.title') }}</h3>
+              <p v-if="distBranchId" class="samx-sheet-subtitle">{{ branchName(distBranchId) }} · {{ distMonth }}</p>
             </div>
+            <button type="button" @click="drawerOpen=false" class="samx-sheet-close" :aria-label="t('common.close')">✕</button>
           </div>
-          <div style="background:rgba(15,23,42,.5);border:1px solid #243356;border-radius:8px;padding:12px;font-size:12px;">
-            <div style="display:flex;justify-content:space-between;margin-bottom:4px;"><span style="color:#60a5fa;">{{ t('drawer.summary.baseMonthly') }}</span><span style="color:#fff;font-weight:bold;">{{ formatSAR(monthlyTargetFor(distMonth, distBranchId, 'base')) }}</span></div>
-            <div style="display:flex;justify-content:space-between;margin-bottom:4px;"><span style="color:#e6c074;">{{ t('drawer.summary.heroesMonthly') }}</span><span style="color:#fff;font-weight:bold;">{{ formatSAR(monthlyTargetFor(distMonth, distBranchId, 'heroes')) }}</span></div>
-            <div style="display:flex;justify-content:space-between;margin-bottom:4px;"><span style="color:#c4b5fd;">{{ t('drawer.summary.championsMonthly') }}</span><span style="color:#fff;font-weight:bold;">{{ formatSAR(monthlyTargetFor(distMonth, distBranchId, 'champions')) }}</span></div>
-            <div style="display:flex;justify-content:space-between;margin-bottom:4px;"><span style="color:#94a3b8;">{{ t('drawer.summary.baseSum') }}</span><span :style="{color: distBaseMatches ? '#34d399' : '#fb7185',fontWeight:'bold'}">{{ formatSAR(distBaseSum) }}</span></div>
-            <div style="display:flex;justify-content:space-between;margin-bottom:4px;"><span style="color:#94a3b8;">{{ t('drawer.summary.heroesSum') }}</span><span :style="{color: distHeroesMatches ? '#34d399' : '#fb7185',fontWeight:'bold'}">{{ formatSAR(distHeroesSum) }}</span></div>
-            <div style="display:flex;justify-content:space-between;"><span style="color:#94a3b8;">{{ t('drawer.summary.championsSum') }}</span><span :style="{color: distChampionsMatches ? '#34d399' : '#fb7185',fontWeight:'bold'}">{{ formatSAR(distChampionsSum) }}</span></div>
-          </div>
-          <div style="display:flex;gap:4px;">
-            <button @click="distributeEvenly" class="btn-ghost" style="flex:1;border-radius:8px;padding:8px;font-size:11px;cursor:pointer;">{{ t('drawer.actions.evenly') }}</button>
-            <button @click="clearAllDistDays" class="btn-ghost" style="border-radius:8px;padding:8px 12px;font-size:11px;cursor:pointer;color:#fda4af;">{{ t('drawer.actions.clearValues') }}</button>
-          </div>
-          <div style="max-height:400px;overflow-y:auto;display:flex;flex-direction:column;gap:6px;">
-            <div v-for="(d, idx) in distDays" :key="d.date" style="background:rgba(15,23,42,.5);border:1px solid #243356;border-radius:8px;padding:8px;">
-              <p style="font-size:11px;font-weight:600;color:#fff;margin:0 0 6px;">{{ d.date.slice(5) }} • {{ d.dayName }}</p>
-              <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;">
-                <input type="number" min="0" v-model.number="distDays[idx].base" class="input" style="width:100%;min-width:0;border-radius:6px;padding:5px 3px;text-align:center;font-size:11px;" :placeholder="t('drawer.input.base')">
-                <input type="number" min="0" v-model.number="distDays[idx].heroes" class="input" style="width:100%;min-width:0;border-radius:6px;padding:5px 3px;text-align:center;font-size:11px;" :placeholder="t('drawer.input.heroes')">
-                <input type="number" min="0" v-model.number="distDays[idx].champions" class="input" style="width:100%;min-width:0;border-radius:6px;padding:5px 3px;text-align:center;font-size:11px;" :placeholder="t('drawer.input.champions')">
+          <div class="samx-sheet-body" style="display:flex;flex-direction:column;gap:14px;">
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+              <div><label style="display:block;font-size:11px;color:var(--text-muted);margin-bottom:4px;">{{ t('drawer.filter.month') }}</label><input type="month" v-model="distMonth" class="input" style="width:100%;border-radius:8px;padding:8px;font-size:13px;"></div>
+              <div><label style="display:block;font-size:11px;color:var(--text-muted);margin-bottom:4px;">{{ t('drawer.filter.branch') }}</label>
+                <select v-model="distBranchId" class="input" style="width:100%;border-radius:8px;padding:8px;font-size:13px;">
+                  <option value="">{{ t('drawer.filter.choose') }}</option>
+                  <option v-for="b in allowedBranches" :key="b.id" :value="b.id">{{ b.name }}</option>
+                </select>
+              </div>
+            </div>
+            <div style="background:var(--surface-2);border:1px solid var(--border-default);border-radius:10px;padding:12px;font-size:12px;">
+              <div style="display:flex;justify-content:space-between;margin-bottom:4px;"><span style="color:#60a5fa;">{{ t('drawer.summary.baseMonthly') }}</span><span class="tabular-num" style="color:var(--text-primary);font-weight:bold;">{{ formatSAR(monthlyTargetFor(distMonth, distBranchId, 'base')) }}</span></div>
+              <div style="display:flex;justify-content:space-between;margin-bottom:4px;"><span style="color:var(--brand-gold-text);">{{ t('drawer.summary.heroesMonthly') }}</span><span class="tabular-num" style="color:var(--text-primary);font-weight:bold;">{{ formatSAR(monthlyTargetFor(distMonth, distBranchId, 'heroes')) }}</span></div>
+              <div style="display:flex;justify-content:space-between;margin-bottom:4px;"><span style="color:#c4b5fd;">{{ t('drawer.summary.championsMonthly') }}</span><span class="tabular-num" style="color:var(--text-primary);font-weight:bold;">{{ formatSAR(monthlyTargetFor(distMonth, distBranchId, 'champions')) }}</span></div>
+              <div style="display:flex;justify-content:space-between;margin-bottom:4px;"><span style="color:var(--text-muted);">{{ t('drawer.summary.baseSum') }}</span><span class="tabular-num" :style="{color: distBaseMatches ? '#34d399' : '#fb7185',fontWeight:'bold'}">{{ formatSAR(distBaseSum) }}</span></div>
+              <div style="display:flex;justify-content:space-between;margin-bottom:4px;"><span style="color:var(--text-muted);">{{ t('drawer.summary.heroesSum') }}</span><span class="tabular-num" :style="{color: distHeroesMatches ? '#34d399' : '#fb7185',fontWeight:'bold'}">{{ formatSAR(distHeroesSum) }}</span></div>
+              <div style="display:flex;justify-content:space-between;"><span style="color:var(--text-muted);">{{ t('drawer.summary.championsSum') }}</span><span class="tabular-num" :style="{color: distChampionsMatches ? '#34d399' : '#fb7185',fontWeight:'bold'}">{{ formatSAR(distChampionsSum) }}</span></div>
+            </div>
+            <div style="display:flex;gap:6px;">
+              <button type="button" @click="distributeEvenly" class="btn-ghost" style="flex:1;border-radius:8px;padding:8px;font-size:12px;cursor:pointer;">{{ t('drawer.actions.evenly') }}</button>
+              <button type="button" @click="clearAllDistDays" class="btn-ghost" style="border-radius:8px;padding:8px 12px;font-size:12px;cursor:pointer;color:#fda4af;">{{ t('drawer.actions.clearValues') }}</button>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:6px;">
+              <div v-for="(d, idx) in distDays" :key="d.date" style="background:var(--surface-2);border:1px solid var(--border-subtle);border-radius:8px;padding:8px;">
+                <p style="font-size:11px;font-weight:700;color:var(--text-primary);margin:0 0 6px;">{{ d.date.slice(5) }} • {{ d.dayName }}</p>
+                <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;">
+                  <input type="number" min="0" inputmode="decimal" v-model.number="distDays[idx].base" class="input tabular-num" style="width:100%;min-width:0;border-radius:6px;padding:6px 4px;text-align:center;font-size:12px;" :placeholder="t('drawer.input.base')">
+                  <input type="number" min="0" inputmode="decimal" v-model.number="distDays[idx].heroes" class="input tabular-num" style="width:100%;min-width:0;border-radius:6px;padding:6px 4px;text-align:center;font-size:12px;" :placeholder="t('drawer.input.heroes')">
+                  <input type="number" min="0" inputmode="decimal" v-model.number="distDays[idx].champions" class="input tabular-num" style="width:100%;min-width:0;border-radius:6px;padding:6px 4px;text-align:center;font-size:12px;" :placeholder="t('drawer.input.champions')">
+                </div>
               </div>
             </div>
           </div>
-          <div style="display:flex;flex-direction:column;gap:8px;padding-bottom:16px;">
-            <button @click="saveDistribution" :disabled="!distBranchId" class="btn-gold" style="border:none;border-radius:8px;padding:12px;cursor:pointer;font-size:14px;">{{ t('drawer.actions.save') }}</button>
-            <button @click="clearDistribution" :disabled="!distBranchId" class="btn-ghost" style="border-radius:8px;padding:10px;cursor:pointer;font-size:13px;color:#fda4af;">{{ t('drawer.actions.remove') }}</button>
+          <div class="samx-sheet-footer">
+            <button type="button" @click="clearDistribution" :disabled="!distBranchId" class="btn-ghost btn-md" style="color:var(--status-danger);">{{ t('drawer.actions.remove') }}</button>
+            <button type="button" @click="saveDistribution" :disabled="!distBranchId" class="btn-gold btn-md">{{ t('drawer.actions.save') }}</button>
           </div>
-        </div>
-      </aside>
+        </aside>
+      </div>
     </transition>
 
     <!-- ============================================================
          IMPORT MODAL: استيراد التارجت الشهري
          ============================================================ -->
     <transition name="fade">
-      <div v-if="showImportModal" class="bottom-sheet-overlay" @click.self="showImportModal=false">
-        <div class="bottom-sheet" style="max-width:660px;">
-          <div class="bottom-sheet-handle"></div>
+      <div v-if="showImportModal" class="samx-sheet-modal bottom-sheet-overlay" role="dialog" aria-modal="true" :aria-label="t('modal.import.title')" @click.self="showImportModal=false">
+        <div class="samx-sheet-panel samx-sheet-panel--wide bottom-sheet">
+          <div class="samx-sheet-handle bottom-sheet-handle"></div>
 
           <!-- Header -->
-          <div class="modal-header-pro">
+          <div class="samx-sheet-header modal-header-pro">
             <h3 class="modal-title-pro">
               <span>📊</span>
               <span>{{ t('modal.import.title') }}</span>
             </h3>
-            <button @click="showImportModal=false" class="modal-close-btn" aria-label="Close">✕</button>
+            <button type="button" @click="showImportModal=false" class="samx-sheet-close modal-close-btn" :aria-label="t('common.close')">✕</button>
           </div>
 
           <!-- Body -->
@@ -6311,17 +6422,17 @@
          BULK IMPORT MODAL: استيراد الفروع والموظفين
          ============================================================ -->
     <transition name="fade">
-      <div v-if="showBulkImportModal" class="bottom-sheet-overlay" @click.self="showBulkImportModal=false">
-        <div class="bottom-sheet" style="max-width:780px;">
-          <div class="bottom-sheet-handle"></div>
+      <div v-if="showBulkImportModal" class="samx-sheet-modal bottom-sheet-overlay" role="dialog" aria-modal="true" :aria-label="t('modal.bulk.title')" @click.self="showBulkImportModal=false">
+        <div class="samx-sheet-panel samx-sheet-panel--wide bottom-sheet">
+          <div class="samx-sheet-handle bottom-sheet-handle"></div>
 
           <!-- Header -->
-          <div class="modal-header-pro">
+          <div class="samx-sheet-header modal-header-pro">
             <h3 class="modal-title-pro">
               <span>📥</span>
               <span>{{ t('modal.bulk.title') }}</span>
             </h3>
-            <button @click="showBulkImportModal=false" class="modal-close-btn" aria-label="Close">✕</button>
+            <button type="button" @click="showBulkImportModal=false" class="samx-sheet-close modal-close-btn" :aria-label="t('common.close')">✕</button>
           </div>
 
           <!-- Body -->
@@ -6413,17 +6524,17 @@
          ⭐ v25.0.0: SMART TARGET GENERATOR MODAL (مولد وتوزيع الأهداف الذكية)
          ============================================================ -->
     <transition name="fade">
-      <div v-if="showSmartTargetModal" class="bottom-sheet-overlay" @click.self="showSmartTargetModal=false">
-        <div class="bottom-sheet" style="max-width:820px;">
-          <div class="bottom-sheet-handle"></div>
+      <div v-if="showSmartTargetModal" class="samx-sheet-modal bottom-sheet-overlay" role="dialog" aria-modal="true" :aria-label="t('smartTarget.modalTitle')" @click.self="showSmartTargetModal=false">
+        <div class="samx-sheet-panel samx-sheet-panel--wide bottom-sheet">
+          <div class="samx-sheet-handle bottom-sheet-handle"></div>
 
           <!-- Header -->
-          <div class="modal-header-pro">
+          <div class="samx-sheet-header modal-header-pro">
             <h3 class="modal-title-pro">
               <span>🎯</span>
               <span>{{ t('smartTarget.modalTitle') }}</span>
             </h3>
-            <button @click="showSmartTargetModal=false" class="modal-close-btn" aria-label="Close">✕</button>
+            <button type="button" @click="showSmartTargetModal=false" class="samx-sheet-close modal-close-btn" :aria-label="t('common.close')">✕</button>
           </div>
 
           <!-- Body -->
@@ -6461,7 +6572,7 @@
                 <label style="display:block;font-size:11px;color:#e6c074;margin-bottom:4px;font-weight:700;">
                   💰 {{ t('smartTarget.proposedTotal') }}
                 </label>
-                <input type="number" min="0" v-model.number="smartTargetForm.totalCompanyTargetInput" @input="onSmartCompanyTargetInput" class="sales-input" style="width:100%;height:38px;padding:6px 10px;font-size:14px;">
+                <input type="number" min="0" inputmode="decimal" v-model.number="smartTargetForm.totalCompanyTargetInput" @input="onSmartCompanyTargetInput" class="sales-input tabular-num" style="width:100%;height:38px;padding:6px 10px;font-size:14px;">
               </div>
             </div>
 
@@ -6491,7 +6602,7 @@
                       </span>
                     </td>
                     <td style="padding:8px 10px;">
-                      <input type="number" min="0" v-model.number="prop.proposedTarget" class="sales-input" style="width:100%;padding:4px 8px;font-size:13px;font-weight:bold;color:#f5cf7a;background:rgba(0,0,0,0.3);border:1px solid rgba(212,168,75,0.4);border-radius:6px;">
+                      <input type="number" min="0" inputmode="decimal" v-model.number="prop.proposedTarget" class="sales-input tabular-num" style="width:100%;padding:4px 8px;font-size:13px;font-weight:bold;color:#f5cf7a;background:rgba(0,0,0,0.3);border:1px solid rgba(212,168,75,0.4);border-radius:6px;">
                     </td>
                     <td style="padding:10px;color:#60a5fa;">
                       {{ prop.currentTarget > 0 ? formatSAR(prop.currentTarget) : '—' }}
@@ -6518,30 +6629,30 @@
          ⭐ v25.1.0: IN-APP INTERACTIVE HELP CENTER & LIVING DOCUMENTATION
          ============================================================ -->
     <transition name="fade">
-      <div v-if="showHelpCenter" class="bottom-sheet-overlay" @click.self="closeHelpCenter">
-        <div class="bottom-sheet help-center-modal">
-          <div class="bottom-sheet-handle"></div>
+      <div v-if="showHelpCenter" class="samx-sheet-modal bottom-sheet-overlay" role="dialog" aria-modal="true" :aria-label="t('helpUi.title')" @click.self="closeHelpCenter">
+        <div class="samx-sheet-panel samx-sheet-panel--wide bottom-sheet help-center-modal">
+          <div class="samx-sheet-handle bottom-sheet-handle"></div>
 
           <!-- Header -->
-          <div class="modal-header-pro">
-            <div style="display:flex;align-items:center;gap:10px;">
-              <span style="font-size:24px;">📘</span>
-              <div>
-                <h3 class="modal-title-pro" style="margin:0;display:flex;align-items:center;gap:8px;">
+          <div class="samx-sheet-header modal-header-pro">
+            <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+              <span style="font-size:22px;flex-shrink:0;">📘</span>
+              <div style="min-width:0;">
+                <h3 class="modal-title-pro" style="margin:0;display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
                   <span>{{ t('helpUi.title') }}</span>
                   <span class="version-badge-large" style="display:inline-block;padding:2px 8px;font-size:11px;">v{{ appVersion }}</span>
                 </h3>
-                <p style="margin:2px 0 0;font-size:11px;color:#94a3b8;">
+                <p style="margin:2px 0 0;font-size:11px;color:var(--text-muted);">
                   {{ t('helpUi.subtitle') }}
                 </p>
               </div>
             </div>
-            <div style="display:flex;align-items:center;gap:8px;">
-              <button @click="printHelpCenter" class="btn-ghost btn-sm" :title="t('helpUi.printTitle')" style="display:flex;align-items:center;gap:4px;font-size:12px;padding:6px 10px;">
+            <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
+              <button type="button" @click="printHelpCenter" class="btn-ghost btn-sm" :title="t('helpUi.printTitle')" style="display:flex;align-items:center;gap:4px;font-size:12px;padding:6px 10px;">
                 <span>🖨️</span>
                 <span class="hide-mobile">{{ t('helpUi.printBtnShort') }}</span>
               </button>
-              <button @click="closeHelpCenter" class="modal-close-btn" aria-label="Close">✕</button>
+              <button type="button" @click="closeHelpCenter" class="samx-sheet-close modal-close-btn" :aria-label="t('common.close')">✕</button>
             </div>
           </div>
 
@@ -6658,17 +6769,17 @@
          ⭐ v23.2: Modal مشاركة بطاقة اليوم
          ============================================================ -->
     <transition name="fade">
-      <div v-if="showShareModal" class="bottom-sheet-overlay" role="dialog" aria-modal="true" :aria-label="t('modal.share.title')" @click.self="closeShareModal()">
-        <div class="bottom-sheet" style="max-width:580px;">
-          <div class="bottom-sheet-handle"></div>
+      <div v-if="showShareModal" class="samx-sheet-modal bottom-sheet-overlay" role="dialog" aria-modal="true" :aria-label="t('modal.share.title')" @click.self="closeShareModal()">
+        <div class="samx-sheet-panel samx-sheet-panel--wide bottom-sheet">
+          <div class="samx-sheet-handle bottom-sheet-handle"></div>
 
           <!-- Header -->
-          <div class="modal-header-pro">
+          <div class="samx-sheet-header modal-header-pro">
             <h3 class="modal-title-pro">
               <span>📤</span>
               <span>{{ t('modal.share.title') }}</span>
             </h3>
-            <button @click="closeShareModal()" class="modal-close-btn" aria-label="Close">✕</button>
+            <button type="button" @click="closeShareModal()" class="samx-sheet-close modal-close-btn" :aria-label="t('common.close')">✕</button>
           </div>
 
           <!-- Body -->
@@ -7079,16 +7190,16 @@
          BACKUP MODAL
          ============================================================ -->
     <transition name="fade">
-      <div v-if="showBackupModal" class="bottom-sheet-overlay" @click.self="showBackupModal=false">
-        <div class="bottom-sheet" style="max-width:520px;">
-          <div class="bottom-sheet-handle"></div>
+      <div v-if="showBackupModal" class="samx-sheet-modal bottom-sheet-overlay" role="dialog" aria-modal="true" :aria-label="t('modal.backup.title')" @click.self="showBackupModal=false">
+        <div class="samx-sheet-panel bottom-sheet">
+          <div class="samx-sheet-handle bottom-sheet-handle"></div>
           <!-- Header -->
-          <div class="modal-header-pro">
+          <div class="samx-sheet-header modal-header-pro">
             <h3 class="modal-title-pro">
               <span>💾</span>
               <span>{{ t('modal.backup.title') }}</span>
             </h3>
-            <button @click="showBackupModal=false" class="modal-close-btn" aria-label="Close">✕</button>
+            <button type="button" @click="showBackupModal=false" class="samx-sheet-close modal-close-btn" :aria-label="t('common.close')">✕</button>
           </div>
           <!-- Body -->
           <div class="modal-body-pro">
@@ -7152,23 +7263,23 @@
          ACTIVITY LOG / AUDIT TRAIL MODAL (v23.22.0)
          ============================================================ -->
     <transition name="fade">
-      <div v-if="showActivityLog" class="bottom-sheet-overlay" @click.self="showActivityLog=false">
-        <div class="bottom-sheet" style="max-width:840px;width:96%;max-height:90dvh;display:flex;flex-direction:column;">
-          <div class="bottom-sheet-handle"></div>
+      <div v-if="showActivityLog" class="samx-sheet-modal bottom-sheet-overlay" role="dialog" aria-modal="true" :aria-label="t('audit.title')" @click.self="showActivityLog=false">
+        <div class="samx-sheet-panel samx-sheet-panel--wide bottom-sheet">
+          <div class="samx-sheet-handle bottom-sheet-handle"></div>
 
           <!-- Header -->
-          <div class="modal-header-pro" style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 18px;border-bottom:1px solid rgba(255,255,255,0.08);">
+          <div class="samx-sheet-header modal-header-pro">
             <div style="min-width:0;flex:1;">
-              <h3 class="modal-title-pro" style="margin:0;font-size:15px;font-weight:800;color:#e6c074;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+              <h3 class="modal-title-pro" style="margin:0;font-size:15px;font-weight:800;color:var(--brand-gold-text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
                 {{ t('audit.title') }}
               </h3>
-              <span style="font-size:11px;color:#94a3b8;display:block;margin-top:2px;">{{ t('modal.activity.subtitle') }}</span>
+              <span style="font-size:11px;color:var(--text-muted);display:block;margin-top:2px;">{{ t('modal.activity.subtitle') }}</span>
             </div>
             <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
               <span style="white-space:nowrap;font-size:12px;padding:4px 10px;border-radius:8px;background:rgba(212,168,75,0.15);color:#d4a84b;border:1px solid rgba(212,168,75,0.35);font-weight:700;direction:ltr;">
                 {{ filteredActivityLog.length }} / {{ activityLog.length }}
               </span>
-              <button @click="showActivityLog=false" class="modal-close-btn" aria-label="Close">✕</button>
+              <button type="button" @click="showActivityLog=false" class="samx-sheet-close modal-close-btn" :aria-label="t('common.close')">✕</button>
             </div>
           </div>
 
@@ -7358,16 +7469,16 @@
          COMPARE MODAL: مقارنة الموظفين
          ============================================================ -->
     <transition name="fade">
-      <div v-if="showCompareModal" class="bottom-sheet-overlay" @click.self="showCompareModal=false">
-        <div class="bottom-sheet" style="max-width:880px;">
-          <div class="bottom-sheet-handle"></div>
+      <div v-if="showCompareModal" class="samx-sheet-modal bottom-sheet-overlay" role="dialog" aria-modal="true" :aria-label="t('modal.compare.title')" @click.self="showCompareModal=false">
+        <div class="samx-sheet-panel samx-sheet-panel--wide bottom-sheet">
+          <div class="samx-sheet-handle bottom-sheet-handle"></div>
           <!-- Header -->
-          <div class="modal-header-pro">
+          <div class="samx-sheet-header modal-header-pro">
             <h3 class="modal-title-pro">
               <span>👥</span>
               <span>{{ t('modal.compare.title') }}</span>
             </h3>
-            <button @click="showCompareModal=false" class="modal-close-btn" aria-label="Close">✕</button>
+            <button type="button" @click="showCompareModal=false" class="samx-sheet-close modal-close-btn" :aria-label="t('common.close')">✕</button>
           </div>
           <!-- Body -->
           <div class="modal-body-pro">
@@ -7499,17 +7610,17 @@
          SETTINGS MODAL
          ============================================================ -->
     <transition name="fade">
-      <div v-if="showSettings" class="bottom-sheet-overlay" @click.self="showSettings=false">
-        <div class="bottom-sheet" style="max-width:660px;">
-          <div class="bottom-sheet-handle"></div>
+      <div v-if="showSettings" class="samx-sheet-modal bottom-sheet-overlay" role="dialog" aria-modal="true" :aria-label="t('settings.title').replace('⚙️ ', '')" @click.self="showSettings=false" data-testid="settings-sheet-modal">
+        <div class="samx-sheet-panel bottom-sheet" data-testid="settings-sheet-panel">
+          <div class="samx-sheet-handle bottom-sheet-handle"></div>
 
           <!-- Header -->
-          <div class="modal-header-pro">
+          <div class="samx-sheet-header modal-header-pro">
             <h3 class="modal-title-pro">
               <span>⚙️</span>
               <span>{{ t('settings.title').replace('⚙️ ', '') }}</span>
             </h3>
-            <button @click="showSettings=false" class="modal-close-btn" aria-label="Close">✕</button>
+            <button type="button" @click="showSettings=false" class="samx-sheet-close modal-close-btn" :aria-label="t('common.close')" data-testid="settings-sheet-close">✕</button>
           </div>
 
           <!-- Body -->
@@ -8011,9 +8122,408 @@
           </div>
 
           <!-- Sticky Footer -->
-          <div class="modal-footer-pro">
-            <button @click="showSettings=false" class="btn-ghost btn-md">{{ t('settings.closeFooter') }}</button>
-            <button @click="saveSettings" class="btn-gold btn-md">{{ t('settings.saveFooter') }}</button>
+          <div class="samx-sheet-footer modal-footer-pro">
+            <button type="button" @click="showSettings=false" class="btn-ghost btn-md">{{ t('settings.closeFooter') }}</button>
+            <button type="button" @click="saveSettings" class="btn-gold btn-md">{{ t('settings.saveFooter') }}</button>
+          </div>
+        </div>
+      </div>
+    </transition>
+
+    <!-- ============================================================
+         ⭐ v25.4.2: QUICK STAFF SALES & ATTENDANCE EDITOR (Concept 2)
+         Desktop Slide-over Side Drawer | Mobile Compact Bottom Sheet
+         ============================================================ -->
+    <transition name="fade">
+      <div
+        v-if="showStaffQuickEdit"
+        class="samx-sheet-modal"
+        role="dialog"
+        aria-modal="true"
+        :aria-label="t('staffSheet.title')"
+        :dir="langDir"
+        @click.self="closeStaffQuickEdit()"
+        data-testid="staff-quick-edit-modal"
+      >
+        <div class="samx-sheet-panel" data-testid="staff-quick-edit-panel" @click.stop>
+          <div class="samx-sheet-handle" aria-hidden="true"></div>
+
+          <!-- Sticky Header -->
+          <div class="samx-sheet-header">
+            <div class="samx-sheet-heading">
+              <h3 class="samx-sheet-title">{{ t('staffSheet.title') }}</h3>
+              <p class="samx-sheet-subtitle">
+                <span>{{ staffQuickEdit.staffName }}</span>
+                <span v-if="selectedBranch" aria-hidden="true"> • </span>
+                <span v-if="selectedBranch">{{ selectedBranch.name }}</span>
+                <span aria-hidden="true"> • </span>
+                <span class="tabular-num">{{ selectedDate }}</span>
+              </p>
+            </div>
+            <button
+              type="button"
+              class="samx-sheet-close"
+              @click="closeStaffQuickEdit()"
+              :aria-label="t('common.close')"
+              data-testid="staff-sheet-close"
+            >✕</button>
+          </div>
+
+          <!-- Scrollable Body -->
+          <div class="samx-sheet-body samx-quick-edit-body">
+            <!-- 1) Attendance Segmented Pills (>= 44px touch height) -->
+            <div class="samx-form-block">
+              <label class="samx-field-label">{{ t('staffSheet.attendanceLabel') }}</label>
+              <div class="samx-seg-pills" role="radiogroup" :aria-label="t('staffSheet.attendanceLabel')" data-testid="staff-attendance-pills">
+                <button
+                  type="button"
+                  role="radio"
+                  :aria-checked="staffQuickEdit.attendanceStatus === 'present'"
+                  :disabled="!canManageAttendance"
+                  class="samx-seg-pill is-present"
+                  :class="{ active: staffQuickEdit.attendanceStatus === 'present' }"
+                  @click="setStaffQuickAttendance('present')"
+                  data-testid="staff-att-present"
+                >
+                  <span class="samx-seg-dot" aria-hidden="true"></span>
+                  <span>{{ t('staffSheet.status.present') }}</span>
+                </button>
+                <button
+                  type="button"
+                  role="radio"
+                  :aria-checked="staffQuickEdit.attendanceStatus === 'rest'"
+                  :disabled="!canManageAttendance"
+                  class="samx-seg-pill is-rest"
+                  :class="{ active: staffQuickEdit.attendanceStatus === 'rest' }"
+                  @click="setStaffQuickAttendance('rest')"
+                  data-testid="staff-att-rest"
+                >
+                  <span class="samx-seg-dot" aria-hidden="true"></span>
+                  <span>{{ t('staffSheet.status.rest') }}</span>
+                </button>
+                <button
+                  type="button"
+                  role="radio"
+                  :aria-checked="staffQuickEdit.attendanceStatus === 'leave'"
+                  :disabled="!canManageAttendance"
+                  class="samx-seg-pill is-leave"
+                  :class="{ active: staffQuickEdit.attendanceStatus === 'leave' }"
+                  @click="setStaffQuickAttendance('leave')"
+                  data-testid="staff-att-leave"
+                >
+                  <span class="samx-seg-dot" aria-hidden="true"></span>
+                  <span>{{ t('staffSheet.status.leave') }}</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- 2) Hero Sales Numeric Input -->
+            <div class="samx-form-block">
+              <div class="samx-field-head">
+                <label class="samx-field-label" for="samx-staff-hero-sales">{{ t('staffSheet.salesLabel') }}</label>
+                <span v-if="staffQuickEdit.target > 0" class="samx-field-hint tabular-num">
+                  {{ t('staffSheet.targetLabel') }}: {{ formatSAR(staffQuickEdit.target) }}
+                </span>
+              </div>
+              <div class="samx-hero-input-wrap" :class="{ 'is-disabled': !canEnterDailySales || staffQuickEdit.attendanceStatus !== 'present' || isDayClosed }">
+                <input
+                  id="samx-staff-hero-sales"
+                  type="number"
+                  min="0"
+                  step="any"
+                  inputmode="decimal"
+                  v-model="staffQuickEdit.sales"
+                  @focus="$event.target.select()"
+                  @keydown.enter.prevent="saveStaffQuickEdit()"
+                  :disabled="!canEnterDailySales || staffQuickEdit.attendanceStatus !== 'present' || isDayClosed"
+                  class="samx-hero-num-input tabular-num"
+                  placeholder="0"
+                  data-testid="staff-sheet-sales-input"
+                >
+                <span class="samx-hero-input-cur">{{ currencySymbol }}</span>
+              </div>
+              <p v-if="isDayClosed" class="samx-field-warn">{{ t('staffSheet.closedNotice') }}</p>
+              <p v-else-if="staffQuickEdit.attendanceStatus !== 'present'" class="samx-field-note">{{ t('staffSheet.absentHint') }}</p>
+            </div>
+
+            <!-- 3) Compact 2-Column Row: Invoices & Pieces -->
+            <div class="samx-form-block">
+              <div class="samx-two-col-row">
+                <div class="samx-sub-field">
+                  <label class="samx-field-label" for="samx-staff-invoices">{{ t('staffSheet.invoicesLabel') }}</label>
+                  <input
+                    id="samx-staff-invoices"
+                    type="number"
+                    min="0"
+                    step="1"
+                    inputmode="numeric"
+                    v-model="staffQuickEdit.invoices"
+                    @focus="$event.target.select()"
+                    :disabled="!canEnterDailySales || isDayClosed"
+                    class="samx-compact-num-input tabular-num"
+                    placeholder="0"
+                    data-testid="staff-sheet-invoices-input"
+                  >
+                </div>
+                <div class="samx-sub-field">
+                  <label class="samx-field-label" for="samx-staff-pieces">{{ t('staffSheet.piecesLabel') }}</label>
+                  <input
+                    id="samx-staff-pieces"
+                    type="number"
+                    min="0"
+                    step="1"
+                    inputmode="numeric"
+                    v-model="staffQuickEdit.pieces"
+                    @focus="$event.target.select()"
+                    :disabled="!canEnterDailySales || isDayClosed"
+                    class="samx-compact-num-input tabular-num"
+                    placeholder="0"
+                    data-testid="staff-sheet-pieces-input"
+                  >
+                </div>
+              </div>
+            </div>
+
+            <!-- 4) Optional Daily Target Override (for permitted managers) -->
+            <div v-if="canEditTarget" class="samx-form-block">
+              <label class="samx-field-label" for="samx-staff-target-input">{{ t('staffSheet.targetLabel') }}</label>
+              <input
+                id="samx-staff-target-input"
+                type="number"
+                min="0"
+                step="any"
+                inputmode="decimal"
+                v-model="staffQuickEdit.target"
+                @focus="$event.target.select()"
+                class="samx-compact-num-input tabular-num"
+                placeholder="0"
+                data-testid="staff-sheet-target-input"
+              >
+            </div>
+          </div>
+
+          <!-- Live Impact Bar (1 sleek line above sticky footer) -->
+          <div
+            class="samx-live-impact-bar tabular-num"
+            :class="'tone-' + staffQuickEditImpact.tone"
+            data-testid="staff-live-impact-bar"
+          >
+            <div class="samx-impact-pct-group">
+              <span class="samx-impact-label">{{ t('staffSheet.liveImpact.achievement') }}</span>
+              <strong class="samx-impact-pct" data-testid="staff-live-impact-pct">{{ staffQuickEditImpact.pct.toFixed(1) }}%</strong>
+            </div>
+            <div class="samx-impact-diff" data-testid="staff-live-impact-diff">
+              <template v-if="staffQuickEditImpact.target <= 0">
+                {{ t('staffSheet.liveImpact.noTarget') }}
+              </template>
+              <template v-else-if="staffQuickEditImpact.isAchieved && staffQuickEditImpact.surplus > 0">
+                {{ t('staffSheet.liveImpact.surplus', '', { amount: formatSAR(staffQuickEditImpact.surplus) }) }}
+              </template>
+              <template v-else-if="staffQuickEditImpact.isAchieved">
+                {{ t('staffSheet.liveImpact.reached') }}
+              </template>
+              <template v-else>
+                {{ t('staffSheet.liveImpact.remaining', '', { amount: formatSAR(staffQuickEditImpact.remaining) }) }}
+              </template>
+            </div>
+          </div>
+
+          <!-- Sticky Footer -->
+          <div class="samx-sheet-footer">
+            <button
+              type="button"
+              class="btn-ghost btn-md"
+              @click="closeStaffQuickEdit()"
+              data-testid="staff-sheet-cancel"
+            >{{ t('common.cancel') }}</button>
+            <button
+              type="button"
+              class="btn-gold btn-md"
+              @click="saveStaffQuickEdit()"
+              :disabled="isSheetSaving || (!canEnterDailySales && !canManageAttendance && !canEditTarget)"
+              data-testid="staff-sheet-save"
+            >{{ t('sheet.saveChanges') }}</button>
+          </div>
+        </div>
+      </div>
+    </transition>
+
+    <!-- ============================================================
+         ⭐ v25.4.2: BRANCH ADD/EDIT UNIFIED SHEET (Concept 2)
+         ============================================================ -->
+    <transition name="fade">
+      <div
+        v-if="showBranchSheet && canManageBranches"
+        class="samx-sheet-modal"
+        role="dialog"
+        aria-modal="true"
+        :aria-label="editingBranch ? t('sheet.branch.editTitle') : t('sheet.branch.addTitle')"
+        :dir="langDir"
+        @click.self="closeBranchSheet()"
+        data-testid="branch-sheet-modal"
+      >
+        <div class="samx-sheet-panel" @click.stop>
+          <div class="samx-sheet-handle" aria-hidden="true"></div>
+          <div class="samx-sheet-header">
+            <div class="samx-sheet-heading">
+              <h3 class="samx-sheet-title">{{ editingBranch ? t('sheet.branch.editTitle') : t('sheet.branch.addTitle') }}</h3>
+              <p class="samx-sheet-subtitle">{{ editingBranch ? editingBranch.name : t('sheet.branch.subtitle') }}</p>
+            </div>
+            <button type="button" class="samx-sheet-close" @click="closeBranchSheet()" :aria-label="t('common.close')">✕</button>
+          </div>
+          <div class="samx-sheet-body">
+            <div class="samx-form-block">
+              <label class="samx-field-label" for="sheet-branch-name">🏬 {{ t('branches.form.name') }}</label>
+              <input id="sheet-branch-name" v-model.trim="branchForm.name" type="text" class="input samx-sheet-input" :placeholder="t('branches.form.name')" @keyup.enter="saveBranch">
+            </div>
+            <div class="samx-form-block">
+              <label class="samx-field-label" for="sheet-branch-code">🏷️ {{ t('branches.form.code') }}</label>
+              <input id="sheet-branch-code" v-model.trim="branchForm.code" type="text" class="input samx-sheet-input" :placeholder="t('branches.form.code')" @keyup.enter="saveBranch">
+            </div>
+            <p v-if="branchError" class="samx-field-warn shake">{{ branchError }}</p>
+          </div>
+          <div class="samx-sheet-footer">
+            <button type="button" class="btn-ghost btn-md" @click="closeBranchSheet()">{{ t('common.cancel') }}</button>
+            <button type="button" class="btn-gold btn-md" @click="saveBranch">{{ editingBranch ? t('sheet.saveChanges') : t('common.add') }}</button>
+          </div>
+        </div>
+      </div>
+    </transition>
+
+    <!-- ============================================================
+         ⭐ v25.4.2: STAFF ADD/EDIT UNIFIED SHEET (Concept 2)
+         ============================================================ -->
+    <transition name="fade">
+      <div
+        v-if="showStaffSheet && canManageStaff"
+        class="samx-sheet-modal"
+        role="dialog"
+        aria-modal="true"
+        :aria-label="editingStaff ? t('sheet.staff.editTitle') : t('sheet.staff.addTitle')"
+        :dir="langDir"
+        @click.self="closeStaffSheet()"
+        data-testid="staff-manage-sheet-modal"
+      >
+        <div class="samx-sheet-panel" @click.stop>
+          <div class="samx-sheet-handle" aria-hidden="true"></div>
+          <div class="samx-sheet-header">
+            <div class="samx-sheet-heading">
+              <h3 class="samx-sheet-title">{{ editingStaff ? t('sheet.staff.editTitle') : t('sheet.staff.addTitle') }}</h3>
+              <p class="samx-sheet-subtitle">{{ editingStaff ? editingStaff.name : t('sheet.staff.subtitle') }}</p>
+            </div>
+            <button type="button" class="samx-sheet-close" @click="closeStaffSheet()" :aria-label="t('common.close')">✕</button>
+          </div>
+          <div class="samx-sheet-body">
+            <div class="samx-form-block">
+              <label class="samx-field-label" for="sheet-staff-name">👤 {{ t('staffView.form.name') }}</label>
+              <input id="sheet-staff-name" v-model.trim="staffForm.name" type="text" class="input samx-sheet-input" :placeholder="t('staffView.form.name')">
+            </div>
+            <div class="samx-form-block">
+              <label class="samx-field-label" for="sheet-staff-code">🏷️ {{ t('staffView.form.code') }}</label>
+              <input id="sheet-staff-code" v-model.trim="staffForm.code" type="text" class="input samx-sheet-input" :placeholder="t('staffView.form.code')">
+            </div>
+            <div class="samx-form-block">
+              <label class="samx-field-label" for="sheet-staff-job">💼 {{ t('staffView.form.jobTitle') }}</label>
+              <select id="sheet-staff-job" v-model="staffForm.jobTitle" class="input samx-sheet-input">
+                <option value="">{{ t('staffView.form.choose') }}</option>
+                <option v-for="j in jobTitles" :key="'sh-j-' + j" :value="j">{{ jobTitleLabel(j) }}</option>
+              </select>
+            </div>
+            <div class="samx-form-block">
+              <label class="samx-field-label" for="sheet-staff-branch">🏬 {{ t('staffView.form.branch') }}</label>
+              <select id="sheet-staff-branch" v-model="staffForm.branchId" class="input samx-sheet-input">
+                <option value="">{{ t('staffView.form.choose') }}</option>
+                <option v-for="b in allowedBranches" :key="'sh-b-' + b.id" :value="b.id">{{ b.name }}</option>
+              </select>
+            </div>
+            <p v-if="staffError" class="samx-field-warn shake">{{ staffError }}</p>
+          </div>
+          <div class="samx-sheet-footer">
+            <button type="button" class="btn-ghost btn-md" @click="closeStaffSheet()">{{ t('common.cancel') }}</button>
+            <button type="button" class="btn-gold btn-md" @click="saveStaff">{{ editingStaff ? t('sheet.saveChanges') : t('common.add') }}</button>
+          </div>
+        </div>
+      </div>
+    </transition>
+
+    <!-- ============================================================
+         ⭐ v25.4.2: USER & PERMISSIONS UNIFIED SHEET (Concept 2)
+         ============================================================ -->
+    <transition name="fade">
+      <div
+        v-if="showUserSheet && currentUser && currentUser.role === 'admin'"
+        class="samx-sheet-modal"
+        role="dialog"
+        aria-modal="true"
+        :aria-label="editingUser ? t('sheet.user.editTitle') : t('sheet.user.addTitle')"
+        :dir="langDir"
+        @click.self="closeUserSheet()"
+        data-testid="user-manage-sheet-modal"
+      >
+        <div class="samx-sheet-panel" @click.stop>
+          <div class="samx-sheet-handle" aria-hidden="true"></div>
+          <div class="samx-sheet-header">
+            <div class="samx-sheet-heading">
+              <h3 class="samx-sheet-title">{{ editingUser ? t('sheet.user.editTitle') : t('sheet.user.addTitle') }}</h3>
+              <p class="samx-sheet-subtitle">{{ editingUser ? editingUser.fullName + ' (@' + editingUser.username + ')' : t('sheet.user.subtitle') }}</p>
+            </div>
+            <button type="button" class="samx-sheet-close" @click="closeUserSheet()" :aria-label="t('common.close')">✕</button>
+          </div>
+          <div class="samx-sheet-body">
+            <div class="samx-form-block">
+              <label class="samx-field-label" for="sheet-user-fullname">👤 {{ t('users.form.fullName') }}</label>
+              <input id="sheet-user-fullname" v-model.trim="userForm.fullName" type="text" class="input samx-sheet-input" :placeholder="t('users.form.fullName')">
+            </div>
+            <div class="samx-two-col-row">
+              <div class="samx-sub-field">
+                <label class="samx-field-label" for="sheet-user-username">📛 {{ t('users.form.username') }}</label>
+                <input id="sheet-user-username" v-model.trim="userForm.username" :disabled="!!editingUser" type="text" class="input samx-sheet-input" :placeholder="t('users.form.username')">
+              </div>
+              <div class="samx-sub-field">
+                <label class="samx-field-label" for="sheet-user-password">🔒 {{ t('users.form.password') }}</label>
+                <input id="sheet-user-password" v-model="userForm.password" type="password" class="input samx-sheet-input" :placeholder="t('users.form.password')">
+              </div>
+            </div>
+            <div class="samx-form-block" style="margin-top:12px;">
+              <label class="samx-field-label" for="sheet-user-role">🛡️ {{ t('users.form.role') }}</label>
+              <select id="sheet-user-role" v-model="userForm.role" @change="onRoleChange" class="input samx-sheet-input">
+                <option value="admin">{{ t('header.role.admin') }}</option>
+                <option value="manager">{{ t('header.role.manager') }}</option>
+                <option value="branch_manager">{{ t('header.role.branch_manager') }}</option>
+                <option value="cashier">{{ t('header.role.cashier', 'بائع / كاشير') }}</option>
+                <option value="viewer">{{ t('header.role.viewer', 'مشاهد / مدقق') }}</option>
+              </select>
+            </div>
+            <div v-if="userForm.role !== 'admin'" class="samx-form-block">
+              <label class="samx-field-label" for="sheet-user-branch">🏬 {{ t('users.form.branch') }}</label>
+              <select id="sheet-user-branch" v-model="userForm.branchId" class="input samx-sheet-input">
+                <option value="">{{ userForm.role === 'viewer' ? t('users.allBranchesAuditor') : t('users.form.choose') }}</option>
+                <option v-for="b in branches" :key="'shu-b-' + b.id" :value="b.id">{{ b.name }}</option>
+              </select>
+            </div>
+            <div class="samx-form-block" style="margin-top:14px;padding-top:14px;border-top:1px solid var(--border-subtle);">
+              <label class="samx-field-label">🔐 {{ t('users.form.permissions') }}</label>
+              <div class="samx-perm-grid">
+                <label
+                  v-for="perm in permissionList"
+                  :key="'sh-perm-' + perm.key"
+                  class="samx-perm-chip"
+                  :class="{ selected: userForm.permissions[perm.key] }"
+                >
+                  <input type="checkbox" v-model="userForm.permissions[perm.key]" class="samx-sr-checkbox">
+                  <span class="samx-perm-chip-label">
+                    <span aria-hidden="true">{{ perm.icon }}</span>
+                    <span>{{ t('permissions.' + perm.key, perm.label) }}</span>
+                  </span>
+                  <span v-if="userForm.permissions[perm.key]" class="samx-perm-check" aria-hidden="true">✓</span>
+                </label>
+              </div>
+            </div>
+            <p v-if="userError" class="samx-field-warn shake">{{ userError }}</p>
+          </div>
+          <div class="samx-sheet-footer">
+            <button type="button" class="btn-ghost btn-md" @click="closeUserSheet()">{{ t('common.cancel') }}</button>
+            <button type="button" class="btn-gold btn-md" @click="saveUser">{{ editingUser ? t('sheet.saveChanges') : t('users.addUserBtn') }}</button>
           </div>
         </div>
       </div>
@@ -8216,62 +8726,95 @@
   </transition>
 
   <!-- ============================================================
-       v25.3.0: نافذة إعادة فتح اليومية المباشرة (Reopen Day Modal)
+       v25.4.2: نافذة إعادة فتح اليومية المباشرة (Centered Confirmation)
        ============================================================ -->
   <transition name="fade">
     <div
       v-if="showReopenDayModal"
-      class="bottom-sheet-overlay"
-      style="position: fixed !important; inset: 0 !important; display: flex !important; align-items: center !important; justify-content: center !important; background: rgba(0,0,0,0.75) !important; z-index: var(--z-modal-backdrop) !important; padding: 16px;"
+      class="samx-confirm-modal"
+      role="dialog"
+      aria-modal="true"
+      :aria-label="t('dayClose.modal.title')"
+      :dir="langDir"
       @click.self="showReopenDayModal = false"
+      data-testid="reopen-day-modal"
     >
-      <div
-        class="bottom-sheet"
-        style="max-width: 480px; width: 100%; max-height: 90vh; max-height: 90dvh; overflow-y: auto; background: #0e1628; border-radius: 18px; border: 1.5px solid rgba(251,113,133,0.45); box-shadow: 0 25px 60px rgba(0,0,0,0.9); margin: auto; display: flex; flex-direction: column;"
-      >
-        <div class="bottom-sheet-handle"></div>
-
-        <!-- Header -->
-        <div class="modal-header-pro">
-          <h3 class="modal-title-pro" style="color: #fb7185;">
-            <span>🔓</span>
-            <span>{{ t('dayClose.modal.title') }}</span>
-          </h3>
-          <button @click="showReopenDayModal = false" class="modal-close-btn" aria-label="Close" type="button">✕</button>
-        </div>
-
-        <!-- Body -->
-        <div class="modal-body-pro" style="padding: 18px 20px;">
-          <p style="font-size: 12px; color: #cbd5e1; line-height: 1.6; margin-bottom: 14px;">
-            {{ t('dayClose.modal.desc') }}
-          </p>
-
-          <div style="margin-bottom: 10px;">
-            <label style="display: block; font-size: 12px; color: #94a3b8; font-weight: 600; margin-bottom: 6px;">
-              {{ t('dayClose.modal.reasonLabel') }}
-            </label>
-            <input
-              v-model="reopenDayReason"
-              type="text"
-              class="input"
-              style="width: 100%; font-size: 13px;"
-              :placeholder="t('dayClose.modal.reasonPlaceholder')"
-              @keyup.enter="confirmReopenDay"
-            >
-            <p v-if="reopenDayError" style="color: #fb7185; font-size: 11px; margin: 6px 0 0; font-weight: 600;">
-              ⚠️ {{ reopenDayError }}
-            </p>
+      <div class="samx-confirm-card samx-confirm-card--warning" @click.stop>
+        <div class="samx-confirm-top">
+          <div class="samx-confirm-icon tone-warning" aria-hidden="true">🔓</div>
+          <div class="samx-confirm-head-text">
+            <h3 class="samx-confirm-title">{{ t('dayClose.modal.title') }}</h3>
+            <p class="samx-confirm-msg">{{ t('dayClose.modal.desc') }}</p>
           </div>
+          <button @click="showReopenDayModal = false" class="samx-sheet-close" :aria-label="t('common.close')" type="button">✕</button>
         </div>
 
-        <!-- Footer -->
-        <div class="modal-footer-pro">
+        <div class="samx-confirm-body">
+          <label class="samx-field-label" for="reopen-day-reason-input">{{ t('dayClose.modal.reasonLabel') }}</label>
+          <input
+            id="reopen-day-reason-input"
+            v-model="reopenDayReason"
+            type="text"
+            class="input samx-sheet-input"
+            :placeholder="t('dayClose.modal.reasonPlaceholder')"
+            @keyup.enter="confirmReopenDay"
+          >
+          <p v-if="reopenDayError" class="samx-field-warn">⚠️ {{ reopenDayError }}</p>
+        </div>
+
+        <div class="samx-confirm-actions">
           <button @click="showReopenDayModal = false" class="btn-ghost btn-md" type="button">
             {{ t('common.cancel') }}
           </button>
-          <button @click="confirmReopenDay" class="btn-danger-subtle btn-md" style="font-weight: 800; gap: 6px;" type="button">
-            🔓 {{ t('dayClose.modal.confirmBtn') }}
+          <button @click="confirmReopenDay" class="samx-confirm-btn tone-danger" type="button">
+            <span>🔓</span>
+            <span>{{ t('dayClose.modal.confirmBtn') }}</span>
           </button>
+        </div>
+      </div>
+    </div>
+  </transition>
+
+  <!-- ============================================================
+       ⭐ v25.4.2: UNIFIED CENTERED CONFIRMATION MODAL (.samx-confirm-modal)
+       ============================================================ -->
+  <transition name="fade">
+    <div
+      v-if="confirmModal.open"
+      class="samx-confirm-modal"
+      role="alertdialog"
+      aria-modal="true"
+      :aria-label="confirmModal.title"
+      :dir="langDir"
+      @click.self="resolveConfirmModal(false)"
+      data-testid="samx-confirm-modal"
+    >
+      <div class="samx-confirm-card" :class="'samx-confirm-card--' + (confirmModal.tone || 'warning')" @click.stop>
+        <div class="samx-confirm-top">
+          <div class="samx-confirm-icon" :class="'tone-' + (confirmModal.tone || 'warning')" aria-hidden="true">
+            <span v-if="confirmModal.tone === 'danger'">⚠️</span>
+            <span v-else-if="confirmModal.tone === 'info'">ℹ️</span>
+            <span v-else>🔔</span>
+          </div>
+          <div class="samx-confirm-head-text">
+            <h3 class="samx-confirm-title">{{ confirmModal.title }}</h3>
+            <p class="samx-confirm-msg">{{ confirmModal.message }}</p>
+          </div>
+        </div>
+        <div class="samx-confirm-actions">
+          <button
+            type="button"
+            class="btn-ghost btn-md"
+            @click="resolveConfirmModal(false)"
+            data-testid="samx-confirm-cancel"
+          >{{ confirmModal.cancelText || t('common.cancel') }}</button>
+          <button
+            type="button"
+            class="samx-confirm-btn"
+            :class="'tone-' + (confirmModal.tone || 'warning')"
+            @click="resolveConfirmModal(true)"
+            data-testid="samx-confirm-ok"
+          >{{ confirmModal.confirmText || t('confirmModal.confirmBtn') }}</button>
         </div>
       </div>
     </div>
@@ -8872,8 +9415,8 @@
   </section>
 </div>
 
-<script src="libs/stats-engine.js?v=25.4.1"></script>
-<script src="app.js?v=25.4.1"></script>
+<script src="libs/stats-engine.js?v=25.4.2"></script>
+<script src="app.js?v=25.4.2"></script>
 <script>
 // v19: تحديث شاشة التحميل بالهوية المخصصة
 (function() {

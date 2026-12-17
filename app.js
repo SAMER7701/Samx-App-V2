@@ -4,7 +4,7 @@
 //  © 2026 SAMX - جميع الحقوق محفوظة
 // ================================================================
 
-const APP_VERSION = '25.4.1';
+const APP_VERSION = '25.4.2';
 const APP_NAME = 'SAMX';
 
 // ================================================================
@@ -12,7 +12,7 @@ const APP_NAME = 'SAMX';
 //  (In-App Interactive Living Documentation Schema)
 // ================================================================
 const SAMX_HELP_CENTER = Object.freeze({
-  version: '25.4.1',
+  version: '25.4.2',
   categories: [
     {
       id: 'routine',
@@ -1490,6 +1490,37 @@ const appInstance = createApp({
       showAppAlertModal: false,
       appAlertTitle: '',
       appAlertMessage: '',
+      // ⭐ v25.4.2: Phase 3 — اللوح الجانبي/السفلي الموحّد + محرر مبيعات الموظف السريع + نافذة التأكيد المتمركزة
+      showStaffQuickEdit: false,
+      staffQuickEdit: {
+        staffId: '',
+        staffName: '',
+        jobTitle: '',
+        attendanceStatus: 'present', // 'present' | 'rest' | 'leave'
+        sales: '',
+        target: 0,
+        heroesTarget: 0,
+        championsTarget: 0,
+        invoices: '',
+        pieces: '',
+        initialPresent: true,
+        initialInvoices: 0,
+        initialPieces: 0,
+      },
+      staffOffReasons: {},
+      showBranchSheet: false,
+      showStaffSheet: false,
+      showUserSheet: false,
+      isSheetSaving: false,
+      confirmModal: {
+        open: false,
+        title: '',
+        message: '',
+        tone: 'warning', // 'danger' | 'warning' | 'info'
+        confirmText: '',
+        cancelText: '',
+        busy: false,
+      },
     };
   },
 
@@ -1553,9 +1584,36 @@ const appInstance = createApp({
         this.showMoreMenu ||
         this.showNotificationsPanel ||
         this.drawerOpen ||
+        this.showStaffQuickEdit ||
+        this.showBranchSheet ||
+        this.showStaffSheet ||
+        this.showUserSheet ||
+        (this.confirmModal && this.confirmModal.open) ||
         this.isLocked ||
         (this.setupWizard && this.setupWizard.active)
       );
+    },
+
+    // ⭐ v25.4.2: شريط الأثر الحي المدمج داخل لوح تعديل مبيعات الموظف (قراءة لحظية دون أي تعديل على معادلات stats-engine)
+    staffQuickEditImpact() {
+      const f = this.staffQuickEdit || {};
+      const salesNum = Math.max(0, Number(f.sales) || 0);
+      const targetNum = Math.max(0, Number(f.target) || 0);
+      const pct = targetNum > 0 ? (salesNum / targetNum) * 100 : 0;
+      const diff = salesNum - targetNum;
+      const isAchieved = targetNum > 0 && salesNum >= targetNum;
+      const tone = targetNum <= 0 ? 'neutral' : (pct >= 100 ? 'good' : pct >= 70 ? 'warn' : 'low');
+      return {
+        salesNum,
+        target: targetNum,
+        targetNum,
+        pct,
+        diff,
+        remaining: Math.max(0, targetNum - salesNum),
+        surplus: Math.max(0, salesNum - targetNum),
+        isAchieved,
+        tone,
+      };
     },
 
     floatingDockVisible() {
@@ -1590,7 +1648,10 @@ const appInstance = createApp({
       }
       if (this.currentView === 'periodReport') return 'periodReport';
       if (this.currentView === 'monthly') return 'monthly';
-      if (['branches', 'staff', 'users', 'admin'].includes(this.currentView)) return 'branchesStaff';
+      if (this.currentView === 'leaderboard') return 'leaderboard';
+      if (this.currentView === 'yoy') return 'yoy';
+      if (this.currentView === 'admin') return 'admin';
+      if (['branches', 'staff', 'users'].includes(this.currentView)) return 'branchesStaff';
       return this.currentView || 'welcome';
     },
 
@@ -4788,6 +4849,9 @@ const appInstance = createApp({
     alertsDrawerOpen(val) {
       this.setAlertsBodyScrollLock(!!val);
     },
+    isAnyModalOrDrawerOpen(val) {
+      this.setModalBodyScrollLock(!!val);
+    },
     analyticsBranchId() { nextTick(() => this.renderTrendChart()); },
     analyticsRange() { nextTick(() => this.renderTrendChart()); },
     monthlyBranchId(val) {
@@ -6762,8 +6826,14 @@ const appInstance = createApp({
       this.showToast(this.t('toast.settings.saved'), 'success');
       this.logActivity(this.t('log.settings.edit'), this.t('log.settings.updated'));
     },
-    resetSettings() {
-      if (!confirm(this.t('confirm.resetSettings'))) return;
+    async resetSettings() {
+      const ok = await this.openConfirmModal({
+        title: this.t('confirmModal.resetTitle'),
+        message: this.t('confirm.resetSettings'),
+        tone: 'danger',
+        confirmText: this.t('confirmModal.resetBtn'),
+      });
+      if (!ok) return;
 this.settings = {
   fontSize: 15, fontFamily: 'cairo', density: 'normal',
   themeMode: 'dark', lightTheme: 'classic',
@@ -7063,10 +7133,16 @@ this.settings = {
         console.warn('[AutoBackup] Failed:', e);
       }
     },
-    restoreAutoBackup(idx) {
+    async restoreAutoBackup(idx) {
       const bk = this.autoBackups[idx];
       if (!bk) return;
-      if (!confirm(this.t('confirm.restoreBackup', '', { date: bk.date }))) return;
+      const ok = await this.openConfirmModal({
+        title: this.t('confirmModal.titleWarning'),
+        message: this.t('confirm.restoreBackup', '', { date: bk.date }),
+        tone: 'warning',
+        confirmText: this.t('modal.backup.auto.restore'),
+      });
+      if (!ok) return;
       this.branches = bk.data.branches || [];
       this.staff = bk.data.staff || [];
       this.daily = bk.data.daily || {};
@@ -7291,6 +7367,208 @@ this.settings = {
         document.documentElement.classList.toggle('alerts-drawer-locked', !!locked);
       } catch (e) {}
     },
+    // ⭐ v25.4.2: قفل تمرير الخلفية الموحد أثناء فتح أي لوح أو نافذة منبثقة
+    setModalBodyScrollLock(locked) {
+      try {
+        if (typeof document === 'undefined' || !document.body) return;
+        document.body.classList.toggle('modal-open', !!locked);
+        document.documentElement.classList.toggle('modal-open', !!locked);
+      } catch (e) {}
+    },
+    // ⭐ v25.4.2: نافذة التأكيد القصيرة المتمركزة الموحّدة (.samx-confirm-modal)
+    openConfirmModal(opts = {}) {
+      if (this._confirmResolver) {
+        try { this._confirmResolver(false); } catch (e) {}
+        this._confirmResolver = null;
+      }
+      const tone = ['danger', 'warning', 'info'].includes(opts.tone) ? opts.tone : 'warning';
+      const defaultTitle = tone === 'danger'
+        ? this.t('confirmModal.titleDanger')
+        : tone === 'info'
+          ? this.t('confirmModal.titleInfo')
+          : this.t('confirmModal.titleWarning');
+      this.confirmModal = {
+        open: true,
+        title: opts.title || defaultTitle,
+        message: String(opts.message || ''),
+        tone,
+        confirmText: opts.confirmText || this.t('confirmModal.confirmBtn'),
+        cancelText: opts.cancelText || this.t('common.cancel'),
+        busy: false,
+      };
+      return new Promise((resolve) => {
+        this._confirmResolver = resolve;
+      });
+    },
+    resolveConfirmModal(accepted) {
+      if (this.confirmModal && this.confirmModal.busy) return;
+      const resolver = this._confirmResolver;
+      this._confirmResolver = null;
+      this.confirmModal.open = false;
+      if (typeof resolver === 'function') {
+        resolver(Boolean(accepted));
+      }
+    },
+    // ⭐ v25.4.2: لوح التعديل السريع لمبيعات وحضور الموظف (التصوّر 2)
+    openStaffQuickEdit(staffRow) {
+      if (!staffRow || !staffRow.id) return;
+      const attK = this.attKey(staffRow.id);
+      const isPres = this.attendance[attK] !== false;
+      const savedReason = (this.staffOffReasons && this.staffOffReasons[attK]) || 'rest';
+      const curInvoices = Number(this.branchInvoicesInput) || 0;
+      const curPieces = Number(this.branchPiecesInput) || 0;
+      this.staffQuickEdit = {
+        staffId: staffRow.id,
+        staffName: staffRow.name || '',
+        jobTitle: staffRow.jobTitle || '',
+        attendanceStatus: isPres ? 'present' : savedReason,
+        sales: staffRow.sales > 0 ? staffRow.sales : '',
+        target: Math.round(Number(staffRow.target) || 0),
+        heroesTarget: Math.round(Number(staffRow.heroesTarget) || 0),
+        championsTarget: Math.round(Number(staffRow.championsTarget) || 0),
+        invoices: curInvoices > 0 ? curInvoices : '',
+        pieces: curPieces > 0 ? curPieces : '',
+        initialPresent: isPres,
+        initialInvoices: curInvoices,
+        initialPieces: curPieces,
+      };
+      this.showStaffQuickEdit = true;
+      this.vibrate(8);
+    },
+    closeStaffQuickEdit() {
+      if (this.isSheetSaving) return;
+      this.showStaffQuickEdit = false;
+    },
+    setStaffQuickAttendance(status) {
+      if (!this.canManageAttendance || this.isDayClosed || this.isPastDateLocked) return;
+      if (!['present', 'rest', 'leave'].includes(status)) return;
+      this.staffQuickEdit.attendanceStatus = status;
+      this.vibrate(10);
+    },
+    saveStaffQuickEdit() {
+      if (this.isSheetSaving) return;
+      const f = this.staffQuickEdit;
+      if (!f || !f.staffId) {
+        this.showStaffQuickEdit = false;
+        return;
+      }
+      if (this.isDayClosed) {
+        this.showToast(this.t('dayClose.toast.locked'), 'warning');
+        return;
+      }
+      if (this.isPastDateLocked) {
+        this.showToast(this.t('toast.dateLocked', 'هذا التاريخ مقفل ولا يمكن تعديله 🔒'), 'warning');
+        return;
+      }
+      this.isSheetSaving = true;
+      try {
+        const wantPresent = f.attendanceStatus === 'present';
+        const attK = this.attKey(f.staffId);
+        if (!wantPresent) {
+          this.staffOffReasons[attK] = f.attendanceStatus;
+        } else if (this.staffOffReasons && this.staffOffReasons[attK]) {
+          delete this.staffOffReasons[attK];
+        }
+
+        if (this.canManageAttendance && wantPresent !== f.initialPresent) {
+          this.toggleAttendance(f.staffId);
+        }
+
+        if (this.canEnterDailySales && wantPresent) {
+          const newSales = Math.max(0, Number(f.sales) || 0);
+          this.updateStaffField(f.staffId, 'sales', newSales);
+        }
+
+        if (this.canEnterDailySales) {
+          const newInv = Math.max(0, Math.round(Number(f.invoices) || 0));
+          const newPcs = Math.max(0, Math.round(Number(f.pieces) || 0));
+          if (newInv !== f.initialInvoices) {
+            this.branchInvoicesInput = newInv;
+          }
+          if (newPcs !== f.initialPieces) {
+            this.branchPiecesInput = newPcs;
+          }
+        }
+
+        this.showStaffQuickEdit = false;
+        this.vibrate([10, 25, 10]);
+        this.showToast(this.t('staffSheet.savedToast', '', { name: f.staffName }), 'success');
+      } finally {
+        this.isSheetSaving = false;
+      }
+    },
+    // ⭐ v25.4.2: ألواح الإضافة والتعديل الموحدة للفروع والموظفين والمستخدمين
+    openBranchSheet(b = null) {
+      if (!this.canManageBranches) {
+        this.showToast(this.t('branches.noPermission', 'غير مصرح لك بإدارة الفروع ⛔'), 'error');
+        return;
+      }
+      this.branchError = '';
+      if (b && b.id) {
+        this.editingBranch = b.id;
+        this.branchForm = { name: b.name, code: b.code };
+      } else {
+        this.editingBranch = null;
+        this.branchForm = { name: '', code: '' };
+      }
+      this.showBranchSheet = true;
+    },
+    closeBranchSheet() {
+      if (this.isSheetSaving) return;
+      this.showBranchSheet = false;
+      this.branchError = '';
+    },
+    openStaffSheet(s = null) {
+      if (!this.currentUser || (!this.canManageStaff && this.currentUser.role !== 'admin')) {
+        this.showToast(this.t('staffView.noPermission', 'غير مصرح لك بإدارة الموظفين ⛔'), 'error');
+        return;
+      }
+      this.staffError = '';
+      if (s && s.id) {
+        this.editingStaff = s.id;
+        this.staffForm = { name: s.name, code: s.code, branchId: s.branchId, jobTitle: s.jobTitle || '' };
+      } else {
+        this.editingStaff = null;
+        const defaultBranch = this.selectedBranchId || (this.allowedBranches[0] ? this.allowedBranches[0].id : '');
+        this.staffForm = { name: '', code: '', branchId: defaultBranch, jobTitle: '' };
+      }
+      this.showStaffSheet = true;
+    },
+    closeStaffSheet() {
+      if (this.isSheetSaving) return;
+      this.showStaffSheet = false;
+      this.staffError = '';
+    },
+    openUserSheet(u = null) {
+      if (!this.currentUser || this.currentUser.role !== 'admin') {
+        this.showToast(this.t('users.noPermission', 'غير مصرح لك بإدارة المستخدمين ⛔'), 'error');
+        return;
+      }
+      this.userError = '';
+      if (u && u.id) {
+        this.editingUser = u.id;
+        this.userForm = {
+          fullName: u.fullName,
+          username: u.username,
+          password: '',
+          role: u.role,
+          branchId: u.branchId || '',
+          permissions: { ...DEFAULT_PERMISSIONS, ...(u.permissions || {}) },
+        };
+      } else {
+        this.editingUser = null;
+        this.userForm = {
+          fullName: '', username: '', password: '', role: 'manager',
+          branchId: '', permissions: { ...DEFAULT_PERMISSIONS },
+        };
+      }
+      this.showUserSheet = true;
+    },
+    closeUserSheet() {
+      if (this.isSheetSaving) return;
+      this.showUserSheet = false;
+      this.userError = '';
+    },
     addNotification(notif) {
       const exists = this.notifications.some(n => n.title === notif.title && (Date.now() - n.timestamp) < 60 * 60 * 1000);
       if (exists) return;
@@ -7384,13 +7662,19 @@ this.settings = {
     loadActivityLog() {
       try { this.activityLog = JSON.parse(localStorage.getItem('samx_activity_log')) || []; } catch (e) {}
     },
-    clearActivityLog() {
+    async clearActivityLog() {
       if (!this.currentUser || this.currentUser.role !== 'admin') {
         this.showToast(this.t('audit.toast.clearAdminOnly'), 'error');
         return;
       }
       const msg = this.t('audit.confirm.clear');
-      if (!confirm(msg)) return;
+      const ok = await this.openConfirmModal({
+        title: this.t('confirmModal.titleDanger'),
+        message: msg,
+        tone: 'danger',
+        confirmText: this.t('audit.btn.clear'),
+      });
+      if (!ok) return;
 
       const adminName = this.currentUser.fullName || this.currentUser.username;
       this.activityLog = [];
@@ -8961,12 +9245,19 @@ this.settings = {
       this.analyticsBranchId = defaultBranchId;
       this.distBranchId = defaultBranchId;
     },
-    doLogout() {
-      if (!confirm(this.t('confirm.logout'))) return;
+    async doLogout() {
+      const ok = await this.openConfirmModal({
+        title: this.t('confirmModal.logoutTitle'),
+        message: this.t('confirm.logout'),
+        tone: 'warning',
+        confirmText: this.t('confirmModal.logoutBtn'),
+      });
+      if (!ok) return;
       this.logActivity(this.t('log.logout'), this.currentUser?.fullName || '');
       this.persistNow();
       this.alertsDrawerOpen = false;
       this.setAlertsBodyScrollLock(false);
+      this.setModalBodyScrollLock(false);
       this.currentUser = null;
       this.clearCloudToken();
       this._cloudPulledOnce = false;
@@ -9106,6 +9397,7 @@ this.settings = {
         fullName: '', username: '', password: '', role: 'manager', branchId: '',
         permissions: { ...DEFAULT_PERMISSIONS },
       };
+      this.showUserSheet = false;
       this.vibrate([10, 30, 10]);
 
       try {
@@ -9142,7 +9434,13 @@ this.settings = {
         }
       }
 
-      if (!confirm(this.t('users.confirm.delete', '', { name: u.fullName }))) return;
+      const ok = await this.openConfirmModal({
+        title: this.t('confirmModal.titleDanger'),
+        message: this.t('users.confirm.delete', '', { name: u.fullName }),
+        tone: 'danger',
+        confirmText: this.t('confirmModal.deleteBtn'),
+      });
+      if (!ok) return;
 
       this.users = this.users.filter(x => x.id !== id);
       this.persistUsers();
@@ -9168,6 +9466,7 @@ this.settings = {
         permissions: { ...DEFAULT_PERMISSIONS, ...(u.permissions || {}) },
       };
       this.userError = '';
+      this.showUserSheet = true;
     },
     cancelUserEdit() {
       this.editingUser = null;
@@ -9176,6 +9475,7 @@ this.settings = {
         branchId: '', permissions: { ...DEFAULT_PERMISSIONS },
       };
       this.userError = '';
+      this.showUserSheet = false;
     },
     // ================================================================
     //  Attendance
@@ -9359,7 +9659,7 @@ this.settings = {
       }, 600);
     },
 
-    clearAllSales() {
+    async clearAllSales() {
       if (this.isDayClosed) {
         this.showToast(this.t('dayClose.toast.locked'), 'warning');
         return;
@@ -9368,7 +9668,13 @@ this.settings = {
         this.showToast(this.t('toast.dateLocked', 'هذا التاريخ مقفل ولا يمكن تعديله 🔒'), 'warning');
         return;
       }
-      if (!confirm(this.t('confirm.clearAllSales'))) return;
+      const ok = await this.openConfirmModal({
+        title: this.t('confirmModal.clearSalesTitle'),
+        message: this.t('confirm.clearAllSales'),
+        tone: 'danger',
+        confirmText: this.t('confirmModal.clearSalesBtn'),
+      });
+      if (!ok) return;
       const normDate = (typeof this.normalizeDateStr === 'function' ? this.normalizeDateStr(this.selectedDate) : normalizeDateStr(this.selectedDate)) || this.selectedDate;
       const d = (this.selectedBranchId && normDate) ? this.normalizeDayRecord(`${normDate}|${this.selectedBranchId}`) : this.dayData;
       if (d && d.staffData) {
@@ -9387,7 +9693,7 @@ this.settings = {
     // ================================================================
     //  ⭐ v25.3.2: الإغلاق المباشر والنهائي لليوميات (Direct Force Close Day)
     // ================================================================
-    forceCloseCurrentDay(event) {
+    async forceCloseCurrentDay(event) {
       if (event && typeof event.stopPropagation === 'function') {
         event.stopPropagation();
       }
@@ -9423,9 +9729,12 @@ this.settings = {
             return;
           }
 
-          const confirmReopen = confirm(
-            this.t('dayClose.confirmReopen', { branch: branchName, date })
-          );
+          const confirmReopen = await this.openConfirmModal({
+            title: this.t('confirmModal.reopenDayTitle'),
+            message: this.t('dayClose.confirmReopen', { branch: branchName, date }),
+            tone: 'warning',
+            confirmText: this.t('confirmModal.reopenDayBtn'),
+          });
           if (!confirmReopen) return;
 
           const updatedClosedDays = Object.assign({}, this.closedDays || {});
@@ -9471,9 +9780,12 @@ this.settings = {
 
         // ─── الحالة 2: اليومية مفتوحة — الاعتماد والإغلاق الفوري ───
         const currentSalesStr = this.formatSAR ? this.formatSAR(this.branchSales) : this.branchSales;
-        const confirmClose = confirm(
-          this.t('dayClose.confirmClose', { branch: branchName, date, sales: currentSalesStr })
-        );
+        const confirmClose = await this.openConfirmModal({
+          title: this.t('confirmModal.closeDayTitle'),
+          message: this.t('dayClose.confirmClose', { branch: branchName, date, sales: currentSalesStr }),
+          tone: 'info',
+          confirmText: this.t('confirmModal.closeDayBtn'),
+        });
         if (!confirmClose) return;
 
         const closedMeta = {
@@ -9944,21 +10256,32 @@ this.settings = {
       }
       this.vibrate([10, 30, 10]);
       this.branchForm = { name: '', code: '' };
+      this.showBranchSheet = false;
     },
     editBranch(b) {
       this.editingBranch = b.id;
       this.branchForm = { name: b.name, code: b.code };
+      this.branchError = '';
+      this.showBranchSheet = true;
     },
     cancelBranchEdit() {
       this.editingBranch = null;
       this.branchForm = { name: '', code: '' };
+      this.branchError = '';
+      this.showBranchSheet = false;
     },
-    deleteBranch(id) {
+    async deleteBranch(id) {
       if (!this.currentUser || (!this.canManageBranches && this.currentUser.role !== 'admin')) {
         this.showToast(this.t('branches.noPermission', 'غير مصرح لك بإدارة وحذف الفروع ⛔'), 'error');
         return;
       }
-      if (!confirm(this.t('branches.confirm.delete'))) return;
+      const ok = await this.openConfirmModal({
+        title: this.t('confirmModal.titleDanger'),
+        message: this.t('branches.confirm.delete'),
+        tone: 'danger',
+        confirmText: this.t('confirmModal.deleteBtn'),
+      });
+      if (!ok) return;
       const b = this.branches.find(x => x.id === id);
       this.branches = this.branches.filter(b => b.id !== id);
       this.staff = this.staff.filter(s => s.branchId !== id);
@@ -9994,21 +10317,32 @@ this.settings = {
       }
       this.vibrate([10, 30, 10]);
       this.staffForm = { name: '', code: '', branchId: '', jobTitle: '' };
+      this.showStaffSheet = false;
     },
     editStaff(s) {
       this.editingStaff = s.id;
       this.staffForm = { name: s.name, code: s.code, branchId: s.branchId, jobTitle: s.jobTitle || '' };
+      this.staffError = '';
+      this.showStaffSheet = true;
     },
     cancelStaffEdit() {
       this.editingStaff = null;
       this.staffForm = { name: '', code: '', branchId: '', jobTitle: '' };
+      this.staffError = '';
+      this.showStaffSheet = false;
     },
-    deleteStaff(id) {
+    async deleteStaff(id) {
       if (!this.currentUser || (!this.canManageStaff && this.currentUser.role !== 'admin')) {
         this.showToast(this.t('staffView.noPermission', 'غير مصرح لك بإدارة وحذف الموظفين ⛔'), 'error');
         return;
       }
-      if (!confirm(this.t('staffView.confirm.delete'))) return;
+      const ok = await this.openConfirmModal({
+        title: this.t('confirmModal.titleDanger'),
+        message: this.t('staffView.confirm.delete'),
+        tone: 'danger',
+        confirmText: this.t('confirmModal.deleteBtn'),
+      });
+      if (!ok) return;
       const s = this.staff.find(x => x.id === id);
       this.staff = this.staff.filter(s => s.id !== id);
       this.persist();
@@ -10069,8 +10403,14 @@ this.settings = {
       });
       this.showToast(this.t('toast.distribution.evenly'), 'success');
     },
-    clearAllDistDays() {
-      if (!confirm(this.t('confirm.clearAllDistDays'))) return;
+    async clearAllDistDays() {
+      const ok = await this.openConfirmModal({
+        title: this.t('confirmModal.titleDanger'),
+        message: this.t('confirm.clearAllDistDays'),
+        tone: 'danger',
+        confirmText: this.t('drawer.actions.clearValues'),
+      });
+      if (!ok) return;
       this.distDays.forEach(d => { d.base = 0; d.heroes = 0; d.champions = 0; });
     },
     saveDistribution() {
@@ -10096,12 +10436,18 @@ this.settings = {
       this.logActivity(this.t('log.distribution.manual'), `${count} يوم - ${this.branchName(this.distBranchId)}`);
       nextTick(() => this.renderMonthlyChart());   // ⭐ v23.9-FIX
     },
-    clearDistribution() {
+    async clearDistribution() {
       if (!this.currentUser || (!this.canEditTarget && this.currentUser.role !== 'admin')) {
         this.showToast(this.t('smartTarget.toast.editDenied'), 'error');
         return;
       }
-      if (!confirm(this.t('confirm.clearDistribution'))) return;
+      const ok = await this.openConfirmModal({
+        title: this.t('confirmModal.titleDanger'),
+        message: this.t('confirm.clearDistribution'),
+        tone: 'danger',
+        confirmText: this.t('drawer.actions.remove'),
+      });
+      if (!ok) return;
       const [y, m] = this.distMonth.split('-').map(Number);
       const daysInMonth = new Date(y, m, 0).getDate();
       const now = Date.now();
@@ -13180,13 +13526,25 @@ this.settings = {
       reader.readAsText(file);
       e.target.value = '';
     },
-    clearAll() {
+    async clearAll() {
       if (!this.currentUser || this.currentUser.role !== 'admin') {
         this.showToast(this.t('backup.clearAdminOnly'), 'error');
         return;
       }
-      if (!confirm(this.t('confirm.clearAllData'))) return;
-      if (!confirm(this.t('confirm.clearAllDataFinal'))) return;
+      const ok1 = await this.openConfirmModal({
+        title: this.t('confirmModal.titleDanger'),
+        message: this.t('confirm.clearAllData'),
+        tone: 'danger',
+        confirmText: this.t('confirmModal.confirmBtn'),
+      });
+      if (!ok1) return;
+      const ok2 = await this.openConfirmModal({
+        title: this.t('confirmModal.titleDanger'),
+        message: this.t('confirm.clearAllDataFinal'),
+        tone: 'danger',
+        confirmText: this.t('confirmModal.deleteBtn'),
+      });
+      if (!ok2) return;
       this.saveAutoBackup();
       this.branches = [];
       this.staff = [];
@@ -14072,16 +14430,52 @@ this.settings = {
 
       nextTick(() => this.refreshCharts());
 
-      // ⭐ v25.3.12 / v25.3.15: إغلاق نافذة التنبيه الداخلية أو درج التنبيهات بزر Escape
+      // ⭐ v25.4.2: إغلاق موحّد بزر Escape لجميع الألواح والنوافذ والتأكيدات حسب الأولوية
       this._globalKeydownHandler = (e) => {
-        if (e.key === 'Escape') {
-          if (this.showAppAlertModal) {
-            this.closeAlertDialog();
-          } else if (this.showImagePreview) {
-            this.closeImagePreview();
-          } else if (this.alertsDrawerOpen) {
-            this.closeAlertsDrawer();
-          }
+        if (e.key !== 'Escape') return;
+        if (this.isSheetSaving || this.shareGenerating) return;
+        if (this.confirmModal && this.confirmModal.open) {
+          this.resolveConfirmModal(false);
+        } else if (this.showAppAlertModal) {
+          this.closeAlertDialog();
+        } else if (this.showImagePreview) {
+          this.closeImagePreview();
+        } else if (this.showSearchModal) {
+          this.closeSearch();
+        } else if (this.showReopenDayModal) {
+          this.showReopenDayModal = false;
+        } else if (this.showStaffQuickEdit) {
+          this.closeStaffQuickEdit();
+        } else if (this.showBranchSheet) {
+          this.closeBranchSheet();
+        } else if (this.showStaffSheet) {
+          this.closeStaffSheet();
+        } else if (this.showUserSheet) {
+          this.closeUserSheet();
+        } else if (this.alertsDrawerOpen) {
+          this.closeAlertsDrawer();
+        } else if (this.showSettings) {
+          this.showSettings = false;
+        } else if (this.showHelpCenter) {
+          this.closeHelpCenter();
+        } else if (this.showShareModal) {
+          this.closeShareModal();
+        } else if (this.showBackupModal) {
+          this.showBackupModal = false;
+        } else if (this.showActivityLog) {
+          this.showActivityLog = false;
+        } else if (this.showCompareModal) {
+          this.showCompareModal = false;
+        } else if (this.showImportModal) {
+          this.showImportModal = false;
+        } else if (this.showBulkImportModal) {
+          this.showBulkImportModal = false;
+        } else if (this.showSmartTargetModal) {
+          this.showSmartTargetModal = false;
+        } else if (this.drawerOpen) {
+          this.drawerOpen = false;
+        } else if (this.showMoreMenu) {
+          this.showMoreMenu = false;
         }
       };
       document.addEventListener('keydown', this._globalKeydownHandler);
@@ -14160,6 +14554,7 @@ this.settings = {
   },
   beforeUnmount() {
     this.setAlertsBodyScrollLock(false);
+    this.setModalBodyScrollLock(false);
     if (this._globalKeydownHandler) {
       document.removeEventListener('keydown', this._globalKeydownHandler);
       this._globalKeydownHandler = null;
