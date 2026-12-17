@@ -1,10 +1,10 @@
 // ================================================================
-//  SAMX v25.1.0 — app.js
+//  SAMX v25.4.3 — app.js
 //  المالك: Smeer.S.A | المطور: SAMX Team
 //  © 2026 SAMX - جميع الحقوق محفوظة
 // ================================================================
 
-const APP_VERSION = '25.4.2';
+const APP_VERSION = '25.4.3';
 const APP_NAME = 'SAMX';
 
 // ================================================================
@@ -12,7 +12,7 @@ const APP_NAME = 'SAMX';
 //  (In-App Interactive Living Documentation Schema)
 // ================================================================
 const SAMX_HELP_CENTER = Object.freeze({
-  version: '25.4.2',
+  version: '25.4.3',
   categories: [
     {
       id: 'routine',
@@ -427,7 +427,7 @@ const COLOR_PALETTE_CONST = Object.freeze([
 ]);
 
 const THEME_PRESETS_CONST = Object.freeze([
-  { id: 'shiaka-gold', name: 'الشياكة الذهبي', desc: 'الثيم الرسمي — ذهبي وكحلي', primary: 'gold', mode: 'dark', colors: ['#d4a84b', '#e6c074', '#0b1220', '#111a2e'] },
+  { id: 'shiaka-gold', name: 'SAMX الذهبي', desc: 'السمة الرسمية — ذهبي وكحلي', primary: 'gold', mode: 'dark', colors: ['#d4a84b', '#e6c074', '#0b1220', '#111a2e'] },
   { id: 'royal-blue', name: 'الأزرق الملكي', desc: 'احترافي وأنيق', primary: 'royal', mode: 'dark', colors: ['#1e40af', '#3b82f6', '#0b1220', '#111a2e'] },
   { id: 'emerald-fresh', name: 'الزمردي المنعش', desc: 'مريح للعين', primary: 'emerald', mode: 'dark', colors: ['#047857', '#10b981', '#0b1220', '#111a2e'] },
   { id: 'elegant-light', name: 'النهاري الكلاسيكي', desc: 'أبيض نقي وأنيق', primary: 'gold', mode: 'light', lightTheme: 'classic', colors: ['#d4a84b', '#e6c074', '#f8fafc', '#ffffff'] },
@@ -436,10 +436,10 @@ const THEME_PRESETS_CONST = Object.freeze([
 ]);
 
 const SETTINGS_TABS_CONST = Object.freeze([
-  { id: 'appearance', icon: '🎨', label: 'المظهر والسمة' },
-  { id: 'identity', icon: '🏢', label: 'الهوية والمنشأة' },
-  { id: 'labels', icon: '🏷️', label: 'المصطلحات والقطاع' },
-  { id: 'system', icon: '⚙️', label: 'النظام والبيانات' },
+  { id: 'branding', icon: '🎨', label: 'الهوية والمظهر' },
+  { id: 'operations', icon: '🎯', label: 'التشغيل والتارجت' },
+  { id: 'security', icon: '🛡️', label: 'الصلاحيات والأمان' },
+  { id: 'data', icon: '☁️', label: 'البيانات والنسخ' },
 ]);
 
 const SECTOR_TEMPLATES_CONST = Object.freeze([
@@ -1302,6 +1302,7 @@ const appInstance = createApp({
       editingStaff: null,
       staffError: '',
       searchStaff: '',
+      staffBranchFilter: '',
 
       // ============ User Form ============
       userForm: {
@@ -1310,6 +1311,8 @@ const appInstance = createApp({
       },
       editingUser: null,
       userError: '',
+      searchUsers: '',
+      usersRoleFilter: '',
 
       // ============ UI ============
       darkMode: true,
@@ -1366,14 +1369,15 @@ const appInstance = createApp({
       _confettiShown: false,
       _championsConfettiShown: false,
 
-      // ============ Settings ============
+      // ============ Settings (v25.4.3 Standalone Tabbed Workspace) ============
       showSettings: false,
-      settingsTab: 'appearance',
+      settingsTab: 'branding',
+      settingsActiveTab: 'branding',
       settingsTabs: SETTINGS_TABS_CONST,
       settings: {
         fontSize: 15, fontFamily: 'cairo', density: 'normal',
         themeMode: 'dark', lightTheme: 'classic',
-        primaryColor: 'gold', staffPerPage: 20,
+        primaryColor: 'gold', customPrimaryHex: '#d4a84b', staffPerPage: 20,
         autoDistribute: true,   // ⭐ v23.9-FIX
         currencyFormat: 'symbol', // ⭐ v23.13: 'symbol' (⃁) أو 'text' (ر.س)
         uiScale: 100, // ⭐ v23.15: حجم عرض النوافذ والخطوط (90 | 100 | 115)
@@ -1640,7 +1644,7 @@ const appInstance = createApp({
     },
 
     activeShellSection() {
-      if (this.showSettings) return 'settings';
+      if (this.currentView === 'settings' || this.showSettings) return 'settings';
       if (this.currentView === 'dashboard') {
         if (this.dashboardTab === 'executive') return 'executive';
         if (this.dashboardTab === 'insights') return 'insights';
@@ -4703,6 +4707,57 @@ const appInstance = createApp({
       });
       return Array.from(stats.values()).sort((a, b) => b.count - a.count);
     },
+    // ⭐ v25.4.3: صلاحيات ومعاينة شاشة الإعدادات المستقلة (Concept 3)
+    canEditOrgBranding() {
+      if (!this.currentUser) return false;
+      return Boolean(this.currentUser.role === 'admin' || this.isManagement);
+    },
+    livePreviewCompanyName() {
+      const draft = this.brandingForm && typeof this.brandingForm.companyName === 'string'
+        ? this.brandingForm.companyName.trim()
+        : '';
+      if (draft) return draft;
+      const saved = this.branding && typeof this.branding.companyName === 'string'
+        ? this.branding.companyName.trim()
+        : '';
+      return saved || 'SAMX';
+    },
+    livePreviewCompanyDesc() {
+      const draft = this.brandingForm && typeof this.brandingForm.companyDesc === 'string'
+        ? this.brandingForm.companyDesc.trim()
+        : '';
+      if (draft) return draft;
+      const saved = this.branding && typeof this.branding.companyDesc === 'string'
+        ? this.branding.companyDesc.trim()
+        : '';
+      return saved || this.t('login.showcase.subtitle');
+    },
+    livePreviewPrimaryColor() {
+      if (this.settings && this.settings.primaryColor === 'custom') {
+        const hex = String(this.settings.customPrimaryHex || '').trim();
+        if (/^#[0-9a-fA-F]{6}$/.test(hex)) return hex;
+      }
+      const c = this.colorPalette.find(x => x.id === (this.settings && this.settings.primaryColor)) || this.colorPalette[0];
+      return c ? c.primary : '#d4a84b';
+    },
+    livePreviewSecondaryColor() {
+      if (this.settings && this.settings.primaryColor === 'custom') {
+        return this._lightenHexColor(this.livePreviewPrimaryColor, 18);
+      }
+      const c = this.colorPalette.find(x => x.id === (this.settings && this.settings.primaryColor)) || this.colorPalette[0];
+      return c ? c.secondary : '#e6c074';
+    },
+    rbacSummary() {
+      const list = Array.isArray(this.users) ? this.users : [];
+      const rolesSet = new Set(list.map(u => u && u.role).filter(Boolean));
+      return {
+        usersCount: list.length,
+        activeRolesCount: Math.max(rolesSet.size, this.currentUser ? 1 : 0),
+        branchScopeCount: Array.isArray(this.allowedBranches) ? this.allowedBranches.length : 0,
+        currentRoleLabel: this.currentUser ? this.roleLabel(this.currentUser.role) : '—',
+        isAdmin: Boolean(this.currentUser && this.currentUser.role === 'admin'),
+      };
+    },
     filteredBranches() {
       if (!this.searchBranch) return this.branches;
       const q = this.searchBranch.toLowerCase();
@@ -4712,10 +4767,16 @@ const appInstance = createApp({
       let arr = this.staff;
       if (this.currentUser && this.currentUser.role === 'branch_manager') {
         arr = arr.filter(s => s.branchId === this.currentUser.branchId);
+      } else if (this.staffBranchFilter) {
+        arr = arr.filter(s => s.branchId === this.staffBranchFilter);
       }
       if (this.searchStaff) {
         const q = this.searchStaff.toLowerCase();
-        arr = arr.filter(s => s.name.toLowerCase().includes(q) || s.code.toLowerCase().includes(q));
+        arr = arr.filter(s =>
+          (s.name || '').toLowerCase().includes(q) ||
+          (s.code || '').toLowerCase().includes(q) ||
+          (this.branchName(s.branchId) || '').toLowerCase().includes(q)
+        );
       }
       return arr;
     },
@@ -4732,6 +4793,21 @@ const appInstance = createApp({
         branchId: u.branchId || '',
         permissions: { ...(u.permissions || {}) },
       }));
+    },
+    filteredUsersList() {
+      let list = this.safeUsersList || [];
+      if (this.usersRoleFilter) {
+        list = list.filter(u => u.role === this.usersRoleFilter);
+      }
+      if (this.searchUsers) {
+        const q = this.searchUsers.toLowerCase();
+        list = list.filter(u =>
+          (u.fullName || '').toLowerCase().includes(q) ||
+          (u.username || '').toLowerCase().includes(q) ||
+          (this.roleLabel(u.role) || '').toLowerCase().includes(q)
+        );
+      }
+      return list;
     },
   },
 
@@ -4848,6 +4924,13 @@ const appInstance = createApp({
     },
     alertsDrawerOpen(val) {
       this.setAlertsBodyScrollLock(!!val);
+    },
+    // ⭐ v25.4.3: توجيه أي استدعاء قديم لـ showSettings = true بسلاسة إلى شاشة الإعدادات الكاملة المستقلة
+    showSettings(val) {
+      if (val) {
+        this.showSettings = false;
+        this.openSettings();
+      }
     },
     isAnyModalOrDrawerOpen(val) {
       this.setModalBodyScrollLock(!!val);
@@ -6312,6 +6395,36 @@ const appInstance = createApp({
       }
     },
 
+    // ⭐ v25.4.3: فتح شاشة الإعدادات المستقلة الكاملة (التصوّر 3 — Tabbed Settings Workspace)
+    openSettings(tabName) {
+      this.showSettings = false;
+      this.showMoreMenu = false;
+      this.alertsDrawerOpen = false;
+      this.setAlertsBodyScrollLock(false);
+      const validTabs = ['branding', 'operations', 'security', 'data'];
+      if (tabName && validTabs.includes(tabName)) {
+        this.settingsActiveTab = tabName;
+        this.settingsTab = tabName;
+      } else if (!validTabs.includes(this.settingsActiveTab)) {
+        this.settingsActiveTab = 'branding';
+        this.settingsTab = 'branding';
+      }
+      // مزامنة مسودة الهوية مع القيم المحفوظة عند الفتح
+      this.brandingForm = {
+        companyName: (this.branding && this.branding.companyName) || 'SAMX',
+        companyDesc: (this.branding && this.branding.companyDesc) || 'إدارة المبيعات',
+        copyrightText: (this.branding && this.branding.copyrightText) || '© 2026 SAMX',
+      };
+      this.openView('settings');
+    },
+
+    lockSessionNow() {
+      if (!this.currentUser) return;
+      this.isLocked = true;
+      this.lockPassword = '';
+      this.lockError = '';
+    },
+
     // ⭐ v25.4.1: فتح قسم الفروع والموظفين مع احترام صلاحيات RBAC
     openBranchesAndStaff() {
       this.showSettings = false;
@@ -6772,16 +6885,49 @@ const appInstance = createApp({
     applyLightTheme() {
       document.documentElement.setAttribute('data-light-theme', this.settings.lightTheme);
     },
+    _hexToRgbString(hex) {
+      const clean = String(hex || '').replace('#', '').trim();
+      if (!/^[0-9a-fA-F]{6}$/.test(clean)) return '212,168,75';
+      const r = parseInt(clean.slice(0, 2), 16);
+      const g = parseInt(clean.slice(2, 4), 16);
+      const b = parseInt(clean.slice(4, 6), 16);
+      return `${r},${g},${b}`;
+    },
+    _lightenHexColor(hex, pct = 18) {
+      const clean = String(hex || '').replace('#', '').trim();
+      if (!/^[0-9a-fA-F]{6}$/.test(clean)) return '#e6c074';
+      const num = parseInt(clean, 16);
+      const amt = Math.round(2.55 * pct);
+      const r = Math.min(255, Math.max(0, (num >> 16) + amt));
+      const g = Math.min(255, Math.max(0, ((num >> 8) & 0x00ff) + amt));
+      const b = Math.min(255, Math.max(0, (num & 0x0000ff) + amt));
+      return '#' + [r, g, b].map(v => v.toString(16).padStart(2, '0')).join('');
+    },
     applyPrimaryColor() {
-      const c = this.colorPalette.find(x => x.id === this.settings.primaryColor) || this.colorPalette[0];
-      document.documentElement.style.setProperty('--theme-primary', c.primary);
-      document.documentElement.style.setProperty('--theme-secondary', c.secondary);
-      document.documentElement.style.setProperty('--theme-primary-rgb', c.rgb);
+      let primary = '#d4a84b';
+      let secondary = '#e6c074';
+      let rgb = '212,168,75';
+      if (this.settings.primaryColor === 'custom' && /^#[0-9a-fA-F]{6}$/.test(String(this.settings.customPrimaryHex || '').trim())) {
+        primary = String(this.settings.customPrimaryHex).trim();
+        secondary = this._lightenHexColor(primary, 18);
+        rgb = this._hexToRgbString(primary);
+      } else {
+        const c = this.colorPalette.find(x => x.id === this.settings.primaryColor) || this.colorPalette[0];
+        primary = c.primary;
+        secondary = c.secondary;
+        rgb = c.rgb;
+        if (!this.settings.customPrimaryHex || this.settings.primaryColor !== 'custom') {
+          this.settings.customPrimaryHex = c.primary;
+        }
+      }
+      document.documentElement.style.setProperty('--theme-primary', primary);
+      document.documentElement.style.setProperty('--theme-secondary', secondary);
+      document.documentElement.style.setProperty('--theme-primary-rgb', rgb);
       const metaTheme = document.querySelector('meta[name="theme-color"]');
-      if (metaTheme) metaTheme.setAttribute('content', c.primary);
+      if (metaTheme) metaTheme.setAttribute('content', primary);
       // ⭐ v23.3: تحديث الرسوم عند تغيير اللون
       nextTick(() => this.refreshCharts());
-            // ⭐ v23.12-FIX: أضف resize listener مرة واحدة فقط (منع تسريب الذاكرة)
+      // ⭐ v23.12-FIX: أضف resize listener مرة واحدة فقط (منع تسريب الذاكرة)
       if (!this._resizeListenerAttached) {
         this._resizeListenerAttached = true;
         window.addEventListener('resize', () => {
@@ -6793,6 +6939,17 @@ const appInstance = createApp({
               }
             });
         });
+      }
+    },
+    setCustomPrimaryColor(hexVal) {
+      let v = String(hexVal || '').trim();
+      if (!v) return;
+      if (!v.startsWith('#')) v = '#' + v;
+      if (/^#[0-9a-fA-F]{6}$/.test(v)) {
+        this.settings.customPrimaryHex = v.toLowerCase();
+        this.settings.primaryColor = 'custom';
+        this.applyPrimaryColor();
+        this.saveSettingsToStorage();
       }
     },
     applyThemeMode() {
@@ -6808,6 +6965,7 @@ const appInstance = createApp({
     },
     setPrimaryColor(c) {
       this.settings.primaryColor = c.id;
+      this.settings.customPrimaryHex = c.primary;
       this.applyPrimaryColor();
       this.saveSettingsToStorage();
       this.showToast(this.t('toast.theme.colorChanged', '', { name: this.t('color.' + c.id, c.name) }), 'success');
@@ -6826,6 +6984,19 @@ const appInstance = createApp({
       this.showToast(this.t('toast.settings.saved'), 'success');
       this.logActivity(this.t('log.settings.edit'), this.t('log.settings.updated'));
     },
+    saveAllWorkspaceSettings() {
+      if (this.canEditOrgBranding) {
+        const nextName = (this.brandingForm.companyName || '').trim() || 'SAMX';
+        const nextDesc = (this.brandingForm.companyDesc || '').trim() || 'إدارة المبيعات';
+        const nextCopy = (this.brandingForm.copyrightText || '').trim() || ('© 2026 ' + nextName);
+        this.branding.companyName = nextName;
+        this.branding.companyDesc = nextDesc;
+        this.branding.copyrightText = nextCopy;
+        this.brandingForm = { companyName: nextName, companyDesc: nextDesc, copyrightText: nextCopy };
+        this.persistBranding();
+      }
+      this.saveSettings();
+    },
     async resetSettings() {
       const ok = await this.openConfirmModal({
         title: this.t('confirmModal.resetTitle'),
@@ -6834,14 +7005,15 @@ const appInstance = createApp({
         confirmText: this.t('confirmModal.resetBtn'),
       });
       if (!ok) return;
-this.settings = {
-  fontSize: 15, fontFamily: 'cairo', density: 'normal',
-  themeMode: 'dark', lightTheme: 'classic',
-  primaryColor: 'gold', staffPerPage: 20,
-  autoDistribute: true,
-  currencyFormat: 'symbol',
-  uiScale: 100,
-};
+      this.settings = {
+        fontSize: 15, fontFamily: 'cairo', density: 'normal',
+        themeMode: 'dark', lightTheme: 'classic',
+        primaryColor: 'gold', customPrimaryHex: '#d4a84b', staffPerPage: 20,
+        autoDistribute: true,
+        currencyFormat: 'symbol',
+        uiScale: 100,
+        paceTolerance: 3,
+      };
       this.applyAllSettings();
       this.saveSettingsToStorage();
       this.showToast(this.t('toast.settings.reset'), 'success');
@@ -12402,12 +12574,15 @@ this.settings = {
       const styles = getComputedStyle(document.documentElement);
       const primary = styles.getPropertyValue('--theme-primary').trim() || '#d4a84b';
       const secondary = styles.getPropertyValue('--theme-secondary').trim() || '#e6c074';
-      const isLight = !this.darkMode;
+      const isLight = !this.darkMode || document.documentElement.classList.contains('light');
       return {
         primary,
         secondary,
         textColor: isLight ? '#0f172a' : '#cbd5e1',
-        gridColor: isLight ? 'rgba(0,0,0,.06)' : 'rgba(255,255,255,.06)',
+        gridColor: isLight ? 'rgba(15,23,42,.08)' : 'rgba(255,255,255,.06)',
+        tooltipBg: isLight ? '#ffffff' : '#0f172a',
+        tooltipText: isLight ? '#0f172a' : '#f1f5f9',
+        tooltipBorder: isLight ? '#cbd5e1' : '#334155',
         targetColor: isLight ? '#1d4ed8' : '#3b82f6',
         heroesColor: isLight ? '#b45309' : '#f59e0b',
         championsColor: isLight ? '#7c3aed' : '#a78bfa',
@@ -12720,11 +12895,13 @@ this.settings = {
                 },
               },
               tooltip: {
-                backgroundColor: 'rgba(15, 23, 42, 0.92)',
+                backgroundColor: this.darkMode ? 'rgba(15, 23, 42, 0.94)' : 'rgba(255, 255, 255, 0.96)',
+                titleColor: this.darkMode ? '#f8fafc' : '#0f172a',
+                bodyColor: this.darkMode ? '#e2e8f0' : '#334155',
                 titleFont: { family: 'Cairo', size: 12 },
                 bodyFont: { family: 'Cairo', size: 12 },
                 padding: 10,
-                borderColor: 'rgba(255, 255, 255, 0.1)',
+                borderColor: this.darkMode ? 'rgba(255, 255, 255, 0.12)' : 'rgba(15, 23, 42, 0.12)',
                 borderWidth: 1,
                 callbacks: {
                   label: (ctx) => {
@@ -12793,7 +12970,16 @@ this.settings = {
           },
           options: {
             responsive: true, maintainAspectRatio: false,
-            plugins: { legend: { labels: { color: t.textColor, font: { family: 'Cairo' } } } },
+            plugins: {
+              legend: { labels: { color: t.textColor, font: { family: 'Cairo' } } },
+              tooltip: {
+                backgroundColor: t.tooltipBg,
+                titleColor: t.tooltipText,
+                bodyColor: t.tooltipText,
+                borderColor: t.tooltipBorder,
+                borderWidth: 1,
+              },
+            },
             scales: {
               x: { ticks: { color: t.textColor, font: { family: 'Cairo', size: 10 } }, grid: { color: t.gridColor } },
               y: { ticks: { color: t.textColor, font: { family: 'Cairo', size: 10 } }, grid: { color: t.gridColor } },
@@ -13731,21 +13917,33 @@ this.settings = {
       reader.readAsDataURL(file);
       event.target.value = '';
     },
-    removeCustomLogo() {
-      if (!confirm(this.t('confirm.removeLogo'))) return;
+    async removeCustomLogo() {
+      const ok = await this.openConfirmModal({
+        title: this.t('confirmModal.titleWarning'),
+        message: this.t('confirm.removeLogo'),
+        tone: 'danger',
+        confirmText: this.t('confirmModal.deleteBtn'),
+      });
+      if (!ok) return;
       this.branding.logoDataURL = null;
       this.persistBranding();
       this.showToast(this.t('toast.branding.logoRemoved'), 'success');
       this.logActivity(this.t('log.branding.logoDelete'), '');
     },
-    applySectorTemplate(template) {
+    async applySectorTemplate(template) {
       if (template.id === 'custom') {
         this.branding.sectorTemplate = 'custom';
         this.showToast(this.t('toast.branding.customMode'), 'success');
         return;
       }
       if (!template.labels) return;
-      if (!confirm(this.t('confirm.applySectorTemplate', '', { name: template.name }))) return;
+      const ok = await this.openConfirmModal({
+        title: this.t('confirmModal.titleInfo'),
+        message: this.t('confirm.applySectorTemplate', '', { name: this.t('sector.' + template.id + '.name', template.name) }),
+        tone: 'warning',
+        confirmText: this.t('confirmModal.confirmBtn'),
+      });
+      if (!ok) return;
       this.branding.labels = { ...template.labels };
       this.branding.sectorTemplate = template.id;
       this.persistBranding();
@@ -13774,11 +13972,17 @@ this.settings = {
       const file = event.target.files[0];
       if (!file) return;
       const reader = new FileReader();
-      reader.onload = e => {
+      reader.onload = async e => {
         try {
           const data = JSON.parse(e.target.result);
           if (!data.branding) throw new Error('invalid file');
-          if (!confirm(this.t('confirm.importBranding'))) return;
+          const ok = await this.openConfirmModal({
+            title: this.t('confirmModal.titleWarning'),
+            message: this.t('confirm.importBranding'),
+            tone: 'warning',
+            confirmText: this.t('confirmModal.confirmBtn'),
+          });
+          if (!ok) return;
           this.branding = {
             ...this.branding,
             ...data.branding,
@@ -13796,8 +14000,14 @@ this.settings = {
       reader.readAsText(file);
       event.target.value = '';
     },
-    resetBranding() {
-      if (!confirm(this.t('confirm.resetBranding'))) return;
+    async resetBranding() {
+      const ok = await this.openConfirmModal({
+        title: this.t('confirmModal.resetTitle'),
+        message: this.t('confirm.resetBranding'),
+        tone: 'danger',
+        confirmText: this.t('confirmModal.resetBtn'),
+      });
+      if (!ok) return;
       this.branding = {
         companyName: 'SAMX',
         companyDesc: 'إدارة المبيعات',
