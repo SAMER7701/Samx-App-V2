@@ -332,16 +332,28 @@ export async function saveDailyBatch(dailyMap = {}) {
 
   for (const [rawKey, rawData] of entries) {
     if (!rawKey || !rawData || typeof rawData !== 'object') continue;
-    const sep = rawKey.includes('|') ? '|' : (rawKey.includes('_') ? '_' : null);
-    if (!sep) continue;
-    const parts = rawKey.split(sep);
-    if (parts.length < 2) continue;
-
-    let datePart = String(parts[0]).trim();
-    let branchPart = String(parts.slice(1).join(sep)).trim();
-    if (/^\d{4}[\/\-\.]/.test(parts[1]) || /^\d{1,2}[\/\-\.]/.test(parts[1])) {
-      datePart = String(parts[1]).trim();
-      branchPart = String(parts[0]).trim();
+    const trimmed = String(rawKey).trim();
+    let datePart = '';
+    let branchPart = '';
+    let m;
+    if ((m = trimmed.match(/^(\d{4}[\/\-\.]\d{1,2}[\/\-\.]\d{1,2})\|(.+)$/)) ||
+        (m = trimmed.match(/^(\d{1,2}[\/\-\.]\d{1,2}[\/\-\.]\d{2,4})\|(.+)$/))) {
+      datePart = m[1].trim();
+      branchPart = m[2].trim();
+    } else if ((m = trimmed.match(/^(.+)\|(\d{4}[\/\-\.]\d{1,2}[\/\-\.]\d{1,2})$/)) ||
+               (m = trimmed.match(/^(.+)\|(\d{1,2}[\/\-\.]\d{1,2}[\/\-\.]\d{2,4})$/))) {
+      branchPart = m[1].trim();
+      datePart = m[2].trim();
+    } else if ((m = trimmed.match(/^(\d{4}[\/\-\.]\d{1,2}[\/\-\.]\d{1,2})_(.+)$/)) ||
+               (m = trimmed.match(/^(\d{1,2}[\/\-\.]\d{1,2}[\/\-\.]\d{2,4})_(.+)$/))) {
+      datePart = m[1].trim();
+      branchPart = m[2].trim();
+    } else if ((m = trimmed.match(/^(.+)_(\d{4}[\/\-\.]\d{1,2}[\/\-\.]\d{1,2})$/)) ||
+               (m = trimmed.match(/^(.+)_(\d{1,2}[\/\-\.]\d{1,2}[\/\-\.]\d{2,4})$/))) {
+      branchPart = m[1].trim();
+      datePart = m[2].trim();
+    } else {
+      continue;
     }
     if (!datePart || !branchPart) continue;
 
@@ -412,29 +424,33 @@ export async function closeDayRecord(date, branchId, closeMeta = {}) {
   const db = await samxDbInstance.getDb();
   const rawRec = (await db.daily.get(key)) || { key, date, branchId };
   const rec = toRawClone(rawRec);
+  const ts = Number(closeMeta.closedAt) || Date.now();
 
   rec.isClosed = true;
-  rec.closedAt = Date.now();
+  rec.closedAt = ts;
   rec.closedBy = closeMeta.closedBy || 'Admin';
   rec.closedRole = closeMeta.closedRole || 'admin';
+  if (closeMeta.closedSales !== undefined) rec.closedSales = Number(closeMeta.closedSales) || 0;
+  if (closeMeta.closedInvoices !== undefined) rec.closedInvoices = Number(closeMeta.closedInvoices) || 0;
   rec.closeNote = closeMeta.closeNote || '';
-  rec.updatedAt = Date.now();
+  rec.updatedAt = Number(closeMeta.updatedAt) || ts;
 
   await db.daily.put(toRawClone(rec));
   return rec;
 }
 
-export async function reopenDayRecord(date, branchId, reason = '') {
+export async function reopenDayRecord(date, branchId, reason = '', meta = {}) {
   const key = makeDayKey(date, branchId);
   const db = await samxDbInstance.getDb();
-  const rawRec = await db.daily.get(key);
-  if (!rawRec) return null;
+  const rawRec = (await db.daily.get(key)) || { key, date, branchId };
   const rec = toRawClone(rawRec);
+  const ts = Number(meta.reopenedAt) || Date.now();
 
   rec.isClosed = false;
-  rec.reopenedAt = Date.now();
+  rec.reopenedAt = ts;
+  if (meta.reopenedBy) rec.reopenedBy = meta.reopenedBy;
   rec.reopenReason = reason;
-  rec.updatedAt = Date.now();
+  rec.updatedAt = Number(meta.updatedAt) || ts;
 
   await db.daily.put(toRawClone(rec));
   return rec;

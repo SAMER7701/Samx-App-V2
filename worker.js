@@ -3,10 +3,10 @@
 //  المالك: Smeer.S.A | المطور: SAMX Team
 //  © 2026 SAMX - جميع الحقوق محفوظة
 //  يدمج تقديم الأصول الثابتة (Static Assets) مع نقاط المصادقة والمزامنة وتصدير الصور (/api/auth/login, /api/sync, /api/health, /api/export-image)
-//  إصدار: v25.3.13 — إصلاح تنزيل ومشاركة بطاقة التقرير على هواتف هواوي عبر نقطة تصدير HTTPS معدومة الحالة + تخزين D1 مجزّأ
+//  إصدار: v25.4.7 — إصلاح مزامنة إغلاق اليوميات التاريخية ومنع الفشل الصامت وحماية التعديلات من الاستبدال بسجلات فارغة
 // ================================================================
 
-const WORKER_VERSION = '25.4.6';
+const WORKER_VERSION = '25.4.7';
 const MAX_EXPORT_IMAGE_DATA_CHARS = 4500000;
 const MAX_EXPORT_REQUEST_CHARS = 7000000;
 const SESSION_TTL_DEFAULT_MS = 24 * 60 * 60 * 1000;
@@ -405,16 +405,55 @@ function scoreDailyRecordRichness(rec) {
   );
 }
 
+function getDailySalesSum(rec) {
+  if (!rec || typeof rec !== 'object') return 0;
+  let total = 0;
+  if (rec.staffData && typeof rec.staffData === 'object') {
+    for (const s of Object.values(rec.staffData)) {
+      total += Number(s?.sales) || 0;
+    }
+  }
+  total += Number(rec.manualExtra) || 0;
+  if (total === 0 && Number(rec.sales) > 0) total = Number(rec.sales);
+  return total;
+}
+
+function getEffectiveDailyTimestamp(rec) {
+  if (!rec || typeof rec !== 'object') return 0;
+  return Math.max(
+    Number(rec.updatedAt) || 0,
+    Number(rec.closedAt) || 0,
+    Number(rec.reopenedAt) || 0
+  );
+}
+
+function isPlaceholderDailyRecord(rec) {
+  if (!rec || typeof rec !== 'object') return true;
+  if (rec.isClosed === true || Number(rec.closedAt) > 0 || Number(rec.reopenedAt) > 0) return false;
+  if (getDailySalesSum(rec) > 0) return false;
+  if (Number(rec.invoices) > 0 || Number(rec.pieces) > 0) return false;
+  return true;
+}
+
 function mergeTwoDailyRecords(existingRec, incomingRec, incomingPreferred = false) {
   if (!existingRec || typeof existingRec !== 'object') return incomingRec;
   if (!incomingRec || typeof incomingRec !== 'object') return existingRec;
 
-  const oldTs = Number(existingRec.updatedAt) || 0;
-  const incTs = Number(incomingRec.updatedAt) || 0;
+  const oldTs = getEffectiveDailyTimestamp(existingRec);
+  const incTs = getEffectiveDailyTimestamp(incomingRec);
+  const oldIsPlaceholder = isPlaceholderDailyRecord(existingRec);
+  const incIsPlaceholder = isPlaceholderDailyRecord(incomingRec);
   let base = existingRec;
   let top = incomingRec;
 
-  if (oldTs !== incTs) {
+  // Never let an empty auto-distributed placeholder overwrite real sales or close/reopen state
+  if (oldIsPlaceholder && !incIsPlaceholder) {
+    base = existingRec;
+    top = incomingRec;
+  } else if (incIsPlaceholder && !oldIsPlaceholder) {
+    base = incomingRec;
+    top = existingRec;
+  } else if (oldTs !== incTs) {
     if (incTs > oldTs) {
       base = existingRec;
       top = incomingRec;
@@ -453,12 +492,31 @@ function mergeTwoDailyRecords(existingRec, incomingRec, incomingPreferred = fals
     }
   });
   merged.staffData = mergedStaff;
-  if (!(Number(top.invoices) > 0) && Number(base.invoices) > 0 && oldTs === incTs) {
+  if (!(Number(top.invoices) > 0) && Number(base.invoices) > 0 && (oldTs === incTs || top === incomingRec && incIsPlaceholder)) {
     merged.invoices = Number(base.invoices);
   }
-  if (!(Number(top.pieces) > 0) && Number(base.pieces) > 0 && oldTs === incTs) {
+  if (!(Number(top.pieces) > 0) && Number(base.pieces) > 0 && (oldTs === incTs || top === incomingRec && incIsPlaceholder)) {
     merged.pieces = Number(base.pieces);
   }
+  if (!(Number(merged.baseTarget) > 0) && Number(base.baseTarget) > 0) merged.baseTarget = Number(base.baseTarget);
+  if (!(Number(merged.heroesTarget) > 0) && Number(base.heroesTarget) > 0) merged.heroesTarget = Number(base.heroesTarget);
+  if (!(Number(merged.championsTarget) > 0) && Number(base.championsTarget) > 0) merged.championsTarget = Number(base.championsTarget);
+
+  // Preserve consistent close/reopen metadata by comparing closedAt vs reopenedAt
+  const closedAtMax = Math.max(Number(base.closedAt) || 0, Number(top.closedAt) || 0);
+  const reopenedAtMax = Math.max(Number(base.reopenedAt) || 0, Number(top.reopenedAt) || 0);
+  if (top.isClosed === true && closedAtMax >= reopenedAtMax) {
+    merged.isClosed = true;
+    if (closedAtMax > 0) merged.closedAt = closedAtMax;
+  } else if (base.isClosed === true && top.isClosed !== false && closedAtMax >= reopenedAtMax) {
+    merged.isClosed = true;
+    if (closedAtMax > 0) merged.closedAt = closedAtMax;
+  } else if (reopenedAtMax > closedAtMax && (top.isClosed === false || base.isClosed === false)) {
+    merged.isClosed = false;
+    merged.reopenedAt = reopenedAtMax;
+  }
+
+  merged.updatedAt = Math.max(oldTs, incTs, closedAtMax, reopenedAtMax);
   return merged;
 }
 
@@ -504,6 +562,7 @@ function canonicalizeClosedDaysMap(closedObj = {}, canonicalDaily = {}) {
   });
 
   if (canonicalDaily && typeof canonicalDaily === 'object') {
+    // Remove closedDays entries only when the canonical daily record was reopened AFTER closing
     Object.keys(clean).forEach(ck => {
       const closedAt = Number(clean[ck]?.closedAt) || 0;
       const rec = canonicalDaily[ck];
@@ -513,6 +572,25 @@ function canonicalizeClosedDaysMap(closedObj = {}, canonicalDaily = {}) {
         if (reopenedAt > Math.max(closedAt, recClosedAt)) {
           delete clean[ck];
         }
+      }
+    });
+
+    // Ensure every daily record with isClosed === true has a matching closedDays entry
+    Object.entries(canonicalDaily).forEach(([ck, rec]) => {
+      if (!rec || rec.isClosed !== true) return;
+      const recClosedAt = Number(rec.closedAt) || 0;
+      const recReopenedAt = Number(rec.reopenedAt) || 0;
+      if (recReopenedAt > recClosedAt) return;
+      const existing = clean[ck];
+      if (!existing || (recClosedAt > (Number(existing.closedAt) || 0))) {
+        clean[ck] = {
+          closedAt: recClosedAt || Number(rec.updatedAt) || 0,
+          closedBy: rec.closedBy || existing?.closedBy || '',
+          closedRole: rec.closedRole || existing?.closedRole || '',
+          closedSales: Number(rec.closedSales ?? existing?.closedSales ?? getDailySalesSum(rec)) || 0,
+          closedInvoices: Number(rec.closedInvoices ?? existing?.closedInvoices ?? rec.invoices) || 0,
+          closeNote: rec.closeNote || existing?.closeNote || '',
+        };
       }
     });
   }
@@ -1392,18 +1470,25 @@ async function handleSync(request, env) {
           );
         }
 
-        // منع إعادة فتح يومية مغلقة لغير المسؤول العام
-        const oldDaily = (oldData.daily && typeof oldData.daily === 'object') ? oldData.daily : {};
-        const incDaily = (incomingPayload.daily && typeof incomingPayload.daily === 'object') ? incomingPayload.daily : {};
-        const oldClosed = (oldData.closedDays && typeof oldData.closedDays === 'object') ? oldData.closedDays : {};
+        // منع إعادة فتح يومية مغلقة لغير المسؤول العام (مع توحيد المفاتيح وتقييد الفرع وتجاهل النسخ القديمة)
+        const oldDaily = canonicalizeDailyMap(oldData.daily);
+        const incDaily = canonicalizeDailyMap(incomingPayload.daily);
+        const oldClosed = canonicalizeClosedDaysMap(oldData.closedDays, oldDaily);
+        const scopedCheck = (userRole === 'branch_manager' || userRole === 'cashier') && Boolean(userBranchId);
         for (const [dk, incRec] of Object.entries(incDaily)) {
           if (!incRec || typeof incRec !== 'object') continue;
+          if (scopedCheck && extractBranchFromDailyKey(dk, incRec) !== userBranchId) continue;
           const prevRec = oldDaily[dk];
-          const wasClosed = Boolean(prevRec?.isClosed === true || oldClosed[dk]);
+          const prevClosedMeta = oldClosed[dk];
+          const wasClosed = Boolean(prevRec?.isClosed === true || prevClosedMeta);
           if (wasClosed && incRec.isClosed === false) {
-            const incUpd = Number(incRec.updatedAt) || 0;
-            const prevUpd = Number(prevRec?.updatedAt) || 0;
-            if (incRec.reopenedAt || incUpd >= prevUpd) {
+            const prevClosedAt = Math.max(Number(prevRec?.closedAt) || 0, Number(prevClosedMeta?.closedAt) || 0);
+            const prevEffTs = Math.max(getEffectiveDailyTimestamp(prevRec), prevClosedAt);
+            const incReopenedAt = Number(incRec.reopenedAt) || 0;
+            const incEffTs = getEffectiveDailyTimestamp(incRec);
+            const isExplicitNewReopen = incReopenedAt > prevClosedAt;
+            const isNewerOpenOverwrite = incEffTs > prevEffTs && !isPlaceholderDailyRecord(incRec);
+            if (isExplicitNewReopen || isNewerOpenOverwrite) {
               return new Response(JSON.stringify({
                 success: false,
                 status: 'forbidden',
@@ -1582,7 +1667,7 @@ async function handleSync(request, env) {
         .sort((a, b) => (Number(b.timestamp) || 0) - (Number(a.timestamp) || 0))
         .slice(0, 1000);
 
-      const now = Date.now();
+      const now = Math.max(Date.now(), (Number(state.updatedAt) || 0) + 1);
       const version = body.version || WORKER_VERSION;
       const nextPartitions = splitStateToPartitions(mergedPayload);
 

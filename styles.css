@@ -1,5 +1,5 @@
 /* ========================================================================
-   SAMX v25.4.6 — styles.css
+   SAMX v25.4.7 — styles.css
    Phase 5: Clean Fintech Light (Default) + Modern Neutral Carbon Dark,
             Ultra-Clean Centered Login Card & Unified Design Tokens
    المالك: Smeer.S.A | المطور: SAMX Team
@@ -7982,6 +7982,7 @@ body.alerts-drawer-locked {
 .dash-ctx-status-wrap {
   display: flex;
   align-items: center;
+  gap: 6px;
   flex-shrink: 0;
 }
 
@@ -7996,6 +7997,76 @@ body.alerts-drawer-locked {
   font-weight: 800;
   white-space: nowrap;
   box-sizing: border-box;
+}
+
+.dash-sync-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 40px;
+  padding: 0 11px;
+  border-radius: 9px;
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 800;
+  white-space: nowrap;
+  cursor: pointer;
+  box-sizing: border-box;
+  border: 1px solid var(--border-default);
+  background: var(--surface-2);
+  color: var(--text-secondary);
+  transition: background var(--transition-fast), color var(--transition-fast), border-color var(--transition-fast), opacity var(--transition-fast);
+}
+
+.dash-sync-btn:hover:not(:disabled) {
+  filter: brightness(1.06);
+}
+
+.dash-sync-btn:focus-visible {
+  outline: 2px solid var(--brand-gold);
+  outline-offset: 2px;
+}
+
+.dash-sync-btn:disabled {
+  cursor: wait;
+  opacity: 0.78;
+}
+
+.dash-sync-btn.is-online {
+  background: var(--status-success-bg);
+  border-color: var(--status-success-border);
+  color: var(--status-success);
+}
+
+.dash-sync-btn.is-syncing {
+  background: var(--status-info-bg);
+  border-color: var(--status-info-border);
+  color: var(--status-info);
+}
+
+.dash-sync-btn.is-pending,
+.dash-sync-btn.is-unconfigured {
+  background: var(--status-warning-bg);
+  border-color: var(--status-warning-border);
+  color: var(--status-warning);
+}
+
+.dash-sync-btn.is-error,
+.dash-sync-btn.is-offline {
+  background: var(--status-danger-bg);
+  border-color: var(--status-danger-border);
+  color: var(--status-danger);
+}
+
+.sync-btn-icon {
+  display: inline-block;
+  font-size: 13px;
+  line-height: 1;
+}
+
+.sync-btn-icon.is-spinning {
+  animation: samxSpin 0.85s linear infinite;
 }
 
 .dash-ctx-status-badge.status-open {
@@ -8586,6 +8657,9 @@ body.alerts-drawer-locked {
     grid-column: 3 / 4;
     grid-row: 1;
     align-self: end;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 4px;
   }
   .dash-ctx-date {
     grid-column: 1 / 2;
@@ -8602,10 +8676,16 @@ body.alerts-drawer-locked {
     gap: 3px;
   }
   .dash-ctx-status-badge {
-    height: 40px;
+    height: 36px;
     padding: 0 8px;
     font-size: 10.5px;
     gap: 5px;
+  }
+  .dash-sync-btn {
+    height: 36px;
+    padding: 0 8px;
+    font-size: 10.5px;
+    gap: 4px;
   }
   .dash-ctx-input,
   .dash-ctx-fixed-branch {
@@ -16563,6 +16643,10 @@ html[dir="rtl"] .sidebar-collapse-btn .sidebar-svg-icon {
 }
 
 .sidebar-conn-dot.is-online { background: #10b981; }
+.sidebar-conn-dot.is-syncing { background: #3b82f6; }
+.sidebar-conn-dot.is-pending,
+.sidebar-conn-dot.is-unconfigured { background: #f59e0b; }
+.sidebar-conn-dot.is-error,
 .sidebar-conn-dot.is-offline { background: #ef4444; }
 
 .sidebar-user-meta {
@@ -16592,6 +16676,49 @@ html[dir="rtl"] .sidebar-collapse-btn .sidebar-svg-icon {
 
 .text-status-online { color: var(--status-success); font-weight: 700; }
 .text-status-offline { color: var(--status-danger); font-weight: 700; }
+
+.sidebar-sync-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 6px;
+  margin: 0;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.4;
+  cursor: pointer;
+  white-space: nowrap;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: background var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast);
+}
+
+.sidebar-sync-btn:hover:not(:disabled) {
+  background: var(--surface-2);
+  border-color: var(--border-default);
+}
+
+.sidebar-sync-btn:focus-visible {
+  outline: 2px solid var(--brand-gold);
+  outline-offset: 1px;
+}
+
+.sidebar-sync-btn:disabled {
+  cursor: wait;
+  opacity: 0.78;
+}
+
+.sidebar-sync-btn.is-online { color: var(--status-success); }
+.sidebar-sync-btn.is-syncing { color: var(--status-info); }
+.sidebar-sync-btn.is-pending,
+.sidebar-sync-btn.is-unconfigured { color: var(--status-warning); }
+.sidebar-sync-btn.is-error,
+.sidebar-sync-btn.is-offline { color: var(--status-danger); }
 
 .sidebar-logout-btn {
   width: 32px;
@@ -16703,10 +16830,40 @@ html[dir="rtl"] .sidebar-collapse-btn .sidebar-svg-icon {
   display: inline-flex;
   align-items: center;
   gap: 5px;
+  padding: 4px 8px;
+  min-height: 28px;
+  margin: -4px -6px -4px 0;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  font-family: inherit;
+  font-size: inherit;
   font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background var(--transition-fast), border-color var(--transition-fast), opacity var(--transition-fast);
+}
+
+.bento-status-conn:hover:not(:disabled) {
+  background: var(--surface-2);
+  border-color: var(--border-default);
+}
+
+.bento-status-conn:focus-visible {
+  outline: 2px solid var(--brand-gold);
+  outline-offset: 1px;
+}
+
+.bento-status-conn:disabled {
+  cursor: wait;
+  opacity: 0.78;
 }
 
 .bento-status-conn.is-online { color: var(--status-success); }
+.bento-status-conn.is-syncing { color: var(--status-info); }
+.bento-status-conn.is-pending,
+.bento-status-conn.is-unconfigured { color: var(--status-warning); }
+.bento-status-conn.is-error,
 .bento-status-conn.is-offline { color: var(--status-danger); }
 
 .bento-conn-dot {
@@ -16714,6 +16871,12 @@ html[dir="rtl"] .sidebar-collapse-btn .sidebar-svg-icon {
   height: 7px;
   border-radius: 50%;
   background: currentColor;
+  flex-shrink: 0;
+}
+
+.bento-status-conn.is-syncing .bento-conn-dot {
+  animation: samxSpin 0.85s linear infinite;
+  border-radius: 2px;
 }
 
 .bento-card {
@@ -18687,7 +18850,7 @@ html.light .tier-champions { color: #6d28d9; }
 }
 
 /* ========================================================================
-   A. ULTRA-CLEAN CENTERED WHITE-LABEL LOGIN (v25.4.6)
+   A. ULTRA-CLEAN CENTERED WHITE-LABEL LOGIN (v25.4.7)
       Single Centered Column (max-width: 400px) · Clean Fintech / Neutral Carbon
       Aligned Top Bar · Zero Split Screen · Zero Decorative Curves · 100dvh Fit
    ======================================================================== */

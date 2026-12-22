@@ -73,8 +73,8 @@
 <!-- ⭐ v23.13: خط رمز الريال السعودي مضمّن كـ base64 — يعمل بدون إنترنت وعلى كافة الهواتف (iOS / Android) -->
 <link rel="stylesheet" href="libs/saudi-riyal-font.css">
 
-<!-- ⭐ v25.4.6: أنماط التطبيق المحدثة -->
-<link href="styles.css?v=25.4.6" rel="stylesheet">
+<!-- ⭐ v25.4.7: أنماط التطبيق المحدثة -->
+<link href="styles.css?v=25.4.7" rel="stylesheet">
 <!-- Vue 3 -->
 <script src="libs/vue.global.prod.js"></script>
 <!-- Chart.js -->
@@ -228,7 +228,7 @@
   </transition>
 
   <!-- ============================================================
-       ULTRA-CLEAN CENTERED WHITE-LABEL LOGIN (v25.4.6)
+       ULTRA-CLEAN CENTERED WHITE-LABEL LOGIN (v25.4.7)
        Isolated from App Shell · max-width: 400px · 100dvh Zero-Scroll
        ============================================================ -->
   <div v-if="!currentUser" class="samx-login-shell" data-testid="login-screen">
@@ -724,8 +724,8 @@
             <span>{{ (currentUser.fullName || currentUser.username || 'U').charAt(0) }}</span>
             <span
               class="sidebar-conn-dot"
-              :class="onlineStatus ? 'is-online' : 'is-offline'"
-              :title="onlineStatus ? t('shell.sidebar.online') : t('shell.sidebar.offline')"
+              :class="'is-' + syncBadgeState"
+              :title="syncBadgeTitle"
             ></span>
           </div>
           <div v-show="!sidebarCollapsed" class="sidebar-user-meta">
@@ -733,9 +733,19 @@
             <div class="sidebar-user-sub">
               <span>{{ roleLabel(currentUser.role) }}</span>
               <span aria-hidden="true">·</span>
-              <span :class="onlineStatus ? 'text-status-online' : 'text-status-offline'">
-                {{ onlineStatus ? t('shell.sidebar.online') : t('shell.sidebar.offline') }}
-              </span>
+              <button
+                type="button"
+                class="sidebar-sync-btn"
+                :class="'is-' + syncBadgeState"
+                @click="syncNow()"
+                :disabled="cloudSyncStatus === 'syncing'"
+                :title="syncBadgeTitle"
+                :aria-label="syncBadgeTitle"
+                data-testid="sidebar-sync-btn"
+              >
+                <span class="sync-btn-icon" :class="{ 'is-spinning': cloudSyncStatus === 'syncing' }" aria-hidden="true">↻</span>
+                <span>{{ syncBadgeLabel }}</span>
+              </button>
             </div>
           </div>
           <button
@@ -1022,10 +1032,19 @@
               {{ t('bento.status.todaySales') }}: <strong>{{ formatSAR(bentoLiveStats.todaySales) }}</strong>
             </span>
             <span class="bento-status-sep" aria-hidden="true">•</span>
-            <span class="bento-status-conn" :class="onlineStatus ? 'is-online' : 'is-offline'">
+            <button
+              type="button"
+              class="bento-status-conn"
+              :class="'is-' + syncBadgeState"
+              @click="syncNow()"
+              :disabled="cloudSyncStatus === 'syncing'"
+              :title="syncBadgeTitle"
+              :aria-label="syncBadgeTitle"
+              data-testid="bento-sync-btn"
+            >
               <span class="bento-conn-dot" aria-hidden="true"></span>
-              <span>{{ onlineStatus ? t('shell.sidebar.online') : t('shell.sidebar.offline') }}</span>
-            </span>
+              <span>{{ syncBadgeLabel }}</span>
+            </button>
           </div>
 
           <div v-if="morningAlert" class="morning-alert-banner" style="max-width:100%;width:100%;">
@@ -1412,7 +1431,7 @@
                 >
               </div>
 
-              <!-- شارة حالة اليومية المباشرة -->
+              <!-- شارة حالة اليومية المباشرة + زر المزامنة الفورية -->
               <div v-if="selectedBranch" class="dash-ctx-status-wrap">
                 <span
                   class="dash-ctx-status-badge"
@@ -1421,6 +1440,19 @@
                   <span class="dash-ctx-status-dot" aria-hidden="true"></span>
                   <span>{{ isDayClosed ? t('contextBar.statusClosed') : (isPastDateLocked ? t('contextBar.statusLocked') : t('contextBar.statusOpen')) }}</span>
                 </span>
+                <button
+                  type="button"
+                  class="dash-sync-btn"
+                  :class="'is-' + syncBadgeState"
+                  @click="syncNow()"
+                  :disabled="cloudSyncStatus === 'syncing'"
+                  :title="syncBadgeTitle"
+                  :aria-label="syncBadgeTitle"
+                  data-testid="dash-sync-btn"
+                >
+                  <span class="sync-btn-icon" :class="{ 'is-spinning': cloudSyncStatus === 'syncing' }" aria-hidden="true">↻</span>
+                  <span>{{ syncBadgeLabel }}</span>
+                </button>
               </div>
             </div>
 
@@ -9775,8 +9807,8 @@
   </section>
 </div>
 
-<script src="libs/stats-engine.js?v=25.4.6"></script>
-<script src="app.js?v=25.4.6"></script>
+<script src="libs/stats-engine.js?v=25.4.7"></script>
+<script src="app.js?v=25.4.7"></script>
 <script>
 // v19: تحديث شاشة التحميل بالهوية المخصصة
 (function() {

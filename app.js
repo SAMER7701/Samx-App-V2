@@ -1,10 +1,10 @@
 // ================================================================
-//  SAMX v25.4.6 — app.js
+//  SAMX v25.4.7 — app.js
 //  المالك: Smeer.S.A | المطور: SAMX Team
 //  © 2026 SAMX - جميع الحقوق محفوظة
 // ================================================================
 
-const APP_VERSION = '25.4.6';
+const APP_VERSION = '25.4.7';
 const APP_NAME = 'SAMX';
 
 // ================================================================
@@ -12,7 +12,7 @@ const APP_NAME = 'SAMX';
 //  (In-App Interactive Living Documentation Schema)
 // ================================================================
 const SAMX_HELP_CENTER = Object.freeze({
-  version: '25.4.6',
+  version: '25.4.7',
   categories: [
     {
       id: 'routine',
@@ -596,15 +596,54 @@ function _scoreDailyRecordRichness(rec) {
   return score;
 }
 
+function _getDailySalesSum(rec) {
+  if (!rec || typeof rec !== 'object') return 0;
+  let total = 0;
+  if (rec.staffData && typeof rec.staffData === 'object') {
+    for (const s of Object.values(rec.staffData)) {
+      total += Number(s?.sales) || 0;
+    }
+  }
+  total += Number(rec.manualExtra) || 0;
+  if (total === 0 && Number(rec.sales) > 0) total = Number(rec.sales);
+  return total;
+}
+
+function _getEffectiveDailyTimestamp(rec) {
+  if (!rec || typeof rec !== 'object') return 0;
+  return Math.max(
+    Number(rec.updatedAt) || 0,
+    Number(rec.closedAt) || 0,
+    Number(rec.reopenedAt) || 0
+  );
+}
+
+function _isPlaceholderDailyRecord(rec) {
+  if (!rec || typeof rec !== 'object') return true;
+  if (rec.isClosed === true || Number(rec.closedAt) > 0 || Number(rec.reopenedAt) > 0) return false;
+  if (_getDailySalesSum(rec) > 0) return false;
+  if (Number(rec.invoices) > 0 || Number(rec.pieces) > 0) return false;
+  return true;
+}
+
 function _mergeTwoDailyRecords(existing, incoming) {
   if (!existing || typeof existing !== 'object') return incoming;
   if (!incoming || typeof incoming !== 'object') return existing;
-  const exTs = Number(existing.updatedAt) || 0;
-  const inTs = Number(incoming.updatedAt) || 0;
+  const exTs = _getEffectiveDailyTimestamp(existing);
+  const inTs = _getEffectiveDailyTimestamp(incoming);
   const exRich = _scoreDailyRecordRichness(existing);
   const inRich = _scoreDailyRecordRichness(incoming);
+  const exPlaceholder = _isPlaceholderDailyRecord(existing);
+  const inPlaceholder = _isPlaceholderDailyRecord(incoming);
 
-  const primary = (inTs > exTs || (inTs === exTs && inRich >= exRich)) ? incoming : existing;
+  let primary;
+  if (exPlaceholder && !inPlaceholder) {
+    primary = incoming;
+  } else if (inPlaceholder && !exPlaceholder) {
+    primary = existing;
+  } else {
+    primary = (inTs > exTs || (inTs === exTs && inRich >= exRich)) ? incoming : existing;
+  }
   const secondary = primary === incoming ? existing : incoming;
 
   const merged = Object.assign({}, secondary, primary);
@@ -629,7 +668,21 @@ function _mergeTwoDailyRecords(existing, incoming) {
   if ((Number(merged.baseTarget) || 0) === 0 && (Number(secondary.baseTarget) || 0) > 0) merged.baseTarget = Number(secondary.baseTarget);
   if ((Number(merged.heroesTarget) || 0) === 0 && (Number(secondary.heroesTarget) || 0) > 0) merged.heroesTarget = Number(secondary.heroesTarget);
   if ((Number(merged.championsTarget) || 0) === 0 && (Number(secondary.championsTarget) || 0) > 0) merged.championsTarget = Number(secondary.championsTarget);
-  merged.updatedAt = Math.max(exTs, inTs);
+
+  const closedAtMax = Math.max(Number(existing.closedAt) || 0, Number(incoming.closedAt) || 0);
+  const reopenedAtMax = Math.max(Number(existing.reopenedAt) || 0, Number(incoming.reopenedAt) || 0);
+  if (primary.isClosed === true && closedAtMax >= reopenedAtMax) {
+    merged.isClosed = true;
+    if (closedAtMax > 0) merged.closedAt = closedAtMax;
+  } else if (secondary.isClosed === true && primary.isClosed !== false && closedAtMax >= reopenedAtMax) {
+    merged.isClosed = true;
+    if (closedAtMax > 0) merged.closedAt = closedAtMax;
+  } else if (reopenedAtMax > closedAtMax && (primary.isClosed === false || secondary.isClosed === false)) {
+    merged.isClosed = false;
+    merged.reopenedAt = reopenedAtMax;
+  }
+
+  merged.updatedAt = Math.max(exTs, inTs, closedAtMax, reopenedAtMax);
   return merged;
 }
 
@@ -1481,11 +1534,15 @@ const appInstance = createApp({
         sector: 'general', branchCode: 'BR-001', branchName: '',
       },
 
-      // ⭐ v23.18: Cloudflare D1 Cloud Sync
-      cloudSyncStatus: 'idle', // 'idle' | 'syncing' | 'synced' | 'offline' | 'error' | 'unconfigured'
+      // ⭐ v23.18 / v25.4.7: Cloudflare D1 Cloud Sync + Persistent Pending Retry Queue
+      cloudSyncStatus: 'idle', // 'idle' | 'syncing' | 'synced' | 'offline' | 'error' | 'unconfigured' | 'pending'
       lastCloudSyncTime: '',
       cloudSyncError: '',
+      pendingSyncKeys: [],
       _cloudSyncDebounce: null,
+      _syncRetryTimer: null,
+      _syncPushPromise: null,
+      _lastSyncErrToastAt: 0,
       _cloudPulledOnce: false, // ⭐ v23.23: حماية السحابة من الـ push قبل الـ pull
       loginSyncMsg: '',
       loginSyncMsgType: 'info',
@@ -1759,7 +1816,8 @@ const appInstance = createApp({
       };
     },
     dayNameOfSelectedDate() {
-      const d = new Date(this.selectedDate);
+      const norm = normalizeDateStr(this.selectedDate) || this.selectedDate;
+      const d = new Date(norm + 'T12:00:00');
       const dayKeys = ['days.sun','days.mon','days.tue','days.wed','days.thu','days.fri','days.sat'];
       return this.t(dayKeys[d.getDay()]);
     },
@@ -1774,11 +1832,12 @@ const appInstance = createApp({
       set(val) {
         if (!this.selectedBranchId) return;
         const normDate = this.normalizeDateStr(this.selectedDate) || this.selectedDate;
-        const key = `${normDate}|${this.selectedBranchId}`;
+        const key = `${normDate}|${String(this.selectedBranchId).trim()}`;
         const rec = this.normalizeDayRecord(key);
         if (!rec) return;
         rec.baseTarget = Math.round(Number(val) || 0);
         rec.updatedAt = Date.now();
+        this.markSyncPending(key);
         this.autoDistributeCurrentDay();
         this.schedulePersist();
       }
@@ -1788,11 +1847,12 @@ const appInstance = createApp({
       set(val) {
         if (!this.selectedBranchId) return;
         const normDate = this.normalizeDateStr(this.selectedDate) || this.selectedDate;
-        const key = `${normDate}|${this.selectedBranchId}`;
+        const key = `${normDate}|${String(this.selectedBranchId).trim()}`;
         const rec = this.normalizeDayRecord(key);
         if (!rec) return;
         rec.heroesTarget = Math.round(Number(val) || 0);
         rec.updatedAt = Date.now();
+        this.markSyncPending(key);
         this.autoDistributeCurrentDay();
         this.schedulePersist();
       }
@@ -1802,11 +1862,12 @@ const appInstance = createApp({
       set(val) {
         if (!this.selectedBranchId) return;
         const normDate = this.normalizeDateStr(this.selectedDate) || this.selectedDate;
-        const key = `${normDate}|${this.selectedBranchId}`;
+        const key = `${normDate}|${String(this.selectedBranchId).trim()}`;
         const rec = this.normalizeDayRecord(key);
         if (!rec) return;
         rec.championsTarget = Math.round(Number(val) || 0);
         rec.updatedAt = Date.now();
+        this.markSyncPending(key);
         this.autoDistributeCurrentDay();
         this.schedulePersist();
       }
@@ -1816,11 +1877,12 @@ const appInstance = createApp({
       set(val) {
         if (!this.selectedBranchId) return;
         const normDate = this.normalizeDateStr(this.selectedDate) || this.selectedDate;
-        const key = `${normDate}|${this.selectedBranchId}`;
+        const key = `${normDate}|${String(this.selectedBranchId).trim()}`;
         const rec = this.normalizeDayRecord(key);
         if (!rec) return;
         rec.manualExtra = Number(val) || 0;
         rec.updatedAt = Date.now();
+        this.markSyncPending(key);
         this.schedulePersist();
       }
     },
@@ -1829,11 +1891,12 @@ const appInstance = createApp({
       set(val) {
         if (!this.selectedBranchId) return;
         const normDate = this.normalizeDateStr(this.selectedDate) || this.selectedDate;
-        const key = `${normDate}|${this.selectedBranchId}`;
+        const key = `${normDate}|${String(this.selectedBranchId).trim()}`;
         const rec = this.normalizeDayRecord(key);
         if (!rec) return;
         rec.invoices = Number(val) || 0;
         rec.updatedAt = Date.now();
+        this.markSyncPending(key);
         this.schedulePersist();
       }
     },
@@ -1842,11 +1905,12 @@ const appInstance = createApp({
       set(val) {
         if (!this.selectedBranchId) return;
         const normDate = this.normalizeDateStr(this.selectedDate) || this.selectedDate;
-        const key = `${normDate}|${this.selectedBranchId}`;
+        const key = `${normDate}|${String(this.selectedBranchId).trim()}`;
         const rec = this.normalizeDayRecord(key);
         if (!rec) return;
         rec.pieces = Number(val) || 0;   // ⭐ إصلاح: كانت rec.invoices بالخطأ
         rec.updatedAt = Date.now();
+        this.markSyncPending(key);
         this.schedulePersist();
       }
     },
@@ -1870,17 +1934,18 @@ const appInstance = createApp({
         const cleanNum = typeof val === 'string' ? val.replace(/[^\d]/g, '') : val;
         const numVal = Math.round(Number(cleanNum)) || 0;
         const month = this.selectedDate.slice(0, 7);
-        const monthlyKey = `${month}|${this.selectedBranchId}`;
+        const monthlyKey = `${month}|${String(this.selectedBranchId).trim()}`;
         if (!this.monthlyTargets) this.monthlyTargets = {};
         this.monthlyTargets[monthlyKey] = numVal;
 
         // مزامنة سجل اليوم أيضاً
         const normDate = this.normalizeDateStr(this.selectedDate) || this.selectedDate;
-        const dayKey = `${normDate}|${this.selectedBranchId}`;
+        const dayKey = `${normDate}|${String(this.selectedBranchId).trim()}`;
         const rec = this.normalizeDayRecord(dayKey);
         if (rec) {
           rec.monthlyTarget = numVal;
           rec.updatedAt = Date.now();
+          this.markSyncPending(dayKey);
         }
 
         this.schedulePersist();
@@ -1898,12 +1963,13 @@ const appInstance = createApp({
       set(val) {
         if (!this.selectedBranchId) return;
         const normDate = this.normalizeDateStr(this.selectedDate) || this.selectedDate;
-        const key = `${normDate}|${this.selectedBranchId}`;
+        const key = `${normDate}|${String(this.selectedBranchId).trim()}`;
         const rec = this.normalizeDayRecord(key);
         if (!rec) return;
         const cleanNum = typeof val === 'string' ? val.replace(/[^\d]/g, '') : val;
         rec.mtdSales = Math.round(Number(cleanNum)) || 0;
         rec.updatedAt = Date.now();
+        this.markSyncPending(key);
         this.schedulePersist();
       }
     },
@@ -4459,11 +4525,30 @@ const appInstance = createApp({
     dayCloseInfo() {
       if (!this.selectedDate || !this.selectedBranchId) return null;
       const date = this.selectedDate;
-      const branchId = this.selectedBranchId;
+      const branchId = String(this.selectedBranchId).trim();
       const normDate = (typeof this.normalizeDateStr === 'function' ? this.normalizeDateStr(date) : (typeof normalizeDateStr === 'function' ? normalizeDateStr(date) : date)) || date;
+      const canonical = `${normDate}|${branchId}`;
 
-      const rec = (this.daily && (this.daily[`${normDate}|${branchId}`] || this.daily[`${date}|${branchId}`] || this.daily[`${branchId}|${normDate}`])) || null;
-      const closedMeta = (this.closedDays && (this.closedDays[`${normDate}|${branchId}`] || this.closedDays[`${date}|${branchId}`] || this.closedDays[`${branchId}_${normDate}`])) || null;
+      let rec = (this.daily && (this.daily[canonical] || this.daily[`${date}|${branchId}`] || this.daily[`${branchId}|${normDate}`])) || null;
+      if (!rec && this.daily) {
+        for (const k of Object.keys(this.daily)) {
+          const parsed = parseDailyKey(k);
+          if (parsed && parsed.normDate === normDate && parsed.branchId === branchId) {
+            rec = this.daily[k];
+            break;
+          }
+        }
+      }
+      let closedMeta = (this.closedDays && (this.closedDays[canonical] || this.closedDays[`${date}|${branchId}`] || this.closedDays[`${branchId}_${normDate}`])) || null;
+      if (!closedMeta && this.closedDays) {
+        for (const k of Object.keys(this.closedDays)) {
+          const parsed = parseDailyKey(k);
+          if (parsed && parsed.normDate === normDate && parsed.branchId === branchId) {
+            closedMeta = this.closedDays[k];
+            break;
+          }
+        }
+      }
 
       if (!rec?.isClosed && !closedMeta) return null;
 
@@ -4475,6 +4560,55 @@ const appInstance = createApp({
         closedInvoices: Number(rec?.closedInvoices ?? closedMeta?.closedInvoices ?? 0),
         closeNote: rec?.closeNote || closedMeta?.closeNote || '',
       };
+    },
+    pendingSyncCount() {
+      return Array.isArray(this.pendingSyncKeys) ? this.pendingSyncKeys.length : 0;
+    },
+    syncBadgeState() {
+      if (this.cloudSyncStatus === 'syncing') return 'syncing';
+      if (!this.onlineStatus || this.cloudSyncStatus === 'offline') return 'offline';
+      if (this.cloudSyncStatus === 'error') return 'error';
+      if (this.cloudSyncStatus === 'unconfigured') return 'unconfigured';
+      if (this.pendingSyncCount > 0) return 'pending';
+      return 'online';
+    },
+    syncBadgeLabel() {
+      const isEn = this.currentLang === 'en';
+      switch (this.syncBadgeState) {
+        case 'syncing':
+          return isEn ? 'Syncing...' : 'جاري المزامنة...';
+        case 'offline':
+          return this.pendingSyncCount > 0
+            ? (isEn ? `Offline (${this.pendingSyncCount})` : `غير متصل (${this.pendingSyncCount})`)
+            : this.t('shell.sidebar.offline');
+        case 'error':
+          return this.pendingSyncCount > 0
+            ? (isEn ? `Sync error (${this.pendingSyncCount})` : `فشل المزامنة (${this.pendingSyncCount})`)
+            : (isEn ? 'Sync error' : 'خطأ مزامنة');
+        case 'unconfigured':
+          return isEn ? 'Local only' : 'محلي فقط';
+        case 'pending':
+          return isEn ? `Pending (${this.pendingSyncCount})` : `بانتظار الرفع (${this.pendingSyncCount})`;
+        default:
+          return this.t('shell.sidebar.online');
+      }
+    },
+    syncBadgeTitle() {
+      const isEn = this.currentLang === 'en';
+      if (this.cloudSyncError) {
+        return `${this.cloudSyncError} — ${isEn ? 'Click to sync now' : 'اضغط لإعادة المزامنة الآن'}`;
+      }
+      if (this.pendingSyncCount > 0) {
+        return isEn
+          ? `${this.pendingSyncCount} local change(s) pending cloud push — Click to sync now`
+          : `يوجد ${this.pendingSyncCount} تعديل محلي غير مرفوع — اضغط للمزامنة الفورية الآن`;
+      }
+      if (this.lastCloudSyncTime) {
+        return isEn
+          ? `Last sync: ${this.lastCloudSyncTime} — Click to sync now`
+          : `آخر مزامنة: ${this.lastCloudSyncTime} — اضغط للمزامنة الفورية الآن`;
+      }
+      return isEn ? 'Click to force sync with D1 now' : 'اضغط للمزامنة الفورية مع السحابة (D1)';
     },
     canCloseDay() {
       if (!this.currentUser) return false;
@@ -4832,7 +4966,7 @@ const appInstance = createApp({
       this.staffPage = 1;
       this._invalidateShareCache();
       this.scheduleSharePrewarm();
-      nextTick(() => this.autoDistributeCurrentDay());
+      nextTick(() => this.autoDistributeCurrentDay(false));
     },
     selectedBranchId(val) {
       if (val && String(this.monthlyBranchId).trim() !== String(val).trim()) {
@@ -4842,7 +4976,7 @@ const appInstance = createApp({
       this.staffPage = 1;
       this._invalidateShareCache();
       this.scheduleSharePrewarm();
-      nextTick(() => this.autoDistributeCurrentDay());
+      nextTick(() => this.autoDistributeCurrentDay(false));
     },
     currentView(val) {
       if (this.alertsDrawerOpen) {
@@ -8067,7 +8201,7 @@ const appInstance = createApp({
       }
       if (!this.selectedBranchId) return;
       const normDate = (typeof this.normalizeDateStr === 'function' ? this.normalizeDateStr(this.selectedDate) : normalizeDateStr(this.selectedDate)) || this.selectedDate;
-      const key = `${normDate}|${this.selectedBranchId}`;
+      const key = `${normDate}|${String(this.selectedBranchId).trim()}`;
       const sd = this.ensureStaffRecord(key, staffId);
       if (!sd) return;
       const oldVal = sd[field] || 0;
@@ -8081,6 +8215,7 @@ const appInstance = createApp({
         if (this.daily && this.daily[key]) {
           this.daily[key].updatedAt = Date.now();
         }
+        this.markSyncPending(key);
         this.updateLiveTime();
         const staffMember = this.staff.find(s => s.id === staffId);
         const sName = staffMember ? staffMember.name : staffId;
@@ -8108,12 +8243,14 @@ const appInstance = createApp({
       }
       const branchId = this.monthlyBranchId || this.selectedBranchId;
       if (!branchId) return;
-      const key = `${date}|${branchId}`;
+      const normDate = (typeof this.normalizeDateStr === 'function' ? this.normalizeDateStr(date) : normalizeDateStr(date)) || date;
+      const key = `${normDate}|${String(branchId).trim()}`;
       const rec = this.normalizeDayRecord(key);
       if (!rec) return;
       rec[field] = Math.round(Number(value) || 0);
       rec.updatedAt = Date.now();
-      this.autoDistributeForDate(date, branchId);
+      this.markSyncPending(key);
+      this.autoDistributeForDate(normDate, String(branchId).trim(), true);
       this.schedulePersist();
     },
 
@@ -8121,11 +8258,12 @@ const appInstance = createApp({
     resetManualMtdSales() {
       if (!this.selectedDate || !this.selectedBranchId) return;
       const normDate = (typeof this.normalizeDateStr === 'function' ? this.normalizeDateStr(this.selectedDate) : normalizeDateStr(this.selectedDate)) || this.selectedDate;
-      const key = `${normDate}|${this.selectedBranchId}`;
+      const key = `${normDate}|${String(this.selectedBranchId).trim()}`;
       const rec = this.normalizeDayRecord(key);
       if (rec) {
         rec.mtdSales = 0;
         rec.updatedAt = Date.now();
+        this.markSyncPending(key);
         this.schedulePersist();
         this.showToast(this.t('monitor.toast.mtdReset'), 'info');
       }
@@ -8149,13 +8287,16 @@ const appInstance = createApp({
     // ================================================================
     //  ⭐ v23.27: التوزيع التلقائي الذكي المرتبط ببيانات الإكسل اليومية
     // ================================================================
-    autoDistributeForDate(date, branchId) {
+    autoDistributeForDate(date, branchId, bumpTimestamp = true) {
       if (!date || !branchId) return;
       const normDate = normalizeDateStr(date) || date;
-      const key = `${normDate}|${branchId}`;
-      const rec = this.getDayRecord(normDate, branchId, true);
-      if (!rec) return;
-      const branchStaffList = this.staff.filter(s => s.branchId === branchId);
+      const bId = String(branchId).trim();
+      const key = `${normDate}|${bId}`;
+      // Never mutate or bump updatedAt on a closed day during target distribution or viewing
+      if (typeof this.isDateBranchClosed === 'function' && this.isDateBranchClosed(normDate, bId)) return;
+      const rec = this.getDayRecord(normDate, bId, true);
+      if (!rec || rec.isClosed === true) return;
+      const branchStaffList = this.staff.filter(s => s.branchId === bId);
       if (!branchStaffList.length) return;
       const present = branchStaffList.filter(s => this.attendance[`${normDate}|${s.id}`] !== false);
       let changed = false;
@@ -8167,7 +8308,7 @@ const appInstance = createApp({
             changed = true;
           }
         });
-        if (changed) rec.updatedAt = Date.now();
+        if (changed && bumpTimestamp) rec.updatedAt = Date.now();
         return;
       }
       const baseTotal = Number(rec.baseTarget) || 0;
@@ -8196,14 +8337,16 @@ const appInstance = createApp({
           }
         }
       });
-      if (changed) rec.updatedAt = Date.now();
+      if (changed && bumpTimestamp) rec.updatedAt = Date.now();
     },
-    autoDistributeCurrentDay() {
+    autoDistributeCurrentDay(bumpTimestamp = true) {
       if (this.settings.autoDistribute === false) return;
       if (!this.selectedDate || !this.selectedBranchId) return;
       const normDate = normalizeDateStr(this.selectedDate) || this.selectedDate;
-      this.ensureDailyRecordFromMonthly(normDate, this.selectedBranchId);
-      this.autoDistributeForDate(normDate, this.selectedBranchId);
+      const bId = String(this.selectedBranchId).trim();
+      if (typeof this.isDateBranchClosed === 'function' && this.isDateBranchClosed(normDate, bId)) return;
+      this.ensureDailyRecordFromMonthly(normDate, bId);
+      this.autoDistributeForDate(normDate, bId, bumpTimestamp);
     },
 
     // ⭐ v23.27: استرداد أو إنشاء سجل اليوم من التارجت الشهري
@@ -8283,7 +8426,7 @@ const appInstance = createApp({
         this.lastSaveTime = new Date().toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
       }, 300);
     },
-    persist() {
+    persist(options = {}) {
       // ⭐ v23.9-SHIELD: 3 طبقات حماية
       try {
         // 🛡️ الطبقة 1: لا تُخزِّن قبل تحميل البيانات
@@ -8338,13 +8481,15 @@ const appInstance = createApp({
         // ⭐ v24.0.0: حفظ تدريجي متوازي غير متزامن في IndexedDB (SamxDatabaseV24)
         this.persistToIndexedDB();
 
-        // ⭐ v23.18: إرسال نسخة للسحابة في الخلفية (Cloudflare D1)
-        this.triggerCloudSyncDebounced();
+        // ⭐ v23.18 / v25.4.7: إرسال نسخة للسحابة في الخلفية (ما لم يُطلب تجاوز المؤقت لوجود رفع فوري منتظر)
+        if (!options || !options.skipCloudDebounce) {
+          this.triggerCloudSyncDebounced();
+        }
       } catch (e) { console.warn('persist error', e); }
     },
-    persistNow() {
+    persistNow(options = {}) {
       clearTimeout(this._saveDebounce);
-      this.persist();
+      this.persist(options);
     },
     load() {
       // 1. قراءة سريعة أولية من الكاش/localStorage لتفادي أي وميض أو تجميد في الواجهة (Zero UI Freeze)
@@ -8707,121 +8852,271 @@ const appInstance = createApp({
       }
     },
 
-    triggerCloudSyncDebounced() {
+    loadPendingSyncKeys() {
+      try {
+        const raw = localStorage.getItem('samx_pending_sync_keys');
+        const arr = raw ? JSON.parse(raw) : [];
+        this.pendingSyncKeys = Array.isArray(arr)
+          ? Array.from(new Set(arr.map(k => String(k || '').trim()).filter(Boolean)))
+          : [];
+      } catch (e) {
+        this.pendingSyncKeys = [];
+      }
+      if (this.pendingSyncKeys.length > 0 && this.cloudSyncStatus === 'idle') {
+        this.cloudSyncStatus = 'pending';
+      }
+    },
+
+    savePendingSyncKeys() {
+      try {
+        localStorage.setItem('samx_pending_sync_keys', JSON.stringify(this.pendingSyncKeys || []));
+      } catch (e) {}
+    },
+
+    markSyncPending(key = '__global__') {
+      const k = String(key || '__global__').trim();
+      if (!k) return;
+      if (!Array.isArray(this.pendingSyncKeys)) this.pendingSyncKeys = [];
+      if (!this.pendingSyncKeys.includes(k)) {
+        this.pendingSyncKeys = [...this.pendingSyncKeys, k];
+        this.savePendingSyncKeys();
+      }
+      if (this.cloudSyncStatus === 'synced' || this.cloudSyncStatus === 'idle') {
+        this.cloudSyncStatus = 'pending';
+      }
+    },
+
+    clearPendingSyncKeys(pushedKeys = []) {
+      if (!Array.isArray(this.pendingSyncKeys) || this.pendingSyncKeys.length === 0) return;
+      if (!Array.isArray(pushedKeys) || pushedKeys.length === 0) {
+        this.pendingSyncKeys = [];
+      } else {
+        const pushedSet = new Set(pushedKeys);
+        this.pendingSyncKeys = this.pendingSyncKeys.filter(k => !pushedSet.has(k));
+      }
+      this.savePendingSyncKeys();
+    },
+
+    notifyLocalOnlyFailure(reason, forceToast = false) {
+      const msg = reason || 'تعذر الاتصال بالخادم';
+      this.cloudSyncError = msg;
+      const now = Date.now();
+      if (forceToast || !this._lastSyncErrToastAt || (now - this._lastSyncErrToastAt) > 10000) {
+        this._lastSyncErrToastAt = now;
+        if (typeof this.showToast === 'function') {
+          this.showToast(`تم الحفظ محلياً فقط — فشل الرفع للسحابة: ${msg}`, 'warning');
+        }
+      }
+    },
+
+    startSyncRetryLoop() {
+      if (this._syncRetryTimer) clearInterval(this._syncRetryTimer);
+      this._syncRetryTimer = setInterval(() => {
+        if (
+          this.pendingSyncCount > 0 &&
+          this.currentUser &&
+          this.hasValidCloudToken() &&
+          (typeof navigator === 'undefined' || navigator.onLine) &&
+          this.cloudSyncStatus !== 'syncing'
+        ) {
+          this.syncToCloud({ immediate: false, reason: 'retryQueue', allowAutoPull: true, notifyOnError: false });
+        }
+      }, 30000);
+    },
+
+    stopSyncRetryLoop() {
+      if (this._syncRetryTimer) {
+        clearInterval(this._syncRetryTimer);
+        this._syncRetryTimer = null;
+      }
+    },
+
+    triggerCloudSyncDebounced(key = null) {
+      if (key) this.markSyncPending(key);
       if (!this.currentUser || !this.hasValidCloudToken()) return;
       clearTimeout(this._cloudSyncDebounce);
       this._cloudSyncDebounce = setTimeout(() => {
-        this.syncToCloud();
-      }, 1500);
+        this.syncToCloud({ immediate: false, reason: 'debounced', allowAutoPull: true });
+      }, 1200);
     },
 
-    async syncToCloud() {
-      if (typeof navigator !== 'undefined' && !navigator.onLine) {
-        this.cloudSyncStatus = 'offline';
-        return;
-      }
-      if (!this._dataLoaded) return;
-      if (!this.currentUser || !this.hasValidCloudToken()) {
-        if (this.currentUser && this.authToken && this.authTokenExpiresAt && Number(this.authTokenExpiresAt) <= Date.now()) {
-          this.clearCloudToken();
-          this.cloudSyncStatus = 'error';
-          this.cloudSyncError = this.t('cloud.sessionExpired');
-        }
-        return;
+    async syncToCloud(options = {}) {
+      const opts = (typeof options === 'boolean')
+        ? { immediate: options, allowAutoPull: true, notifyOnError: options }
+        : (options || {});
+      const isImmediate = Boolean(opts.immediate);
+      const notifyOnError = opts.notifyOnError !== undefined ? Boolean(opts.notifyOnError) : isImmediate;
+      const allowAutoPull = opts.allowAutoPull !== undefined ? Boolean(opts.allowAutoPull) : true;
+      const targetKeys = Array.isArray(opts.keys) ? opts.keys.filter(Boolean) : [];
+      targetKeys.forEach(k => this.markSyncPending(k));
+
+      if (!this._dataLoaded) {
+        return { ok: false, status: 'not_loaded', error: 'البيانات لم تكتمل تحميلها بعد' };
       }
 
-      // 🛡️ حماية السحابة: امنع أي جهاز لم يسحب أولاً من الكتابة فوق السحابة (Push Protection)
+      if (typeof navigator !== 'undefined' && !navigator.onLine) {
+        this.cloudSyncStatus = 'offline';
+        const reason = 'لا يوجد اتصال بالإنترنت';
+        this.notifyLocalOnlyFailure(reason, notifyOnError);
+        return { ok: false, status: 'offline', offline: true, error: reason };
+      }
+
+      if (!this.currentUser || !this.hasValidCloudToken()) {
+        const isExpired = Boolean(this.currentUser && this.authToken && this.authTokenExpiresAt && Number(this.authTokenExpiresAt) <= Date.now());
+        if (isExpired) {
+          this.clearCloudToken();
+        }
+        const reason = isExpired
+          ? 'انتهت جلسة المزامنة السحابية (401) — يرجى تسجيل الدخول'
+          : 'الجلسة غير مرتبطة بالسحابة — يرجى تسجيل الدخول بالإنترنت';
+        this.cloudSyncStatus = 'error';
+        this.notifyLocalOnlyFailure(reason, notifyOnError);
+        return { ok: false, status: 'unauthorized', unauthorized: true, error: reason };
+      }
+
+      // حماية السحابة: إذا لم يُسحب بعد، قم بسحب ودمج آمن أولاً (بدلاً من ابتلاع الرفع بصمت)
       if (!this._cloudPulledOnce) {
-        console.warn('[CloudSync] 🛡️ Push blocked: Must pull from cloud first before pushing');
-        return;
+        if (allowAutoPull) {
+          console.info('[CloudSync] Initial pull required before push — pulling safely first...');
+          await this.syncFromCloud(false);
+        }
+        if (!this._cloudPulledOnce) {
+          const reason = this.cloudSyncError || 'تعذر التحقق من نسخة السحابة قبل الرفع';
+          this.cloudSyncStatus = 'error';
+          this.notifyLocalOnlyFailure(reason, notifyOnError);
+          return { ok: false, status: 'pull_required', error: reason };
+        }
       }
 
       // حماية من رفع مصفوفات فارغة تمحو السحابة
       if ((!this.branches || this.branches.length === 0) && (!this.staff || this.staff.length === 0)) {
-        return;
+        return { ok: false, status: 'empty_dataset', error: 'لا توجد بيانات فروع أو موظفين للرفع' };
       }
 
-      try {
-        this.cloudSyncStatus = 'syncing';
-        const sanitizedPayloadUsers = (this.users || []).map(u => {
-          if (!u || typeof u !== 'object') return u;
-          const copy = { ...u };
-          delete copy.password;
-          delete copy.salt;
-          if (!copy.newPassword) delete copy.newPassword;
-          return copy;
-        });
+      // انتظر أي عملية رفع جارية ثم نفّذ رفعاً جديداً يشمل آخر تعديل
+      if (this._syncPushPromise && !opts._afterWait) {
+        try { await this._syncPushPromise; } catch (_) {}
+        return this.syncToCloud({ ...opts, _afterWait: true });
+      }
 
-        const payload = {
-          branches: this.branches || [],
-          staff: this.staff || [],
-          daily: this.daily || {},
-          closedDays: this.closedDays || {},
-          monthlyTargets: this.monthlyTargets || {},
-          monthlyHeroesTargets: this.monthlyHeroesTargets || {},
-          monthlyChampionsTargets: this.monthlyChampionsTargets || {},
-          yoyManualTotals: this.yoyManualTotals || {},
-          attendance: this.attendance || {},
-          activityLog: this.activityLog || [],
-          users: sanitizedPayloadUsers,
-          branding: this.branding || null,
-          updated_at: Date.now(),
-        };
+      const pushRun = (async () => {
+        const keysSnapshot = Array.from(new Set([
+          ...(this.pendingSyncKeys || []),
+          ...targetKeys,
+        ]));
 
-        const res = await fetch('/api/sync', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': 'Bearer ' + this.authToken,
-          },
-          body: JSON.stringify({ payload, version: APP_VERSION }),
-        });
-
-        if (res.status === 401) {
-          this.clearCloudToken();
-          this.cloudSyncStatus = 'error';
-          this.cloudSyncError = this.t('cloud.sessionExpired');
-          this.showToast(this.cloudSyncError, 'warning');
-          return;
-        }
-
-        if (res.status === 403) {
-          const errData = await res.json().catch(() => ({}));
-          this.cloudSyncStatus = 'error';
-          this.cloudSyncError = errData.error || 'Forbidden: Admin role required';
-          this.showToast(this.t('cloud.forbiddenAdmin'), 'error');
-          return;
-        }
-
-        if (!res.ok) {
-          throw new Error(`HTTP ${res.status}`);
-        }
-
-        const data = await res.json();
-        if (data.bindingConfigured === false) {
-          this.cloudSyncStatus = 'unconfigured';
-          console.info('[CloudSync] D1 binding DB is not attached yet in Cloudflare dashboard');
-          return;
-        }
-
-        if (data.success) {
-          this.cloudSyncStatus = 'synced';
-          this.cloudSyncError = '';
-          console.info('[CloudSync] Push succeeded', {
-            storageMode: data.storageMode || 'single',
-            partitionsCount: data.partitionsCount ?? 0,
-            writtenPartitionsCount: data.writtenPartitionsCount ?? null,
+        try {
+          clearTimeout(this._cloudSyncDebounce);
+          this.cloudSyncStatus = 'syncing';
+          const sanitizedPayloadUsers = (this.users || []).map(u => {
+            if (!u || typeof u !== 'object') return u;
+            const copy = { ...u };
+            delete copy.password;
+            delete copy.salt;
+            if (!copy.newPassword) delete copy.newPassword;
+            return copy;
           });
-          const locale = this.t ? this.t('locale.time') : 'ar-SA';
-          this.lastCloudSyncTime = new Date().toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
-          try { localStorage.setItem('samx_last_cloud_sync', Date.now().toString()); } catch (e) {}
-        } else {
-          this.cloudSyncStatus = 'error';
-          this.cloudSyncError = data.error || 'Failed';
+
+          const payload = {
+            branches: this.branches || [],
+            staff: this.staff || [],
+            daily: this.daily || {},
+            closedDays: this.closedDays || {},
+            monthlyTargets: this.monthlyTargets || {},
+            monthlyHeroesTargets: this.monthlyHeroesTargets || {},
+            monthlyChampionsTargets: this.monthlyChampionsTargets || {},
+            yoyManualTotals: this.yoyManualTotals || {},
+            attendance: this.attendance || {},
+            activityLog: this.activityLog || [],
+            users: sanitizedPayloadUsers,
+            branding: this.branding || null,
+            updated_at: Date.now(),
+          };
+
+          const bodyStr = JSON.stringify({ payload, version: APP_VERSION });
+          const fetchOpts = {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': 'Bearer ' + this.authToken,
+              'Cache-Control': 'no-cache, no-store, must-revalidate',
+            },
+            body: bodyStr,
+          };
+          if (opts.keepalive && bodyStr.length < 60000) {
+            fetchOpts.keepalive = true;
+          }
+
+          const res = await fetch('/api/sync', fetchOpts);
+
+          if (res.status === 401) {
+            this.clearCloudToken();
+            const reason = 'انتهت جلسة المزامنة السحابية (401) — يرجى تسجيل الدخول';
+            this.cloudSyncStatus = 'error';
+            this.notifyLocalOnlyFailure(reason, true);
+            return { ok: false, status: 'unauthorized', unauthorized: true, error: reason };
+          }
+
+          if (res.status === 403) {
+            const errData = await res.json().catch(() => ({}));
+            const reason = errData.error || 'غير مصرح بهذه العملية (403)';
+            this.cloudSyncStatus = 'error';
+            this.notifyLocalOnlyFailure(reason, true);
+            return { ok: false, status: 'forbidden', forbidden: true, error: reason };
+          }
+
+          if (!res.ok) {
+            const errData = await res.json().catch(() => ({}));
+            const reason = errData.error || `خطأ خادم (HTTP ${res.status})`;
+            throw new Error(reason);
+          }
+
+          const data = await res.json();
+          if (data.bindingConfigured === false) {
+            const reason = 'قاعدة بيانات D1 غير مربوطة بعد في Cloudflare';
+            this.cloudSyncStatus = 'unconfigured';
+            this.notifyLocalOnlyFailure(reason, notifyOnError);
+            return { ok: false, status: 'unconfigured', unconfigured: true, error: reason };
+          }
+
+          if (data.success) {
+            this.clearPendingSyncKeys(keysSnapshot);
+            this.cloudSyncStatus = this.pendingSyncCount > 0 ? 'pending' : 'synced';
+            this.cloudSyncError = '';
+            console.info('[CloudSync] Push succeeded', {
+              reason: opts.reason || 'sync',
+              storageMode: data.storageMode || 'single',
+              partitionsCount: data.partitionsCount ?? 0,
+              writtenPartitionsCount: data.writtenPartitionsCount ?? null,
+              updated_at: data.updated_at ?? null,
+            });
+            const locale = this.t ? this.t('locale.time') : 'ar-SA';
+            this.lastCloudSyncTime = new Date().toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
+            try { localStorage.setItem('samx_last_cloud_sync', String(data.updated_at || Date.now())); } catch (e) {}
+            return { ok: true, status: 'saved', updated_at: data.updated_at, writtenPartitionsCount: data.writtenPartitionsCount };
+          } else {
+            const reason = data.error || 'فشل غير معروف من الخادم';
+            this.cloudSyncStatus = 'error';
+            this.notifyLocalOnlyFailure(reason, true);
+            return { ok: false, status: 'error', error: reason };
+          }
+        } catch (err) {
+          const isOffline = (typeof navigator !== 'undefined' && !navigator.onLine);
+          const reason = isOffline ? 'انقطع الاتصال بالإنترنت' : (err.message || 'خطأ شبكة غير معروف');
+          console.warn('[CloudSync] Push failed:', reason);
+          this.cloudSyncStatus = isOffline ? 'offline' : 'error';
+          this.notifyLocalOnlyFailure(reason, notifyOnError);
+          return { ok: false, status: isOffline ? 'offline' : 'error', offline: isOffline, error: reason };
         }
-      } catch (err) {
-        console.warn('[CloudSync] Background sync postponed:', err.message);
-        this.cloudSyncStatus = (typeof navigator !== 'undefined' && !navigator.onLine) ? 'offline' : 'error';
+      })();
+
+      this._syncPushPromise = pushRun;
+      try {
+        return await pushRun;
+      } finally {
+        if (this._syncPushPromise === pushRun) {
+          this._syncPushPromise = null;
+        }
       }
     },
 
@@ -9141,15 +9436,15 @@ const appInstance = createApp({
 
         await this.persistToIndexedDB();
 
-        // 7. ⭐ v23.28: إعادة حساب التارجت وتوزيعه وتحديث الواجهة فوراً على الهاتف
+        // 7. ⭐ v23.28 / v25.4.7: إعادة حساب التارجت وتوزيعه بدون تعديل timestamp أو إفساد اليوميات المغلقة
         if (this.selectedDate && this.selectedBranchId) {
-          this.autoDistributeCurrentDay();
+          this.autoDistributeCurrentDay(false);
         }
         this.refreshCharts();
 
         // 8. تأكيد إتمام السحب بنجاح لحماية السحابة وتفعيل إمكانية الرفع
         this._cloudPulledOnce = true;
-        this.cloudSyncStatus = 'synced';
+        this.cloudSyncStatus = this.pendingSyncCount > 0 ? 'pending' : 'synced';
         this.cloudSyncError = '';
         console.info('[CloudSync] Pull succeeded', {
           storageMode: resJson.storageMode || 'single',
@@ -9157,7 +9452,7 @@ const appInstance = createApp({
         });
         const locale = this.t ? this.t('locale.time') : 'ar-SA';
         this.lastCloudSyncTime = new Date().toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
-        try { localStorage.setItem('samx_last_cloud_sync', Date.now().toString()); } catch (e) {}
+        try { localStorage.setItem('samx_last_cloud_sync', String(cloudUpdatedAt || Date.now())); } catch (e) {}
 
         this.loginSyncMsg = this.t('cloud.syncedSuccess');
         this.loginSyncMsgType = 'success';
@@ -9175,7 +9470,8 @@ const appInstance = createApp({
       } catch (err) {
         console.warn('[CloudSync] Sync from cloud error:', err);
         this.cloudSyncStatus = (typeof navigator !== 'undefined' && !navigator.onLine) ? 'offline' : 'error';
-        this.loginSyncMsg = this.t('cloud.connectFailed', { error: err.message || this.t('cloud.unknownError') });
+        this.cloudSyncError = err.message || this.t('cloud.unknownError');
+        this.loginSyncMsg = this.t('cloud.connectFailed', { error: this.cloudSyncError });
         this.loginSyncMsgType = 'error';
         if (isManual) {
           this.showToast(this.loginSyncMsg, 'error');
@@ -9183,8 +9479,44 @@ const appInstance = createApp({
       }
     },
 
-    syncNow() {
-      this.syncFromCloud(true);
+    async syncNow() {
+      if (this.cloudSyncStatus === 'syncing') return;
+      this.persistNow({ skipCloudDebounce: true });
+
+      if (typeof navigator !== 'undefined' && !navigator.onLine) {
+        this.cloudSyncStatus = 'offline';
+        this.notifyLocalOnlyFailure('لا يوجد اتصال بالإنترنت', true);
+        return;
+      }
+
+      if (!this.currentUser || !this.hasValidCloudToken()) {
+        if (this.pendingSyncCount > 0) {
+          this.notifyLocalOnlyFailure('انتهت جلسة المزامنة السحابية (401) — يرجى تسجيل الدخول', true);
+        } else {
+          await this.checkCloudHealth(true);
+        }
+        return;
+      }
+
+      // 1. إذا لم يتم السحب من السحابة بعد في هذه الجلسة، اسحب وادمج بأمان أولاً
+      if (!this._cloudPulledOnce) {
+        await this.syncFromCloud(false);
+        if (!this._cloudPulledOnce) {
+          this.notifyLocalOnlyFailure(this.cloudSyncError || 'تعذر السحب من السحابة', true);
+          return;
+        }
+      }
+
+      // 2. ادفع أي تعديلات محلية غير متزامنة إلى D1 فوراً
+      if (this.pendingSyncCount > 0) {
+        const pushRes = await this.syncToCloud({ immediate: true, reason: 'manualSync', notifyOnError: true, allowAutoPull: true });
+        if (!pushRes || !pushRes.ok) {
+          return;
+        }
+      }
+
+      // 3. اسحب أحدث نسخة من D1 لتأكيد التطابق الكامل بين الجوال والكمبيوتر
+      await this.syncFromCloud(true);
     },
     // ================================================================
     //  Users Management
@@ -9881,6 +10213,7 @@ const appInstance = createApp({
       if (d) {
         d.manualExtra = 0;
         d.updatedAt = Date.now();
+        this.markSyncPending(`${normDate}|${String(this.selectedBranchId).trim()}`);
       }
       this.logActivity('⚠️ مسح جميع المبيعات', `${this.selectedBranch?.name || ''} • تاريخ: ${this.selectedDate}`);
       this.showToast(this.t('toast.sales.reset'), 'success');
@@ -9889,7 +10222,7 @@ const appInstance = createApp({
     // ================================================================
     //  ⭐ v23.21: حوكمة إغلاق وترحيل اليوميات (Daily Shift Closure)
     // ================================================================
-    //  ⭐ v25.3.2: الإغلاق المباشر والنهائي لليوميات (Direct Force Close Day)
+    //  ⭐ v25.3.2 / v25.4.7: الإغلاق المباشر والنهائي مع انتظار الرفع السحابي الفوري
     // ================================================================
     async forceCloseCurrentDay(event) {
       if (event && typeof event.stopPropagation === 'function') {
@@ -9897,11 +10230,10 @@ const appInstance = createApp({
       }
       if (this._isTogglingDayLock) return;
       this._isTogglingDayLock = true;
-      setTimeout(() => { this._isTogglingDayLock = false; }, 800);
 
       try {
         const branchId = this.selectedBranchId || (this.allowedBranches && this.allowedBranches[0]?.id) || '';
-        const date = this.selectedDate || this.todayStr || (new Date().toISOString().slice(0, 10));
+        const date = this.selectedDate || this.todayStr || localDateStr();
         const normDate = (typeof this.normalizeDateStr === 'function' ? this.normalizeDateStr(date) : (typeof normalizeDateStr === 'function' ? normalizeDateStr(date) : date)) || date;
         const branchName = this.selectedBranch?.name || branchId;
 
@@ -9929,7 +10261,7 @@ const appInstance = createApp({
 
           const confirmReopen = await this.openConfirmModal({
             title: this.t('confirmModal.reopenDayTitle'),
-            message: this.t('dayClose.confirmReopen', { branch: branchName, date }),
+            message: this.t('dayClose.confirmReopen', { branch: branchName, date: normDate }),
             tone: 'warning',
             confirmText: this.t('confirmModal.reopenDayBtn'),
           });
@@ -9942,37 +10274,55 @@ const appInstance = createApp({
           this.closedDays = updatedClosedDays;
 
           const reopenNow = Date.now();
-          if (this.daily) {
-            const updatedDaily = Object.assign({}, this.daily);
-            let consolidated = updatedDaily[primaryKey] || null;
-            Object.keys(updatedDaily).forEach(k => {
-              if (matchesDayBranch(k)) {
-                consolidated = consolidated ? _mergeTwoDailyRecords(consolidated, updatedDaily[k]) : updatedDaily[k];
-                if (k !== primaryKey) delete updatedDaily[k];
-              }
-            });
-            if (consolidated) {
-              updatedDaily[primaryKey] = Object.assign({}, consolidated, {
-                isClosed: false,
-                reopenedAt: reopenNow,
-                updatedAt: reopenNow,
-                reopenedBy: this.currentUser ? this.currentUser.fullName : 'المدير العام'
-              });
+          const reopenedBy = this.currentUser ? this.currentUser.fullName : 'المدير العام';
+          if (!this.daily) this.daily = {};
+          const updatedDaily = Object.assign({}, this.daily);
+          let consolidated = updatedDaily[primaryKey] || null;
+          Object.keys(updatedDaily).forEach(k => {
+            if (matchesDayBranch(k)) {
+              consolidated = consolidated ? _mergeTwoDailyRecords(consolidated, updatedDaily[k]) : updatedDaily[k];
+              if (k !== primaryKey) delete updatedDaily[k];
             }
-            this.daily = updatedDaily;
-          }
+          });
+          const baseReopenRec = consolidated || {
+            baseTarget: 0, heroesTarget: 0, championsTarget: 0, manualExtra: 0,
+            staffData: {}, invoices: 0, pieces: 0,
+          };
+          updatedDaily[primaryKey] = Object.assign({}, baseReopenRec, {
+            isClosed: false,
+            reopenedAt: reopenNow,
+            updatedAt: reopenNow,
+            reopenedBy,
+          });
+          this.daily = updatedDaily;
 
           try {
             localStorage.setItem('samx_closed_days', JSON.stringify(this.closedDays || {}));
           } catch (_) {}
 
-          this.logActivity('🔓 إعادة فتح يومية', `${branchName} (${date})`);
-          this.persist();
+          this.markSyncPending(primaryKey);
+          this.logActivity('🔓 إعادة فتح يومية', `${branchName} (${normDate})`);
+          this.persistNow({ skipCloudDebounce: true });
           if (typeof this.$forceUpdate === 'function') this.$forceUpdate();
-          if (typeof this.triggerCloudSyncDebounced === 'function') this.triggerCloudSyncDebounced();
           if (typeof this.vibrate === 'function') this.vibrate(25);
           this.showReopenDayModal = false;
-          this.showToast(this.t('dayClose.toast.reopened'), 'info');
+
+          this.getDB().then(sdb => {
+            if (sdb && sdb.reopenDayRecord) {
+              sdb.reopenDayRecord(normDate, bIdStr, '', { reopenedAt: reopenNow, reopenedBy, updatedAt: reopenNow });
+            }
+          }).catch(() => {});
+
+          const syncRes = await this.syncToCloud({
+            immediate: true,
+            reason: 'reopenDay',
+            keys: [primaryKey],
+            notifyOnError: true,
+            allowAutoPull: true,
+          });
+          if (syncRes && syncRes.ok) {
+            this.showToast(`${this.t('dayClose.toast.reopened')} ☁️`, 'info');
+          }
           return;
         }
 
@@ -9980,14 +10330,15 @@ const appInstance = createApp({
         const currentSalesStr = this.formatSAR ? this.formatSAR(this.branchSales) : this.branchSales;
         const confirmClose = await this.openConfirmModal({
           title: this.t('confirmModal.closeDayTitle'),
-          message: this.t('dayClose.confirmClose', { branch: branchName, date, sales: currentSalesStr }),
+          message: this.t('dayClose.confirmClose', { branch: branchName, date: normDate, sales: currentSalesStr }),
           tone: 'info',
           confirmText: this.t('confirmModal.closeDayBtn'),
         });
         if (!confirmClose) return;
 
+        const closeNow = Date.now();
         const closedMeta = {
-          closedAt: Date.now(),
+          closedAt: closeNow,
           closedBy: this.currentUser ? this.currentUser.fullName : 'المدير',
           closedRole: this.currentUser ? this.currentUser.role : 'admin',
           closedSales: Number(this.branchSales) || 0,
@@ -10019,29 +10370,33 @@ const appInstance = createApp({
 
         const rec = (typeof this.normalizeDayRecord === 'function') ? this.normalizeDayRecord(primaryKey) : this.daily[primaryKey];
         rec.isClosed = true;
-        rec.closedAt = closedMeta.closedAt;
-        rec.updatedAt = closedMeta.closedAt;
+        rec.closedAt = closeNow;
+        rec.updatedAt = closeNow;
         rec.closedBy = closedMeta.closedBy;
         rec.closedRole = closedMeta.closedRole;
         rec.closedSales = closedMeta.closedSales;
         rec.closedInvoices = closedMeta.closedInvoices;
         rec.closeNote = closedMeta.closeNote;
+        // التأكد من حفظ المبيعات والفواتير والقطع الحالية للسجل التاريخي المحدد
+        if (Number(rec.invoices) === 0 && Number(this.branchInvoices) > 0) rec.invoices = Number(this.branchInvoices);
+        if (Number(rec.pieces) === 0 && Number(this.branchPieces) > 0) rec.pieces = Number(this.branchPieces);
         this.daily = Object.assign({}, this.daily, { [primaryKey]: Object.assign({}, rec) });
 
         try {
           localStorage.setItem('samx_closed_days', JSON.stringify(this.closedDays));
         } catch (_) {}
 
-        this.logActivity('🔒 إغلاق يومية', `${branchName} - تاريخ: ${date} • المبيعات: ${currentSalesStr}`);
-        this.persist();
+        this.markSyncPending(primaryKey);
+        this.logActivity('🔒 إغلاق يومية', `${branchName} - تاريخ: ${normDate} • المبيعات: ${currentSalesStr}`);
+        this.persistNow({ skipCloudDebounce: true });
         if (typeof this.$forceUpdate === 'function') this.$forceUpdate();
-        if (typeof this.triggerCloudSyncDebounced === 'function') this.triggerCloudSyncDebounced();
         if (typeof this.vibrate === 'function') this.vibrate([20, 50, 20]);
-        this.showToast(this.t('dayClose.toast.closedSuccess'), 'success');
 
-        this.getDB().then(sdb => {
+        await this.getDB().then(sdb => {
           if (sdb && sdb.closeDayRecord) {
-            sdb.closeDayRecord(normDate, bIdStr, {
+            return sdb.closeDayRecord(normDate, bIdStr, {
+              closedAt: closeNow,
+              updatedAt: closeNow,
               closedBy: rec.closedBy,
               closedRole: rec.closedRole,
               closeNote: rec.closeNote,
@@ -10050,10 +10405,23 @@ const appInstance = createApp({
             });
           }
         }).catch(() => {});
+
+        const syncRes = await this.syncToCloud({
+          immediate: true,
+          reason: 'closeDay',
+          keys: [primaryKey],
+          notifyOnError: true,
+          allowAutoPull: true,
+        });
+        if (syncRes && syncRes.ok) {
+          this.showToast(`${this.t('dayClose.toast.closedSuccess')} (تم الرفع للسحابة ☁️)`, 'success');
+        }
         return;
       } catch (err) {
         console.error('[forceCloseCurrentDay error]', err);
-        this.showToast(this.t('dayClose.toast.closedSuccess'), 'success');
+        this.showToast(`حدث خطأ أثناء إغلاق اليومية: ${err.message || err}`, 'error');
+      } finally {
+        setTimeout(() => { this._isTogglingDayLock = false; }, 350);
       }
     },
     openReopenModal() {
@@ -10065,7 +10433,7 @@ const appInstance = createApp({
       this.reopenDayError = '';
       this.showReopenDayModal = true;
     },
-    confirmReopenDay() {
+    async confirmReopenDay() {
       if (!this.canReopenDay) {
         this.showToast(this.t('dayClose.toast.reopenAdminOnly'), 'error');
         return;
@@ -10098,11 +10466,13 @@ const appInstance = createApp({
       if (!rec) return;
 
       const reopenNow = Date.now();
+      const reopenedBy = this.currentUser ? this.currentUser.fullName : this.t('dayClose.defaultAdmin');
+      const reasonText = this.reopenDayReason.trim();
       rec.isClosed = false;
       rec.reopenedAt = reopenNow;
       rec.updatedAt = reopenNow;
-      rec.reopenedBy = this.currentUser ? this.currentUser.fullName : this.t('dayClose.defaultAdmin');
-      rec.reopenReason = this.reopenDayReason.trim();
+      rec.reopenedBy = reopenedBy;
+      rec.reopenReason = reasonText;
 
       const updatedClosedDays = Object.assign({}, this.closedDays || {});
       Object.keys(updatedClosedDays).forEach(ck => {
@@ -10115,17 +10485,28 @@ const appInstance = createApp({
 
       this.daily = Object.assign({}, this.daily, { [key]: Object.assign({}, rec) });
 
-      this.logActivity('🔓 إعادة فتح يومية', `${this.selectedBranch?.name || ''} (${this.selectedDate}) • السبب: ${this.reopenDayReason}`);
-      this.persist();
-      this.triggerCloudSyncDebounced();
+      this.markSyncPending(key);
+      this.logActivity('🔓 إعادة فتح يومية', `${this.selectedBranch?.name || ''} (${normDate}) • السبب: ${reasonText}`);
+      this.persistNow({ skipCloudDebounce: true });
       this.vibrate(25);
       this.showReopenDayModal = false;
-      this.showToast(this.t('dayClose.toast.reopenedEdit'), 'info');
-      this.getDB().then(sdb => {
+
+      await this.getDB().then(sdb => {
         if (sdb && sdb.reopenDayRecord) {
-          sdb.reopenDayRecord(normDate, this.selectedBranchId, this.reopenDayReason);
+          return sdb.reopenDayRecord(normDate, bId, reasonText, { reopenedAt: reopenNow, reopenedBy, updatedAt: reopenNow });
         }
       }).catch(() => {});
+
+      const syncRes = await this.syncToCloud({
+        immediate: true,
+        reason: 'reopenDay',
+        keys: [key],
+        notifyOnError: true,
+        allowAutoPull: true,
+      });
+      if (syncRes && syncRes.ok) {
+        this.showToast(`${this.t('dayClose.toast.reopenedEdit')} ☁️`, 'info');
+      }
     },
 
     // ================================================================
@@ -14612,11 +14993,18 @@ const appInstance = createApp({
       this.setupAutoLock();
       this.setupNotifications();
 
-      // ⭐ v23.18 / v25.3.7: تهيئة المزامنة السحابية Cloudflare D1 بالتحقق من الهوية
+      // ⭐ v23.18 / v25.4.7: تهيئة المزامنة السحابية Cloudflare D1 وطابور إعادة المحاولة التلقائية
+      this.loadPendingSyncKeys();
+      this.startSyncRetryLoop();
+
       window.addEventListener('online', () => {
         if (this.currentUser && this.hasValidCloudToken()) {
-          this.cloudSyncStatus = 'syncing';
-          this.syncFromCloud(false);
+          if (this.pendingSyncCount > 0) {
+            this.syncNow();
+          } else {
+            this.cloudSyncStatus = 'syncing';
+            this.syncFromCloud(false);
+          }
         } else {
           this.checkCloudHealth(false);
         }
@@ -14626,7 +15014,11 @@ const appInstance = createApp({
       });
 
       if (this.currentUser && this.hasValidCloudToken()) {
-        this.syncFromCloud(false);
+        this.syncFromCloud(false).then(() => {
+          if (this.pendingSyncCount > 0 && this._cloudPulledOnce) {
+            this.syncToCloud({ immediate: false, reason: 'startupFlush', allowAutoPull: false, notifyOnError: false });
+          }
+        }).catch(() => {});
       } else {
         this.checkCloudHealth(false);
       }
@@ -14637,10 +15029,24 @@ const appInstance = createApp({
       this.syncHeaderHeight();
       window.addEventListener('resize', () => this.syncHeaderHeight());
 
-      // ⭐ v23: حفظ البيانات عند إغلاق/تصغير الصفحة
-      window.addEventListener('beforeunload', () => this.persistNow());
+      // ⭐ v23 / v25.4.7: حفظ البيانات ومحاولة تفريغ طابور الرفع عند إغلاق/تصغير الصفحة
+      window.addEventListener('beforeunload', () => {
+        this.persistNow({ skipCloudDebounce: this.pendingSyncCount > 0 });
+        if (this.pendingSyncCount > 0 && this.currentUser && this.hasValidCloudToken()) {
+          this.syncToCloud({ immediate: false, keepalive: true, notifyOnError: false, allowAutoPull: false, reason: 'beforeunload' });
+        }
+      });
       document.addEventListener('visibilitychange', () => {
-        if (document.visibilityState === 'hidden') this.persistNow();
+        if (document.visibilityState === 'hidden') {
+          this.persistNow({ skipCloudDebounce: this.pendingSyncCount > 0 });
+          if (this.pendingSyncCount > 0 && this.currentUser && this.hasValidCloudToken()) {
+            this.syncToCloud({ immediate: false, keepalive: true, notifyOnError: false, allowAutoPull: false, reason: 'visibilityHidden' });
+          }
+        } else if (document.visibilityState === 'visible') {
+          if (this.pendingSyncCount > 0 && this.currentUser && this.hasValidCloudToken() && navigator.onLine) {
+            this.syncToCloud({ immediate: false, notifyOnError: false, allowAutoPull: true, reason: 'visibilityVisible' });
+          }
+        }
       });
 
       // ⭐ v23.19: حارس أمني للتنقل عبر الهاش (Hash Navigation Guard)
@@ -14820,6 +15226,7 @@ const appInstance = createApp({
       clearInterval(this._autoThemeCheck);
       this._autoThemeCheck = null;
     }
+    this.stopSyncRetryLoop();
   },
 });
 

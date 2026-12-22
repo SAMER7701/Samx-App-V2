@@ -1,11 +1,11 @@
 // ================================================================
-//  SAMX — Service Worker v25.4.6
+//  SAMX — Service Worker v25.4.7
 //  المالك: Smeer.S.A | المطور: SAMX Team
 //  © 2026 SAMX - جميع الحقوق محفوظة
 //  يعمل: Network-First للتنقل مع Fallback للكاش، Offline-First للأصول، Network-Only لـ /api/*
 // ================================================================
 
-const CACHE_VERSION = 'samx-v25.4.6';
+const CACHE_VERSION = 'samx-v25.4.7';
 const CACHE_STATIC = `${CACHE_VERSION}-static`;
 const CACHE_RUNTIME = `${CACHE_VERSION}-runtime`;
 const CACHE_EXPORT_TEMP = 'samx-export-temp';
