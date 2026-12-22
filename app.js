@@ -1,10 +1,10 @@
 // ================================================================
-//  SAMX v25.4.5 — app.js
+//  SAMX v25.4.6 — app.js
 //  المالك: Smeer.S.A | المطور: SAMX Team
 //  © 2026 SAMX - جميع الحقوق محفوظة
 // ================================================================
 
-const APP_VERSION = '25.4.5';
+const APP_VERSION = '25.4.6';
 const APP_NAME = 'SAMX';
 
 // ================================================================
@@ -12,7 +12,7 @@ const APP_NAME = 'SAMX';
 //  (In-App Interactive Living Documentation Schema)
 // ================================================================
 const SAMX_HELP_CENTER = Object.freeze({
-  version: '25.4.5',
+  version: '25.4.6',
   categories: [
     {
       id: 'routine',
