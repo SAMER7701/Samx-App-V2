@@ -1,7 +1,7 @@
 /* ========================================================================
-   SAMX v25.4.4 — styles.css
-   Phase 4: Standalone Tabbed Settings Workspace + Live White-Label Preview,
-            Executive Split-Screen Login, Modernized Views & Microinteractions
+   SAMX v25.4.5 — styles.css
+   Phase 5: Clean Fintech Light (Default) + Modern Neutral Carbon Dark,
+            Ultra-Clean Centered Login Card & Unified Design Tokens
    المالك: Smeer.S.A | المطور: SAMX Team
    © 2026 SAMX - جميع الحقوق محفوظة
    ======================================================================== */
@@ -39,33 +39,35 @@
 }
 
 /* ========================================================================
-   1. UNIFIED DESIGN TOKENS (Dark Default :root + Light html.light)
-      Calm UI Surface Hierarchy · Subtle Borders · WCAG AA Semantic Colors
+   1. UNIFIED DESIGN TOKENS (Modern Neutral Carbon Dark :root + Clean Fintech Light html.light)
+      High-Contrast Neutral Surfaces · Crisp 1px Borders · WCAG AA Semantic Colors
       Spacing / Radius / Shadow / Transition Scales · Strict Z-Index Map
    ======================================================================== */
 :root {
   color-scheme: dark;
 
-  /* ── Surface Hierarchy (Calm UI — Dark) ── */
-  --surface-bg: #0b1220;
-  --surface-1: #111a2e;
-  --surface-2: #16223b;
-  --surface-3: #1e2d4d;
-  --surface-glass: rgba(15, 23, 42, 0.86);
+  /* ── Surface Hierarchy (Modern Neutral Carbon — Linear Style) ── */
+  --bg-app: #09090b;
+  --surface-0: #09090b;
+  --surface-bg: #09090b;
+  --surface-1: #121215;
+  --surface-2: #18181b;
+  --surface-3: #27272a;
+  --surface-glass: rgba(9, 9, 11, 0.88);
 
   /* ── Typography Colors (WCAG AA >= 4.5:1) ── */
-  --text-primary: #f1f5f9;
-  --text-secondary: #cbd5e1;
-  --text-muted: #94a3b8;
+  --text-primary: #fafafa;
+  --text-secondary: #a1a1aa;
+  --text-muted: #8b8b94;
 
-  /* ── Subtle Borders & Focus Ring ── */
-  --border-subtle: rgba(255, 255, 255, 0.06);
-  --border-default: rgba(255, 255, 255, 0.10);
-  --border-strong: rgba(255, 255, 255, 0.18);
+  /* ── Crisp Neutral Borders & Focus Ring ── */
+  --border-subtle: #27272a;
+  --border-default: #3f3f46;
+  --border-strong: #52525b;
   --border-focus: var(--brand-gold);
   --focus-ring: 0 0 0 3px rgba(var(--theme-primary-rgb, 212, 168, 75), 0.28);
 
-  /* ── Brand Identity (Gold — synced with dynamic theme variables) ── */
+  /* ── Brand Identity (synced with dynamic White-Label theme variable) ── */
   --brand-gold: var(--theme-primary, #d4a84b);
   --brand-gold-secondary: var(--theme-secondary, #e6c074);
   --brand-gold-soft: rgba(var(--theme-primary-rgb, 212, 168, 75), 0.14);
@@ -105,9 +107,9 @@
   --space-6: 24px;
 
   /* ── Calm Elevation Shadows ── */
-  --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.26);
-  --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.36);
-  --shadow-lg: 0 18px 44px rgba(0, 0, 0, 0.52);
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.35);
+  --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.45);
+  --shadow-lg: 0 18px 44px rgba(0, 0, 0, 0.62);
 
   /* ── Motion & Typography ── */
   --transition-fast: 150ms ease;
@@ -116,7 +118,7 @@
 
   /* ── Scrollbar Tokens ── */
   --scrollbar-track: transparent;
-  --scrollbar-thumb: rgba(148, 163, 184, 0.28);
+  --scrollbar-thumb: rgba(161, 161, 170, 0.28);
   --scrollbar-thumb-hover: var(--brand-gold);
 
   /* ── Table Subtle Striping ── */
@@ -144,55 +146,57 @@
   --app-ui-scale: 1;
 }
 
-/* ── Light Mode Design Tokens (WCAG AA >= 4.5:1) ── */
+/* ── Clean Fintech Light Mode Design Tokens (Default — Stripe Style) ── */
 html.light {
   color-scheme: light;
 
-  --surface-bg: #f1f5f9;
+  --bg-app: #f5f7fa;
+  --surface-0: #f5f7fa;
+  --surface-bg: #f5f7fa;
   --surface-1: #ffffff;
   --surface-2: #f8fafc;
   --surface-3: #e2e8f0;
-  --surface-glass: rgba(255, 255, 255, 0.88);
+  --surface-glass: rgba(255, 255, 255, 0.90);
 
   --text-primary: #0f172a;
-  --text-secondary: #334155;
-  --text-muted: #475569;
+  --text-secondary: #475569;
+  --text-muted: #64748b;
 
-  --border-subtle: rgba(15, 23, 42, 0.07);
-  --border-default: rgba(15, 23, 42, 0.12);
-  --border-strong: rgba(15, 23, 42, 0.22);
-  --border-focus: #b4831f;
-  --focus-ring: 0 0 0 3px rgba(var(--theme-primary-rgb, 212, 168, 75), 0.24);
+  --border-subtle: #e9eef5;
+  --border-default: #e2e8f0;
+  --border-strong: #cbd5e1;
+  --border-focus: var(--theme-primary, #b4831f);
+  --focus-ring: 0 0 0 3px rgba(var(--theme-primary-rgb, 212, 168, 75), 0.22);
 
   --brand-gold: var(--theme-primary, #b88926);
   --brand-gold-secondary: var(--theme-secondary, #d4a84b);
-  --brand-gold-soft: rgba(var(--theme-primary-rgb, 212, 168, 75), 0.13);
-  --brand-gold-border: rgba(180, 132, 36, 0.38);
+  --brand-gold-soft: rgba(var(--theme-primary-rgb, 212, 168, 75), 0.12);
+  --brand-gold-border: rgba(180, 132, 36, 0.36);
   --brand-gold-text: #855b10;
 
   --status-success: #047857;
-  --status-success-bg: rgba(16, 185, 129, 0.11);
-  --status-success-border: rgba(16, 185, 129, 0.34);
+  --status-success-bg: rgba(16, 185, 129, 0.10);
+  --status-success-border: rgba(16, 185, 129, 0.32);
 
   --status-warning: #b45309;
-  --status-warning-bg: rgba(245, 158, 11, 0.12);
-  --status-warning-border: rgba(217, 119, 6, 0.35);
+  --status-warning-bg: rgba(245, 158, 11, 0.11);
+  --status-warning-border: rgba(217, 119, 6, 0.34);
 
   --status-danger: #b91c1c;
-  --status-danger-bg: rgba(239, 68, 68, 0.10);
-  --status-danger-border: rgba(220, 38, 38, 0.32);
+  --status-danger-bg: rgba(239, 68, 68, 0.09);
+  --status-danger-border: rgba(220, 38, 38, 0.30);
 
   --status-info: #1d4ed8;
-  --status-info-bg: rgba(59, 130, 246, 0.10);
-  --status-info-border: rgba(37, 99, 235, 0.32);
+  --status-info-bg: rgba(59, 130, 246, 0.09);
+  --status-info-border: rgba(37, 99, 235, 0.30);
 
-  --shadow-sm: 0 1px 4px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
-  --shadow-md: 0 6px 20px rgba(15, 23, 42, 0.08), 0 2px 6px rgba(15, 23, 42, 0.04);
-  --shadow-lg: 0 16px 40px rgba(15, 23, 42, 0.14), 0 4px 12px rgba(15, 23, 42, 0.06);
+  --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.04), 0 1px 3px rgba(15, 23, 42, 0.03);
+  --shadow-md: 0 4px 16px rgba(15, 23, 42, 0.06), 0 1px 3px rgba(15, 23, 42, 0.03);
+  --shadow-lg: 0 16px 38px rgba(15, 23, 42, 0.10), 0 4px 10px rgba(15, 23, 42, 0.04);
 
-  --scrollbar-thumb: rgba(15, 23, 42, 0.22);
-  --table-row-stripe: rgba(15, 23, 42, 0.022);
-  --table-row-hover: rgba(var(--theme-primary-rgb, 212, 168, 75), 0.07);
+  --scrollbar-thumb: rgba(15, 23, 42, 0.20);
+  --table-row-stripe: rgba(15, 23, 42, 0.02);
+  --table-row-hover: rgba(var(--theme-primary-rgb, 212, 168, 75), 0.06);
 }
 
 /* ============ الأساسيات ============ */
@@ -2031,37 +2035,33 @@ html.light .notification-item { background: var(--surface-2); }
 .lock-overlay {
   position: fixed;
   inset: 0;
-  background: rgba(11,18,32,.98);
+  background: rgba(9, 9, 11, 0.94);
   z-index: var(--z-modal-backdrop);
   display: flex;
   align-items: center;
   justify-content: center;
   backdrop-filter: blur(8px);
 }
+html.light .lock-overlay {
+  background: rgba(245, 247, 250, 0.92);
+}
 
 /* ============ خلفية صفحة الدخول والبطاقة ============ */
 .auth-bg {
-  background: radial-gradient(circle at 20% 20%, rgba(var(--theme-primary-rgb, 212,168,75), .15), transparent 40%),
-              radial-gradient(circle at 80% 80%, rgba(30,58,95,.25), transparent 40%),
-              linear-gradient(135deg, #0b1220, #0e1628);
+  background: var(--bg-app);
 }
 .auth-card-pro {
-  background: linear-gradient(180deg, rgba(18, 28, 50, 0.88) 0%, rgba(12, 19, 34, 0.96) 100%);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  border: 1px solid rgba(var(--theme-primary-rgb, 212,168,75), 0.28);
-  box-shadow: 0 24px 50px -10px rgba(0, 0, 0, 0.75), 
-              0 0 0 1px rgba(255, 255, 255, 0.05),
-              inset 0 1px 0 rgba(255, 255, 255, 0.1);
-  border-radius: 24px;
-  padding: 30px 24px;
-  transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+  background: var(--surface-1);
+  border: 1px solid var(--border-default);
+  box-shadow: var(--shadow-lg);
+  border-radius: 20px;
+  padding: 28px 24px;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
 html.light .auth-card-pro {
-  background: rgba(255, 255, 255, 0.94);
-  border: 1px solid rgba(var(--theme-primary-rgb, 212,168,75), 0.35);
-  box-shadow: 0 20px 45px -10px rgba(0, 0, 0, 0.1),
-              0 0 0 1px rgba(0, 0, 0, 0.04);
+  background: var(--surface-1);
+  border: 1px solid var(--border-default);
+  box-shadow: var(--shadow-md);
 }
 
 /* ============ الإعدادات وتخصيص الواجهة (Settings Redesign) ============ */
@@ -2069,10 +2069,10 @@ html.light .auth-card-pro {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
   gap: 8px;
-  background: rgba(15, 23, 42, 0.65);
+  background: var(--surface-2);
   padding: 6px;
   border-radius: 14px;
-  border: 1px solid #243356;
+  border: 1px solid var(--border-default);
   margin-bottom: 16px;
 }
 @media (min-width: 620px) {
@@ -2323,16 +2323,16 @@ input[type="range"].settings-range::-moz-range-thumb {
 }
 
 /* ============ الثيمات النهارية الثلاثة ============ */
-html.light[data-light-theme="classic"] body { background: #f8fafc; color: #0f172a; }
+html.light[data-light-theme="classic"] body { background: #f5f7fa; color: #0f172a; }
 html.light[data-light-theme="classic"] .card,
 html.light[data-light-theme="classic"] .card-elevated {
   background: #ffffff;
   border: 1px solid #e2e8f0;
-  box-shadow: 0 1px 3px rgba(0,0,0,.05);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 1px 3px rgba(15, 23, 42, 0.03);
 }
 html.light[data-light-theme="classic"] .input {
-  background: #ffffff;
-  border: 1px solid #cbd5e1;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
   color: #0f172a;
 }
 
@@ -2371,7 +2371,7 @@ html.light[data-light-theme="gray"] header {
 }
 
 /* ============ تحسين التباين في الوضع النهاري ============ */
-html.light .text-muted { color: #475569 !important; }
+html.light .text-muted { color: var(--text-muted) !important; }
 html.light .tab-btn:not(.tab-active) { color: #334155 !important; }
 html.light .quick-date-btn {
   background: #e2e8f0 !important;
@@ -3024,16 +3024,16 @@ html.light .kpi-stat { background: #f8fafc; }
   gap: 14px;
 }
 .compare-card {
-  background: linear-gradient(180deg, #111a2e, #0e1628);
-  border: 1px solid #1f2b48;
+  background: var(--surface-1);
+  border: 1px solid var(--border-subtle);
   border-radius: 16px;
   padding: 16px;
   position: relative;
-  transition: all .3s;
+  transition: border-color .2s ease, transform .2s ease, box-shadow .2s ease;
 }
 html.light .compare-card {
-  background: #ffffff;
-  border: 1px solid #e2e8f0;
+  background: var(--surface-1);
+  border: 1px solid var(--border-default);
 }
 .compare-card:hover {
   transform: translateY(-3px);
@@ -3342,9 +3342,7 @@ html.light .search-result-title { color: #0f172a; }
 .setup-wizard-overlay {
   position: fixed;
   inset: 0;
-  background: radial-gradient(circle at 20% 20%, rgba(212,168,75,.15), transparent 40%),
-              radial-gradient(circle at 80% 80%, rgba(30,58,95,.25), transparent 40%),
-              linear-gradient(135deg, #0b1220, #0e1628);
+  background: var(--bg-app);
   z-index: var(--z-modal-backdrop);
   display: flex;
   align-items: center;
@@ -3355,11 +3353,11 @@ html.light .search-result-title { color: #0f172a; }
 .setup-wizard-container {
   width: 100%;
   max-width: 540px;
-  background: linear-gradient(180deg, #111a2e 0%, #0e1628 100%);
-  border: 1px solid #243356;
-  border-radius: 24px;
+  background: var(--surface-1);
+  border: 1px solid var(--border-default);
+  border-radius: 20px;
   padding: 32px 24px;
-  box-shadow: 0 30px 80px rgba(0,0,0,.6), 0 0 0 1px rgba(212,168,75,.15);
+  box-shadow: var(--shadow-lg);
   animation: setupSlideIn .4s cubic-bezier(.4,0,.2,1);
 }
 @keyframes setupSlideIn {
@@ -18683,215 +18681,85 @@ html.light .tier-champions { color: #6d28d9; }
 }
 
 /* ========================================================================
-   A. EXECUTIVE SPLIT-SCREEN WHITE-LABEL LOGIN (Concept 2)
+   A. ULTRA-CLEAN CENTERED WHITE-LABEL LOGIN (v25.4.5)
+      Single Centered Column (max-width: 400px) · Clean Fintech / Neutral Carbon
+      Aligned Top Bar · Zero Split Screen · Zero Decorative Curves · 100dvh Fit
    ======================================================================== */
 .samx-login-shell {
+  min-height: 100vh;
   min-height: 100dvh;
+  height: 100dvh;
   width: 100%;
-  background: var(--surface-bg);
+  background: var(--bg-app, var(--surface-bg));
   color: var(--text-primary);
   display: flex;
   flex-direction: column;
-  overflow-x: hidden;
-}
-
-.samx-login-mobile-topbar {
-  display: none;
-}
-
-.samx-login-grid {
-  flex: 1;
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  min-height: 100dvh;
-}
-
-/* Showcase Panel (Start side: Right in RTL, Left in LTR) */
-.samx-login-showcase {
-  position: relative;
-  display: flex;
-  flex-direction: column;
   align-items: center;
   justify-content: center;
-  min-height: 100%;
-  padding: 36px 40px;
-  background:
-    radial-gradient(circle at 20% 20%, rgba(var(--theme-primary-rgb, 212, 168, 75), 0.16), transparent 55%),
-    linear-gradient(155deg, #0d1629 0%, #111d36 52%, #0a1222 100%);
-  border-inline-end: 1px solid var(--border-subtle);
-  overflow: hidden;
-}
-
-html.light .samx-login-showcase {
-  background:
-    radial-gradient(circle at 20% 20%, rgba(var(--theme-primary-rgb, 212, 168, 75), 0.14), transparent 55%),
-    linear-gradient(155deg, #f8fafc 0%, #eef2f8 55%, #e5ecf6 100%);
-  border-inline-end: 1px solid var(--border-default);
-}
-
-.samx-login-geo-svg {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  color: rgba(148, 163, 184, 0.35);
-  pointer-events: none;
-}
-
-html.light .samx-login-geo-svg {
-  color: rgba(71, 85, 105, 0.22);
-}
-
-.samx-login-showcase-inner {
-  position: relative;
-  z-index: 2;
-  max-width: 440px;
-  width: 100%;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  align-items: flex-start;
-  gap: 18px;
-}
-
-.samx-login-brand-frame {
-  width: 88px;
-  height: 88px;
-  border-radius: 22px;
-  padding: 12px;
-  background: rgba(255, 255, 255, 0.96);
-  border: 1px solid rgba(var(--theme-primary-rgb, 212, 168, 75), 0.48);
-  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.28);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  overflow: hidden;
-}
-
-html.light .samx-login-brand-frame {
-  background: #ffffff;
-  border-color: rgba(var(--theme-primary-rgb, 212, 168, 75), 0.45);
-  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.08);
-}
-
-.samx-login-brand-frame img {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-}
-
-.samx-login-brand-copy {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.samx-login-brand-name {
-  margin: 0;
-  font-size: clamp(28px, 3vw, 38px);
-  font-weight: 900;
-  line-height: 1.15;
-  letter-spacing: -0.01em;
-  color: var(--text-primary);
-}
-
-.samx-login-brand-subtitle {
-  margin: 0;
-  font-size: 15px;
-  line-height: 1.6;
-  color: var(--text-secondary);
-  font-weight: 600;
-}
-
-.samx-login-brand-desc {
-  margin: 0;
-  font-size: 13px;
-  line-height: 1.6;
-  color: var(--text-muted);
-}
-
-.samx-login-value-pills {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 4px;
-}
-
-.samx-login-value-pill {
-  display: inline-flex;
-  align-items: center;
-  padding: 7px 13px;
-  border-radius: 999px;
-  font-size: 12px;
-  font-weight: 700;
-  color: var(--text-secondary);
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(var(--theme-primary-rgb, 212, 168, 75), 0.28);
-  backdrop-filter: blur(8px);
-}
-
-html.light .samx-login-value-pill {
-  background: rgba(255, 255, 255, 0.78);
-  color: #1e293b;
-  border-color: rgba(var(--theme-primary-rgb, 212, 168, 75), 0.4);
-}
-
-/* Form Panel (Opposite side) */
-.samx-login-form-panel {
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  padding: 16px 32px;
-  background: var(--surface-bg);
-  min-width: 0;
+  padding: max(14px, env(safe-area-inset-top)) 16px max(14px, env(safe-area-inset-bottom));
   box-sizing: border-box;
+  overflow-x: hidden;
+  overflow-y: auto;
 }
 
-.samx-login-desktop-topbar {
+.samx-login-stage {
+  width: 100%;
+  max-width: 400px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin: auto 0;
+}
+
+/* Aligned Top Utility Bar (strictly matches card width) */
+.samx-login-topbar {
+  width: 100%;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
+  gap: 8px;
 }
 
 .samx-conn-badge {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  min-height: 36px;
-  padding: 6px 12px;
+  gap: 7px;
+  min-height: 34px;
+  padding: 5px 11px;
   border-radius: 999px;
   font-size: 12px;
   font-weight: 700;
   font-family: inherit;
   cursor: pointer;
-  border: 1px solid var(--border-subtle);
+  border: 1px solid var(--border-default);
   background: var(--surface-1);
   color: var(--text-secondary);
-  transition: border-color 150ms ease, background-color 150ms ease;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: border-color 150ms ease, background-color 150ms ease, color 150ms ease;
 }
 
 .samx-conn-badge:hover:not(:disabled) {
   border-color: var(--border-strong);
+  color: var(--text-primary);
 }
 
 .samx-conn-dot {
-  width: 8px;
-  height: 8px;
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
   flex-shrink: 0;
-  background: #94a3b8;
+  background: var(--text-muted);
 }
 
 .samx-conn-badge.is-online .samx-conn-dot {
   background: #10b981;
-  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.22);
+  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.18);
 }
 
 .samx-conn-badge.is-syncing .samx-conn-dot {
   background: #f59e0b;
-  box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.24);
+  box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.22);
 }
 
 .samx-conn-badge.is-offline .samx-conn-dot {
@@ -18899,26 +18767,28 @@ html.light .samx-login-value-pill {
 }
 
 .samx-login-topbar-controls {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
+  flex-shrink: 0;
 }
 
 .samx-login-ctrl-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  min-height: 36px;
-  min-width: 40px;
-  padding: 6px 12px;
+  gap: 5px;
+  min-height: 34px;
+  min-width: 38px;
+  padding: 5px 10px;
   border-radius: 10px;
-  border: 1px solid var(--border-subtle);
+  border: 1px solid var(--border-default);
   background: var(--surface-1);
   color: var(--text-secondary);
   font-family: inherit;
   font-size: 12px;
   font-weight: 700;
+  white-space: nowrap;
   cursor: pointer;
   transition: border-color 150ms ease, color 150ms ease, background-color 150ms ease;
 }
@@ -18928,53 +18798,87 @@ html.light .samx-login-value-pill {
   color: var(--text-primary);
 }
 
-.samx-login-form-wrap {
-  width: 100%;
-  max-width: 400px;
-  margin: auto;
-  padding: 8px 0;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
+/* Main Centered Card */
 .samx-login-card {
+  width: 100%;
   background: var(--surface-1);
   border: 1px solid var(--border-subtle);
-  border-radius: 20px;
-  padding: 20px 24px;
-  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.22);
+  border-radius: 18px;
+  padding: 28px 24px 24px;
+  box-shadow: var(--shadow-md);
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 15px;
+  box-sizing: border-box;
 }
 
 html.light .samx-login-card {
   background: #ffffff;
   border-color: var(--border-default);
-  box-shadow: 0 14px 36px rgba(15, 23, 42, 0.08);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 8px 24px rgba(15, 23, 42, 0.06);
 }
 
-.samx-login-card-head {
+/* Dynamic White-Label Header (NO harsh bright white box) */
+.samx-login-brand-head {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  align-items: center;
+  text-align: center;
+  gap: 8px;
+  padding-bottom: 4px;
 }
 
-.samx-login-title {
+.samx-login-brand-frame {
+  width: 60px;
+  height: 60px;
+  border-radius: 16px;
+  padding: 8px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+html.light .samx-login-brand-frame {
+  background: var(--surface-2);
+  border-color: var(--border-default);
+}
+
+.samx-login-brand-frame img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+  filter: drop-shadow(0 0 1px rgba(255, 255, 255, 0.65)) drop-shadow(0 1px 6px rgba(255, 255, 255, 0.14));
+}
+
+html.light .samx-login-brand-frame img {
+  filter: none;
+}
+
+.samx-login-brand-name {
   margin: 0;
-  font-size: 20px;
-  font-weight: 900;
+  font-size: 21px;
+  font-weight: 800;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
   color: var(--text-primary);
 }
 
-.samx-login-sub {
+.samx-login-brand-subtitle {
   margin: 0;
-  font-size: 12.5px;
-  color: var(--text-muted);
-  line-height: 1.45;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.5;
+  color: var(--text-secondary);
 }
 
+/* High-Contrast Form Controls */
 .samx-login-field {
   display: flex;
   flex-direction: column;
@@ -18982,9 +18886,9 @@ html.light .samx-login-card {
 }
 
 .samx-login-label {
-  font-size: 12.5px;
-  font-weight: 700;
-  color: var(--text-secondary);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-primary);
 }
 
 .samx-login-input-wrap {
@@ -19006,22 +18910,55 @@ html.light .samx-login-card {
   width: 100%;
   min-height: 46px;
   height: 46px;
-  border-radius: 12px;
-  padding-inline-start: 42px !important;
+  border-radius: 10px;
+  padding-inline-start: 40px !important;
   padding-inline-end: 14px !important;
-  font-size: 14px;
+  font-size: 14.5px;
+  background: var(--surface-2);
+  border: 1px solid var(--border-default);
+  color: var(--text-primary);
   box-sizing: border-box;
+  transition: border-color 150ms ease, box-shadow 150ms ease, background-color 150ms ease;
+}
+
+.samx-login-shell .samx-login-input::placeholder {
+  color: var(--text-muted);
+  opacity: 1;
+}
+
+.samx-login-shell .samx-login-input:hover:not(:disabled) {
+  border-color: var(--border-strong);
+}
+
+.samx-login-shell .samx-login-input:focus,
+.samx-login-shell .samx-login-input:focus-visible {
+  outline: none;
+  background: var(--surface-1);
+  border-color: var(--theme-primary, #d4a84b);
+  box-shadow: var(--focus-ring);
+}
+
+html.light .samx-login-shell .samx-login-input {
+  background: #f8fafc;
+  border-color: #e2e8f0;
+  color: #0f172a;
+}
+
+html.light .samx-login-shell .samx-login-input:focus,
+html.light .samx-login-shell .samx-login-input:focus-visible {
+  background: #ffffff;
+  border-color: var(--theme-primary, #b88926);
 }
 
 .samx-login-shell .samx-login-input--pass {
-  padding-inline-end: 46px !important;
+  padding-inline-end: 44px !important;
 }
 
 .samx-login-pass-toggle {
   position: absolute;
-  inset-inline-end: 4px;
-  width: 38px;
-  height: 38px;
+  inset-inline-end: 5px;
+  width: 36px;
+  height: 36px;
   border: none;
   background: transparent;
   color: var(--text-muted);
@@ -19035,53 +18972,93 @@ html.light .samx-login-card {
 
 .samx-login-pass-toggle:hover {
   color: var(--text-primary);
-  background: var(--surface-2);
+  background: var(--surface-3);
 }
 
+/* Crisp High-Contrast Checkbox */
 .samx-login-remember {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 9px;
   font-size: 13px;
+  font-weight: 500;
   color: var(--text-secondary);
   cursor: pointer;
   user-select: none;
+  align-self: flex-start;
+  padding: 2px 0;
 }
 
-.samx-login-remember input {
-  width: 16px;
-  height: 16px;
-  accent-color: var(--theme-primary, #d4a84b);
+.samx-login-remember input[type="checkbox"] {
+  appearance: none;
+  -webkit-appearance: none;
+  margin: 0;
+  width: 17px;
+  height: 17px;
+  flex-shrink: 0;
+  border-radius: 5px;
+  border: 1.5px solid var(--border-default);
+  background: var(--surface-2);
+  display: inline-grid;
+  place-content: center;
+  cursor: pointer;
+  transition: border-color 150ms ease, background-color 150ms ease, box-shadow 150ms ease;
+}
+
+html.light .samx-login-remember input[type="checkbox"] {
+  border-color: #94a3b8;
+  background: #ffffff;
+}
+
+.samx-login-remember input[type="checkbox"]::after {
+  content: "";
+  width: 9px;
+  height: 9px;
+  transform: scale(0);
+  transition: transform 120ms ease;
+  clip-path: polygon(14% 44%, 0 65%, 50% 100%, 100% 16%, 80% 0%, 43% 62%);
+  background: #09090b;
+}
+
+.samx-login-remember input[type="checkbox"]:checked {
+  background: var(--theme-primary, #d4a84b);
+  border-color: var(--theme-primary, #d4a84b);
+}
+
+.samx-login-remember input[type="checkbox"]:checked::after {
+  transform: scale(1);
+}
+
+.samx-login-remember input[type="checkbox"]:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
 }
 
 .samx-login-error {
-  padding: 11px 14px;
-  border-radius: 11px;
-  background: var(--status-danger-bg, rgba(244, 63, 94, 0.14));
-  border: 1px solid var(--status-danger-border, rgba(244, 63, 94, 0.4));
-  color: #fda4af;
+  padding: 10px 13px;
+  border-radius: 10px;
+  background: var(--status-danger-bg);
+  border: 1px solid var(--status-danger-border);
+  color: var(--status-danger);
   font-size: 13px;
-  font-weight: 700;
-  line-height: 1.5;
-}
-
-html.light .samx-login-error {
-  color: #be123c;
+  font-weight: 600;
+  line-height: 1.45;
 }
 
 .samx-login-submit {
   width: 100%;
   min-height: 48px;
   border: none;
-  border-radius: 12px;
+  border-radius: 10px;
   font-size: 15px;
-  font-weight: 800;
+  font-weight: 700;
+  font-family: inherit;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
-  transition: filter 150ms ease, transform 120ms ease;
+  transition: filter 150ms ease, transform 120ms ease, opacity 150ms ease;
 }
 
 .samx-login-submit:active:not(:disabled) {
@@ -19096,47 +19073,60 @@ html.light .samx-login-error {
 .samx-login-sync-msg {
   margin: 0;
   font-size: 12px;
-  font-weight: 700;
+  font-weight: 600;
   text-align: center;
 }
 
-.samx-login-sync-msg.is-success { color: #34d399; }
-.samx-login-sync-msg.is-error { color: #fb7185; }
-html.light .samx-login-sync-msg.is-success { color: #059669; }
-html.light .samx-login-sync-msg.is-error { color: #e11d48; }
+.samx-login-sync-msg.is-success { color: var(--status-success); }
+.samx-login-sync-msg.is-error { color: var(--status-danger); }
 
-/* v25.4.4: Integrated Compact Quick Biometric Sign-In inside Login Card */
+/* Integrated Secondary Biometric Sign-In (NO username or role shown) */
 .samx-login-bio-section {
-  border-top: 1px solid var(--border-subtle);
-  padding-top: 12px;
-  margin-top: 2px;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 12px;
+  margin-top: 2px;
+}
+
+.samx-login-divider {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.samx-login-divider::before,
+.samx-login-divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--border-subtle);
 }
 
 .samx-login-bio-btn {
   width: 100%;
-  min-height: 44px;
-  padding: 8px 12px;
-  border-radius: 12px;
-  border: 1px solid rgba(var(--theme-primary-rgb, 212, 168, 75), 0.34);
-  background: rgba(var(--theme-primary-rgb, 212, 168, 75), 0.08);
+  min-height: 46px;
+  padding: 9px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--border-default);
+  background: var(--surface-2);
   color: var(--text-primary);
   font-family: inherit;
-  font-size: 13px;
-  font-weight: 700;
+  font-size: 13.5px;
+  font-weight: 600;
   cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 10px;
+  gap: 9px;
   transition: border-color 150ms ease, background-color 150ms ease, transform 120ms ease;
 }
 
 .samx-login-bio-btn:hover {
-  border-color: var(--theme-primary, #d4a84b);
-  background: rgba(var(--theme-primary-rgb, 212, 168, 75), 0.14);
+  border-color: var(--border-strong);
+  background: var(--surface-3);
 }
 
 .samx-login-bio-btn:active {
@@ -19145,23 +19135,20 @@ html.light .samx-login-sync-msg.is-error { color: #e11d48; }
 
 html.light .samx-login-bio-btn {
   background: #f8fafc;
-  border-color: rgba(var(--theme-primary-rgb, 212, 168, 75), 0.45);
+  border-color: #cbd5e1;
   color: #0f172a;
 }
 
 html.light .samx-login-bio-btn:hover {
   background: #f1f5f9;
+  border-color: #94a3b8;
 }
 
 .samx-login-bio-icon {
-  width: 30px;
-  height: 30px;
-  border-radius: 9px;
-  background: rgba(var(--theme-primary-rgb, 212, 168, 75), 0.16);
-  color: var(--theme-primary, #d4a84b);
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  color: var(--theme-primary, #d4a84b);
   flex-shrink: 0;
 }
 
@@ -19170,94 +19157,44 @@ html.light .samx-login-bio-btn:hover {
 }
 
 @keyframes samxPulseBio {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(var(--theme-primary-rgb, 212, 168, 75), 0.45); }
-  50% { box-shadow: 0 0 0 6px rgba(var(--theme-primary-rgb, 212, 168, 75), 0); }
-}
-
-.samx-login-bio-copy {
-  display: inline-flex;
-  align-items: center;
-  min-width: 0;
-}
-
-.samx-login-bio-title {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
-  justify-content: center;
-}
-
-.samx-login-bio-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: #10b981;
-  flex-shrink: 0;
-}
-
-.samx-login-bio-dot.active {
-  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.28);
-}
-
-.samx-login-bio-user {
-  color: var(--text-muted);
-  font-size: 12px;
-  font-weight: 600;
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.45; }
 }
 
 .samx-login-bio-hint {
-  margin: 0;
+  margin: -4px 0 0;
   font-size: 11.5px;
   color: var(--text-muted);
   text-align: center;
   line-height: 1.4;
 }
 
+/* Quiet Clean Footer */
 .samx-login-footer {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: 6px;
   font-size: 12px;
+  font-weight: 500;
   color: var(--text-muted);
-  padding-top: 4px;
+  text-align: center;
 }
 
-/* Mobile & Tablet Login Layout (<= 1023px) */
-@media (max-width: 1023px) {
-  .samx-login-mobile-topbar {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    padding: 10px 14px;
-    background: var(--surface-1);
-    border-bottom: 1px solid var(--border-subtle);
+/* Mobile Compact Fit (zero vertical scroll on 360×800) */
+@media (max-width: 480px) {
+  .samx-login-shell {
+    padding: max(12px, env(safe-area-inset-top)) 14px max(12px, env(safe-area-inset-bottom));
   }
 
-  .samx-login-desktop-topbar {
-    display: none;
-  }
-
-  .samx-login-grid {
-    grid-template-columns: 1fr;
-    min-height: auto;
-    align-content: start;
-  }
-
-  .samx-login-showcase {
-    padding: 18px 16px;
-    border-inline-end: none;
-    border-bottom: 1px solid var(--border-subtle);
-  }
-
-  .samx-login-showcase-inner {
-    max-width: 520px;
-    flex-direction: row;
-    flex-wrap: wrap;
-    align-items: center;
+  .samx-login-stage {
     gap: 12px;
+  }
+
+  .samx-login-card {
+    padding: 22px 18px 20px;
+    border-radius: 16px;
+    gap: 13px;
   }
 
   .samx-login-brand-frame {
@@ -19265,66 +19202,29 @@ html.light .samx-login-bio-btn:hover {
     height: 54px;
     border-radius: 14px;
     padding: 7px;
-    flex-shrink: 0;
-  }
-
-  .samx-login-brand-copy {
-    flex: 1;
-    min-width: 0;
-    gap: 2px;
   }
 
   .samx-login-brand-name {
-    font-size: 20px;
-  }
-
-  .samx-login-brand-subtitle {
-    font-size: 12.5px;
-    line-height: 1.4;
-  }
-
-  .samx-login-brand-desc {
-    display: none;
-  }
-
-  .samx-login-form-panel {
-    padding: 16px 14px 20px;
-    justify-content: flex-start;
-  }
-
-  .samx-login-form-wrap {
-    margin: 0 auto;
-    padding: 4px 0 8px;
-  }
-
-  .samx-login-card {
-    padding: 20px 16px;
-    border-radius: 16px;
-    gap: 13px;
-  }
-
-  .samx-login-title {
     font-size: 19px;
-  }
-}
-
-/* Hide 3 Showcase Pills on <= 768px so Submit button stays above the fold on 360px */
-@media (max-width: 768px) {
-  .samx-login-value-pills {
-    display: none;
-  }
-
-  .samx-conn-badge {
-    font-size: 11px;
-    padding: 5px 10px;
-    min-height: 34px;
   }
 
   .samx-login-ctrl-btn {
+    padding: 5px 8px;
     min-height: 34px;
-    padding: 5px 9px;
   }
 }
+
+@media (max-height: 660px) {
+  .samx-login-card {
+    padding: 18px 20px 16px;
+    gap: 11px;
+  }
+  .samx-login-brand-frame {
+    width: 46px;
+    height: 46px;
+  }
+}
+
 
 /* ========================================================================
    B. STANDALONE TABBED SETTINGS WORKSPACE (Concept 3) & LIVE PREVIEW
@@ -19784,18 +19684,18 @@ html.light .settings-ws-live-pill {
   border-radius: 14px;
   overflow: hidden;
   border: 1px solid var(--border-default);
-  background: #0b1220;
+  background: #09090b;
   min-height: 158px;
 }
 
 .mini-login-frame.is-light {
-  background: #f8fafc;
+  background: #f5f7fa;
 }
 
 .mini-login-showcase {
   padding: 14px 12px;
-  background: linear-gradient(155deg, #101b33 0%, #0b1220 100%);
-  border-inline-end: 1px solid rgba(255, 255, 255, 0.08);
+  background: #121215;
+  border-inline-end: 1px solid #27272a;
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -19804,8 +19704,8 @@ html.light .settings-ws-live-pill {
 }
 
 .mini-login-frame.is-light .mini-login-showcase {
-  background: linear-gradient(155deg, #eef2f8 0%, #e2e8f0 100%);
-  border-inline-end-color: #cbd5e1;
+  background: #f8fafc;
+  border-inline-end-color: #e2e8f0;
 }
 
 .mini-login-logo {
@@ -19929,7 +19829,7 @@ html.light .settings-ws-live-pill {
   border-radius: 14px;
   overflow: hidden;
   border: 1px solid var(--border-default);
-  background: #111a2e;
+  background: #121215;
 }
 
 .mini-report-frame.is-light {

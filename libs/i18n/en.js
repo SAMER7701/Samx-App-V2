@@ -49,11 +49,11 @@
     // ─── Auth ───
     'auth.login.title': 'Login',
     'auth.username': 'Username',
-    'auth.usernamePlaceholder': 'Username',
+    'auth.usernamePlaceholder': 'Enter username',
     'auth.password': 'Password',
     'auth.passwordPlaceholder': '••••••••',
     'auth.remember': 'Remember me for 30 days',
-    'auth.loginBtn': 'Login',
+    'auth.loginBtn': 'Sign In',
     'auth.loggingBtn': '⏳...',
     'auth.logout': 'Logout',
     'auth.welcome': 'Welcome',
@@ -2453,19 +2453,20 @@
     'settingsWs.footer.saveAll': 'Save Changes',
     'settingsWs.footer.resetBranding': 'Reset SAMX Branding',
 
-    // Executive Split-Screen Login (Concept 2)
-    'login.showcase.subtitle': 'SAMX Analytics & Branch Sales Management Platform',
+    // Ultra-Clean Centered Login (v25.4.5)
+    'login.showcase.subtitle': 'SAMX Branch Sales Management System',
     'login.showcase.pillDaily': 'Real-Time Daily Ops',
     'login.showcase.pillIntel': 'Local Statistical Intelligence',
     'login.showcase.pillReports': 'Instant Executive Reports',
-    'login.status.cloudOnline': 'Cloud Connected • D1',
-    'login.status.localReady': 'Local Mode Ready',
-    'login.status.checking': 'Checking connection...',
+    'login.status.cloudOnline': 'Connected',
+    'login.status.localReady': 'Local Mode',
+    'login.status.checking': 'Checking...',
     'login.form.subtitle': 'Enter your credentials to access branch operations and reports',
     'login.form.showPass': 'Show password',
     'login.form.hidePass': 'Hide password',
     'login.theme.toLight': 'Light',
     'login.theme.toDark': 'Dark',
+    'login.dividerOr': 'or',
 
     // Legacy Views Modernization + Empty & Loading States
     'views.searchBranches': 'Search by branch name or code...',

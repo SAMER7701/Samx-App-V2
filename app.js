@@ -1,10 +1,10 @@
 // ================================================================
-//  SAMX v25.4.4 — app.js
+//  SAMX v25.4.5 — app.js
 //  المالك: Smeer.S.A | المطور: SAMX Team
 //  © 2026 SAMX - جميع الحقوق محفوظة
 // ================================================================
 
-const APP_VERSION = '25.4.4';
+const APP_VERSION = '25.4.5';
 const APP_NAME = 'SAMX';
 
 // ================================================================
@@ -12,7 +12,7 @@ const APP_NAME = 'SAMX';
 //  (In-App Interactive Living Documentation Schema)
 // ================================================================
 const SAMX_HELP_CENTER = Object.freeze({
-  version: '25.4.4',
+  version: '25.4.5',
   categories: [
     {
       id: 'routine',
@@ -1315,7 +1315,7 @@ const appInstance = createApp({
       usersRoleFilter: '',
 
       // ============ UI ============
-      darkMode: true,
+      darkMode: false,
       showBackupModal: false,
       showImportModal: false,
       importPreview: [],
@@ -1376,7 +1376,7 @@ const appInstance = createApp({
       settingsTabs: SETTINGS_TABS_CONST,
       settings: {
         fontSize: 15, fontFamily: 'cairo', density: 'normal',
-        themeMode: 'dark', lightTheme: 'classic',
+        themeMode: 'light', lightTheme: 'classic',
         primaryColor: 'gold', customPrimaryHex: '#d4a84b', staffPerPage: 20,
         autoDistribute: true,   // ⭐ v23.9-FIX
         currencyFormat: 'symbol', // ⭐ v23.13: 'symbol' (⃁) أو 'text' (ر.س)
@@ -6223,9 +6223,9 @@ const appInstance = createApp({
     // ⭐ v23.4-FIX: applyTheme — كانت مفقودة! تُستدعى عند mount وتغيير الثيم
     applyTheme() {
       document.documentElement.classList.toggle('light', !this.darkMode);
-      const meta = document.querySelector('meta[name="theme-color"]');
+      const meta = document.querySelector('meta[name="theme-color"]:not([media])') || document.querySelector('meta[name="theme-color"]');
       if (meta) {
-        meta.setAttribute('content', this.darkMode ? '#0b1220' : '#ffffff');
+        meta.setAttribute('content', this.darkMode ? '#09090b' : '#f5f7fa');
       }
     },
     setLanguage(lang) {
@@ -6852,7 +6852,15 @@ const appInstance = createApp({
     async loadSettingsFromStorage() {
       try {
         const saved = JSON.parse(localStorage.getItem('samx_settings_v14') || '{}');
-        if (saved && typeof saved === 'object') this.settings = { ...this.settings, ...saved };
+        if (saved && typeof saved === 'object') {
+          this.settings = { ...this.settings, ...saved };
+          if (!saved.themeMode) {
+            const legacyTheme = localStorage.getItem('samx_theme');
+            if (legacyTheme === 'dark' || legacyTheme === 'light') {
+              this.settings.themeMode = legacyTheme;
+            }
+          }
+        }
       } catch (e) {}
       try {
         const sdb = await this.getDB();
@@ -7022,7 +7030,7 @@ const appInstance = createApp({
       if (!ok) return;
       this.settings = {
         fontSize: 15, fontFamily: 'cairo', density: 'normal',
-        themeMode: 'dark', lightTheme: 'classic',
+        themeMode: 'light', lightTheme: 'classic',
         primaryColor: 'gold', customPrimaryHex: '#d4a84b', staffPerPage: 20,
         autoDistribute: true,
         currencyFormat: 'symbol',
@@ -8351,7 +8359,8 @@ const appInstance = createApp({
         this.yoyManualTotals = JSON.parse(localStorage.getItem('samx_yoyManualTotals')) || {};
         this.attendance = JSON.parse(localStorage.getItem('samx_attendance')) || {};
         this.autoBackups = JSON.parse(localStorage.getItem('samx_auto_backups')) || [];
-        this.darkMode = (localStorage.getItem('samx_theme') || 'dark') === 'dark';
+        const savedTheme = localStorage.getItem('samx_theme');
+        this.darkMode = savedTheme ? savedTheme === 'dark' : false;
         this.loadNotifications();
         this.loadActivityLog();
         this.loadStaffPhotos();

@@ -49,11 +49,11 @@
     // ─── Auth ───
     'auth.login.title': 'تسجيل الدخول',
     'auth.username': 'اسم المستخدم',
-    'auth.usernamePlaceholder': 'اسم المستخدم',
+    'auth.usernamePlaceholder': 'أدخل اسم المستخدم',
     'auth.password': 'كلمة المرور',
     'auth.passwordPlaceholder': '••••••••',
     'auth.remember': 'تذكرني لمدة 30 يوم',
-    'auth.loginBtn': 'دخول',
+    'auth.loginBtn': 'تسجيل الدخول',
     'auth.loggingBtn': '⏳...',
     'auth.logout': 'تسجيل خروج',
     'auth.welcome': 'مرحباً',
@@ -1555,7 +1555,7 @@
     'login.errEmptyCreds': 'أدخل اسم المستخدم وكلمة المرور',
     'login.checkCloud': 'فحص اتصال السحابة',
     'login.biometricScanTitle': 'اضغط للمس البصمة',
-    'login.biometricQuick': 'بصمة الدخول السريع',
+    'login.biometricQuick': 'الدخول السريع بالبصمة',
     'header.helpGuide': 'دليل النظام والمساعدة',
     'header.helpGuideVer': 'دليل النظام والمساعدة (v{version})',
     'header.fullscreenEnter': 'ملء الشاشة',
@@ -2453,19 +2453,20 @@
     'settingsWs.footer.saveAll': 'حفظ التغييرات',
     'settingsWs.footer.resetBranding': 'إعادة هوية SAMX',
 
-    // Executive Split-Screen Login (Concept 2)
-    'login.showcase.subtitle': 'منصة SAMX للتحليلات وإدارة مبيعات الفروع',
+    // Ultra-Clean Centered Login (v25.4.5)
+    'login.showcase.subtitle': 'نظام SAMX لإدارة مبيعات الفروع',
     'login.showcase.pillDaily': 'تشغيل يومي لحظي',
     'login.showcase.pillIntel': 'ذكاء إحصائي محلي',
     'login.showcase.pillReports': 'تقارير تنفيذية فورية',
-    'login.status.cloudOnline': 'متصل بالسحابة • D1',
-    'login.status.localReady': 'الوضع المحلي جاهز',
-    'login.status.checking': 'جارٍ فحص الاتصال...',
+    'login.status.cloudOnline': 'متصل',
+    'login.status.localReady': 'الوضع المحلي',
+    'login.status.checking': 'جارٍ الفحص...',
     'login.form.subtitle': 'أدخل بيانات حسابك للوصول إلى لوحة الفروع والتقارير',
     'login.form.showPass': 'إظهار كلمة المرور',
     'login.form.hidePass': 'إخفاء كلمة المرور',
     'login.theme.toLight': 'فاتح',
     'login.theme.toDark': 'داكن',
+    'login.dividerOr': 'أو',
 
     // Legacy Views Modernization + Empty & Loading States
     'views.searchBranches': 'ابحث باسم الفرع أو الرمز...',

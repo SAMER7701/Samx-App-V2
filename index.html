@@ -1,11 +1,31 @@
 <!DOCTYPE html>
-<html lang="ar" dir="rtl">
+<html lang="ar" dir="rtl" class="light">
 <head>
 <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0b1220">
-  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f1f5f9">
-  <meta name="theme-color" content="#0b1220">
+  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#09090b">
+  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f5f7fa">
+  <meta name="theme-color" content="#f5f7fa">
+  <script>
+    // Apply saved theme before first paint (Clean Fintech Light is default for new users)
+    (function() {
+      try {
+        var t = localStorage.getItem('samx_theme');
+        if (!t) {
+          var s = JSON.parse(localStorage.getItem('samx_settings_v14') || '{}');
+          if (s && s.themeMode === 'dark') t = 'dark';
+          else if (s && s.themeMode === 'auto') {
+            var h = new Date().getHours();
+            t = (h < 6 || h >= 18) ? 'dark' : 'light';
+          }
+        }
+        var isDark = t === 'dark';
+        document.documentElement.classList.toggle('light', !isDark);
+        var mc = document.querySelector('meta[name="theme-color"]:not([media])');
+        if (mc) mc.setAttribute('content', isDark ? '#09090b' : '#f5f7fa');
+      } catch (e) {}
+    })();
+  </script>
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -53,8 +73,8 @@
 <!-- ⭐ v23.13: خط رمز الريال السعودي مضمّن كـ base64 — يعمل بدون إنترنت وعلى كافة الهواتف (iOS / Android) -->
 <link rel="stylesheet" href="libs/saudi-riyal-font.css">
 
-<!-- ⭐ v25.4.4: أنماط التطبيق المحدثة -->
-<link href="styles.css?v=25.4.4" rel="stylesheet">
+<!-- ⭐ v25.4.5: أنماط التطبيق المحدثة -->
+<link href="styles.css?v=25.4.5" rel="stylesheet">
 <!-- Vue 3 -->
 <script src="libs/vue.global.prod.js"></script>
 <!-- Chart.js -->
@@ -74,16 +94,16 @@
 <body>
 
 <!-- ============ LOADING SCREEN ============ -->
-<div id="loading-screen" style="position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#0b1220;z-index:9999;flex-direction:column;gap:20px;">
+<div id="loading-screen" style="position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:var(--bg-app,#f5f7fa);z-index:9999;flex-direction:column;gap:20px;">
   <div style="text-align:center;" class="logo-animate">
-    <div class="logo-badge" style="width:130px;height:130px;border-radius:24px;padding:14px;margin:0 auto 14px;">
-      <img id="loading-logo" src="samx-logo.svg" alt="SAMX" onerror="this.style.display='none'">
+    <div style="width:84px;height:84px;border-radius:20px;padding:12px;margin:0 auto 14px;background:var(--surface-1,#ffffff);border:1px solid var(--border-default,#e2e8f0);display:flex;align-items:center;justify-content:center;">
+      <img id="loading-logo" src="samx-logo.svg" alt="SAMX" style="width:100%;height:100%;object-fit:contain;" onerror="this.style.display='none'">
     </div>
-    <p id="loading-company" style="color:#e6c074;font-weight:800;font-size:20px;margin:0;">SAMX</p>
-    <p id="loading-desc" style="color:#94a3b8;font-size:11px;margin:4px 0 0;letter-spacing:1.5px;">إدارة المبيعات</p>
+    <p id="loading-company" style="color:var(--text-primary,#0f172a);font-weight:800;font-size:20px;margin:0;">SAMX</p>
+    <p id="loading-desc" style="color:var(--text-secondary,#475569);font-size:12px;margin:4px 0 0;">إدارة المبيعات</p>
   </div>
-  <div style="width:50px;height:50px;border:4px solid #243356;border-top-color:#d4a84b;border-radius:50%;animation:spin 1s linear infinite;"></div>
-  <p style="color:#94a3b8;font-size:12px;margin:0;">جارٍ التحميل...</p>
+  <div style="width:40px;height:40px;border:3px solid var(--border-default,#e2e8f0);border-top-color:var(--theme-primary,#d4a84b);border-radius:50%;animation:spin 1s linear infinite;"></div>
+  <p style="color:var(--text-muted,#64748b);font-size:12px;margin:0;">جارٍ التحميل...</p>
 </div>
 
 <!-- Confetti Container -->
@@ -208,279 +228,192 @@
   </transition>
 
   <!-- ============================================================
-       EXECUTIVE SPLIT-SCREEN WHITE-LABEL LOGIN (v25.4.3 — Concept 2)
-       Isolated from App Shell · 50/50 Desktop Split · Compact Mobile Hero
+       ULTRA-CLEAN CENTERED WHITE-LABEL LOGIN (v25.4.5)
+       Isolated from App Shell · max-width: 400px · 100dvh Zero-Scroll
        ============================================================ -->
   <div v-if="!currentUser" class="samx-login-shell" data-testid="login-screen">
-    <!-- Mobile/Tablet Slim Top Utility Bar (<= 1023px) -->
-    <div class="samx-login-mobile-topbar">
-      <button
-        type="button"
-        class="samx-conn-badge"
-        :class="cloudSyncStatus === 'syncing' ? 'is-syncing' : (onlineStatus ? 'is-online' : 'is-offline')"
-        @click="checkCloudHealth(true)"
-        :disabled="cloudSyncStatus === 'syncing'"
-        data-testid="login-conn-badge-mobile"
-      >
-        <span class="samx-conn-dot" aria-hidden="true"></span>
-        <span>{{ cloudSyncStatus === 'syncing' ? t('login.status.checking') : (onlineStatus ? t('login.status.cloudOnline') : t('login.status.localReady')) }}</span>
-      </button>
-      <div class="samx-login-topbar-controls">
+    <div class="samx-login-stage">
+      <!-- Aligned Top Utility Bar (strictly matches card width) -->
+      <div class="samx-login-topbar" data-testid="login-topbar">
         <button
           type="button"
-          class="samx-login-ctrl-btn"
-          @click="setLanguage(currentLang === 'ar' ? 'en' : 'ar')"
-          :aria-label="currentLang === 'ar' ? 'Switch to English' : 'التبديل للعربية'"
-          data-testid="login-lang-toggle-mobile"
-        >{{ currentLang === 'ar' ? 'EN' : 'AR' }}</button>
-        <button
-          type="button"
-          class="samx-login-ctrl-btn"
-          @click="toggleTheme()"
-          :aria-label="darkMode ? t('shell.sidebar.themeLight') : t('shell.sidebar.themeDark')"
-          data-testid="login-theme-toggle-mobile"
+          class="samx-conn-badge"
+          :class="cloudSyncStatus === 'syncing' ? 'is-syncing' : (onlineStatus ? 'is-online' : 'is-offline')"
+          @click="checkCloudHealth(true)"
+          :disabled="cloudSyncStatus === 'syncing'"
+          :title="t('login.checkCloud')"
+          data-testid="login-conn-badge"
         >
-          <svg v-if="darkMode" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <circle cx="12" cy="12" r="5" />
-            <line x1="12" y1="1" x2="12" y2="3" /><line x1="12" y1="21" x2="12" y2="23" />
-            <line x1="4.22" y1="4.22" x2="5.64" y2="5.64" /><line x1="18.36" y1="18.36" x2="19.78" y2="19.78" />
-            <line x1="1" y1="12" x2="3" y2="12" /><line x1="21" y1="12" x2="23" y2="12" />
-            <line x1="4.22" y1="19.78" x2="5.64" y2="18.36" /><line x1="18.36" y1="5.64" x2="19.78" y2="4.22" />
-          </svg>
-          <svg v-else viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
-          </svg>
+          <span class="samx-conn-dot" aria-hidden="true"></span>
+          <span>{{ cloudSyncStatus === 'syncing' ? t('login.status.checking') : (onlineStatus ? t('login.status.cloudOnline') : t('login.status.localReady')) }}</span>
         </button>
+
+        <div class="samx-login-topbar-controls">
+          <button
+            type="button"
+            class="samx-login-ctrl-btn"
+            @click="setLanguage(currentLang === 'ar' ? 'en' : 'ar')"
+            :aria-label="currentLang === 'ar' ? 'Switch to English' : 'التبديل للعربية'"
+            data-testid="login-lang-toggle"
+          >
+            <span>{{ currentLang === 'ar' ? 'EN' : 'AR' }}</span>
+          </button>
+          <button
+            type="button"
+            class="samx-login-ctrl-btn"
+            @click="toggleTheme()"
+            :aria-label="darkMode ? t('shell.sidebar.themeLight') : t('shell.sidebar.themeDark')"
+            data-testid="login-theme-toggle"
+          >
+            <svg v-if="darkMode" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="5" />
+              <line x1="12" y1="1" x2="12" y2="3" /><line x1="12" y1="21" x2="12" y2="23" />
+              <line x1="4.22" y1="4.22" x2="5.64" y2="5.64" /><line x1="18.36" y1="18.36" x2="19.78" y2="19.78" />
+              <line x1="1" y1="12" x2="3" y2="12" /><line x1="21" y1="12" x2="23" y2="12" />
+              <line x1="4.22" y1="19.78" x2="5.64" y2="18.36" /><line x1="18.36" y1="5.64" x2="19.78" y2="4.22" />
+            </svg>
+            <svg v-else viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+            </svg>
+            <span>{{ darkMode ? t('login.theme.toLight') : t('login.theme.toDark') }}</span>
+          </button>
+        </div>
       </div>
-    </div>
 
-    <!-- Split Grid: Start side = White-Label Showcase (Right in RTL, Left in LTR) | Opposite = Login Form -->
-    <div class="samx-login-grid">
-      <!-- PANEL 1: DYNAMIC WHITE-LABEL SHOWCASE -->
-      <section class="samx-login-showcase" data-testid="login-showcase-panel">
-        <!-- Geometric SVG Executive Backdrop (responds smoothly to --theme-primary, 100% offline) -->
-        <svg class="samx-login-geo-svg" viewBox="0 0 640 720" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-          <defs>
-            <pattern id="samxLoginGrid" width="48" height="48" patternUnits="userSpaceOnUse">
-              <path d="M 48 0 L 0 0 0 48" fill="none" stroke="currentColor" stroke-width="0.7" opacity="0.22" />
-            </pattern>
-            <linearGradient id="samxLoginCurveGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stop-color="var(--theme-primary, #d4a84b)" stop-opacity="0.32" />
-              <stop offset="100%" stop-color="var(--theme-secondary, #e6c074)" stop-opacity="0.03" />
-            </linearGradient>
-          </defs>
-          <rect width="640" height="720" fill="url(#samxLoginGrid)" />
-          <path d="M-20 560 C 110 510, 175 430, 290 445 C 405 460, 470 315, 660 250 L 660 740 L -20 740 Z" fill="url(#samxLoginCurveGrad)" />
-          <path d="M-20 560 C 110 510, 175 430, 290 445 C 405 460, 470 315, 660 250" fill="none" stroke="var(--theme-primary, #d4a84b)" stroke-width="2" opacity="0.55" />
-          <path d="M-20 620 C 140 580, 220 520, 360 535 C 470 546, 540 430, 660 390" fill="none" stroke="var(--theme-secondary, #e6c074)" stroke-width="1.4" stroke-dasharray="6 6" opacity="0.4" />
-          <circle cx="290" cy="445" r="5" fill="var(--theme-primary, #d4a84b)" opacity="0.7" />
-          <circle cx="482" cy="336" r="6" fill="var(--theme-secondary, #e6c074)" opacity="0.75" />
-        </svg>
-
-        <div class="samx-login-showcase-inner">
+      <!-- Centered Clean Login Card -->
+      <form class="samx-login-card" @submit.prevent="doLogin" novalidate data-testid="login-card">
+        <!-- Dynamic White-Label Header (neutral glass logo frame) -->
+        <div class="samx-login-brand-head">
           <div class="samx-login-brand-frame">
             <img :src="activeLogo" :alt="activeCompanyName" onerror="this.style.display='none'">
           </div>
-          <div class="samx-login-brand-copy">
-            <h1 class="samx-login-brand-name" data-testid="login-company-name">{{ activeCompanyName }}</h1>
-            <p class="samx-login-brand-subtitle">{{ t('login.showcase.subtitle') }}</p>
-          </div>
-          <!-- 3 Lightweight Translucent Value Pills (Hidden on <= 768px to keep mobile above the fold) -->
-          <div class="samx-login-value-pills" data-testid="login-value-pills">
-            <span class="samx-login-value-pill">{{ t('login.showcase.pillDaily') }}</span>
-            <span class="samx-login-value-pill">{{ t('login.showcase.pillIntel') }}</span>
-            <span class="samx-login-value-pill">{{ t('login.showcase.pillReports') }}</span>
+          <h1 class="samx-login-brand-name" data-testid="login-company-name">{{ activeCompanyName }}</h1>
+          <p class="samx-login-brand-subtitle">{{ t('login.showcase.subtitle') }}</p>
+        </div>
+
+        <div class="samx-login-field">
+          <label for="samx-login-username" class="samx-login-label">{{ t('auth.username') }}</label>
+          <div class="samx-login-input-wrap">
+            <span class="samx-login-input-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                <circle cx="12" cy="7" r="4" />
+              </svg>
+            </span>
+            <input
+              id="samx-login-username"
+              v-model.trim="loginForm.username"
+              type="text"
+              class="input samx-login-input"
+              :placeholder="t('auth.usernamePlaceholder')"
+              autocomplete="username"
+              data-testid="login-username-input"
+            >
           </div>
         </div>
-      </section>
 
-      <!-- PANEL 2: EXECUTIVE LOGIN FORM -->
-      <section class="samx-login-form-panel" data-testid="login-form-panel">
-        <!-- Desktop Top Utility Bar (>= 1024px) -->
-        <div class="samx-login-desktop-topbar">
-          <button
-            type="button"
-            class="samx-conn-badge"
-            :class="cloudSyncStatus === 'syncing' ? 'is-syncing' : (onlineStatus ? 'is-online' : 'is-offline')"
-            @click="checkCloudHealth(true)"
-            :disabled="cloudSyncStatus === 'syncing'"
-            :title="t('login.checkCloud')"
-            data-testid="login-conn-badge"
-          >
-            <span class="samx-conn-dot" aria-hidden="true"></span>
-            <span>{{ cloudSyncStatus === 'syncing' ? t('login.status.checking') : (onlineStatus ? t('login.status.cloudOnline') : t('login.status.localReady')) }}</span>
-          </button>
-
-          <div class="samx-login-topbar-controls">
+        <div class="samx-login-field">
+          <label for="samx-login-password" class="samx-login-label">{{ t('auth.password') }}</label>
+          <div class="samx-login-input-wrap">
+            <span class="samx-login-input-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+                <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+              </svg>
+            </span>
+            <input
+              id="samx-login-password"
+              v-model="loginForm.password"
+              :type="showLoginPassword ? 'text' : 'password'"
+              class="input samx-login-input samx-login-input--pass"
+              :placeholder="t('auth.passwordPlaceholder')"
+              autocomplete="current-password"
+              data-testid="login-password-input"
+            >
             <button
               type="button"
-              class="samx-login-ctrl-btn"
-              @click="setLanguage(currentLang === 'ar' ? 'en' : 'ar')"
-              :aria-label="currentLang === 'ar' ? 'Switch to English' : 'التبديل للعربية'"
-              data-testid="login-lang-toggle"
+              @click="showLoginPassword = !showLoginPassword"
+              class="samx-login-pass-toggle"
+              :aria-label="showLoginPassword ? t('login.form.hidePass') : t('login.form.showPass')"
+              :title="showLoginPassword ? t('login.form.hidePass') : t('login.form.showPass')"
+              data-testid="login-password-toggle"
             >
-              <span>{{ currentLang === 'ar' ? 'EN' : 'AR' }}</span>
-            </button>
-            <button
-              type="button"
-              class="samx-login-ctrl-btn"
-              @click="toggleTheme()"
-              :aria-label="darkMode ? t('shell.sidebar.themeLight') : t('shell.sidebar.themeDark')"
-              data-testid="login-theme-toggle"
-            >
-              <svg v-if="darkMode" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <circle cx="12" cy="12" r="5" />
-                <line x1="12" y1="1" x2="12" y2="3" /><line x1="12" y1="21" x2="12" y2="23" />
-                <line x1="4.22" y1="4.22" x2="5.64" y2="5.64" /><line x1="18.36" y1="18.36" x2="19.78" y2="19.78" />
-                <line x1="1" y1="12" x2="3" y2="12" /><line x1="21" y1="12" x2="23" y2="12" />
-                <line x1="4.22" y1="19.78" x2="5.64" y2="18.36" /><line x1="18.36" y1="5.64" x2="19.78" y2="4.22" />
+              <svg v-if="showLoginPassword" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94" />
+                <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19" />
+                <line x1="1" y1="1" x2="23" y2="23" />
               </svg>
-              <svg v-else viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+              <svg v-else viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+                <circle cx="12" cy="12" r="3" />
               </svg>
-              <span>{{ darkMode ? t('login.theme.toLight') : t('login.theme.toDark') }}</span>
             </button>
           </div>
         </div>
 
-        <!-- Centered Form Container (max-width: 400px) -->
-        <div class="samx-login-form-wrap">
-          <form class="samx-login-card" @submit.prevent="doLogin" novalidate>
-            <div class="samx-login-card-head">
-              <h2 class="samx-login-title">{{ t('auth.login.title') }}</h2>
-              <p class="samx-login-sub">{{ t('login.form.subtitle') }}</p>
-            </div>
+        <label class="samx-login-remember">
+          <input type="checkbox" v-model="rememberMe">
+          <span>{{ t('auth.remember') }}</span>
+        </label>
 
-            <div class="samx-login-field">
-              <label for="samx-login-username" class="samx-login-label">{{ t('auth.username') }}</label>
-              <div class="samx-login-input-wrap">
-                <span class="samx-login-input-icon" aria-hidden="true">
-                  <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
-                    <circle cx="12" cy="7" r="4" />
-                  </svg>
-                </span>
-                <input
-                  id="samx-login-username"
-                  v-model.trim="loginForm.username"
-                  type="text"
-                  class="input samx-login-input"
-                  :placeholder="t('auth.usernamePlaceholder')"
-                  autocomplete="username"
-                  data-testid="login-username-input"
-                >
-              </div>
-            </div>
-
-            <div class="samx-login-field">
-              <label for="samx-login-password" class="samx-login-label">{{ t('auth.password') }}</label>
-              <div class="samx-login-input-wrap">
-                <span class="samx-login-input-icon" aria-hidden="true">
-                  <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
-                    <path d="M7 11V7a5 5 0 0 1 10 0v4" />
-                  </svg>
-                </span>
-                <input
-                  id="samx-login-password"
-                  v-model="loginForm.password"
-                  :type="showLoginPassword ? 'text' : 'password'"
-                  class="input samx-login-input samx-login-input--pass"
-                  :placeholder="t('auth.passwordPlaceholder')"
-                  autocomplete="current-password"
-                  data-testid="login-password-input"
-                >
-                <button
-                  type="button"
-                  @click="showLoginPassword = !showLoginPassword"
-                  class="samx-login-pass-toggle"
-                  :aria-label="showLoginPassword ? t('login.form.hidePass') : t('login.form.showPass')"
-                  :title="showLoginPassword ? t('login.form.hidePass') : t('login.form.showPass')"
-                  data-testid="login-password-toggle"
-                >
-                  <svg v-if="showLoginPassword" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94" />
-                    <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19" />
-                    <line x1="1" y1="1" x2="23" y2="23" />
-                  </svg>
-                  <svg v-else viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
-                    <circle cx="12" cy="12" r="3" />
-                  </svg>
-                </button>
-              </div>
-            </div>
-
-            <label class="samx-login-remember">
-              <input type="checkbox" v-model="rememberMe">
-              <span>{{ t('auth.remember') }}</span>
-            </label>
-
-            <div v-if="loginError" class="samx-login-error shake" role="alert" data-testid="login-error-box">
-              <span>{{ loginError }}</span>
-            </div>
-
-            <button
-              type="submit"
-              :disabled="loggingIn"
-              class="btn-gold samx-login-submit"
-              data-testid="login-submit-btn"
-            >
-              <span v-if="loggingIn" class="samx-btn-spinner" aria-hidden="true"></span>
-              <span>{{ loggingIn ? t('auth.loggingBtn') : t('auth.loginBtn') }}</span>
-            </button>
-
-            <transition name="fade">
-              <p v-if="loginSyncMsg" class="samx-login-sync-msg" :class="loginSyncMsgType === 'success' ? 'is-success' : 'is-error'">
-                {{ loginSyncMsg }}
-              </p>
-            </transition>
-
-            <!-- Integrated Compact Biometric Sign-In (inside login card under subtle divider) -->
-            <transition name="fade">
-              <div v-if="biometricBinding && biometricsSupported"
-                   class="samx-login-bio-section"
-                   data-testid="login-biometric-section">
-                <button type="button"
-                        class="samx-login-bio-btn"
-                        :class="{ 'is-active': isBiometricActive }"
-                        @click="triggerBiometricAuth()"
-                        :title="t('login.biometricScanTitle')"
-                        aria-label="Biometric Sign-in"
-                        data-testid="login-biometric-btn">
-                  <span class="samx-login-bio-icon" :class="{ 'pulsing': isBiometricActive }" aria-hidden="true">
-                    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-                      <path d="M12 10a2 2 0 0 0-2 2c0 1.02-.1 2.51-.26 3" />
-                      <path d="M14 13.12c0 2.38 0 6.38-1 8.88" />
-                      <path d="M2 16h.01" />
-                      <path d="M21.8 16c.2-2 .131-5.354 0-6" />
-                      <path d="M9 6.8a6 6 0 0 1 9 5.2v2" />
-                      <path d="M5 10.8A10 10 0 0 1 19 6" />
-                      <path d="M12 2A10 10 0 0 0 2 12c0 2.44.88 4.67 2.33 6.4" />
-                      <path d="M17 19.5a10.9 10.9 0 0 0 2.87-3.5" />
-                    </svg>
-                  </span>
-                  <span class="samx-login-bio-copy">
-                    <span class="samx-login-bio-title">
-                      <span class="samx-login-bio-dot" :class="{ 'active': isBiometricActive }" aria-hidden="true"></span>
-                      <span>{{ t('login.biometricQuick') }}</span>
-                      <span class="samx-login-bio-user">({{ biometricBinding.userName || biometricBinding.username }})</span>
-                    </span>
-                  </span>
-                </button>
-                <p v-if="biometricHint" class="samx-login-bio-hint">{{ biometricHint }}</p>
-              </div>
-            </transition>
-          </form>
+        <div v-if="loginError" class="samx-login-error shake" role="alert" data-testid="login-error-box">
+          <span>{{ loginError }}</span>
         </div>
 
-        <!-- Calm Version Footer -->
-        <footer class="samx-login-footer">
-          <span class="tabular-num">SAMX v{{ appVersion }}</span>
-          <span aria-hidden="true">·</span>
-          <span>{{ activeCopyright }}</span>
-        </footer>
-      </section>
+        <button
+          type="submit"
+          :disabled="loggingIn"
+          class="btn-gold samx-login-submit"
+          data-testid="login-submit-btn"
+        >
+          <span v-if="loggingIn" class="samx-btn-spinner" aria-hidden="true"></span>
+          <span>{{ loggingIn ? t('auth.loggingBtn') : t('auth.loginBtn') }}</span>
+        </button>
+
+        <transition name="fade">
+          <p v-if="loginSyncMsg" class="samx-login-sync-msg" :class="loginSyncMsgType === 'success' ? 'is-success' : 'is-error'">
+            {{ loginSyncMsg }}
+          </p>
+        </transition>
+
+        <!-- Integrated Secondary Biometric Sign-In (NO account role or username exposed before login) -->
+        <transition name="fade">
+          <div v-if="biometricBinding && biometricsSupported"
+               class="samx-login-bio-section"
+               data-testid="login-biometric-section">
+            <div class="samx-login-divider" aria-hidden="true">
+              <span>{{ t('login.dividerOr') }}</span>
+            </div>
+            <button type="button"
+                    class="samx-login-bio-btn"
+                    :class="{ 'is-active': isBiometricActive }"
+                    @click="triggerBiometricAuth()"
+                    :title="t('login.biometricScanTitle')"
+                    :aria-label="t('login.biometricQuick')"
+                    data-testid="login-biometric-btn">
+              <span class="samx-login-bio-icon" :class="{ 'pulsing': isBiometricActive }" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M12 10a2 2 0 0 0-2 2c0 1.02-.1 2.51-.26 3" />
+                  <path d="M14 13.12c0 2.38 0 6.38-1 8.88" />
+                  <path d="M2 16h.01" />
+                  <path d="M21.8 16c.2-2 .131-5.354 0-6" />
+                  <path d="M9 6.8a6 6 0 0 1 9 5.2v2" />
+                  <path d="M5 10.8A10 10 0 0 1 19 6" />
+                  <path d="M12 2A10 10 0 0 0 2 12c0 2.44.88 4.67 2.33 6.4" />
+                  <path d="M17 19.5a10.9 10.9 0 0 0 2.87-3.5" />
+                </svg>
+              </span>
+              <span>{{ t('login.biometricQuick') }}</span>
+            </button>
+            <p v-if="biometricHint" class="samx-login-bio-hint">{{ biometricHint }}</p>
+          </div>
+        </transition>
+      </form>
+
+      <!-- Quiet Footer (BiDi-safe version string) -->
+      <footer class="samx-login-footer" data-testid="login-footer">
+        <span dir="ltr" class="tabular-num">SAMX • v{{ appVersion }}</span>
+      </footer>
     </div>
   </div>
   <!-- ============ MAIN APP (v25.4.1 Adaptive App Shell) ============ -->
@@ -9842,8 +9775,8 @@
   </section>
 </div>
 
-<script src="libs/stats-engine.js?v=25.4.4"></script>
-<script src="app.js?v=25.4.4"></script>
+<script src="libs/stats-engine.js?v=25.4.5"></script>
+<script src="app.js?v=25.4.5"></script>
 <script>
 // v19: تحديث شاشة التحميل بالهوية المخصصة
 (function() {
