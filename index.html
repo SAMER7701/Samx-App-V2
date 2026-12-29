@@ -73,8 +73,8 @@
 <!-- ⭐ v23.13: خط رمز الريال السعودي مضمّن كـ base64 — يعمل بدون إنترنت وعلى كافة الهواتف (iOS / Android) -->
 <link rel="stylesheet" href="libs/saudi-riyal-font.css">
 
-<!-- ⭐ v25.4.7: أنماط التطبيق المحدثة -->
-<link href="styles.css?v=25.4.7" rel="stylesheet">
+<!-- ⭐ v25.4.9: أنماط التطبيق المحدثة -->
+<link href="styles.css?v=25.4.9" rel="stylesheet">
 <!-- Vue 3 -->
 <script src="libs/vue.global.prod.js"></script>
 <!-- Chart.js -->
@@ -227,8 +227,70 @@
     </div>
   </transition>
 
+  <!-- ============ Cloud Re-Auth Modal (Local-Only Session Renewal — v25.4.8) ============ -->
+  <transition name="fade">
+    <div v-if="showCloudReauthModal && currentUser" class="lock-overlay cloud-reauth-overlay" data-testid="cloud-reauth-modal" @click.self="closeCloudReauthModal">
+      <div class="card auth-card-pro cloud-reauth-card">
+        <div class="cloud-reauth-head">
+          <div class="cloud-reauth-icon" aria-hidden="true">☁️</div>
+          <h2 class="cloud-reauth-title">{{ currentLang === 'en' ? 'Renew Cloud Session' : 'تجديد الدخول السحابي' }}</h2>
+          <p class="cloud-reauth-sub">
+            {{ currentLang === 'en'
+              ? 'Your local records stay completely safe and will sync immediately after signing in.'
+              : 'بياناتك المحلية محفوظة بالكامل ولن تُفقد، وسيتم رفع السجلات المعلّقة فور تجديد الدخول.' }}
+          </p>
+        </div>
+        <div class="cloud-reauth-user">
+          <span>{{ currentUser.fullName }}</span>
+          <span class="cloud-reauth-username" dir="ltr">@{{ currentUser.username }}</span>
+        </div>
+        <div class="form-group-pro">
+          <label class="form-label-pro" for="cloud-reauth-pass">{{ currentLang === 'en' ? 'Password' : 'كلمة المرور' }}</label>
+          <div class="input-icon-group">
+            <span class="input-leading-icon" aria-hidden="true">🔑</span>
+            <input
+              id="cloud-reauth-pass"
+              v-model="cloudReauthPassword"
+              :type="showCloudReauthPassword ? 'text' : 'password'"
+              @keyup.enter="submitCloudReauth"
+              class="input input-with-icon input-with-toggle"
+              style="width:100%;font-size:16px;min-height:48px;"
+              :placeholder="currentLang === 'en' ? 'Enter your password' : 'أدخل كلمة المرور'"
+              autocomplete="current-password"
+              data-testid="cloud-reauth-password"
+            >
+            <button type="button" @click="showCloudReauthPassword = !showCloudReauthPassword" class="password-toggle-btn" :title="showCloudReauthPassword ? 'إخفاء' : 'إظهار'">
+              {{ showCloudReauthPassword ? '🙈' : '👁️' }}
+            </button>
+          </div>
+        </div>
+        <label class="cloud-reauth-remember">
+          <input type="checkbox" v-model="cloudReauthRememberMe">
+          <span>{{ currentLang === 'en' ? 'Keep cloud session active (30 days)' : 'تذكر جلسة المزامنة السحابية (30 يوماً)' }}</span>
+        </label>
+        <p v-if="cloudReauthError" class="cloud-reauth-err" role="alert">⚠️ {{ cloudReauthError }}</p>
+        <div class="cloud-reauth-actions">
+          <button
+            type="button"
+            class="btn-gold cloud-reauth-submit"
+            :disabled="cloudReauthLoading"
+            @click="submitCloudReauth"
+            data-testid="cloud-reauth-submit-btn"
+          >
+            {{ cloudReauthLoading
+              ? (currentLang === 'en' ? 'Connecting...' : 'جاري الربط...')
+              : (currentLang === 'en' ? 'Renew & Sync Now' : 'تجديد ومزامنة الآن') }}
+          </button>
+          <button type="button" class="btn-ghost cloud-reauth-cancel" :disabled="cloudReauthLoading" @click="closeCloudReauthModal">
+            {{ currentLang === 'en' ? 'Later' : 'لاحقاً' }}
+          </button>
+        </div>
+      </div>
+    </div>
+  </transition>
+
   <!-- ============================================================
-       ULTRA-CLEAN CENTERED WHITE-LABEL LOGIN (v25.4.7)
+       ULTRA-CLEAN CENTERED WHITE-LABEL LOGIN (v25.4.8)
        Isolated from App Shell · max-width: 400px · 100dvh Zero-Scroll
        ============================================================ -->
   <div v-if="!currentUser" class="samx-login-shell" data-testid="login-screen">
@@ -737,7 +799,7 @@
                 type="button"
                 class="sidebar-sync-btn"
                 :class="'is-' + syncBadgeState"
-                @click="syncNow()"
+                @click="onSyncBadgeClick()"
                 :disabled="cloudSyncStatus === 'syncing'"
                 :title="syncBadgeTitle"
                 :aria-label="syncBadgeTitle"
@@ -1018,6 +1080,29 @@
       <!-- ============ MAIN ============ -->
       <main class="main-container app-shell-main">
 
+        <!-- ⭐ v25.4.8: شريط تنبيه الجلسة المحلية فقط مع زر مباشر لتجديد الدخول السحابي دون فقدان البيانات -->
+        <div v-if="currentUser && syncBadgeState === 'reauth'" class="local-session-banner" role="status" data-testid="local-session-banner">
+          <div class="local-session-banner-text">
+            <span class="local-session-dot" aria-hidden="true"></span>
+            <span>
+              {{ currentLang === 'en'
+                ? 'Local session — sign in again to sync with the cloud'
+                : 'جلسة محلية — أعد الدخول للمزامنة' }}
+              <template v-if="pendingSyncCount > 0">
+                ({{ currentLang === 'en' ? `${pendingSyncCount} pending` : `${pendingSyncCount} معلّق` }})
+              </template>
+            </span>
+          </div>
+          <button
+            type="button"
+            class="local-session-renew-btn"
+            @click="openCloudReauthModal()"
+            data-testid="cloud-reauth-open-btn"
+          >
+            {{ currentLang === 'en' ? 'Renew cloud sign-in' : 'تجديد الدخول السحابي' }}
+          </button>
+        </div>
+
         <!-- ============================================================
              MOBILE LIVE BENTO HUB (Home / Welcome Screen — v25.4.1)
              Displays real live figures from app state & SAMXStatsEngine
@@ -1036,7 +1121,7 @@
               type="button"
               class="bento-status-conn"
               :class="'is-' + syncBadgeState"
-              @click="syncNow()"
+              @click="onSyncBadgeClick()"
               :disabled="cloudSyncStatus === 'syncing'"
               :title="syncBadgeTitle"
               :aria-label="syncBadgeTitle"
@@ -1444,7 +1529,7 @@
                   type="button"
                   class="dash-sync-btn"
                   :class="'is-' + syncBadgeState"
-                  @click="syncNow()"
+                  @click="onSyncBadgeClick()"
                   :disabled="cloudSyncStatus === 'syncing'"
                   :title="syncBadgeTitle"
                   :aria-label="syncBadgeTitle"
@@ -2587,20 +2672,20 @@
                ⭐ v23.2: بطاقة ملخص اليوم (Daily Summary Card)
                ============================================================ -->
           <div class="daily-summary-wrapper">
-            <!-- ⭐ v25.3.17: تم نقل أزرار بطاقة اليوم والمعاينة إلى شريط الإجراءات العائم لمنع التكرار -->
+            <!-- ⭐ v25.4.9: بطاقة مشاركة اليوم Clean Fintech الفاتحة (4:5 — 1080×1350) -->
             <div class="daily-summary-card" :class="summaryStaffDensityClass" :dir="langDir" ref="inlineSummaryCard" v-show="showInlineSummaryCard">
-              <!-- 1. Identity Header (Dashboard Header Bar) -->
+              <!-- 1. Header -->
               <div class="summary-header summary-header-bar">
                 <div class="summary-brand-top summary-header-identity">
                   <div class="summary-brand-lockup">
-                    <div class="summary-logo">
+                    <div class="summary-logo" v-if="activeLogo">
                       <img :src="activeLogo" :alt="activeCompanyName" onerror="this.style.display='none'">
                     </div>
                     <div class="summary-title-block">
                       <h3>{{ activeCompanyName }}</h3>
+                      <p class="summary-branch-subtitle">{{ selectedBranch ? selectedBranch.name : activeCompanyDesc }}</p>
                     </div>
                   </div>
-                  <p class="summary-branch-subtitle">{{ selectedBranch ? selectedBranch.name : activeCompanyDesc }}</p>
                 </div>
                 <div class="summary-header-meta">
                   <div class="summary-report-pill">{{ t('summary.reportBadge') }}</div>
@@ -2610,135 +2695,37 @@
                 </div>
               </div>
 
-              <!-- 2. Main Hero Sales Card -->
+              <!-- 2. Hero KPI Card -->
               <div class="summary-main-card">
-                <div class="summary-main-top-label">
-                  <span>{{ t('summary.label.totalSales') }}</span>
+                <div class="summary-main-top-label">{{ t('summary.label.totalSales') }}</div>
+                <div class="summary-main-amount-wrap" dir="ltr">
+                  <span class="summary-big-number">{{ formatNum(branchSales) }}</span>
+                  <span class="summary-hero-currency">{{ currencySymbol }}</span>
                 </div>
-                <div class="summary-main-body">
-                  <div class="summary-main-amount-wrap">
-                    <span class="summary-big-number">{{ formatNum(branchSales) }}</span>
-                    <span class="summary-hero-currency">{{ currencySymbol }}</span>
-                  </div>
-                  <div class="summary-hero-badge" :class="'tone-' + summaryTargetsData.basic.tone">
-                    <div class="summary-hero-badge-pct">
-                      <span class="summary-hero-arrow">{{ summaryTargetsData.basic.pct === null ? '' : (summaryTargetsData.basic.pct >= 100 ? '↗' : '↘') }}</span>
-                      <span>{{ summaryTargetsData.basic.pctText }}</span>
-                    </div>
-                    <span class="summary-hero-badge-sub">
-                      {{ summaryTargetsData.basic.hasTarget ? t('summary.label.ofBasicTarget') : t('summary.label.noTargetShort') }}
-                    </span>
-                  </div>
+                <div class="summary-hero-badge" :class="'tone-' + summaryTargetsData.basic.tone">
+                  <span class="summary-hero-badge-pct" dir="ltr">{{ summaryTargetsData.basic.pctText }}</span>
+                  <span class="summary-hero-badge-sub">
+                    {{ summaryTargetsData.basic.hasTarget ? t('summary.label.ofBasicTarget') : t('summary.label.noTargetShort') }}
+                  </span>
                 </div>
               </div>
 
-              <!-- 3. Daily Target Levels (3 Equal Horizontal Columns) -->
-              <div class="summary-panel summary-targets-panel">
-                <div class="summary-panel-head centered">
-                  <span>{{ t('summary.label.targetsSection') }}</span>
-                </div>
-                <div class="summary-targets">
-                  <div v-for="tier in [summaryTargetsData.basic, summaryTargetsData.challenge, summaryTargetsData.champions]"
-                       :key="tier.key"
-                       class="summary-target"
-                       :class="{ 'is-champions': tier.isHeroAccent }">
-                    <p class="target-code">{{ tier.code }}</p>
-                    <p class="target-label">{{ tier.label }}</p>
-                    <p class="target-value">{{ tier.hasTarget ? formatNum(tier.target) : '—' }}</p>
-                    <p class="target-status" :class="'tone-' + tier.tone">
-                      <span class="target-pct-num">{{ tier.pctText }}</span>
-                    </p>
-                  </div>
+              <!-- 3. Daily Target Levels (3 Equal Wide Columns — Arabic-only labels in AR) -->
+              <div class="summary-targets">
+                <div v-for="tier in [summaryTargetsData.basic, summaryTargetsData.challenge, summaryTargetsData.champions]"
+                     :key="tier.key"
+                     class="summary-target"
+                     :class="{ 'is-champions': tier.isHeroAccent }">
+                  <p class="target-label">{{ tier.label }}</p>
+                  <p class="target-value" dir="ltr">{{ tier.hasTarget ? formatNum(tier.target) : '—' }}</p>
+                  <p class="target-status" :class="'tone-' + tier.tone" dir="ltr">{{ tier.pctText }}</p>
                 </div>
               </div>
 
-              <!-- 4 & 5. Two-Column Grid: Monthly Performance + Sales Quality -->
-              <div v-if="shareOptions.showMonthlyProgress || shareOptions.showATV || shareOptions.showUPT || shareOptions.showInvoices || shareOptions.showPieces" class="summary-mid-grid">
-                <div v-if="shareOptions.showMonthlyProgress"
-                     class="summary-panel summary-monthly-card"
-                     :class="{ 'is-full-span': !(shareOptions.showATV || shareOptions.showUPT || shareOptions.showInvoices || shareOptions.showPieces) }">
-                  <div class="summary-panel-head">
-                    <span>{{ t('summary.monthly.title') }}</span>
-                  </div>
-                  <div class="summary-monthly-body">
-                    <div class="summary-monthly-metrics">
-                      <div class="summary-monthly-metric-row">
-                        <span class="metric-lbl">{{ t('summary.monthly.mtdSales') }}</span>
-                        <span class="metric-val">{{ formatNum(branchMtdSalesTotal) }} <small class="metric-cur">{{ currencySymbol }}</small></span>
-                      </div>
-                      <div class="summary-monthly-metric-row">
-                        <span class="metric-lbl">{{ t('summary.monthly.target') }}</span>
-                        <span class="metric-val">
-                          <template v-if="branchMonthlyTargetTotal > 0">{{ formatNum(branchMonthlyTargetTotal) }} <small class="metric-cur">{{ currencySymbol }}</small></template>
-                          <template v-else>—</template>
-                        </span>
-                      </div>
-                    </div>
-                    <div class="summary-ring-wrap">
-                      <svg width="74" height="74" viewBox="0 0 82 82" xmlns="http://www.w3.org/2000/svg" class="summary-ring-svg">
-                        <circle cx="41" cy="41" r="33" fill="none" stroke="rgba(148,163,184,0.16)" stroke-width="7.5" />
-                        <circle cx="41" cy="41" r="33" fill="none"
-                                :stroke="summaryMonthlyPace.ringColor"
-                                stroke-width="7.5"
-                                stroke-linecap="round"
-                                :stroke-dasharray="summaryMonthlyPace.ringCircumference"
-                                :stroke-dashoffset="summaryMonthlyPace.ringDashOffset"
-                                transform="rotate(-90 41 41)" />
-                      </svg>
-                      <span class="summary-ring-pct">{{ summaryMonthlyPace.actualPctText }}</span>
-                    </div>
-                  </div>
-                </div>
-
-                <div v-if="shareOptions.showATV || shareOptions.showUPT || shareOptions.showInvoices || shareOptions.showPieces"
-                     class="summary-panel summary-quality-card"
-                     :class="{ 'is-full-span': !shareOptions.showMonthlyProgress }">
-                  <div class="summary-panel-head">
-                    <span>{{ t('summary.quality.title') }}</span>
-                  </div>
-                  <div v-if="shareOptions.showATV || shareOptions.showUPT" class="summary-quality-rows">
-                    <div class="summary-quality-row">
-                      <div class="quality-period">
-                        <span class="quality-period-code">{{ t('summary.quality.dailyTag') }}</span>
-                        <span v-if="currentLang === 'ar'" class="quality-period-txt">{{ t('summary.quality.today') }}</span>
-                      </div>
-                      <div v-if="shareOptions.showATV" class="quality-cell">
-                        <span class="quality-val">{{ summaryMonthlyQuality.dailyATV !== null ? formatNum(summaryMonthlyQuality.dailyATV) : '—' }}</span>
-                        <span class="quality-lbl">{{ t('summary.stat.atv') }}</span>
-                      </div>
-                      <div v-if="shareOptions.showUPT" class="quality-cell">
-                        <span class="quality-val">{{ summaryMonthlyQuality.dailyUPT !== null ? summaryMonthlyQuality.dailyUPT.toFixed(2) : '—' }}</span>
-                        <span class="quality-lbl">{{ t('summary.stat.upt') }}</span>
-                      </div>
-                    </div>
-                    <div class="summary-quality-row is-month">
-                      <div class="quality-period">
-                        <span class="quality-period-code">{{ t('summary.quality.monthlyTag') }}</span>
-                        <span v-if="currentLang === 'ar'" class="quality-period-txt">{{ t('summary.quality.month') }}</span>
-                      </div>
-                      <div v-if="shareOptions.showATV" class="quality-cell">
-                        <span class="quality-val">{{ summaryMonthlyQuality.monthlyATV !== null ? formatNum(Math.round(summaryMonthlyQuality.monthlyATV)) : '—' }}</span>
-                        <span class="quality-lbl">{{ t('summary.stat.atv') }}</span>
-                      </div>
-                      <div v-if="shareOptions.showUPT" class="quality-cell">
-                        <span class="quality-val">{{ summaryMonthlyQuality.monthlyUPT !== null ? summaryMonthlyQuality.monthlyUPT.toFixed(2) : '—' }}</span>
-                        <span class="quality-lbl">{{ t('summary.stat.upt') }}</span>
-                      </div>
-                    </div>
-                  </div>
-                  <div v-if="shareOptions.showInvoices || shareOptions.showPieces" class="summary-quality-extras">
-                    <span v-if="shareOptions.showInvoices" class="quality-extra-chip">{{ t('summary.stat.invoices') }}: <strong>{{ formatNum(branchInvoices) }}</strong></span>
-                    <span v-if="shareOptions.showPieces" class="quality-extra-chip">{{ t('summary.stat.pieces') }}: <strong>{{ formatNum(branchPieces) }}</strong></span>
-                  </div>
-                </div>
-              </div>
-
-              <!-- 6. Monthly Target Pace Section + Semicircular Gauge -->
-              <div v-if="shareOptions.showMonthlyProgress" class="summary-panel summary-pace-card">
+              <!-- 4. Merged Monthly Performance & Pace Card -->
+              <div v-if="shareOptions.showMonthlyProgress" class="summary-panel summary-monthly-pace-card">
                 <div class="summary-pace-header">
-                  <div class="summary-panel-head">
-                    <span>{{ t('summary.pace.title') }}</span>
-                  </div>
+                  <span class="summary-panel-title">{{ t('summary.monthly.title') }}</span>
                   <span class="summary-pace-pill" :class="'pace-' + summaryMonthlyPace.status">
                     <template v-if="summaryMonthlyPace.status === 'ahead'">{{ t('summary.pace.ahead') }}</template>
                     <template v-else-if="summaryMonthlyPace.status === 'on_plan'">{{ t('summary.pace.onPlan') }}</template>
@@ -2746,98 +2733,128 @@
                     <template v-else>{{ t('summary.pace.unavailable') }}</template>
                   </span>
                 </div>
-
-                <div class="summary-pace-body">
-                  <div class="summary-pace-bars">
-                    <div class="pace-bar-row">
-                      <div class="pace-bar-meta">
-                        <span class="pace-bar-label">{{ t('summary.pace.actual') }}</span>
-                        <span class="pace-bar-pct is-actual">{{ summaryMonthlyPace.actualPctText }}</span>
-                      </div>
-                      <div class="pace-bar-track">
-                        <div class="pace-bar-fill is-actual" :style="{ width: (summaryMonthlyPace.actualPct !== null ? Math.min(100, Math.max(0, summaryMonthlyPace.actualPct)) : 0) + '%' }"></div>
-                      </div>
-                    </div>
-
-                    <div class="pace-bar-row">
-                      <div class="pace-bar-meta">
-                        <span class="pace-bar-label">{{ t('summary.pace.expected') }}</span>
-                        <span class="pace-bar-pct is-expected">{{ summaryMonthlyPace.expectedPctText }}</span>
-                      </div>
-                      <div class="pace-bar-track">
-                        <div class="pace-bar-fill is-expected" :style="{ width: (summaryMonthlyPace.expectedPct !== null ? Math.min(100, Math.max(0, summaryMonthlyPace.expectedPct)) : 0) + '%' }"></div>
-                      </div>
-                    </div>
+                <div class="monthly-cumulative-row">
+                  <span class="monthly-cumulative-label">{{ t('summary.monthly.mtdSales') }} / {{ t('summary.monthly.target') }}</span>
+                  <div class="monthly-cumulative-figures" dir="ltr">
+                    <strong class="monthly-mtd-val">{{ formatNum(branchMtdSalesTotal) }}</strong>
+                    <span class="monthly-sep">/</span>
+                    <span class="monthly-target-val">{{ branchMonthlyTargetTotal > 0 ? formatNum(branchMonthlyTargetTotal) : '—' }}</span>
+                    <span class="monthly-cur">{{ currencySymbol }}</span>
                   </div>
-
-                  <div class="summary-pace-divider" aria-hidden="true"></div>
-
-                  <div class="summary-pace-gauge-col">
-                    <svg width="118" height="62" viewBox="0 0 132 70" xmlns="http://www.w3.org/2000/svg" class="summary-pace-svg">
-                      <path d="M 18 58 A 48 48 0 0 1 42 16.4" fill="none" stroke="#ef4444" stroke-width="10.5" stroke-linecap="butt" />
-                      <path d="M 43.5 15.6 A 48 48 0 0 1 65 10" fill="none" stroke="#f59e0b" stroke-width="10.5" stroke-linecap="butt" />
-                      <path d="M 67 10 A 48 48 0 0 1 88.5 15.6" fill="none" stroke="#22c55e" stroke-width="10.5" stroke-linecap="butt" />
-                      <path d="M 90 16.4 A 48 48 0 0 1 114 58" fill="none" stroke="#10b981" stroke-width="10.5" stroke-linecap="butt" />
-                      <line :x1="summaryMonthlyPace.cx" :y1="summaryMonthlyPace.cy"
-                            :x2="summaryMonthlyPace.needleX" :y2="summaryMonthlyPace.needleY"
-                            :stroke="summaryMonthlyPace.status === 'unavailable' ? '#64748b' : '#f5cf7a'"
-                            stroke-width="3" stroke-linecap="round" />
-                      <circle :cx="summaryMonthlyPace.cx" :cy="summaryMonthlyPace.cy" r="4.8"
-                              :fill="summaryMonthlyPace.status === 'unavailable' ? '#64748b' : '#d4a84b'"
-                              stroke="#060d1b" stroke-width="1.8" />
-                    </svg>
-                    <div class="pace-gauge-diff" dir="ltr" :class="'pace-' + summaryMonthlyPace.status">{{ summaryMonthlyPace.diffFormatted }}</div>
-                    <div class="pace-gauge-unit">{{ summaryMonthlyPace.diffUnit }}</div>
+                </div>
+                <div class="monthly-progress-wrap">
+                  <div class="monthly-progress-track" dir="ltr">
+                    <div class="monthly-progress-fill"
+                         :class="'pace-' + summaryMonthlyPace.status"
+                         :style="{ width: (summaryMonthlyPace.actualPct !== null ? Math.min(100, Math.max(0, summaryMonthlyPace.actualPct)) : 0) + '%' }"></div>
+                    <div v-if="summaryMonthlyPace.expectedPct !== null"
+                         class="monthly-progress-marker"
+                         :style="{ left: Math.min(99.2, Math.max(0.8, summaryMonthlyPace.expectedPct)) + '%' }"></div>
+                  </div>
+                  <div class="monthly-pace-legend">
+                    <span class="legend-item is-actual" :class="'pace-' + summaryMonthlyPace.status">
+                      <span class="legend-dot"></span>
+                      <span>{{ t('summary.pace.actual') }}:</span>
+                      <strong dir="ltr">{{ summaryMonthlyPace.actualPctText }}</strong>
+                    </span>
+                    <span v-if="summaryMonthlyPace.expectedPct !== null" class="legend-item is-expected">
+                      <span class="legend-tick"></span>
+                      <span>{{ t('summary.pace.expected') }}:</span>
+                      <strong dir="ltr">{{ summaryMonthlyPace.expectedPctText }}</strong>
+                    </span>
                   </div>
                 </div>
               </div>
 
-              <!-- 7. Today's Heroes -->
+              <!-- 5. Sales Quality Strip (Full-Width Horizontal Row — Zero duplicate DAILY/MONTHLY tags) -->
+              <div v-if="shareOptions.showATV || shareOptions.showUPT || shareOptions.showInvoices || shareOptions.showPieces"
+                   class="summary-panel summary-quality-strip">
+                <div v-if="shareOptions.showATV || shareOptions.showUPT" class="quality-strip-row">
+                  <div class="quality-group">
+                    <span class="quality-group-label">{{ t('summary.quality.today') }}</span>
+                    <div class="quality-metrics-inline" dir="ltr">
+                      <span v-if="shareOptions.showATV" class="quality-metric-item">
+                        <span class="quality-lbl">{{ t('summary.stat.atv') }}</span>
+                        <strong class="quality-val">{{ summaryMonthlyQuality.dailyATV !== null ? formatNum(Math.round(summaryMonthlyQuality.dailyATV)) : '—' }}</strong>
+                      </span>
+                      <span v-if="shareOptions.showATV && shareOptions.showUPT" class="quality-metric-sep">/</span>
+                      <span v-if="shareOptions.showUPT" class="quality-metric-item">
+                        <span class="quality-lbl">{{ t('summary.stat.upt') }}</span>
+                        <strong class="quality-val">{{ summaryMonthlyQuality.dailyUPT !== null ? summaryMonthlyQuality.dailyUPT.toFixed(2) : '—' }}</strong>
+                      </span>
+                    </div>
+                  </div>
+                  <div class="quality-strip-divider" aria-hidden="true"></div>
+                  <div class="quality-group">
+                    <span class="quality-group-label">{{ t('summary.quality.month') }}</span>
+                    <div class="quality-metrics-inline" dir="ltr">
+                      <span v-if="shareOptions.showATV" class="quality-metric-item">
+                        <span class="quality-lbl">{{ t('summary.stat.atv') }}</span>
+                        <strong class="quality-val">{{ summaryMonthlyQuality.monthlyATV !== null ? formatNum(Math.round(summaryMonthlyQuality.monthlyATV)) : '—' }}</strong>
+                      </span>
+                      <span v-if="shareOptions.showATV && shareOptions.showUPT" class="quality-metric-sep">/</span>
+                      <span v-if="shareOptions.showUPT" class="quality-metric-item">
+                        <span class="quality-lbl">{{ t('summary.stat.upt') }}</span>
+                        <strong class="quality-val">{{ summaryMonthlyQuality.monthlyUPT !== null ? summaryMonthlyQuality.monthlyUPT.toFixed(2) : '—' }}</strong>
+                      </span>
+                    </div>
+                  </div>
+                </div>
+                <div v-if="shareOptions.showInvoices || shareOptions.showPieces"
+                     class="summary-quality-extras"
+                     :class="{ 'has-border': shareOptions.showATV || shareOptions.showUPT }">
+                  <span v-if="shareOptions.showInvoices" class="quality-extra-chip">{{ t('summary.stat.invoices') }}: <strong dir="ltr">{{ formatNum(branchInvoices) }}</strong></span>
+                  <span v-if="shareOptions.showPieces" class="quality-extra-chip">{{ t('summary.stat.pieces') }}: <strong dir="ltr">{{ formatNum(branchPieces) }}</strong></span>
+                </div>
+              </div>
+
+              <!-- 6. Today's Heroes (High-Contrast Wide Rows + Progress Bar Below Row) -->
               <div v-if="summaryStaffSorted.length > 0" class="summary-panel summary-staff">
-                <div class="summary-panel-head centered">
-                  <span>{{ t('summary.staff.heroesTitle') }}</span>
+                <div class="summary-panel-head">
+                  <span class="summary-panel-title">{{ t('summary.staff.heroesTitle') }}</span>
                 </div>
                 <div class="staff-list">
                   <div v-for="(s, idx) in summaryStaffSorted"
                        :key="s.id"
                        class="staff-row"
                        :class="[idx === 0 && s.sales > 0 ? 'rank-gold' : idx === 1 && s.sales > 0 ? 'rank-silver' : idx === 2 && s.sales > 0 ? 'rank-bronze' : 'rank-default', { champion: s.isTop && s.sales > 0 }]">
-                    <span class="rank">{{ idx + 1 }}</span>
-                    <div class="staff-row-main">
-                      <div class="staff-row-info">
+                    <div class="staff-row-top">
+                      <div class="staff-row-identity">
+                        <span class="rank" dir="ltr">{{ idx + 1 }}</span>
                         <span class="name">{{ shareOptions.showNames ? s.name : t('summary.staff.anonymous', '', { n: idx + 1 }) }}</span>
                       </div>
-                      <div class="staff-progress-track">
-                        <div class="staff-progress-fill"
-                             :class="{ 'is-gold': idx === 0 && s.sales > 0, 'is-emerald': idx > 0 && s.target > 0 && s.pct >= 100 }"
-                             :style="{ width: Math.min(100, Math.max(s.target > 0 ? s.pct : 0, 0)) + '%' }"></div>
+                      <div class="staff-row-numbers" dir="ltr">
+                        <span class="sales" v-if="shareOptions.showAbsolute">
+                          {{ formatNum(s.sales) }} <small class="staff-cur">{{ currencySymbol }}</small>
+                        </span>
+                        <span class="sales" v-else>{{ s.sales > 0 ? '✓' : '—' }}</span>
+                        <span class="pct" :class="s.target <= 0 ? 'tone-unavailable' : s.pct >= 100 ? 'tone-success' : s.pct >= 70 ? 'tone-warning' : 'tone-danger'">
+                          {{ s.target > 0 ? Math.round(s.pct) + '%' : '—' }}
+                        </span>
                       </div>
                     </div>
-                    <span class="sales" v-if="shareOptions.showAbsolute">
-                      {{ formatNum(s.sales) }} <small class="staff-cur">{{ currencySymbol }}</small>
-                    </span>
-                    <span class="sales" v-else>{{ s.sales > 0 ? '✓' : '—' }}</span>
-                    <span class="pct" :class="s.target <= 0 ? 'tone-unavailable' : s.pct >= 100 ? 'tone-success' : s.pct >= 70 ? 'tone-warning' : 'tone-danger'">
-                      {{ s.target > 0 ? Math.round(s.pct) + '%' : '—' }}
-                    </span>
+                    <div class="staff-progress-track">
+                      <div class="staff-progress-fill"
+                           :class="{ 'is-gold': idx === 0 && s.sales > 0, 'is-emerald': idx > 0 && s.target > 0 && s.pct >= 100, 'is-warning': s.target > 0 && s.pct >= 70 && s.pct < 100, 'is-danger': s.target > 0 && s.pct < 70 }"
+                           :style="{ width: Math.min(100, Math.max(s.target > 0 ? s.pct : 0, 0)) + '%' }"></div>
+                    </div>
                   </div>
                 </div>
               </div>
 
-              <!-- 8. Compact Achievement Banner -->
-              <div class="summary-message" :class="'banner-' + summaryBannerData.tone">
-                <span v-if="summaryBannerData.title" class="summary-msg-title">{{ summaryBannerData.title }}</span>
-                <span v-if="summaryBannerData.title" class="summary-msg-sep">·</span>
-                <span class="summary-msg-body">{{ summaryBannerData.body }}</span>
+              <!-- 7. Bottom Status Bar & Footer -->
+              <div class="summary-bottom-stack">
+                <div class="summary-message" :class="'banner-' + summaryBannerData.tone">
+                  <span v-if="summaryBannerData.title" class="summary-msg-title">{{ summaryBannerData.title }}</span>
+                  <span v-if="summaryBannerData.title" class="summary-msg-sep">•</span>
+                  <span class="summary-msg-body">{{ summaryBannerData.body }}</span>
+                </div>
+                <div class="summary-footer" dir="ltr">
+                  <span class="footer-line"></span>
+                  <span class="footer-text">SAMX • Sales Management System</span>
+                  <span class="footer-line"></span>
+                </div>
               </div>
-
-              <!-- 9. Executive Footer -->
-              <div class="summary-footer">
-                <span class="footer-line"></span>
-                <span class="footer-text">{{ t('summary.footer.systemTag') }}</span>
-                <span class="footer-line"></span>
-              </div>
-
             </div>
           </div>
         </template>
@@ -7750,18 +7767,18 @@
               <div class="share-preview-wrap">
 
                 <div class="daily-summary-card" :class="summaryStaffDensityClass" :dir="langDir" ref="dailySummaryCard">
-                  <!-- 1. Identity Header (Dashboard Header Bar) -->
+                  <!-- 1. Header -->
                   <div class="summary-header summary-header-bar">
                     <div class="summary-brand-top summary-header-identity">
                       <div class="summary-brand-lockup">
-                        <div class="summary-logo">
+                        <div class="summary-logo" v-if="activeLogo">
                           <img :src="activeLogo" :alt="activeCompanyName" onerror="this.style.display='none'">
                         </div>
                         <div class="summary-title-block">
                           <h3>{{ activeCompanyName }}</h3>
+                          <p class="summary-branch-subtitle">{{ selectedBranch ? selectedBranch.name : activeCompanyDesc }}</p>
                         </div>
                       </div>
-                      <p class="summary-branch-subtitle">{{ selectedBranch ? selectedBranch.name : activeCompanyDesc }}</p>
                     </div>
                     <div class="summary-header-meta">
                       <div class="summary-report-pill">{{ t('summary.reportBadge') }}</div>
@@ -7771,135 +7788,37 @@
                     </div>
                   </div>
 
-                  <!-- 2. Main Hero Sales Card -->
+                  <!-- 2. Hero KPI Card -->
                   <div class="summary-main-card">
-                    <div class="summary-main-top-label">
-                      <span>{{ t('summary.label.totalSales') }}</span>
+                    <div class="summary-main-top-label">{{ t('summary.label.totalSales') }}</div>
+                    <div class="summary-main-amount-wrap" dir="ltr">
+                      <span class="summary-big-number">{{ formatNum(branchSales) }}</span>
+                      <span class="summary-hero-currency">{{ currencySymbol }}</span>
                     </div>
-                    <div class="summary-main-body">
-                      <div class="summary-main-amount-wrap">
-                        <span class="summary-big-number">{{ formatNum(branchSales) }}</span>
-                        <span class="summary-hero-currency">{{ currencySymbol }}</span>
-                      </div>
-                      <div class="summary-hero-badge" :class="'tone-' + summaryTargetsData.basic.tone">
-                        <div class="summary-hero-badge-pct">
-                          <span class="summary-hero-arrow">{{ summaryTargetsData.basic.pct === null ? '' : (summaryTargetsData.basic.pct >= 100 ? '↗' : '↘') }}</span>
-                          <span>{{ summaryTargetsData.basic.pctText }}</span>
-                        </div>
-                        <span class="summary-hero-badge-sub">
-                          {{ summaryTargetsData.basic.hasTarget ? t('summary.label.ofBasicTarget') : t('summary.label.noTargetShort') }}
-                        </span>
-                      </div>
+                    <div class="summary-hero-badge" :class="'tone-' + summaryTargetsData.basic.tone">
+                      <span class="summary-hero-badge-pct" dir="ltr">{{ summaryTargetsData.basic.pctText }}</span>
+                      <span class="summary-hero-badge-sub">
+                        {{ summaryTargetsData.basic.hasTarget ? t('summary.label.ofBasicTarget') : t('summary.label.noTargetShort') }}
+                      </span>
                     </div>
                   </div>
 
-                  <!-- 3. Daily Target Levels (3 Equal Horizontal Columns) -->
-                  <div class="summary-panel summary-targets-panel">
-                    <div class="summary-panel-head centered">
-                      <span>{{ t('summary.label.targetsSection') }}</span>
-                    </div>
-                    <div class="summary-targets">
-                      <div v-for="tier in [summaryTargetsData.basic, summaryTargetsData.challenge, summaryTargetsData.champions]"
-                           :key="tier.key"
-                           class="summary-target"
-                           :class="{ 'is-champions': tier.isHeroAccent }">
-                        <p class="target-code">{{ tier.code }}</p>
-                        <p class="target-label">{{ tier.label }}</p>
-                        <p class="target-value">{{ tier.hasTarget ? formatNum(tier.target) : '—' }}</p>
-                        <p class="target-status" :class="'tone-' + tier.tone">
-                          <span class="target-pct-num">{{ tier.pctText }}</span>
-                        </p>
-                      </div>
+                  <!-- 3. Daily Target Levels (3 Equal Wide Columns — Arabic-only labels in AR) -->
+                  <div class="summary-targets">
+                    <div v-for="tier in [summaryTargetsData.basic, summaryTargetsData.challenge, summaryTargetsData.champions]"
+                         :key="tier.key"
+                         class="summary-target"
+                         :class="{ 'is-champions': tier.isHeroAccent }">
+                      <p class="target-label">{{ tier.label }}</p>
+                      <p class="target-value" dir="ltr">{{ tier.hasTarget ? formatNum(tier.target) : '—' }}</p>
+                      <p class="target-status" :class="'tone-' + tier.tone" dir="ltr">{{ tier.pctText }}</p>
                     </div>
                   </div>
 
-                  <!-- 4 & 5. Two-Column Grid: Monthly Performance + Sales Quality -->
-                  <div v-if="shareOptions.showMonthlyProgress || shareOptions.showATV || shareOptions.showUPT || shareOptions.showInvoices || shareOptions.showPieces" class="summary-mid-grid">
-                    <div v-if="shareOptions.showMonthlyProgress"
-                         class="summary-panel summary-monthly-card"
-                         :class="{ 'is-full-span': !(shareOptions.showATV || shareOptions.showUPT || shareOptions.showInvoices || shareOptions.showPieces) }">
-                      <div class="summary-panel-head">
-                        <span>{{ t('summary.monthly.title') }}</span>
-                      </div>
-                      <div class="summary-monthly-body">
-                        <div class="summary-monthly-metrics">
-                          <div class="summary-monthly-metric-row">
-                            <span class="metric-lbl">{{ t('summary.monthly.mtdSales') }}</span>
-                            <span class="metric-val">{{ formatNum(branchMtdSalesTotal) }} <small class="metric-cur">{{ currencySymbol }}</small></span>
-                          </div>
-                          <div class="summary-monthly-metric-row">
-                            <span class="metric-lbl">{{ t('summary.monthly.target') }}</span>
-                            <span class="metric-val">
-                              <template v-if="branchMonthlyTargetTotal > 0">{{ formatNum(branchMonthlyTargetTotal) }} <small class="metric-cur">{{ currencySymbol }}</small></template>
-                              <template v-else>—</template>
-                            </span>
-                          </div>
-                        </div>
-                        <div class="summary-ring-wrap">
-                          <svg width="74" height="74" viewBox="0 0 82 82" xmlns="http://www.w3.org/2000/svg" class="summary-ring-svg">
-                            <circle cx="41" cy="41" r="33" fill="none" stroke="rgba(148,163,184,0.16)" stroke-width="7.5" />
-                            <circle cx="41" cy="41" r="33" fill="none"
-                                    :stroke="summaryMonthlyPace.ringColor"
-                                    stroke-width="7.5"
-                                    stroke-linecap="round"
-                                    :stroke-dasharray="summaryMonthlyPace.ringCircumference"
-                                    :stroke-dashoffset="summaryMonthlyPace.ringDashOffset"
-                                    transform="rotate(-90 41 41)" />
-                          </svg>
-                          <span class="summary-ring-pct">{{ summaryMonthlyPace.actualPctText }}</span>
-                        </div>
-                      </div>
-                    </div>
-
-                    <div v-if="shareOptions.showATV || shareOptions.showUPT || shareOptions.showInvoices || shareOptions.showPieces"
-                         class="summary-panel summary-quality-card"
-                         :class="{ 'is-full-span': !shareOptions.showMonthlyProgress }">
-                      <div class="summary-panel-head">
-                        <span>{{ t('summary.quality.title') }}</span>
-                      </div>
-                      <div v-if="shareOptions.showATV || shareOptions.showUPT" class="summary-quality-rows">
-                        <div class="summary-quality-row">
-                          <div class="quality-period">
-                            <span class="quality-period-code">{{ t('summary.quality.dailyTag') }}</span>
-                            <span v-if="currentLang === 'ar'" class="quality-period-txt">{{ t('summary.quality.today') }}</span>
-                          </div>
-                          <div v-if="shareOptions.showATV" class="quality-cell">
-                            <span class="quality-val">{{ summaryMonthlyQuality.dailyATV !== null ? formatNum(summaryMonthlyQuality.dailyATV) : '—' }}</span>
-                            <span class="quality-lbl">{{ t('summary.stat.atv') }}</span>
-                          </div>
-                          <div v-if="shareOptions.showUPT" class="quality-cell">
-                            <span class="quality-val">{{ summaryMonthlyQuality.dailyUPT !== null ? summaryMonthlyQuality.dailyUPT.toFixed(2) : '—' }}</span>
-                            <span class="quality-lbl">{{ t('summary.stat.upt') }}</span>
-                          </div>
-                        </div>
-                        <div class="summary-quality-row is-month">
-                          <div class="quality-period">
-                            <span class="quality-period-code">{{ t('summary.quality.monthlyTag') }}</span>
-                            <span v-if="currentLang === 'ar'" class="quality-period-txt">{{ t('summary.quality.month') }}</span>
-                          </div>
-                          <div v-if="shareOptions.showATV" class="quality-cell">
-                            <span class="quality-val">{{ summaryMonthlyQuality.monthlyATV !== null ? formatNum(Math.round(summaryMonthlyQuality.monthlyATV)) : '—' }}</span>
-                            <span class="quality-lbl">{{ t('summary.stat.atv') }}</span>
-                          </div>
-                          <div v-if="shareOptions.showUPT" class="quality-cell">
-                            <span class="quality-val">{{ summaryMonthlyQuality.monthlyUPT !== null ? summaryMonthlyQuality.monthlyUPT.toFixed(2) : '—' }}</span>
-                            <span class="quality-lbl">{{ t('summary.stat.upt') }}</span>
-                          </div>
-                        </div>
-                      </div>
-                      <div v-if="shareOptions.showInvoices || shareOptions.showPieces" class="summary-quality-extras">
-                        <span v-if="shareOptions.showInvoices" class="quality-extra-chip">{{ t('summary.stat.invoices') }}: <strong>{{ formatNum(branchInvoices) }}</strong></span>
-                        <span v-if="shareOptions.showPieces" class="quality-extra-chip">{{ t('summary.stat.pieces') }}: <strong>{{ formatNum(branchPieces) }}</strong></span>
-                      </div>
-                    </div>
-                  </div>
-
-                  <!-- 6. Monthly Target Pace Section + Semicircular Gauge -->
-                  <div v-if="shareOptions.showMonthlyProgress" class="summary-panel summary-pace-card">
+                  <!-- 4. Merged Monthly Performance & Pace Card -->
+                  <div v-if="shareOptions.showMonthlyProgress" class="summary-panel summary-monthly-pace-card">
                     <div class="summary-pace-header">
-                      <div class="summary-panel-head">
-                        <span>{{ t('summary.pace.title') }}</span>
-                      </div>
+                      <span class="summary-panel-title">{{ t('summary.monthly.title') }}</span>
                       <span class="summary-pace-pill" :class="'pace-' + summaryMonthlyPace.status">
                         <template v-if="summaryMonthlyPace.status === 'ahead'">{{ t('summary.pace.ahead') }}</template>
                         <template v-else-if="summaryMonthlyPace.status === 'on_plan'">{{ t('summary.pace.onPlan') }}</template>
@@ -7907,98 +7826,128 @@
                         <template v-else>{{ t('summary.pace.unavailable') }}</template>
                       </span>
                     </div>
-
-                    <div class="summary-pace-body">
-                      <div class="summary-pace-bars">
-                        <div class="pace-bar-row">
-                          <div class="pace-bar-meta">
-                            <span class="pace-bar-label">{{ t('summary.pace.actual') }}</span>
-                            <span class="pace-bar-pct is-actual">{{ summaryMonthlyPace.actualPctText }}</span>
-                          </div>
-                          <div class="pace-bar-track">
-                            <div class="pace-bar-fill is-actual" :style="{ width: (summaryMonthlyPace.actualPct !== null ? Math.min(100, Math.max(0, summaryMonthlyPace.actualPct)) : 0) + '%' }"></div>
-                          </div>
-                        </div>
-
-                        <div class="pace-bar-row">
-                          <div class="pace-bar-meta">
-                            <span class="pace-bar-label">{{ t('summary.pace.expected') }}</span>
-                            <span class="pace-bar-pct is-expected">{{ summaryMonthlyPace.expectedPctText }}</span>
-                          </div>
-                          <div class="pace-bar-track">
-                            <div class="pace-bar-fill is-expected" :style="{ width: (summaryMonthlyPace.expectedPct !== null ? Math.min(100, Math.max(0, summaryMonthlyPace.expectedPct)) : 0) + '%' }"></div>
-                          </div>
-                        </div>
+                    <div class="monthly-cumulative-row">
+                      <span class="monthly-cumulative-label">{{ t('summary.monthly.mtdSales') }} / {{ t('summary.monthly.target') }}</span>
+                      <div class="monthly-cumulative-figures" dir="ltr">
+                        <strong class="monthly-mtd-val">{{ formatNum(branchMtdSalesTotal) }}</strong>
+                        <span class="monthly-sep">/</span>
+                        <span class="monthly-target-val">{{ branchMonthlyTargetTotal > 0 ? formatNum(branchMonthlyTargetTotal) : '—' }}</span>
+                        <span class="monthly-cur">{{ currencySymbol }}</span>
                       </div>
-
-                      <div class="summary-pace-divider" aria-hidden="true"></div>
-
-                      <div class="summary-pace-gauge-col">
-                        <svg width="118" height="62" viewBox="0 0 132 70" xmlns="http://www.w3.org/2000/svg" class="summary-pace-svg">
-                          <path d="M 18 58 A 48 48 0 0 1 42 16.4" fill="none" stroke="#ef4444" stroke-width="10.5" stroke-linecap="butt" />
-                          <path d="M 43.5 15.6 A 48 48 0 0 1 65 10" fill="none" stroke="#f59e0b" stroke-width="10.5" stroke-linecap="butt" />
-                          <path d="M 67 10 A 48 48 0 0 1 88.5 15.6" fill="none" stroke="#22c55e" stroke-width="10.5" stroke-linecap="butt" />
-                          <path d="M 90 16.4 A 48 48 0 0 1 114 58" fill="none" stroke="#10b981" stroke-width="10.5" stroke-linecap="butt" />
-                          <line :x1="summaryMonthlyPace.cx" :y1="summaryMonthlyPace.cy"
-                                :x2="summaryMonthlyPace.needleX" :y2="summaryMonthlyPace.needleY"
-                                :stroke="summaryMonthlyPace.status === 'unavailable' ? '#64748b' : '#f5cf7a'"
-                                stroke-width="3" stroke-linecap="round" />
-                          <circle :cx="summaryMonthlyPace.cx" :cy="summaryMonthlyPace.cy" r="4.8"
-                                  :fill="summaryMonthlyPace.status === 'unavailable' ? '#64748b' : '#d4a84b'"
-                                  stroke="#060d1b" stroke-width="1.8" />
-                        </svg>
-                        <div class="pace-gauge-diff" dir="ltr" :class="'pace-' + summaryMonthlyPace.status">{{ summaryMonthlyPace.diffFormatted }}</div>
-                        <div class="pace-gauge-unit">{{ summaryMonthlyPace.diffUnit }}</div>
+                    </div>
+                    <div class="monthly-progress-wrap">
+                      <div class="monthly-progress-track" dir="ltr">
+                        <div class="monthly-progress-fill"
+                             :class="'pace-' + summaryMonthlyPace.status"
+                             :style="{ width: (summaryMonthlyPace.actualPct !== null ? Math.min(100, Math.max(0, summaryMonthlyPace.actualPct)) : 0) + '%' }"></div>
+                        <div v-if="summaryMonthlyPace.expectedPct !== null"
+                             class="monthly-progress-marker"
+                             :style="{ left: Math.min(99.2, Math.max(0.8, summaryMonthlyPace.expectedPct)) + '%' }"></div>
+                      </div>
+                      <div class="monthly-pace-legend">
+                        <span class="legend-item is-actual" :class="'pace-' + summaryMonthlyPace.status">
+                          <span class="legend-dot"></span>
+                          <span>{{ t('summary.pace.actual') }}:</span>
+                          <strong dir="ltr">{{ summaryMonthlyPace.actualPctText }}</strong>
+                        </span>
+                        <span v-if="summaryMonthlyPace.expectedPct !== null" class="legend-item is-expected">
+                          <span class="legend-tick"></span>
+                          <span>{{ t('summary.pace.expected') }}:</span>
+                          <strong dir="ltr">{{ summaryMonthlyPace.expectedPctText }}</strong>
+                        </span>
                       </div>
                     </div>
                   </div>
 
-                  <!-- 7. Today's Heroes -->
+                  <!-- 5. Sales Quality Strip (Full-Width Horizontal Row — Zero duplicate DAILY/MONTHLY tags) -->
+                  <div v-if="shareOptions.showATV || shareOptions.showUPT || shareOptions.showInvoices || shareOptions.showPieces"
+                       class="summary-panel summary-quality-strip">
+                    <div v-if="shareOptions.showATV || shareOptions.showUPT" class="quality-strip-row">
+                      <div class="quality-group">
+                        <span class="quality-group-label">{{ t('summary.quality.today') }}</span>
+                        <div class="quality-metrics-inline" dir="ltr">
+                          <span v-if="shareOptions.showATV" class="quality-metric-item">
+                            <span class="quality-lbl">{{ t('summary.stat.atv') }}</span>
+                            <strong class="quality-val">{{ summaryMonthlyQuality.dailyATV !== null ? formatNum(Math.round(summaryMonthlyQuality.dailyATV)) : '—' }}</strong>
+                          </span>
+                          <span v-if="shareOptions.showATV && shareOptions.showUPT" class="quality-metric-sep">/</span>
+                          <span v-if="shareOptions.showUPT" class="quality-metric-item">
+                            <span class="quality-lbl">{{ t('summary.stat.upt') }}</span>
+                            <strong class="quality-val">{{ summaryMonthlyQuality.dailyUPT !== null ? summaryMonthlyQuality.dailyUPT.toFixed(2) : '—' }}</strong>
+                          </span>
+                        </div>
+                      </div>
+                      <div class="quality-strip-divider" aria-hidden="true"></div>
+                      <div class="quality-group">
+                        <span class="quality-group-label">{{ t('summary.quality.month') }}</span>
+                        <div class="quality-metrics-inline" dir="ltr">
+                          <span v-if="shareOptions.showATV" class="quality-metric-item">
+                            <span class="quality-lbl">{{ t('summary.stat.atv') }}</span>
+                            <strong class="quality-val">{{ summaryMonthlyQuality.monthlyATV !== null ? formatNum(Math.round(summaryMonthlyQuality.monthlyATV)) : '—' }}</strong>
+                          </span>
+                          <span v-if="shareOptions.showATV && shareOptions.showUPT" class="quality-metric-sep">/</span>
+                          <span v-if="shareOptions.showUPT" class="quality-metric-item">
+                            <span class="quality-lbl">{{ t('summary.stat.upt') }}</span>
+                            <strong class="quality-val">{{ summaryMonthlyQuality.monthlyUPT !== null ? summaryMonthlyQuality.monthlyUPT.toFixed(2) : '—' }}</strong>
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                    <div v-if="shareOptions.showInvoices || shareOptions.showPieces"
+                         class="summary-quality-extras"
+                         :class="{ 'has-border': shareOptions.showATV || shareOptions.showUPT }">
+                      <span v-if="shareOptions.showInvoices" class="quality-extra-chip">{{ t('summary.stat.invoices') }}: <strong dir="ltr">{{ formatNum(branchInvoices) }}</strong></span>
+                      <span v-if="shareOptions.showPieces" class="quality-extra-chip">{{ t('summary.stat.pieces') }}: <strong dir="ltr">{{ formatNum(branchPieces) }}</strong></span>
+                    </div>
+                  </div>
+
+                  <!-- 6. Today's Heroes (High-Contrast Wide Rows + Progress Bar Below Row) -->
                   <div v-if="summaryStaffSorted.length > 0" class="summary-panel summary-staff">
-                    <div class="summary-panel-head centered">
-                      <span>{{ t('summary.staff.heroesTitle') }}</span>
+                    <div class="summary-panel-head">
+                      <span class="summary-panel-title">{{ t('summary.staff.heroesTitle') }}</span>
                     </div>
                     <div class="staff-list">
                       <div v-for="(s, idx) in summaryStaffSorted"
                            :key="s.id"
                            class="staff-row"
                            :class="[idx === 0 && s.sales > 0 ? 'rank-gold' : idx === 1 && s.sales > 0 ? 'rank-silver' : idx === 2 && s.sales > 0 ? 'rank-bronze' : 'rank-default', { champion: s.isTop && s.sales > 0 }]">
-                        <span class="rank">{{ idx + 1 }}</span>
-                        <div class="staff-row-main">
-                          <div class="staff-row-info">
+                        <div class="staff-row-top">
+                          <div class="staff-row-identity">
+                            <span class="rank" dir="ltr">{{ idx + 1 }}</span>
                             <span class="name">{{ shareOptions.showNames ? s.name : t('summary.staff.anonymous', '', { n: idx + 1 }) }}</span>
                           </div>
-                          <div class="staff-progress-track">
-                            <div class="staff-progress-fill"
-                                 :class="{ 'is-gold': idx === 0 && s.sales > 0, 'is-emerald': idx > 0 && s.target > 0 && s.pct >= 100 }"
-                                 :style="{ width: Math.min(100, Math.max(s.target > 0 ? s.pct : 0, 0)) + '%' }"></div>
+                          <div class="staff-row-numbers" dir="ltr">
+                            <span class="sales" v-if="shareOptions.showAbsolute">
+                              {{ formatNum(s.sales) }} <small class="staff-cur">{{ currencySymbol }}</small>
+                            </span>
+                            <span class="sales" v-else>{{ s.sales > 0 ? '✓' : '—' }}</span>
+                            <span class="pct" :class="s.target <= 0 ? 'tone-unavailable' : s.pct >= 100 ? 'tone-success' : s.pct >= 70 ? 'tone-warning' : 'tone-danger'">
+                              {{ s.target > 0 ? Math.round(s.pct) + '%' : '—' }}
+                            </span>
                           </div>
                         </div>
-                        <span class="sales" v-if="shareOptions.showAbsolute">
-                          {{ formatNum(s.sales) }} <small class="staff-cur">{{ currencySymbol }}</small>
-                        </span>
-                        <span class="sales" v-else>{{ s.sales > 0 ? '✓' : '—' }}</span>
-                        <span class="pct" :class="s.target <= 0 ? 'tone-unavailable' : s.pct >= 100 ? 'tone-success' : s.pct >= 70 ? 'tone-warning' : 'tone-danger'">
-                          {{ s.target > 0 ? Math.round(s.pct) + '%' : '—' }}
-                        </span>
+                        <div class="staff-progress-track">
+                          <div class="staff-progress-fill"
+                               :class="{ 'is-gold': idx === 0 && s.sales > 0, 'is-emerald': idx > 0 && s.target > 0 && s.pct >= 100, 'is-warning': s.target > 0 && s.pct >= 70 && s.pct < 100, 'is-danger': s.target > 0 && s.pct < 70 }"
+                               :style="{ width: Math.min(100, Math.max(s.target > 0 ? s.pct : 0, 0)) + '%' }"></div>
+                        </div>
                       </div>
                     </div>
                   </div>
 
-                  <!-- 8. Compact Achievement Banner -->
-                  <div class="summary-message" :class="'banner-' + summaryBannerData.tone">
-                    <span v-if="summaryBannerData.title" class="summary-msg-title">{{ summaryBannerData.title }}</span>
-                    <span v-if="summaryBannerData.title" class="summary-msg-sep">·</span>
-                    <span class="summary-msg-body">{{ summaryBannerData.body }}</span>
+                  <!-- 7. Bottom Status Bar & Footer -->
+                  <div class="summary-bottom-stack">
+                    <div class="summary-message" :class="'banner-' + summaryBannerData.tone">
+                      <span v-if="summaryBannerData.title" class="summary-msg-title">{{ summaryBannerData.title }}</span>
+                      <span v-if="summaryBannerData.title" class="summary-msg-sep">•</span>
+                      <span class="summary-msg-body">{{ summaryBannerData.body }}</span>
+                    </div>
+                    <div class="summary-footer" dir="ltr">
+                      <span class="footer-line"></span>
+                      <span class="footer-text">SAMX • Sales Management System</span>
+                      <span class="footer-line"></span>
+                    </div>
                   </div>
-
-                  <!-- 9. Executive Footer -->
-                  <div class="summary-footer">
-                    <span class="footer-line"></span>
-                    <span class="footer-text">{{ t('summary.footer.systemTag') }}</span>
-                    <span class="footer-line"></span>
-                  </div>
-
                 </div>
               </div>
             </div>
@@ -9807,8 +9756,8 @@
   </section>
 </div>
 
-<script src="libs/stats-engine.js?v=25.4.7"></script>
-<script src="app.js?v=25.4.7"></script>
+<script src="libs/stats-engine.js?v=25.4.9"></script>
+<script src="app.js?v=25.4.9"></script>
 <script>
 // v19: تحديث شاشة التحميل بالهوية المخصصة
 (function() {

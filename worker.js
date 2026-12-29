@@ -2,11 +2,11 @@
 //  SAMX Cloudflare Worker — worker.js
 //  المالك: Smeer.S.A | المطور: SAMX Team
 //  © 2026 SAMX - جميع الحقوق محفوظة
-//  يدمج تقديم الأصول الثابتة (Static Assets) مع نقاط المصادقة والمزامنة وتصدير الصور (/api/auth/login, /api/sync, /api/health, /api/export-image)
-//  إصدار: v25.4.7 — إصلاح مزامنة إغلاق اليوميات التاريخية ومنع الفشل الصامت وحماية التعديلات من الاستبدال بسجلات فارغة
+//  يدمج تقديم الأصول الثابتة (Static Assets) مع نقاط المصادقة والمزامنة وتصدير الصور (/api/auth/login, /api/auth/refresh, /api/sync, /api/health, /api/export-image)
+//  إصدار: v25.4.9 — إعادة تصميم بطاقة مشاركة اليوم (WhatsApp 4:5 — 1080×1350 Clean Fintech Light)
 // ================================================================
 
-const WORKER_VERSION = '25.4.7';
+const WORKER_VERSION = '25.4.9';
 const MAX_EXPORT_IMAGE_DATA_CHARS = 4500000;
 const MAX_EXPORT_REQUEST_CHARS = 7000000;
 const SESSION_TTL_DEFAULT_MS = 24 * 60 * 60 * 1000;
@@ -293,6 +293,7 @@ async function signSessionToken(payload, secret, rememberMe = false) {
     username: String(payload.username || ''),
     role: String(payload.role || 'viewer'),
     branchId: String(payload.branchId || ''),
+    rememberMe: Boolean(rememberMe),
     iat: now,
     exp: now + ttl,
   };
@@ -657,6 +658,10 @@ export default {
 
     if (url.pathname === '/api/auth/login') {
       return handleAuthLogin(request, env);
+    }
+
+    if (url.pathname === '/api/auth/refresh') {
+      return handleAuthRefresh(request, env);
     }
 
     if (url.pathname === '/api/sync') {
@@ -1313,6 +1318,95 @@ async function handleAuthLogin(request, env) {
   } catch (err) {
     console.error('[Worker Auth Error]:', err);
     return new Response(JSON.stringify({ success: false, error: 'Authentication error' }), { status: 500, headers });
+  }
+}
+
+async function handleAuthRefresh(request, env) {
+  const headers = buildCorsHeaders(request, env);
+  if (request.method === 'OPTIONS') {
+    return new Response(null, { status: 204, headers });
+  }
+  if (request.method !== 'POST') {
+    return new Response(JSON.stringify({ success: false, error: 'Method not allowed' }), { status: 405, headers });
+  }
+
+  if (!env || !env.DB) {
+    return new Response(JSON.stringify({
+      success: false,
+      status: 'unconfigured',
+      bindingConfigured: false,
+      error: 'Cloudflare D1 binding (DB) is not configured',
+    }), { status: 200, headers });
+  }
+
+  const db = env.DB;
+  try {
+    await ensurePartitionsInitialized(db);
+    const secret = await getAuthSecret(env, db);
+    const tokenPayload = await verifySessionToken(request.headers.get('Authorization') || '', secret);
+    if (!tokenPayload) {
+      return new Response(JSON.stringify({
+        success: false,
+        status: 'unauthorized',
+        error: 'Authentication required',
+      }), { status: 401, headers });
+    }
+
+    let body = {};
+    try {
+      const rawText = await request.text();
+      if (rawText) body = JSON.parse(rawText);
+    } catch (e) {
+      body = {};
+    }
+
+    const authPart = await readUsersPartition(db);
+    const users = Array.isArray(authPart.users) ? authPart.users : [];
+    const userId = String(tokenPayload.sub || '');
+    const userName = normalizeDigits(String(tokenPayload.username || '')).trim().toLowerCase();
+
+    let liveUser = null;
+    if (users.length > 0) {
+      liveUser = users.find(u =>
+        u && (
+          (userId && String(u.id || '') === userId) ||
+          (userName && normalizeDigits(String(u.username || '')).trim().toLowerCase() === userName)
+        )
+      ) || null;
+      if (!liveUser) {
+        return new Response(JSON.stringify({
+          success: false,
+          status: 'unauthorized',
+          error: 'Authentication required',
+        }), { status: 401, headers });
+      }
+    }
+
+    const rememberMe = Boolean((body && body.rememberMe === true) || tokenPayload.rememberMe);
+    const nextIdentity = liveUser || {
+      id: tokenPayload.sub,
+      username: tokenPayload.username,
+      role: tokenPayload.role || 'viewer',
+      branchId: tokenPayload.branchId || '',
+    };
+
+    const { token, expiresAt } = await signSessionToken({
+      sub: nextIdentity.id,
+      username: nextIdentity.username,
+      role: nextIdentity.role || 'viewer',
+      branchId: nextIdentity.branchId || '',
+    }, secret, rememberMe);
+
+    return new Response(JSON.stringify({
+      success: true,
+      token,
+      expiresAt,
+      rememberMe,
+      user: stripSensitiveUserFields(nextIdentity),
+    }), { status: 200, headers });
+  } catch (err) {
+    console.error('[Worker Auth Refresh Error]:', err);
+    return new Response(JSON.stringify({ success: false, error: 'Token refresh error' }), { status: 500, headers });
   }
 }
 

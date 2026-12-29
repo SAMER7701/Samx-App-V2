@@ -19,7 +19,7 @@ const readCliArg = (flag) => {
 };
 const PORT = Number(readCliArg('--port') || process.env.PORT) || 3000;
 const HOST = readCliArg('--host') || process.env.HOST || '0.0.0.0';
-const SERVER_VERSION = '25.4.7';
+const SERVER_VERSION = '25.4.9';
 const SESSION_TTL_DEFAULT_MS = 24 * 60 * 60 * 1000;
 const SESSION_TTL_REMEMBER_MS = 30 * 24 * 60 * 60 * 1000;
 const PBKDF2_ITERATIONS = 100000;
@@ -299,6 +299,7 @@ async function signSessionToken(payload, secret, rememberMe = false) {
     username: String(payload.username || ''),
     role: String(payload.role || 'viewer'),
     branchId: String(payload.branchId || ''),
+    rememberMe: Boolean(rememberMe),
     iat: now,
     exp: now + ttl,
   };
@@ -1131,6 +1132,69 @@ app.post('/api/auth/login', async (req, res) => {
   } catch (e) {
     console.error('[SAMX Auth Error]:', e);
     return res.status(500).json({ success: false, error: 'Authentication error' });
+  }
+});
+
+// ================================================================
+//  POST /api/auth/refresh — Renew Valid Signed Bearer Session Token
+// ================================================================
+app.post('/api/auth/refresh', async (req, res) => {
+  res.set({
+    'Cache-Control': 'no-store, no-cache, must-revalidate, proxy-revalidate',
+    'Pragma': 'no-cache',
+    'Expires': '0',
+  });
+
+  try {
+    const secret = getAuthSecret();
+    const tokenPayload = await verifySessionToken(req.headers.authorization || '', secret);
+    if (!tokenPayload) {
+      return res.status(401).json({ success: false, status: 'unauthorized', error: 'Authentication required' });
+    }
+
+    const users = readLocalUsersPartition();
+    const userId = String(tokenPayload.sub || '');
+    const userName = normalizeDigits(String(tokenPayload.username || '')).trim().toLowerCase();
+
+    let liveUser = null;
+    if (Array.isArray(users) && users.length > 0) {
+      liveUser = users.find(u =>
+        u && (
+          (userId && String(u.id || '') === userId) ||
+          (userName && normalizeDigits(String(u.username || '')).trim().toLowerCase() === userName)
+        )
+      ) || null;
+      if (!liveUser) {
+        return res.status(401).json({ success: false, status: 'unauthorized', error: 'Authentication required' });
+      }
+    }
+
+    const body = req.body && typeof req.body === 'object' ? req.body : {};
+    const rememberMe = Boolean(body.rememberMe === true || tokenPayload.rememberMe);
+    const nextIdentity = liveUser || {
+      id: tokenPayload.sub,
+      username: tokenPayload.username,
+      role: tokenPayload.role || 'viewer',
+      branchId: tokenPayload.branchId || '',
+    };
+
+    const { token, expiresAt } = await signSessionToken({
+      sub: nextIdentity.id,
+      username: nextIdentity.username,
+      role: nextIdentity.role || 'viewer',
+      branchId: nextIdentity.branchId || '',
+    }, secret, rememberMe);
+
+    return res.json({
+      success: true,
+      token,
+      expiresAt,
+      rememberMe,
+      user: stripSensitiveUserFields(nextIdentity),
+    });
+  } catch (e) {
+    console.error('[SAMX Auth Refresh Error]:', e);
+    return res.status(500).json({ success: false, error: 'Token refresh error' });
   }
 });
 

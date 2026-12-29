@@ -1,10 +1,10 @@
 // ================================================================
-//  SAMX v25.4.7 — app.js
+//  SAMX v25.4.9 — app.js
 //  المالك: Smeer.S.A | المطور: SAMX Team
 //  © 2026 SAMX - جميع الحقوق محفوظة
 // ================================================================
 
-const APP_VERSION = '25.4.7';
+const APP_VERSION = '25.4.9';
 const APP_NAME = 'SAMX';
 
 // ================================================================
@@ -12,7 +12,7 @@ const APP_NAME = 'SAMX';
 //  (In-App Interactive Living Documentation Schema)
 // ================================================================
 const SAMX_HELP_CENTER = Object.freeze({
-  version: '25.4.7',
+  version: '25.4.9',
   categories: [
     {
       id: 'routine',
@@ -1534,8 +1534,8 @@ const appInstance = createApp({
         sector: 'general', branchCode: 'BR-001', branchName: '',
       },
 
-      // ⭐ v23.18 / v25.4.7: Cloudflare D1 Cloud Sync + Persistent Pending Retry Queue
-      cloudSyncStatus: 'idle', // 'idle' | 'syncing' | 'synced' | 'offline' | 'error' | 'unconfigured' | 'pending'
+      // ⭐ v23.18 / v25.4.8: Cloudflare D1 Cloud Sync + Persistent Pending Retry Queue + Cloud Re-Auth
+      cloudSyncStatus: 'idle', // 'idle' | 'syncing' | 'synced' | 'offline' | 'error' | 'unconfigured' | 'pending' | 'reauth'
       lastCloudSyncTime: '',
       cloudSyncError: '',
       pendingSyncKeys: [],
@@ -1543,7 +1543,15 @@ const appInstance = createApp({
       _syncRetryTimer: null,
       _syncPushPromise: null,
       _lastSyncErrToastAt: 0,
+      _isLoggingOut: false,
+      _skipAutoBiometricOnce: false,
       _cloudPulledOnce: false, // ⭐ v23.23: حماية السحابة من الـ push قبل الـ pull
+      showCloudReauthModal: false,
+      cloudReauthPassword: '',
+      cloudReauthError: '',
+      cloudReauthLoading: false,
+      cloudReauthRememberMe: true,
+      showCloudReauthPassword: false,
       loginSyncMsg: '',
       loginSyncMsgType: 'info',
       isUpdatingApp: false,
@@ -4567,8 +4575,10 @@ const appInstance = createApp({
     syncBadgeState() {
       if (this.cloudSyncStatus === 'syncing') return 'syncing';
       if (!this.onlineStatus || this.cloudSyncStatus === 'offline') return 'offline';
-      if (this.cloudSyncStatus === 'error') return 'error';
       if (this.cloudSyncStatus === 'unconfigured') return 'unconfigured';
+      if (this.currentUser && !this.hasValidCloudToken()) return 'reauth';
+      if (this.cloudSyncStatus === 'reauth') return 'reauth';
+      if (this.cloudSyncStatus === 'error') return 'error';
       if (this.pendingSyncCount > 0) return 'pending';
       return 'online';
     },
@@ -4581,6 +4591,10 @@ const appInstance = createApp({
           return this.pendingSyncCount > 0
             ? (isEn ? `Offline (${this.pendingSyncCount})` : `غير متصل (${this.pendingSyncCount})`)
             : this.t('shell.sidebar.offline');
+        case 'reauth':
+          return isEn
+            ? 'Local session — sign in to sync'
+            : 'جلسة محلية — أعد الدخول للمزامنة';
         case 'error':
           return this.pendingSyncCount > 0
             ? (isEn ? `Sync error (${this.pendingSyncCount})` : `فشل المزامنة (${this.pendingSyncCount})`)
@@ -4595,6 +4609,11 @@ const appInstance = createApp({
     },
     syncBadgeTitle() {
       const isEn = this.currentLang === 'en';
+      if (this.syncBadgeState === 'reauth') {
+        return isEn
+          ? 'Local session only — click to renew cloud sign-in without losing local data'
+          : 'جلسة محلية فقط — اضغط لتجديد الدخول السحابي ومزامنة البيانات دون فقدانها';
+      }
       if (this.cloudSyncError) {
         return `${this.cloudSyncError} — ${isEn ? 'Click to sync now' : 'اضغط لإعادة المزامنة الآن'}`;
       }
@@ -7532,8 +7551,8 @@ const appInstance = createApp({
         }
       }
 
-      // 3. عند الاتصال بالإنترنت: تحقق عبر الخادم وتجديد رمز الجلسة تلقائياً إن لزم
-      if (!isOk && (typeof navigator === 'undefined' || navigator.onLine)) {
+      // 3. عند الاتصال بالإنترنت: تحقق عبر الخادم أو جدّد رمز السحابة إن كانت الجلسة محلية فقط
+      if ((!isOk || !this.hasValidCloudToken()) && (typeof navigator === 'undefined' || navigator.onLine)) {
         try {
           const res = await fetch('/api/auth/login', {
             method: 'POST',
@@ -7541,18 +7560,22 @@ const appInstance = createApp({
             body: JSON.stringify({
               username: normalizeDigits(String(this.currentUser.username || '').trim()).toLowerCase(),
               password: cleanInput,
-              rememberMe: Boolean(this.rememberMe),
+              rememberMe: Boolean(this.rememberMe || this.biometricBinding),
             }),
           });
           if (res.ok) {
             const authRes = await res.json();
             if (authRes && authRes.success && authRes.token && authRes.user) {
               isOk = true;
-              this.authToken = authRes.token;
-              this.authTokenExpiresAt = Number(authRes.expiresAt) || 0;
-              this.saveCloudToken(this.authToken, this.authTokenExpiresAt, this.rememberMe);
+              const keepRemember = Boolean(this.rememberMe || this.biometricBinding);
+              this.saveCloudToken(authRes.token, authRes.expiresAt, keepRemember);
+              this.updateBiometricBoundToken(authRes.user, authRes.token, authRes.expiresAt);
+              this.cloudSyncError = '';
               await saveLocalVerifier(authRes.user.username, cleanInput);
               saveOfflineProfile(authRes.user);
+              if (this.pendingSyncCount > 0) {
+                this.syncToCloud({ immediate: false, reason: 'unlockFlush', allowAutoPull: true, notifyOnError: false });
+              }
             }
           }
         } catch (e) {}
@@ -8763,16 +8786,54 @@ const appInstance = createApp({
     saveCloudToken(token, expiresAt, rememberMe = false) {
       this.authToken = token || '';
       this.authTokenExpiresAt = Number(expiresAt) || 0;
+      const shouldRemember = Boolean(rememberMe);
+      this.rememberMe = shouldRemember;
       try {
         localStorage.removeItem(SAMX_AUTH_TOKEN_KEY);
         sessionStorage.removeItem(SAMX_AUTH_TOKEN_KEY);
+        localStorage.setItem('samx_remember_me', shouldRemember ? '1' : '0');
         if (this.authToken) {
-          const storage = rememberMe ? localStorage : sessionStorage;
+          const storage = shouldRemember ? localStorage : sessionStorage;
           storage.setItem(SAMX_AUTH_TOKEN_KEY, JSON.stringify({
             token: this.authToken,
             expiresAt: this.authTokenExpiresAt,
+            rememberMe: shouldRemember,
           }));
         }
+      } catch (e) {}
+    },
+
+    updateBiometricBoundToken(user, token, expiresAt) {
+      try {
+        const rawBinding = localStorage.getItem('samx_biometric_binding');
+        const storedBinding = rawBinding ? JSON.parse(rawBinding) : this.biometricBinding;
+        if (!storedBinding || !user) return;
+        const uname = normalizeDigits(String(user.username || '')).trim().toLowerCase();
+        const boundUname = normalizeDigits(String(storedBinding.username || '')).trim().toLowerCase();
+        const matches = (user.id && storedBinding.userId === user.id) || (uname && boundUname === uname);
+        if (!matches) return;
+        const updatedBinding = {
+          ...storedBinding,
+          authToken: token || '',
+          authTokenExpiresAt: Number(expiresAt) || 0,
+        };
+        this.biometricBinding = updatedBinding;
+        localStorage.setItem('samx_biometric_binding', JSON.stringify(updatedBinding));
+      } catch (e) {}
+    },
+
+    clearBiometricBoundToken() {
+      try {
+        const rawBinding = localStorage.getItem('samx_biometric_binding');
+        const storedBinding = rawBinding ? JSON.parse(rawBinding) : this.biometricBinding;
+        if (!storedBinding) return;
+        const updatedBinding = {
+          ...storedBinding,
+          authToken: '',
+          authTokenExpiresAt: 0,
+        };
+        this.biometricBinding = updatedBinding;
+        localStorage.setItem('samx_biometric_binding', JSON.stringify(updatedBinding));
       } catch (e) {}
     },
 
@@ -8787,7 +8848,9 @@ const appInstance = createApp({
 
     loadStoredCloudToken() {
       try {
-        const raw = sessionStorage.getItem(SAMX_AUTH_TOKEN_KEY) || localStorage.getItem(SAMX_AUTH_TOKEN_KEY);
+        const sessionRaw = sessionStorage.getItem(SAMX_AUTH_TOKEN_KEY);
+        const localRaw = localStorage.getItem(SAMX_AUTH_TOKEN_KEY);
+        const raw = sessionRaw || localRaw;
         if (!raw) return null;
         const parsed = JSON.parse(raw);
         if (!parsed || !parsed.token) return null;
@@ -8797,10 +8860,167 @@ const appInstance = createApp({
         }
         this.authToken = parsed.token;
         this.authTokenExpiresAt = Number(parsed.expiresAt) || 0;
+        if (parsed.rememberMe !== undefined) {
+          this.rememberMe = Boolean(parsed.rememberMe);
+        } else if (localRaw && !sessionRaw) {
+          this.rememberMe = true;
+        }
         return parsed;
       } catch (e) {
         return null;
       }
+    },
+
+    async refreshCloudToken(options = {}) {
+      const opts = options || {};
+      const candidateToken = opts.token || this.authToken || '';
+      const rememberMe = opts.rememberMe !== undefined ? Boolean(opts.rememberMe) : Boolean(this.rememberMe);
+      if (!candidateToken) {
+        return { ok: false, unauthorized: true, error: 'missing_token' };
+      }
+      if (typeof navigator !== 'undefined' && !navigator.onLine) {
+        return { ok: false, offline: true, error: 'offline' };
+      }
+      try {
+        const res = await fetch('/api/auth/refresh', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': 'Bearer ' + candidateToken,
+            'Cache-Control': 'no-cache, no-store, must-revalidate',
+          },
+          body: JSON.stringify({ rememberMe }),
+        });
+        if (res.status === 401) {
+          this.clearCloudToken();
+          this.clearBiometricBoundToken();
+          this.cloudSyncStatus = 'reauth';
+          this.cloudSyncError = 'جلسة محلية — أعد الدخول للمزامنة';
+          return { ok: false, unauthorized: true, error: this.cloudSyncError };
+        }
+        if (!res.ok) {
+          return { ok: false, error: `HTTP ${res.status}` };
+        }
+        const data = await res.json();
+        if (data && data.bindingConfigured === false) {
+          this.cloudSyncStatus = 'unconfigured';
+          return { ok: false, unconfigured: true, error: 'binding_unconfigured' };
+        }
+        if (data && data.success && data.token) {
+          const nextRemember = data.rememberMe !== undefined ? Boolean(data.rememberMe) : rememberMe;
+          this.saveCloudToken(data.token, data.expiresAt, nextRemember);
+          const targetUser = data.user || this.currentUser;
+          if (targetUser) {
+            this.updateBiometricBoundToken(targetUser, data.token, data.expiresAt);
+          }
+          if (this.cloudSyncStatus === 'reauth') {
+            this.cloudSyncStatus = this.pendingSyncCount > 0 ? 'pending' : 'synced';
+          }
+          this.cloudSyncError = '';
+          return { ok: true, token: data.token, expiresAt: data.expiresAt, user: data.user || null };
+        }
+        return { ok: false, error: (data && data.error) || 'refresh_failed' };
+      } catch (err) {
+        return { ok: false, offline: typeof navigator !== 'undefined' && !navigator.onLine, error: err?.message || 'network_error' };
+      }
+    },
+
+    openCloudReauthModal() {
+      if (!this.currentUser) return;
+      this.cloudReauthPassword = '';
+      this.cloudReauthError = '';
+      this.cloudReauthLoading = false;
+      this.showCloudReauthPassword = false;
+      this.cloudReauthRememberMe = true;
+      this.showCloudReauthModal = true;
+    },
+
+    closeCloudReauthModal() {
+      this.showCloudReauthModal = false;
+      this.cloudReauthPassword = '';
+      this.cloudReauthError = '';
+      this.cloudReauthLoading = false;
+      this.showCloudReauthPassword = false;
+    },
+
+    async submitCloudReauth() {
+      if (!this.currentUser || this.cloudReauthLoading) return;
+      const password = String(this.cloudReauthPassword || '').trim();
+      if (!password) {
+        this.cloudReauthError = this.t('users.errors.enterPassword', 'يرجى إدخال كلمة المرور');
+        return;
+      }
+      if (typeof navigator !== 'undefined' && !navigator.onLine) {
+        this.cloudReauthError = 'لا يوجد اتصال بالإنترنت حالياً';
+        return;
+      }
+      this.cloudReauthLoading = true;
+      this.cloudReauthError = '';
+      try {
+        const username = normalizeDigits(String(this.currentUser.username || '').trim()).toLowerCase();
+        const res = await fetch('/api/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            username,
+            password,
+            rememberMe: Boolean(this.cloudReauthRememberMe),
+          }),
+        });
+        if (res.status === 401) {
+          this.cloudReauthError = this.t('users.errors.invalidCreds', 'بيانات الدخول غير صحيحة');
+          this.cloudReauthLoading = false;
+          return;
+        }
+        if (!res.ok) {
+          this.cloudReauthError = `تعذر الاتصال بالخادم (HTTP ${res.status})`;
+          this.cloudReauthLoading = false;
+          return;
+        }
+        const authRes = await res.json();
+        if (!authRes || !authRes.success || !authRes.token) {
+          this.cloudReauthError = (authRes && authRes.error) || 'تعذر تجديد الجلسة السحابية';
+          this.cloudReauthLoading = false;
+          return;
+        }
+        const nextUser = authRes.user ? stripSensitiveUserObj(authRes.user) : this.currentUser;
+        this.saveCloudToken(authRes.token, authRes.expiresAt, this.cloudReauthRememberMe);
+        this.updateBiometricBoundToken(nextUser, authRes.token, authRes.expiresAt);
+        await saveLocalVerifier(nextUser.username || username, password);
+        saveOfflineProfile(nextUser);
+        this.cloudSyncError = '';
+        this.cloudSyncStatus = 'syncing';
+        this.startSyncRetryLoop();
+        this.closeCloudReauthModal();
+
+        // دمج آمن من السحابة أولاً دون حذف البيانات المحلية، ثم رفع كافة السجلات المعلّقة فوراً
+        await this.syncFromCloud(false);
+        if (this.pendingSyncCount > 0 && this._cloudPulledOnce) {
+          const pushRes = await this.syncToCloud({
+            immediate: true,
+            reason: 'reauthFlush',
+            allowAutoPull: false,
+            notifyOnError: true,
+          });
+          if (pushRes && pushRes.ok) {
+            this.showToast('تم تجديد الدخول السحابي ومزامنة كافة البيانات المعلّقة ✅', 'success');
+          }
+        } else if (this._cloudPulledOnce) {
+          this.showToast('تم تجديد الدخول السحابي وربط المزامنة بنجاح ✅', 'success');
+        }
+      } catch (err) {
+        this.cloudReauthError = err?.message || 'تعذر الاتصال بالخادم';
+      } finally {
+        this.cloudReauthLoading = false;
+      }
+    },
+
+    onSyncBadgeClick() {
+      if (this.syncBadgeState === 'reauth' && this.currentUser) {
+        this.openCloudReauthModal();
+        return;
+      }
+      this.syncNow();
     },
 
     async checkCloudHealth(isManual = false) {
@@ -8828,8 +9048,15 @@ const appInstance = createApp({
           return false;
         }
 
-        this.cloudSyncStatus = this.hasValidCloudToken() ? 'synced' : 'idle';
-        this.cloudSyncError = '';
+        if (this.currentUser && !this.hasValidCloudToken()) {
+          this.cloudSyncStatus = 'reauth';
+          this.cloudSyncError = 'جلسة محلية — أعد الدخول للمزامنة';
+        } else {
+          this.cloudSyncStatus = this.hasValidCloudToken()
+            ? (this.pendingSyncCount > 0 ? 'pending' : 'synced')
+            : 'idle';
+          this.cloudSyncError = '';
+        }
         this.loginSyncMsg = this.t('cloud.ready');
         this.loginSyncMsgType = 'success';
         if (this._loginSyncMsgTimer) clearTimeout(this._loginSyncMsgTimer);
@@ -8898,6 +9125,7 @@ const appInstance = createApp({
     },
 
     notifyLocalOnlyFailure(reason, forceToast = false) {
+      if (this._isLoggingOut || !this.currentUser) return;
       const msg = reason || 'تعذر الاتصال بالخادم';
       this.cloudSyncError = msg;
       const now = Date.now();
@@ -8913,6 +9141,7 @@ const appInstance = createApp({
       if (this._syncRetryTimer) clearInterval(this._syncRetryTimer);
       this._syncRetryTimer = setInterval(() => {
         if (
+          !this._isLoggingOut &&
           this.pendingSyncCount > 0 &&
           this.currentUser &&
           this.hasValidCloudToken() &&
@@ -8929,13 +9158,18 @@ const appInstance = createApp({
         clearInterval(this._syncRetryTimer);
         this._syncRetryTimer = null;
       }
+      if (this._cloudSyncDebounce) {
+        clearTimeout(this._cloudSyncDebounce);
+        this._cloudSyncDebounce = null;
+      }
     },
 
     triggerCloudSyncDebounced(key = null) {
       if (key) this.markSyncPending(key);
-      if (!this.currentUser || !this.hasValidCloudToken()) return;
+      if (this._isLoggingOut || !this.currentUser || !this.hasValidCloudToken()) return;
       clearTimeout(this._cloudSyncDebounce);
       this._cloudSyncDebounce = setTimeout(() => {
+        if (this._isLoggingOut || !this.currentUser) return;
         this.syncToCloud({ immediate: false, reason: 'debounced', allowAutoPull: true });
       }, 1200);
     },
@@ -8945,10 +9179,15 @@ const appInstance = createApp({
         ? { immediate: options, allowAutoPull: true, notifyOnError: options }
         : (options || {});
       const isImmediate = Boolean(opts.immediate);
-      const notifyOnError = opts.notifyOnError !== undefined ? Boolean(opts.notifyOnError) : isImmediate;
+      const isLogoutFlush = opts.reason === 'logoutFlush';
+      const notifyOnError = opts.notifyOnError !== undefined ? Boolean(opts.notifyOnError) : (isImmediate && !isLogoutFlush);
       const allowAutoPull = opts.allowAutoPull !== undefined ? Boolean(opts.allowAutoPull) : true;
       const targetKeys = Array.isArray(opts.keys) ? opts.keys.filter(Boolean) : [];
       targetKeys.forEach(k => this.markSyncPending(k));
+
+      if (this._isLoggingOut && !isLogoutFlush) {
+        return { ok: false, status: 'logging_out', error: 'logging_out' };
+      }
 
       if (!this._dataLoaded) {
         return { ok: false, status: 'not_loaded', error: 'البيانات لم تكتمل تحميلها بعد' };
@@ -8961,15 +9200,20 @@ const appInstance = createApp({
         return { ok: false, status: 'offline', offline: true, error: reason };
       }
 
-      if (!this.currentUser || !this.hasValidCloudToken()) {
-        const isExpired = Boolean(this.currentUser && this.authToken && this.authTokenExpiresAt && Number(this.authTokenExpiresAt) <= Date.now());
+      if (!this.currentUser) {
+        return { ok: false, status: 'no_session', unauthorized: true, error: 'no_session' };
+      }
+
+      if (!this.hasValidCloudToken()) {
+        const isExpired = Boolean(this.authToken && this.authTokenExpiresAt && Number(this.authTokenExpiresAt) <= Date.now());
         if (isExpired) {
           this.clearCloudToken();
+          this.clearBiometricBoundToken();
         }
         const reason = isExpired
-          ? 'انتهت جلسة المزامنة السحابية (401) — يرجى تسجيل الدخول'
-          : 'الجلسة غير مرتبطة بالسحابة — يرجى تسجيل الدخول بالإنترنت';
-        this.cloudSyncStatus = 'error';
+          ? 'انتهت جلسة المزامنة السحابية (401) — أعد الدخول للمزامنة'
+          : 'جلسة محلية — أعد الدخول للمزامنة';
+        this.cloudSyncStatus = 'reauth';
         this.notifyLocalOnlyFailure(reason, notifyOnError);
         return { ok: false, status: 'unauthorized', unauthorized: true, error: reason };
       }
@@ -9051,9 +9295,10 @@ const appInstance = createApp({
 
           if (res.status === 401) {
             this.clearCloudToken();
-            const reason = 'انتهت جلسة المزامنة السحابية (401) — يرجى تسجيل الدخول';
-            this.cloudSyncStatus = 'error';
-            this.notifyLocalOnlyFailure(reason, true);
+            this.clearBiometricBoundToken();
+            const reason = 'انتهت جلسة المزامنة السحابية (401) — أعد الدخول للمزامنة';
+            this.cloudSyncStatus = 'reauth';
+            this.notifyLocalOnlyFailure(reason, notifyOnError);
             return { ok: false, status: 'unauthorized', unauthorized: true, error: reason };
           }
 
@@ -9149,8 +9394,9 @@ const appInstance = createApp({
 
         if (res.status === 401) {
           this.clearCloudToken();
-          this.cloudSyncStatus = 'error';
-          this.cloudSyncError = this.t('cloud.sessionExpired');
+          this.clearBiometricBoundToken();
+          this.cloudSyncStatus = 'reauth';
+          this.cloudSyncError = 'جلسة محلية — أعد الدخول للمزامنة';
           this.loginSyncMsg = this.cloudSyncError;
           this.loginSyncMsgType = 'error';
           if (isManual) this.showToast(this.cloudSyncError, 'warning');
@@ -9489,12 +9735,15 @@ const appInstance = createApp({
         return;
       }
 
-      if (!this.currentUser || !this.hasValidCloudToken()) {
-        if (this.pendingSyncCount > 0) {
-          this.notifyLocalOnlyFailure('انتهت جلسة المزامنة السحابية (401) — يرجى تسجيل الدخول', true);
-        } else {
-          await this.checkCloudHealth(true);
-        }
+      if (!this.currentUser) {
+        await this.checkCloudHealth(true);
+        return;
+      }
+
+      if (!this.hasValidCloudToken()) {
+        this.cloudSyncStatus = 'reauth';
+        this.cloudSyncError = 'جلسة محلية — أعد الدخول للمزامنة';
+        this.openCloudReauthModal();
         return;
       }
 
@@ -9650,24 +9899,8 @@ const appInstance = createApp({
                 this.saveCloudToken(authRes.token, authRes.expiresAt, this.rememberMe);
                 await saveLocalVerifier(user.username || inputUsername, inputPassword);
                 saveOfflineProfile(user);
-
                 // تحديث ربط البصمة إن وُجد لنفس الحساب بالرمز الجديد (قراءة مباشرة من localStorage)
-                try {
-                  const rawBinding = localStorage.getItem('samx_biometric_binding');
-                  const storedBinding = rawBinding ? JSON.parse(rawBinding) : this.biometricBinding;
-                  if (storedBinding && (
-                    (user.id && storedBinding.userId === user.id) ||
-                    normalizeDigits(String(storedBinding.username || '')).trim().toLowerCase() === inputUsername
-                  )) {
-                    const updatedBinding = {
-                      ...storedBinding,
-                      authToken: this.authToken,
-                      authTokenExpiresAt: this.authTokenExpiresAt,
-                    };
-                    this.biometricBinding = updatedBinding;
-                    localStorage.setItem('samx_biometric_binding', JSON.stringify(updatedBinding));
-                  }
-                } catch (e) {}
+                this.updateBiometricBoundToken(user, this.authToken, this.authTokenExpiresAt);
               } else if (authRes && (authRes.bindingConfigured === false || authRes.status === 'empty_db' || authRes.status === 'unconfigured')) {
                 shouldFallbackOffline = true;
               } else {
@@ -9747,8 +9980,18 @@ const appInstance = createApp({
           }
         }).catch(() => {});
 
+        this._isLoggingOut = false;
+        this._skipAutoBiometricOnce = false;
         if (loggedInViaCloud) {
+          this.cloudSyncError = '';
+          this.startSyncRetryLoop();
           await this.syncFromCloud(false);
+          if (this.pendingSyncCount > 0 && this._cloudPulledOnce) {
+            await this.syncToCloud({ immediate: true, reason: 'loginFlush', allowAutoPull: false, notifyOnError: true });
+          }
+        } else {
+          this.cloudSyncStatus = (typeof navigator !== 'undefined' && !navigator.onLine) ? 'offline' : 'reauth';
+          this.cloudSyncError = 'جلسة محلية — أعد الدخول للمزامنة';
         }
 
         this.loginForm = { username: '', password: '' };
@@ -9783,14 +10026,49 @@ const appInstance = createApp({
         confirmText: this.t('confirmModal.logoutBtn'),
       });
       if (!ok) return;
+
+      // 1. إيقاف المزامنة الخلفية ومؤقت إعادة المحاولة فوراً قبل أي مسح للجلسة
+      this._isLoggingOut = true;
+      this.stopSyncRetryLoop();
+      if (this._biometricAbortController) {
+        try { this._biometricAbortController.abort(); } catch (e) {}
+      }
+      this.showCloudReauthModal = false;
+
+      // 2. تسجيل نشاط الخروج وحفظه محلياً بدون تشغيل مؤقت مزامنة متأخر
       this.logActivity(this.t('log.logout'), this.currentUser?.fullName || '');
-      this.persistNow();
+      this.persistNow({ skipCloudDebounce: true });
+
+      // 3. محاولة دفع الطابور المعلّق إلى السحابة **قبل** مسح التوكن السحابي
+      if (this._syncPushPromise) {
+        try { await this._syncPushPromise; } catch (e) {}
+      }
+      if (
+        this.pendingSyncCount > 0 &&
+        this.currentUser &&
+        this.hasValidCloudToken() &&
+        (typeof navigator === 'undefined' || navigator.onLine)
+      ) {
+        try {
+          await this.syncToCloud({
+            immediate: true,
+            reason: 'logoutFlush',
+            notifyOnError: false,
+            allowAutoPull: true,
+          });
+        } catch (e) {}
+      }
+
+      // 4. بعد اكتمال محاولة الرفع فقط، امسح التوكن والجلسة ونظّف الحالة
       this.alertsDrawerOpen = false;
       this.setAlertsBodyScrollLock(false);
       this.setModalBodyScrollLock(false);
       this.currentUser = null;
       this.clearCloudToken();
       this._cloudPulledOnce = false;
+      this.cloudSyncError = '';
+      this.cloudSyncStatus = (typeof navigator !== 'undefined' && !navigator.onLine) ? 'offline' : 'idle';
+      this._skipAutoBiometricOnce = true;
       try {
         sessionStorage.removeItem('samx_session');
         localStorage.removeItem('samx_session');
@@ -9801,19 +10079,16 @@ const appInstance = createApp({
         }
       }).catch(() => {});
       this.currentView = 'welcome';
-      this.$nextTick(() => {
-        if (this.biometricBinding && this.biometricsSupported && !this.currentUser) {
-          setTimeout(() => {
-            if (!this.currentUser) {
-              this.triggerBiometricAuth(true);
-            }
-          }, 350);
-        }
-      });
+      this._isLoggingOut = false;
     },
     async restoreSession() {
       try {
-        this.loadStoredCloudToken();
+        const storedToken = this.loadStoredCloudToken();
+        try {
+          if (!storedToken && localStorage.getItem('samx_remember_me') === '1') {
+            this.rememberMe = true;
+          }
+        } catch (e) {}
         const s = sessionStorage.getItem('samx_session') || localStorage.getItem('samx_session');
         if (s) {
           const parsed = JSON.parse(s);
@@ -9849,6 +10124,27 @@ const appInstance = createApp({
               this.currentUser = parsed;
             }
             delete this.currentUser.passwordHash;
+
+            // إذا لم يُعثر على التوكن في storage، افحص ربط البصمة لنفس الحساب قبل اعتبار الجلسة محلية فقط
+            if (!this.hasValidCloudToken() && this.biometricBinding) {
+              const curUname = normalizeDigits(String(this.currentUser.username || '')).trim().toLowerCase();
+              const bindUname = normalizeDigits(String(this.biometricBinding.username || '')).trim().toLowerCase();
+              const matchesUser = (this.currentUser.id && this.biometricBinding.userId === this.currentUser.id)
+                || (curUname && bindUname === curUname);
+              const boundValid = matchesUser
+                && this.biometricBinding.authToken
+                && this.biometricBinding.authTokenExpiresAt
+                && Number(this.biometricBinding.authTokenExpiresAt) > Date.now();
+              if (boundValid) {
+                this.saveCloudToken(this.biometricBinding.authToken, this.biometricBinding.authTokenExpiresAt, true);
+              }
+            }
+
+            if (!this.hasValidCloudToken() && (typeof navigator === 'undefined' || navigator.onLine)) {
+              this.cloudSyncStatus = 'reauth';
+              this.cloudSyncError = 'جلسة محلية — أعد الدخول للمزامنة';
+            }
+
             if (!this._dataLoaded) this.load();
             this.setDefaultSelections();
             this.dashboardTab = 'daily';
@@ -12268,41 +12564,44 @@ const appInstance = createApp({
         console.error('[Share] html2canvas load error:', e);
       }
 
-      const exportWidth = 540; // عرض ثابت 540px (@2x = 1080px) وارتفاع تكيفي يمنع القص أو التداخل
+      const exportWidth = 1080; // ⭐ v25.4.9: أبعاد واتساب المثالية 4:5 (1080×1350) بدقة أصلية 1:1
+      const exportHeight = 1350;
+      const exportBg = '#f5f7fa';
       const exportContainer = document.createElement('div');
       exportContainer.style.position = 'fixed';
       exportContainer.style.top = '0';
-      exportContainer.style.left = '-10000px';
+      exportContainer.style.left = '-12000px';
       exportContainer.style.width = `${exportWidth}px`;
-      exportContainer.style.height = 'auto';
+      exportContainer.style.height = `${exportHeight}px`;
       exportContainer.style.zIndex = '-1';
       exportContainer.style.pointerEvents = 'none';
-      exportContainer.style.overflow = 'visible';
+      exportContainer.style.overflow = 'hidden';
       exportContainer.style.opacity = '1';
-      exportContainer.style.background = '#060d1b';
+      exportContainer.style.background = exportBg;
 
       const clone = targetEl.cloneNode(true);
       clone.classList.add('is-export-card');
       clone.style.display = 'flex';
       clone.style.flexDirection = 'column';
       clone.style.width = `${exportWidth}px`;
+      clone.style.minWidth = `${exportWidth}px`;
       clone.style.maxWidth = `${exportWidth}px`;
-      clone.style.height = 'auto';
-      clone.style.minHeight = '810px';
-      clone.style.maxHeight = 'none';
-      clone.style.overflow = 'visible';
+      clone.style.height = `${exportHeight}px`;
+      clone.style.minHeight = `${exportHeight}px`;
+      clone.style.maxHeight = `${exportHeight}px`;
+      clone.style.overflow = 'hidden';
       clone.style.margin = '0';
       clone.style.borderRadius = '0';
       clone.style.boxShadow = 'none';
       clone.style.transform = 'none';
       clone.style.transition = 'none';
       clone.style.boxSizing = 'border-box';
-      clone.style.background = 'linear-gradient(170deg, #060d1b 0%, #091529 55%, #060e1d 100%)';
-      clone.style.color = '#ffffff';
+      clone.style.background = exportBg;
+      clone.style.color = '#0f172a';
       clone.style.letterSpacing = '0px';
       clone.setAttribute('dir', this.currentLang === 'en' ? 'ltr' : 'rtl');
 
-      // استبدال الشعار بـ PNG DataURL (مع مهلة أمان) لمنع أخطاء SVG/CORS على سفاري الجوال
+      // استبدال الشعار بـ PNG DataURL (مع مهلة أمان) لمنع أخطاء SVG/CORS على سفاري الجوال — دون أي إطار أو فلتر
       const logoImg = clone.querySelector('.summary-logo img');
       if (logoImg) {
         try {
@@ -12318,13 +12617,10 @@ const appInstance = createApp({
       exportContainer.appendChild(clone);
       document.body.appendChild(exportContainer);
 
-      const isMobile = this._isMobileShareDevice();
-      const scaleAttempts = [2, 1.5, 1];
-      const MAX_MOBILE_PIXELS = 16000000;
       let canvas = null;
 
       try {
-        // انتظار جاهزية الخطوط (بحد أقصى 1200ms) + دورتي رسم لضبط الارتفاع الحقيقي قبل الالتقاط
+        // انتظار جاهزية الخطوط (بحد أقصى 1200ms) + دورتي رسم قبل الالتقاط
         if (typeof document !== 'undefined' && document.fonts && document.fonts.ready) {
           try {
             await Promise.race([
@@ -12335,85 +12631,65 @@ const appInstance = createApp({
         }
         await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
 
-        const measuredScroll = Math.ceil(clone.scrollHeight || 0);
-        const measuredRect = Math.ceil(clone.getBoundingClientRect ? clone.getBoundingClientRect().height : 0);
-        const exportHeight = Math.max(810, measuredScroll, measuredRect);
-        clone.style.height = `${exportHeight}px`;
-        exportContainer.style.height = `${exportHeight}px`;
-
         if (typeof window.html2canvas === 'function') {
-          for (const scale of scaleAttempts) {
-            try {
-              const candidate = await window.html2canvas(clone, {
-                scale,
-                width: exportWidth,
-                height: exportHeight,
-                useCORS: true,
-                allowTaint: false,
-                backgroundColor: '#060d1b',
-                logging: false,
-                scrollX: 0,
-                scrollY: 0,
-                windowWidth: exportWidth,
-                windowHeight: exportHeight,
-              });
-              if (candidate && candidate.width > 0 && candidate.height > 0) {
-                const area = candidate.width * candidate.height;
-                if (isMobile && area > MAX_MOBILE_PIXELS && scale > 1) {
-                  console.warn(`[Share] Canvas ${candidate.width}x${candidate.height} exceeds mobile memory budget at scale ${scale}, retrying lower scale`);
-                  continue;
-                }
-                canvas = candidate;
-                break;
-              }
-            } catch (e) {
-              console.warn(`[Share] html2canvas failed at scale ${scale}:`, e);
+          try {
+            const candidate = await window.html2canvas(clone, {
+              scale: 1,
+              width: exportWidth,
+              height: exportHeight,
+              useCORS: true,
+              allowTaint: false,
+              backgroundColor: exportBg,
+              logging: false,
+              scrollX: 0,
+              scrollY: 0,
+              windowWidth: exportWidth,
+              windowHeight: exportHeight,
+            });
+            if (candidate && candidate.width > 0 && candidate.height > 0) {
+              canvas = candidate;
             }
+          } catch (e) {
+            console.warn('[Share] html2canvas failed at 1080x1350 scale 1:', e);
           }
         } else {
           console.warn('[Share] html2canvas unavailable, falling back to html-to-image');
         }
 
-        // المحاولة الاحتياطية عبر html-to-image بدون cacheBust (الذي يكسر data: و SVG على iOS WebKit)
+        // المحاولة الاحتياطية عبر html-to-image بأبعاد مطابقة تماماً 1080×1350
         if (!canvas || !canvas.width || !canvas.height) {
           try {
             if (!window.htmlToImage || typeof window.htmlToImage.toPng !== 'function') {
               await this.loadHtmlToImage();
             }
             if (window.htmlToImage && typeof window.htmlToImage.toPng === 'function') {
-              const fallbackRatios = [2, 1.5, 1];
-              for (const pixelRatio of fallbackRatios) {
-                try {
-                  const dataUrl = await window.htmlToImage.toPng(clone, {
-                    width: exportWidth,
-                    height: exportHeight,
-                    windowWidth: exportWidth,
-                    windowHeight: exportHeight,
-                    pixelRatio,
-                    backgroundColor: '#060d1b',
-                    cacheBust: false,
-                  });
-                  if (dataUrl) {
-                    const loadedCanvas = await new Promise((resolve, reject) => {
-                      const img = new Image();
-                      img.onload = () => {
-                        const cvs = document.createElement('canvas');
-                        cvs.width = img.naturalWidth || img.width;
-                        cvs.height = img.naturalHeight || img.height;
-                        const ctx = cvs.getContext('2d');
-                        ctx.drawImage(img, 0, 0);
-                        resolve(cvs);
-                      };
-                      img.onerror = reject;
-                      img.src = dataUrl;
-                    });
-                    if (loadedCanvas && loadedCanvas.width > 0 && loadedCanvas.height > 0) {
-                      canvas = loadedCanvas;
-                      break;
-                    }
-                  }
-                } catch (eRatio) {
-                  console.warn(`[Share] html-to-image failed at pixelRatio ${pixelRatio}:`, eRatio);
+              const dataUrl = await window.htmlToImage.toPng(clone, {
+                width: exportWidth,
+                height: exportHeight,
+                windowWidth: exportWidth,
+                windowHeight: exportHeight,
+                pixelRatio: 1,
+                backgroundColor: exportBg,
+                cacheBust: false,
+              });
+              if (dataUrl) {
+                const loadedCanvas = await new Promise((resolve, reject) => {
+                  const img = new Image();
+                  img.onload = () => {
+                    const cvs = document.createElement('canvas');
+                    cvs.width = exportWidth;
+                    cvs.height = exportHeight;
+                    const ctx = cvs.getContext('2d');
+                    ctx.fillStyle = exportBg;
+                    ctx.fillRect(0, 0, exportWidth, exportHeight);
+                    ctx.drawImage(img, 0, 0, exportWidth, exportHeight);
+                    resolve(cvs);
+                  };
+                  img.onerror = reject;
+                  img.src = dataUrl;
+                });
+                if (loadedCanvas && loadedCanvas.width > 0 && loadedCanvas.height > 0) {
+                  canvas = loadedCanvas;
                 }
               }
             }
@@ -14699,6 +14975,11 @@ const appInstance = createApp({
           throw new Error('Credential creation returned empty response');
         }
 
+        // تجديد التوكن السحابي بمدة 30 يوماً قبل ربط البصمة إن كان متاحاً ومتصلاً بالإنترنت
+        if (this.hasValidCloudToken() && (typeof navigator === 'undefined' || navigator.onLine)) {
+          await this.refreshCloudToken({ rememberMe: true });
+        }
+
         const credentialId = bufferToBase64Url(credential.rawId);
         const binding = {
           credentialId,
@@ -14706,8 +14987,8 @@ const appInstance = createApp({
           username: this.currentUser.username,
           userName: uDisplayName,
           userRole: this.currentUser.role,
-          authToken: this.authToken || '',
-          authTokenExpiresAt: Number(this.authTokenExpiresAt) || 0,
+          authToken: this.hasValidCloudToken() ? this.authToken : '',
+          authTokenExpiresAt: this.hasValidCloudToken() ? (Number(this.authTokenExpiresAt) || 0) : 0,
           boundAt: Date.now(),
           boundAtFormatted: typeof this.formatDateTime === 'function' ? this.formatDateTime() : new Date().toLocaleString('ar-SA'),
         };
@@ -14723,10 +15004,17 @@ const appInstance = createApp({
         );
 
         this.vibrate([20, 40, 20]);
-        this.showToast(
-          this.t('biometrics.toast.linked', { name: binding.userName }),
-          'success'
-        );
+        if (binding.authToken) {
+          this.showToast(
+            this.t('biometrics.toast.linked', { name: binding.userName }),
+            'success'
+          );
+        } else {
+          this.showToast(
+            'تم ربط البصمة محلياً فقط — يرجى تجديد الدخول السحابي لربط المزامنة',
+            'warning'
+          );
+        }
       } catch (err) {
         console.warn('[Biometrics] Registration error:', err);
         if (err.name === 'NotAllowedError') {
@@ -14762,6 +15050,8 @@ const appInstance = createApp({
     async triggerBiometricAuth(isAutoPrompt = false) {
       if (!this.biometricBinding || !this.biometricBinding.credentialId) return;
       if (this.currentUser || this.loggingIn) return;
+      if (isAutoPrompt && this._skipAutoBiometricOnce) return;
+      this._skipAutoBiometricOnce = false;
 
       // Cleanly abort any prior pending authentication
       if (this._biometricAbortController) {
@@ -14827,8 +15117,9 @@ const appInstance = createApp({
         };
         delete this.currentUser.passwordHash;
 
-        const storage = this.rememberMe ? localStorage : sessionStorage;
-        try { storage.setItem('samx_session', JSON.stringify(this.currentUser)); } catch (e) {}
+        this._isLoggingOut = false;
+        this.rememberMe = true;
+        try { localStorage.setItem('samx_session', JSON.stringify(this.currentUser)); } catch (e) {}
 
         this.getDB().then(sdb => {
           if (sdb && sdb.saveSettings) {
@@ -14836,6 +15127,7 @@ const appInstance = createApp({
           }
         }).catch(() => {});
 
+        // التحقق من التوكن المرتبط بالبصمة أو التوكن المخزن محلياً
         const hasValidBoundToken = Boolean(
           this.biometricBinding.authToken &&
           this.biometricBinding.authTokenExpiresAt &&
@@ -14844,7 +15136,25 @@ const appInstance = createApp({
         if (hasValidBoundToken) {
           this.saveCloudToken(this.biometricBinding.authToken, this.biometricBinding.authTokenExpiresAt, true);
         } else {
+          this.loadStoredCloudToken();
+        }
+
+        const isOnlineNow = (typeof navigator === 'undefined' || navigator.onLine);
+        let cloudTokenReady = this.hasValidCloudToken();
+        if (cloudTokenReady && isOnlineNow) {
+          const refreshRes = await this.refreshCloudToken({ rememberMe: true });
+          if (refreshRes && refreshRes.ok) {
+            cloudTokenReady = true;
+          } else if (refreshRes && refreshRes.unauthorized) {
+            cloudTokenReady = false;
+          }
+        }
+
+        if (!cloudTokenReady) {
           this.clearCloudToken();
+          this.clearBiometricBoundToken();
+          this.cloudSyncStatus = isOnlineNow ? 'reauth' : 'offline';
+          this.cloudSyncError = isOnlineNow ? 'جلسة محلية — أعد الدخول للمزامنة' : 'لا يوجد اتصال بالإنترنت';
         }
 
         this.isBiometricActive = false;
@@ -14855,7 +15165,6 @@ const appInstance = createApp({
         nextTick(() => this.refreshCharts());
 
         this.vibrate([20, 30, 20]);
-        this.showToast(this.t('toast.login.welcome', '', { name: targetUser.fullName }), 'success');
         this.logActivity('👆 دخول بالبصمة', `${targetUser.fullName} (${targetUser.username}) عبر البصمة/الوجه`, {
           category: 'security',
           level: 'success',
@@ -14863,10 +15172,18 @@ const appInstance = createApp({
           role: targetUser.role
         });
 
-        if (hasValidBoundToken && (typeof navigator === 'undefined' || navigator.onLine)) {
-          this.syncFromCloud(false);
-        } else if (!hasValidBoundToken && (typeof navigator === 'undefined' || navigator.onLine)) {
-          this.showToast(this.t('biometrics.toast.localOnlyRenew'), 'info');
+        if (cloudTokenReady && isOnlineNow) {
+          this.showToast(this.t('toast.login.welcome', '', { name: targetUser.fullName }), 'success');
+          this.startSyncRetryLoop();
+          await this.syncFromCloud(false);
+          if (this.pendingSyncCount > 0 && this._cloudPulledOnce) {
+            await this.syncToCloud({ immediate: true, reason: 'biometricFlush', allowAutoPull: false, notifyOnError: true });
+          }
+        } else if (isOnlineNow) {
+          this.showToast('جلسة محلية — أعد الدخول للمزامنة مع السحابة', 'warning');
+          this.openCloudReauthModal();
+        } else {
+          this.showToast(this.t('toast.login.welcome', '', { name: targetUser.fullName }), 'success');
         }
       } catch (err) {
         if (err && err.name === 'AbortError') {
@@ -14938,18 +15255,9 @@ const appInstance = createApp({
       const loading = document.getElementById('loading-screen');
       if (loading) loading.style.display = 'none';
 
-      // ⭐ v25.3.0: فحص دعم البصمة وتحميل الربط المحلي للجهاز
-      this.checkBiometricsSupport().then(supported => {
-        const binding = this.loadBiometricBinding();
-        if (supported && binding && !this.currentUser) {
-          // Seamless background prompt without modal or backdrop
-          setTimeout(() => {
-            if (!this.currentUser) {
-              this.triggerBiometricAuth(true);
-            }
-          }, 350);
-        }
-      });
+      // ⭐ v25.3.0 / v25.4.8: فحص دعم البصمة وتحميل الربط المحلي للجهاز (قبل restoreSession حتى تتوفر بيانات الربط)
+      this.loadBiometricBinding();
+      const bioSupportPromise = this.checkBiometricsSupport();
 
       // ⭐ v23.36: مراقبة حالة ملء الشاشة
       ['fullscreenchange', 'webkitfullscreenchange', 'mozfullscreenchange', 'MSFullscreenChange'].forEach(evt => {
@@ -14993,18 +15301,23 @@ const appInstance = createApp({
       this.setupAutoLock();
       this.setupNotifications();
 
-      // ⭐ v23.18 / v25.4.7: تهيئة المزامنة السحابية Cloudflare D1 وطابور إعادة المحاولة التلقائية
+      // ⭐ v23.18 / v25.4.8: تهيئة المزامنة السحابية Cloudflare D1 وطابور إعادة المحاولة التلقائية
       this.loadPendingSyncKeys();
       this.startSyncRetryLoop();
 
       window.addEventListener('online', () => {
         if (this.currentUser && this.hasValidCloudToken()) {
-          if (this.pendingSyncCount > 0) {
-            this.syncNow();
-          } else {
-            this.cloudSyncStatus = 'syncing';
-            this.syncFromCloud(false);
-          }
+          this.refreshCloudToken({ rememberMe: Boolean(this.rememberMe || this.biometricBinding) }).then(() => {
+            if (this.pendingSyncCount > 0) {
+              this.syncNow();
+            } else {
+              this.cloudSyncStatus = 'syncing';
+              this.syncFromCloud(false);
+            }
+          }).catch(() => {});
+        } else if (this.currentUser) {
+          this.cloudSyncStatus = 'reauth';
+          this.cloudSyncError = 'جلسة محلية — أعد الدخول للمزامنة';
         } else {
           this.checkCloudHealth(false);
         }
@@ -15014,14 +15327,33 @@ const appInstance = createApp({
       });
 
       if (this.currentUser && this.hasValidCloudToken()) {
-        this.syncFromCloud(false).then(() => {
-          if (this.pendingSyncCount > 0 && this._cloudPulledOnce) {
-            this.syncToCloud({ immediate: false, reason: 'startupFlush', allowAutoPull: false, notifyOnError: false });
+        this.refreshCloudToken({ rememberMe: Boolean(this.rememberMe || this.biometricBinding) }).then((refreshRes) => {
+          if (refreshRes && refreshRes.unauthorized) {
+            return;
           }
+          return this.syncFromCloud(false).then(() => {
+            if (this.pendingSyncCount > 0 && this._cloudPulledOnce) {
+              this.syncToCloud({ immediate: false, reason: 'startupFlush', allowAutoPull: false, notifyOnError: false });
+            }
+          });
         }).catch(() => {});
+      } else if (this.currentUser) {
+        this.cloudSyncStatus = (typeof navigator !== 'undefined' && !navigator.onLine) ? 'offline' : 'reauth';
+        this.cloudSyncError = 'جلسة محلية — أعد الدخول للمزامنة';
       } else {
         this.checkCloudHealth(false);
       }
+
+      // تشغيل نافذة البصمة التلقائية فقط بعد اكتمال restoreSession وتأكد عدم وجود جلسة نشطة
+      bioSupportPromise.then(supported => {
+        if (supported && this.biometricBinding && !this.currentUser && !this._skipAutoBiometricOnce) {
+          setTimeout(() => {
+            if (!this.currentUser && !this._skipAutoBiometricOnce) {
+              this.triggerBiometricAuth(true);
+            }
+          }, 350);
+        }
+      }).catch(() => {});
 
       // ⭐ v23.10: Pull-to-Refresh
       this.setupPullToRefresh();
@@ -15077,7 +15409,9 @@ const appInstance = createApp({
       this._globalKeydownHandler = (e) => {
         if (e.key !== 'Escape') return;
         if (this.isSheetSaving || this.shareGenerating) return;
-        if (this.confirmModal && this.confirmModal.open) {
+        if (this.showCloudReauthModal) {
+          this.closeCloudReauthModal();
+        } else if (this.confirmModal && this.confirmModal.open) {
           this.resolveConfirmModal(false);
         } else if (this.showAppAlertModal) {
           this.closeAlertDialog();

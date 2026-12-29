@@ -119,19 +119,132 @@ async function login(env, username, password) {
   return res.data.token;
 }
 
-test('all 6 files share unified version 25.4.7', () => {
+test('all 6 files share unified version 25.4.9', () => {
   const root = path.resolve(import.meta.dirname, '..');
   const read = (f) => fs.readFileSync(path.join(root, f), 'utf8');
 
-  assert.equal(JSON.parse(read('package.json')).version, '25.4.7');
-  assert.match(read('app.js'), /const APP_VERSION = '25\.4\.7';/);
-  assert.match(read('worker.js'), /const WORKER_VERSION = '25\.4\.7';/);
-  assert.match(read('server.js'), /const SERVER_VERSION = '25\.4\.7';/);
-  assert.match(read('service-worker.js'), /const CACHE_VERSION = 'samx-v25\.4\.7';/);
+  assert.equal(JSON.parse(read('package.json')).version, '25.4.9');
+  assert.match(read('app.js'), /const APP_VERSION = '25\.4\.9';/);
+  assert.match(read('worker.js'), /const WORKER_VERSION = '25\.4\.9';/);
+  assert.match(read('server.js'), /const SERVER_VERSION = '25\.4\.9';/);
+  assert.match(read('service-worker.js'), /const CACHE_VERSION = 'samx-v25\.4\.9';/);
   const html = read('index.html');
-  assert.match(html, /styles\.css\?v=25\.4\.7/);
-  assert.match(html, /app\.js\?v=25\.4\.7/);
+  assert.match(html, /styles\.css\?v=25\.4\.9/);
+  assert.match(html, /app\.js\?v=25\.4\.9/);
+  assert.doesNotMatch(html, /\?v=25\.4\.8\b/);
+  assert.doesNotMatch(html, /25\.4\.7/);
   assert.doesNotMatch(html, /25\.4\.6/);
+});
+
+test('auth refresh renews valid token with 30-day rememberMe TTL and rejects invalid/deleted users', async () => {
+  const env = createEnv();
+
+  // Login with rememberMe: true
+  const loginRes = await reqJson(env, '/api/auth/login', {
+    method: 'POST',
+    body: { username: 'admin', password: 'AdminPass123!', rememberMe: true },
+  });
+  assert.equal(loginRes.status, 200);
+  assert.equal(loginRes.data.success, true);
+  const initialToken = loginRes.data.token;
+  const initialExp = loginRes.data.expiresAt;
+  assert.ok(initialExp - Date.now() > 25 * 24 * 60 * 60 * 1000, 'rememberMe token should have ~30-day TTL');
+
+  // Refresh with valid token (preserves rememberMe: true even when omitted in body)
+  const refreshRes = await reqJson(env, '/api/auth/refresh', {
+    method: 'POST',
+    token: initialToken,
+    body: {},
+  });
+  assert.equal(refreshRes.status, 200);
+  assert.equal(refreshRes.data.success, true);
+  assert.equal(refreshRes.data.rememberMe, true);
+  assert.ok(refreshRes.data.token);
+  assert.ok(refreshRes.data.expiresAt >= initialExp);
+  assert.ok(refreshRes.data.expiresAt - Date.now() > 25 * 24 * 60 * 60 * 1000);
+
+  // Refreshed token works on /api/sync
+  const syncRes = await reqJson(env, '/api/sync', { method: 'GET', token: refreshRes.data.token });
+  assert.equal(syncRes.status, 200);
+
+  // Invalid token returns 401
+  const badRefresh = await reqJson(env, '/api/auth/refresh', {
+    method: 'POST',
+    token: 'invalid.token.sig',
+    body: {},
+  });
+  assert.equal(badRefresh.status, 401);
+
+  // Missing token returns 401
+  const noTokenRefresh = await reqJson(env, '/api/auth/refresh', {
+    method: 'POST',
+    body: {},
+  });
+  assert.equal(noTokenRefresh.status, 401);
+
+  // Deleted user cannot refresh even with an unexpired token
+  const adminPull = await reqJson(env, '/api/sync', { method: 'GET', token: refreshRes.data.token });
+  const existingAdmin = adminPull.data.data.users.find(u => u.username === 'admin');
+  await reqJson(env, '/api/sync', {
+    method: 'POST',
+    token: refreshRes.data.token,
+    body: {
+      payload: {
+        branches: [{ id: 'id_br_1', name: 'فرع 1' }],
+        staff: [],
+        users: [
+          existingAdmin,
+          { id: 'u_temp', username: 'tempuser', newPassword: 'TempPassword123!', fullName: 'مؤقت', role: 'branch_manager', branchId: 'id_br_1' },
+        ],
+      },
+    },
+  });
+  const tempToken = await login(env, 'tempuser', 'TempPassword123!');
+  // Delete tempuser from server
+  await reqJson(env, '/api/sync', {
+    method: 'POST',
+    token: refreshRes.data.token,
+    body: {
+      payload: {
+        branches: [{ id: 'id_br_1', name: 'فرع 1' }],
+        staff: [],
+        users: [existingAdmin],
+      },
+    },
+  });
+  const deletedUserRefresh = await reqJson(env, '/api/auth/refresh', {
+    method: 'POST',
+    token: tempToken,
+    body: { rememberMe: true },
+  });
+  assert.equal(deletedUserRefresh.status, 401);
+});
+
+test('doLogout flushes pending queue before clearing cloud token and stops background retry timers first', () => {
+  const root = path.resolve(import.meta.dirname, '..');
+  const appCode = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
+  const logoutStart = appCode.indexOf('async doLogout() {');
+  const logoutEnd = appCode.indexOf('async restoreSession() {', logoutStart);
+  assert.ok(logoutStart !== -1 && logoutEnd > logoutStart);
+  const logoutBody = appCode.slice(logoutStart, logoutEnd);
+
+  const stopIdx = logoutBody.indexOf('this.stopSyncRetryLoop();');
+  const flushIdx = logoutBody.indexOf("reason: 'logoutFlush'");
+  const clearIdx = logoutBody.indexOf('this.clearCloudToken();');
+  const skipDebounceIdx = logoutBody.indexOf('this.persistNow({ skipCloudDebounce: true });');
+  const skipBioIdx = logoutBody.indexOf('this._skipAutoBiometricOnce = true;');
+
+  assert.ok(stopIdx > 0, 'doLogout must stop retry loop');
+  assert.ok(skipDebounceIdx > 0, 'doLogout must persist without scheduling debounced sync');
+  assert.ok(flushIdx > stopIdx, 'doLogout must flush pending queue after stopping timers');
+  assert.ok(clearIdx > flushIdx, 'doLogout must clear cloud token ONLY AFTER flush attempt');
+  assert.ok(skipBioIdx > 0, 'doLogout must prevent immediate auto-biometric re-login');
+
+  // Verify syncBadgeState never reports online when currentUser has no valid cloud token
+  const badgeStart = appCode.indexOf('syncBadgeState() {');
+  const badgeEnd = appCode.indexOf('syncBadgeLabel() {', badgeStart);
+  const badgeBody = appCode.slice(badgeStart, badgeEnd);
+  assert.match(badgeBody, /if \(this\.currentUser && !this\.hasValidCloudToken\(\)\) return 'reauth';/);
 });
 
 test('historical day close from mobile syncs to D1, survives newer empty placeholder, and pulls cleanly on desktop', async () => {
