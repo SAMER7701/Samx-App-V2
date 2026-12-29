@@ -119,19 +119,20 @@ async function login(env, username, password) {
   return res.data.token;
 }
 
-test('all 6 files share unified version 25.4.11', () => {
+test('all 6 files share unified version 25.4.12', () => {
   const root = path.resolve(import.meta.dirname, '..');
   const read = (f) => fs.readFileSync(path.join(root, f), 'utf8');
 
-  assert.equal(JSON.parse(read('package.json')).version, '25.4.11');
-  assert.match(read('app.js'), /const APP_VERSION = '25\.4\.11';/);
-  assert.match(read('worker.js'), /const WORKER_VERSION = '25\.4\.11';/);
-  assert.match(read('server.js'), /const SERVER_VERSION = '25\.4\.11';/);
-  assert.match(read('service-worker.js'), /const CACHE_VERSION = 'samx-v25\.4\.11';/);
+  assert.equal(JSON.parse(read('package.json')).version, '25.4.12');
+  assert.match(read('app.js'), /const APP_VERSION = '25\.4\.12';/);
+  assert.match(read('worker.js'), /const WORKER_VERSION = '25\.4\.12';/);
+  assert.match(read('server.js'), /const SERVER_VERSION = '25\.4\.12';/);
+  assert.match(read('service-worker.js'), /const CACHE_VERSION = 'samx-v25\.4\.12';/);
   const html = read('index.html');
-  assert.match(html, /styles\.css\?v=25\.4\.11/);
-  assert.match(html, /stats-engine\.js\?v=25\.4\.11/);
-  assert.match(html, /app\.js\?v=25\.4\.11/);
+  assert.match(html, /styles\.css\?v=25\.4\.12/);
+  assert.match(html, /stats-engine\.js\?v=25\.4\.12/);
+  assert.match(html, /app\.js\?v=25\.4\.12/);
+  assert.doesNotMatch(html, /\?v=25\.4\.11\b/);
   assert.doesNotMatch(html, /\?v=25\.4\.10\b/);
   assert.doesNotMatch(html, /\?v=25\.4\.9\b/);
   assert.doesNotMatch(html, /\?v=25\.4\.8\b/);
@@ -217,10 +218,17 @@ test('ar.js and en.js have 100% key parity including v25.4.10 manager weight key
   assert.ok(ar['settings.branchManagerTargetWeight.hint']);
   assert.ok(en['settings.branchManagerTargetWeight.label']);
   assert.ok(en['settings.branchManagerTargetWeight.hint']);
-  // Verify v25.4.11 Retail Intelligence module keys exist in both locales
+  // Verify v25.4.11 & v25.4.12 Retail Intelligence module keys exist in both locales
   for (const k of [
     'sic.brief.title',
     'sic.brief.copyBtn',
+    'sic.brief.win.starLeader',
+    'sic.brief.win.splitLeaders',
+    'sic.brief.win.topSalesOnly',
+    'sic.brief.dir.extraInvoicesDaily',
+    'sic.brief.dir.extraInvoicesTotal',
+    'sic.brief.wa.sales',
+    'sic.brief.wa.quality',
     'sic.sim.title',
     'sic.sim.reset',
     'sic.opHealth.title',
@@ -232,6 +240,15 @@ test('ar.js and en.js have 100% key parity including v25.4.10 manager weight key
     assert.ok(ar[k], `Missing ar key: ${k}`);
     assert.ok(en[k], `Missing en key: ${k}`);
   }
+  // Ensure removed misleading phrases and total-vs-daily conflation never return
+  assert.equal(ar['sic.brief.win.leadStaff'], undefined);
+  assert.equal(en['sic.brief.win.leadStaff'], undefined);
+  assert.doesNotMatch(ar['sic.brief.gap.deficitInvoices'], /يومياً/);
+  assert.doesNotMatch(en['sic.brief.gap.deficitInvoices'], /daily|per day/i);
+  assert.doesNotMatch(ar['sic.brief.dir.extraInvoicesTotal'], /يومياً/);
+  assert.doesNotMatch(en['sic.brief.dir.extraInvoicesTotal'], /daily|per day/i);
+  assert.match(ar['sic.brief.gap.deficitInvoices'], /إجمالية/);
+  assert.match(ar['sic.brief.dir.extraInvoicesDaily'], /يومياً/);
 });
 
 test('v25.4.11 Retail Intelligence functions compute What-If, Operational Health, Pattern Radar, and Executive Brief accurately without NaN', () => {
@@ -357,6 +374,97 @@ test('v25.4.11 Retail Intelligence functions compute What-If, Operational Health
   assert.ok(brief.win && brief.win.key);
   assert.ok(brief.gap && brief.gap.key);
   assert.ok(brief.directive && brief.directive.key);
+});
+
+test('v25.4.12 Executive Brief fairly splits top sales vs top achievement % and separates total vs daily invoices', () => {
+  const root = path.resolve(import.meta.dirname, '..');
+  const engineSrc = fs.readFileSync(path.join(root, 'libs/stats-engine.js'), 'utf8');
+  const win = {};
+  new Function('window', engineSrc)(win);
+  const engine = win.SAMXStatsEngine;
+
+  const baseIntel = {
+    period: { recordedDays: 10 },
+    summary: { sales: 80000, invoices: 320, pieces: 640, atv: 250, upt: 2.0, aur: 125 },
+    forecast: { horizonType: 'month_end', remainingDays: 10 },
+    targets: {
+      basic: { target: 100000, achievementPct: 80, deficit: 20000, surplus: 0, reached: false },
+      champions: { target: 130000, achievementPct: 61.5, deficit: 50000, surplus: 0, reached: false },
+    },
+    drivers: { hasPrevious: false },
+    momentum: { earlySlowdownWarning: false },
+    dailySeries: [
+      { date: '2026-12-01', dow: 2, recorded: true, sales: 8000, invoices: 32, pieces: 64 },
+      { date: '2026-12-02', dow: 3, recorded: true, sales: 8000, invoices: 32, pieces: 64 },
+      { date: '2026-12-03', dow: 4, recorded: true, sales: 8000, invoices: 32, pieces: 64 },
+    ],
+  };
+
+  // A) Different employees: Khaled has top sales (32,000 SAR, 80%), Salem has top achievement % (22,000 SAR, 110%)
+  const splitIntel = {
+    ...baseIntel,
+    staff: {
+      totalStaff: 3,
+      activeStaff: 3,
+      totalStaffSales: 80000,
+      concentrationTop1Pct: 40,
+      topSellerName: 'خالد',
+      members: [
+        { id: 's1', name: 'خالد', sales: 32000, target: 40000, achievementPct: 80 },
+        { id: 's2', name: 'سالم', sales: 22000, target: 20000, achievementPct: 110 },
+        { id: 's3', name: 'فهد', sales: 26000, target: 40000, achievementPct: 65 },
+      ],
+    },
+  };
+  const splitBrief = engine.computeExecutiveBrief(splitIntel);
+  assert.equal(splitBrief.win.key, 'sic.brief.win.splitLeaders');
+  assert.equal(splitBrief.win.params.salesName, 'خالد');
+  assert.equal(splitBrief.win.params.salesAmount, 32000);
+  assert.equal(splitBrief.win.params.achName, 'سالم');
+  assert.equal(splitBrief.win.params.achPct, 110);
+
+  // Gap shows TOTAL invoices (20000 / 250 = 80), Directive divides by remainingDays (10 => 2000 SAR/day & 8 inv/day)
+  assert.equal(splitBrief.gap.key, 'sic.brief.gap.deficitInvoices');
+  assert.equal(splitBrief.gap.params.deficit, 20000);
+  assert.equal(splitBrief.gap.params.extraInv, 80);
+  assert.equal(splitBrief.directive.key, 'sic.brief.dir.extraInvoicesDaily');
+  assert.equal(splitBrief.directive.params.dailyDeficit, 2000);
+  assert.equal(splitBrief.directive.params.count, 8);
+  assert.equal(splitBrief.directive.params.days, 10);
+
+  // B) Same employee leads both sales AND achievement %
+  const starIntel = {
+    ...baseIntel,
+    staff: {
+      totalStaff: 3,
+      activeStaff: 3,
+      totalStaffSales: 80000,
+      concentrationTop1Pct: 40,
+      topSellerName: 'سالم',
+      members: [
+        { id: 's2', name: 'سالم', sales: 34000, target: 30000, achievementPct: 113.3 },
+        { id: 's1', name: 'خالد', sales: 26000, target: 35000, achievementPct: 74.3 },
+        { id: 's3', name: 'فهد', sales: 20000, target: 35000, achievementPct: 57.1 },
+      ],
+    },
+  };
+  const starBrief = engine.computeExecutiveBrief(starIntel);
+  assert.equal(starBrief.win.key, 'sic.brief.win.starLeader');
+  assert.equal(starBrief.win.params.name, 'سالم');
+  assert.equal(starBrief.win.params.salesAmount, 34000);
+  assert.equal(starBrief.win.params.achPct, 113.3);
+
+  // C) Finished period / 1 remaining day: directive uses total wording (NO daily division/wording)
+  for (const daysLeft of [0, 1]) {
+    const endBrief = engine.computeExecutiveBrief({
+      ...splitIntel,
+      forecast: { horizonType: 'month_end', remainingDays: daysLeft },
+    });
+    assert.equal(endBrief.gap.params.extraInv, 80);
+    assert.equal(endBrief.directive.key, 'sic.brief.dir.extraInvoicesTotal');
+    assert.equal(endBrief.directive.params.deficit, 20000);
+    assert.equal(endBrief.directive.params.count, 80);
+  }
 });
 
 test('auth refresh renews valid token with 30-day rememberMe TTL and rejects invalid/deleted users', async () => {

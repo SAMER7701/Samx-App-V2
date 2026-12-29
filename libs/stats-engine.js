@@ -2242,9 +2242,24 @@
     const basic = targets.basic || {};
     const champions = targets.champions || {};
     const members = Array.isArray(staffIntel.members) ? staffIntel.members : [];
+    const topSalesLeader = members
+      .filter(function (m) { return safeNum(m.sales, 0) > 0; })
+      .sort(function (a, b) {
+        return safeNum(b.sales, 0) - safeNum(a.sales, 0)
+          || safeNum(b.achievementPct, 0) - safeNum(a.achievementPct, 0);
+      })[0];
     const topAchiever = members
       .filter(function (m) { return safeNum(m.sales, 0) > 0 && safeNum(m.target, 0) > 0; })
-      .sort(function (a, b) { return b.achievementPct - a.achievementPct; })[0];
+      .sort(function (a, b) {
+        return safeNum(b.achievementPct, 0) - safeNum(a.achievementPct, 0)
+          || safeNum(b.sales, 0) - safeNum(a.sales, 0);
+      })[0];
+    const isSameLeader = !!(
+      topSalesLeader
+      && topAchiever
+      && ((topSalesLeader.id && topAchiever.id && topSalesLeader.id === topAchiever.id)
+        || (topSalesLeader.name && topSalesLeader.name === topAchiever.name))
+    );
 
     if (champions.target > 0 && champions.reached) {
       win = {
@@ -2257,10 +2272,24 @@
         params: { pct: basic.achievementPct, surplus: basic.surplus },
       };
     } else if (topAchiever && topAchiever.achievementPct >= 100) {
-      win = {
-        key: 'sic.brief.win.topStaff',
-        params: { name: topAchiever.name, pct: topAchiever.achievementPct },
-      };
+      win = isSameLeader
+        ? {
+          key: 'sic.brief.win.starLeader',
+          params: {
+            name: topSalesLeader.name,
+            salesAmount: roundInt(topSalesLeader.sales),
+            achPct: topAchiever.achievementPct,
+          },
+        }
+        : {
+          key: 'sic.brief.win.splitLeaders',
+          params: {
+            salesName: topSalesLeader.name,
+            salesAmount: roundInt(topSalesLeader.sales),
+            achName: topAchiever.name,
+            achPct: topAchiever.achievementPct,
+          },
+        };
     } else if (drivers.hasPrevious && safeNum(drivers.deltas && drivers.deltas.uptPct, 0) >= 3) {
       win = {
         key: 'sic.brief.win.uptJump',
@@ -2271,10 +2300,32 @@
         key: 'sic.brief.win.atvJump',
         params: { pct: drivers.deltas.atvPct, atv: roundInt(summary.atv) },
       };
-    } else if (topAchiever) {
+    } else if (topSalesLeader && topAchiever) {
+      win = isSameLeader
+        ? {
+          key: 'sic.brief.win.starLeader',
+          params: {
+            name: topSalesLeader.name,
+            salesAmount: roundInt(topSalesLeader.sales),
+            achPct: topAchiever.achievementPct,
+          },
+        }
+        : {
+          key: 'sic.brief.win.splitLeaders',
+          params: {
+            salesName: topSalesLeader.name,
+            salesAmount: roundInt(topSalesLeader.sales),
+            achName: topAchiever.name,
+            achPct: topAchiever.achievementPct,
+          },
+        };
+    } else if (topSalesLeader) {
       win = {
-        key: 'sic.brief.win.leadStaff',
-        params: { name: topAchiever.name, pct: topAchiever.achievementPct, sales: topAchiever.sales },
+        key: 'sic.brief.win.topSalesOnly',
+        params: {
+          salesName: topSalesLeader.name,
+          salesAmount: roundInt(topSalesLeader.sales),
+        },
       };
     } else {
       win = {
@@ -2282,6 +2333,14 @@
         params: { sales: roundInt(summary.sales), days: safeNum(period.recordedDays, 0) },
       };
     }
+
+    // Shared exact deficit / invoice math (never conflate total invoices with daily invoices)
+    const basicDeficit = Math.max(0, roundInt(safeNum(basic.deficit, 0)));
+    const currentAtv = safeNum(summary.atv, 0);
+    const totalNeededInvoices = basicDeficit > 0 && currentAtv > 0
+      ? Math.max(1, Math.ceil(safeDiv(basicDeficit, currentAtv, 1)))
+      : 0;
+    const rawRemainingDays = Math.max(0, roundInt(safeNum(data.forecast && data.forecast.remainingDays, 0)));
 
     // 2. Top Gap (Red/Coral Dot)
     let gap = null;
@@ -2315,24 +2374,23 @@
         key: 'sic.brief.gap.qualityBleed',
         params: { drop: rad.qualityBleed.dropDelta.toFixed(2) },
       };
-    } else if (basic.target > 0 && basic.deficit > 0) {
+    } else if (basic.target > 0 && basicDeficit > 0) {
       const invoices = safeNum(summary.invoices, 0);
-      const atv = safeNum(summary.atv, 0);
       const upt = safeNum(summary.upt, 0);
       if (invoices > 0 && upt > 0 && upt < 1.65) {
         gap = {
           key: 'sic.brief.gap.deficitUpt',
-          params: { deficit: basic.deficit, upt: upt.toFixed(2) },
+          params: { deficit: basicDeficit, upt: upt.toFixed(2) },
         };
-      } else if (invoices > 0 && atv > 0) {
+      } else if (invoices > 0 && totalNeededInvoices > 0) {
         gap = {
           key: 'sic.brief.gap.deficitInvoices',
-          params: { deficit: basic.deficit, extraInv: Math.max(1, Math.ceil(safeDiv(basic.deficit, atv, 1))) },
+          params: { deficit: basicDeficit, extraInv: totalNeededInvoices },
         };
       } else {
         gap = {
           key: 'sic.brief.gap.deficitGeneral',
-          params: { deficit: basic.deficit, pct: basic.achievementPct },
+          params: { deficit: basicDeficit, pct: basic.achievementPct },
         };
       }
     } else if (rad.concentration && rad.concentration.status === 'alert') {
@@ -2369,17 +2427,32 @@
         key: 'sic.brief.dir.balanceTeam',
         params: { name: rad.concentration.sellerName },
       };
-    } else if (basic.target > 0 && basic.deficit > 0 && safeNum(summary.invoices, 0) > 0 && safeNum(summary.upt, 0) < 1.8) {
+    } else if (basic.target > 0 && basicDeficit > 0 && safeNum(summary.invoices, 0) > 0 && safeNum(summary.upt, 0) < 1.8) {
       directive = {
         key: 'sic.brief.dir.liftUpt',
         params: { targetUpt: round2(safeNum(summary.upt, 1.2) + 0.2).toFixed(2) },
       };
-    } else if (basic.target > 0 && basic.deficit > 0 && safeNum(summary.atv, 0) > 0) {
-      const dailyInv = Math.max(1, Math.ceil(safeDiv(basic.deficit, safeNum(summary.atv, 1) * Math.max(1, safeNum(data.forecast && data.forecast.remainingDays, 1)), 1)));
-      directive = {
-        key: 'sic.brief.dir.extraInvoices',
-        params: { count: dailyInv },
-      };
+    } else if (basic.target > 0 && basicDeficit > 0 && totalNeededInvoices > 0) {
+      if (rawRemainingDays > 1) {
+        const dailyDeficit = Math.max(1, Math.ceil(safeDiv(basicDeficit, rawRemainingDays, 1)));
+        const dailyInv = Math.max(1, Math.ceil(safeDiv(totalNeededInvoices, rawRemainingDays, 1)));
+        directive = {
+          key: 'sic.brief.dir.extraInvoicesDaily',
+          params: {
+            dailyDeficit,
+            count: dailyInv,
+            days: rawRemainingDays,
+          },
+        };
+      } else {
+        directive = {
+          key: 'sic.brief.dir.extraInvoicesTotal',
+          params: {
+            deficit: basicDeficit,
+            count: totalNeededInvoices,
+          },
+        };
+      }
     } else {
       directive = {
         key: 'sic.brief.dir.sustain',

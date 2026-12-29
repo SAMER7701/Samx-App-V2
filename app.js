@@ -1,10 +1,10 @@
 // ================================================================
-//  SAMX v25.4.11 — app.js
+//  SAMX v25.4.12 — app.js
 //  المالك: Smeer.S.A | المطور: SAMX Team
 //  © 2026 SAMX - جميع الحقوق محفوظة
 // ================================================================
 
-const APP_VERSION = '25.4.11';
+const APP_VERSION = '25.4.12';
 const APP_NAME = 'SAMX';
 
 // ================================================================
@@ -12,7 +12,7 @@ const APP_NAME = 'SAMX';
 //  (In-App Interactive Living Documentation Schema)
 // ================================================================
 const SAMX_HELP_CENTER = Object.freeze({
-  version: '25.4.11',
+  version: '25.4.12',
   categories: [
     {
       id: 'routine',
@@ -5843,7 +5843,7 @@ const appInstance = createApp({
 
     formatSicBriefText(desc, plainMoney = false) {
       if (!desc || !desc.key) return '';
-      const moneyKeys = new Set(['surplus', 'deficit', 'impact', 'sales', 'atv']);
+      const moneyKeys = new Set(['surplus', 'deficit', 'dailyDeficit', 'impact', 'sales', 'salesAmount', 'atv']);
       const formatted = {};
       if (desc.params && typeof desc.params === 'object') {
         for (const [k, v] of Object.entries(desc.params)) {
@@ -5861,9 +5861,25 @@ const appInstance = createApp({
       const intel = this.statisticalIntelligence;
       const brief = this.sicExecutiveBrief;
       if (!intel || !brief) return;
-      const branchLabel = (intel.scope && intel.scope.branchName)
-        ? intel.scope.branchName
-        : this.t('sic.scope.allBranches');
+      const scopeBranchId = intel.scope && intel.scope.branchId ? intel.scope.branchId : '';
+      const matchedBranch = scopeBranchId && Array.isArray(this.branches)
+        ? this.branches.find(b => b && b.id === scopeBranchId && b.name)
+        : null;
+      const rawScopeName = intel.scope && intel.scope.branchName ? intel.scope.branchName : '';
+      const branchLabel = (matchedBranch && matchedBranch.name)
+        ? matchedBranch.name
+        : (rawScopeName && rawScopeName !== scopeBranchId
+          ? rawScopeName
+          : this.t('sic.scope.allBranches'));
+      const summary = intel.summary || {};
+      const basicTarget = intel.targets && intel.targets.basic ? intel.targets.basic : {};
+      const actualSalesVal = Math.round(Number(summary.sales) || 0);
+      const targetSalesVal = Math.round(Number(basicTarget.target) || 0);
+      const actualSales = this.formatNum(actualSalesVal);
+      const targetSales = targetSalesVal > 0 ? this.formatNum(targetSalesVal) : '—';
+      const achPct = targetSalesVal > 0 ? Number(basicTarget.achievementPct || 0).toFixed(1) : '0.0';
+      const atv = this.formatNum(Math.round(Number(summary.atv) || 0));
+      const upt = Number(summary.upt || 0).toFixed(2);
       const winText = this.formatSicBriefText(brief.win, true);
       const gapText = this.formatSicBriefText(brief.gap, true);
       const dirText = this.formatSicBriefText(brief.directive, true);
@@ -5873,6 +5889,13 @@ const appInstance = createApp({
           start: intel.period.startDate,
           end: intel.period.endDate,
         }),
+        '',
+        this.t('sic.brief.wa.sales', '', {
+          actual: actualSales,
+          target: targetSales,
+          pct: achPct,
+        }),
+        this.t('sic.brief.wa.quality', '', { atv, upt }),
         '',
         this.t('sic.brief.wa.win', '', { text: winText }),
         this.t('sic.brief.wa.gap', '', { text: gapText }),

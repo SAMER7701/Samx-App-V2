@@ -3,10 +3,10 @@
 //  المالك: Smeer.S.A | المطور: SAMX Team
 //  © 2026 SAMX - جميع الحقوق محفوظة
 //  يدمج تقديم الأصول الثابتة (Static Assets) مع نقاط المصادقة والمزامنة وتصدير الصور (/api/auth/login, /api/auth/refresh, /api/sync, /api/health, /api/export-image)
-//  إصدار: v25.4.11 — ترقية مركز الذكاء الإحصائي (الخلاصة التنفيذية، محاكي ماذا لو، الصحة التشغيلية، رادار الأنماط)
+//  إصدار: v25.4.12 — تحسين صياغة ومنطق الخلاصة التنفيذية ورسالة واتساب في مركز الذكاء الإحصائي
 // ================================================================
 
-const WORKER_VERSION = '25.4.11';
+const WORKER_VERSION = '25.4.12';
 const MAX_EXPORT_IMAGE_DATA_CHARS = 4500000;
 const MAX_EXPORT_REQUEST_CHARS = 7000000;
 const SESSION_TTL_DEFAULT_MS = 24 * 60 * 60 * 1000;
