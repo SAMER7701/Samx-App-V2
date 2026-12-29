@@ -119,21 +119,103 @@ async function login(env, username, password) {
   return res.data.token;
 }
 
-test('all 6 files share unified version 25.4.9', () => {
+test('all 6 files share unified version 25.4.10', () => {
   const root = path.resolve(import.meta.dirname, '..');
   const read = (f) => fs.readFileSync(path.join(root, f), 'utf8');
 
-  assert.equal(JSON.parse(read('package.json')).version, '25.4.9');
-  assert.match(read('app.js'), /const APP_VERSION = '25\.4\.9';/);
-  assert.match(read('worker.js'), /const WORKER_VERSION = '25\.4\.9';/);
-  assert.match(read('server.js'), /const SERVER_VERSION = '25\.4\.9';/);
-  assert.match(read('service-worker.js'), /const CACHE_VERSION = 'samx-v25\.4\.9';/);
+  assert.equal(JSON.parse(read('package.json')).version, '25.4.10');
+  assert.match(read('app.js'), /const APP_VERSION = '25\.4\.10';/);
+  assert.match(read('worker.js'), /const WORKER_VERSION = '25\.4\.10';/);
+  assert.match(read('server.js'), /const SERVER_VERSION = '25\.4\.10';/);
+  assert.match(read('service-worker.js'), /const CACHE_VERSION = 'samx-v25\.4\.10';/);
   const html = read('index.html');
-  assert.match(html, /styles\.css\?v=25\.4\.9/);
-  assert.match(html, /app\.js\?v=25\.4\.9/);
+  assert.match(html, /styles\.css\?v=25\.4\.10/);
+  assert.match(html, /stats-engine\.js\?v=25\.4\.10/);
+  assert.match(html, /app\.js\?v=25\.4\.10/);
+  assert.doesNotMatch(html, /\?v=25\.4\.9\b/);
   assert.doesNotMatch(html, /\?v=25\.4\.8\b/);
   assert.doesNotMatch(html, /25\.4\.7/);
   assert.doesNotMatch(html, /25\.4\.6/);
+});
+
+test('weighted target auto-distribution reconciles exact sums for 60%, 100%, 0%, and solo-manager safety', async () => {
+  const root = path.resolve(import.meta.dirname, '..');
+  const appCode = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
+  const start = appCode.indexOf('function normalizeManagerTargetWeight(val)');
+  const end = appCode.indexOf('const PERMISSION_LIST =', start);
+  assert.ok(start !== -1 && end > start, 'Weighted target helpers must exist in app.js');
+
+  const helpersSrc = appCode.slice(start, end);
+  const { normalizeManagerTargetWeight, isBranchManagerStaff, computeWeightedTargetShares } = new Function(
+    `${helpersSrc}; return { normalizeManagerTargetWeight, isBranchManagerStaff, computeWeightedTargetShares };`
+  )();
+
+  assert.equal(normalizeManagerTargetWeight(undefined), 60);
+  assert.equal(normalizeManagerTargetWeight(-10), 0);
+  assert.equal(normalizeManagerTargetWeight(150), 100);
+  assert.equal(normalizeManagerTargetWeight(59.6), 60);
+
+  assert.equal(isBranchManagerStaff({ jobTitle: 'مدير معرض' }), true);
+  assert.equal(isBranchManagerStaff({ jobTitle: 'branch_manager' }), true);
+  assert.equal(isBranchManagerStaff({ role: 'branch_manager', jobTitle: 'بائع' }), true);
+  assert.equal(isBranchManagerStaff({ jobTitle: 'نائب مدير معرض' }), false);
+  assert.equal(isBranchManagerStaff({ jobTitle: 'بائع' }), false);
+
+  const team = [
+    { id: 'm1', name: 'Manager', jobTitle: 'مدير معرض' },
+    { id: 's1', name: 'Seller 1', jobTitle: 'بائع' },
+    { id: 's2', name: 'Seller 2', jobTitle: 'بائع' },
+    { id: 's3', name: 'Seller 3', jobTitle: 'بائع' },
+  ];
+
+  // 1) Default 60% weight on 8,996 SAR
+  const w60 = computeWeightedTargetShares(team, 8996, 60);
+  assert.deepEqual(w60, [1499, 2499, 2499, 2499]);
+  assert.equal(w60.reduce((a, b) => a + b, 0), 8996);
+
+  // 2) 100% equal split on 8,996 SAR
+  const w100 = computeWeightedTargetShares(team, 8996, 100);
+  assert.deepEqual(w100, [2249, 2249, 2249, 2249]);
+  assert.equal(w100.reduce((a, b) => a + b, 0), 8996);
+
+  // 3) 0% supervisory exemption on 8,996 SAR (diff -1 reconciled to first present seller)
+  const w0 = computeWeightedTargetShares(team, 8996, 0);
+  assert.equal(w0[0], 0);
+  assert.deepEqual(w0, [0, 2998, 2999, 2999]);
+  assert.equal(w0.reduce((a, b) => a + b, 0), 8996);
+
+  // 4) Safety fallback: solo branch manager with 0% weight must NOT produce NaN or divide by zero
+  const solo = computeWeightedTargetShares([team[0]], 8996, 0);
+  assert.deepEqual(solo, [8996]);
+  assert.equal(Number.isNaN(solo[0]), false);
+
+  // 5) Guard: empty staff or zero target
+  assert.deepEqual(computeWeightedTargetShares([], 8996, 60), []);
+  assert.deepEqual(computeWeightedTargetShares(team, 0, 60), [0, 0, 0, 0]);
+});
+
+test('ar.js and en.js have 100% key parity including v25.4.10 manager weight keys', () => {
+  const root = path.resolve(import.meta.dirname, '..');
+  const loadDict = (relPath, globalKey) => {
+    const src = fs.readFileSync(path.join(root, relPath), 'utf8');
+    const win = {};
+    new Function('window', src)(win);
+    const dict = win[globalKey];
+    assert.ok(dict && typeof dict === 'object', `Could not load ${globalKey} from ${relPath}`);
+    return dict;
+  };
+  const ar = loadDict('libs/i18n/ar.js', 'SAMX_i18n_ar');
+  const en = loadDict('libs/i18n/en.js', 'SAMX_i18n_en');
+  const arKeys = Object.keys(ar).sort();
+  const enKeys = Object.keys(en).sort();
+  const missingInEn = arKeys.filter(k => !Object.prototype.hasOwnProperty.call(en, k));
+  const missingInAr = enKeys.filter(k => !Object.prototype.hasOwnProperty.call(ar, k));
+  assert.deepEqual(missingInEn, [], `Keys missing in en.js: ${missingInEn.join(', ')}`);
+  assert.deepEqual(missingInAr, [], `Keys missing in ar.js: ${missingInAr.join(', ')}`);
+  assert.ok(ar['settings.branchManagerTargetWeight.label']);
+  assert.ok(ar['settings.branchManagerTargetWeight.hint']);
+  assert.ok(en['settings.branchManagerTargetWeight.label']);
+  assert.ok(en['settings.branchManagerTargetWeight.hint']);
 });
 
 test('auth refresh renews valid token with 30-day rememberMe TTL and rejects invalid/deleted users', async () => {

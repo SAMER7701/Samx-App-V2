@@ -73,8 +73,8 @@
 <!-- ⭐ v23.13: خط رمز الريال السعودي مضمّن كـ base64 — يعمل بدون إنترنت وعلى كافة الهواتف (iOS / Android) -->
 <link rel="stylesheet" href="libs/saudi-riyal-font.css">
 
-<!-- ⭐ v25.4.9: أنماط التطبيق المحدثة -->
-<link href="styles.css?v=25.4.9" rel="stylesheet">
+<!-- ⭐ v25.4.10: أنماط التطبيق المحدثة -->
+<link href="styles.css?v=25.4.10" rel="stylesheet">
 <!-- Vue 3 -->
 <script src="libs/vue.global.prod.js"></script>
 <!-- Chart.js -->
@@ -2215,6 +2215,7 @@
                   </button>
                   <button type="button" @click="exportDailyExcel" :disabled="!selectedBranch || !canExport" class="btn-success-subtle btn-sm">{{ t('dashboard.staff.actions.excel') }}</button>
                   <button type="button" @click="showCompareModal=true" class="btn-ghost btn-sm">{{ t('dashboard.staff.actions.compare') }}</button>
+                  <button type="button" @click="manualAutoDistributeCurrentDay" :disabled="!canEditTarget || isDayClosed || isPastDateLocked || branchStaff.length === 0" class="btn-ghost btn-sm" data-testid="btn-auto-distribute">{{ t('dashboard.staff.actions.autoDistribute') }}</button>
                   <button type="button" @click="markAllPresent" :disabled="!canManageAttendance" class="btn-ghost btn-sm">{{ t('dashboard.staff.actions.markAllPresent') }}</button>
                   <button type="button" @click="clearAllSales" :disabled="!canEnterDailySales" class="btn-danger-subtle btn-sm">{{ t('dashboard.staff.actions.clearAll') }}</button>
                 </div>
@@ -6698,6 +6699,43 @@
                   </label>
                 </div>
               </div>
+
+              <div class="settings-ws-fields-grid" data-testid="settings-manager-weight-group">
+                <div class="samx-field">
+                  <label class="samx-field-label" for="branchManagerTargetWeightInput">
+                    {{ t('settings.branchManagerTargetWeight.label') }}
+                    (<span class="tabular-num">{{ settings.branchManagerTargetWeight }}%</span>)
+                  </label>
+                  <input
+                    type="range"
+                    min="0"
+                    max="100"
+                    step="1"
+                    v-model.number="settings.branchManagerTargetWeight"
+                    @input="setBranchManagerTargetWeight(settings.branchManagerTargetWeight)"
+                    class="settings-ws-range"
+                    data-testid="manager-weight-range"
+                  >
+                  <p class="settings-ws-card-sub">{{ t('settings.branchManagerTargetWeight.hint') }}</p>
+                </div>
+
+                <div class="samx-field">
+                  <label class="samx-field-label" for="branchManagerTargetWeightInput">%</label>
+                  <input
+                    id="branchManagerTargetWeightInput"
+                    type="number"
+                    min="0"
+                    max="100"
+                    step="1"
+                    inputmode="numeric"
+                    :value="settings.branchManagerTargetWeight"
+                    @input="setBranchManagerTargetWeight($event.target.value)"
+                    @change="setBranchManagerTargetWeight($event.target.value)"
+                    class="input samx-field-input tabular-num"
+                    data-testid="manager-weight-input"
+                  >
+                </div>
+              </div>
             </div>
 
             <!-- Card 2: Target & Distribution Quick Shortcuts -->
@@ -9756,8 +9794,8 @@
   </section>
 </div>
 
-<script src="libs/stats-engine.js?v=25.4.9"></script>
-<script src="app.js?v=25.4.9"></script>
+<script src="libs/stats-engine.js?v=25.4.10"></script>
+<script src="app.js?v=25.4.10"></script>
 <script>
 // v19: تحديث شاشة التحميل بالهوية المخصصة
 (function() {

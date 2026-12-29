@@ -1,10 +1,10 @@
 // ================================================================
-//  SAMX v25.4.9 — app.js
+//  SAMX v25.4.10 — app.js
 //  المالك: Smeer.S.A | المطور: SAMX Team
 //  © 2026 SAMX - جميع الحقوق محفوظة
 // ================================================================
 
-const APP_VERSION = '25.4.9';
+const APP_VERSION = '25.4.10';
 const APP_NAME = 'SAMX';
 
 // ================================================================
@@ -12,7 +12,7 @@ const APP_NAME = 'SAMX';
 //  (In-App Interactive Living Documentation Schema)
 // ================================================================
 const SAMX_HELP_CENTER = Object.freeze({
-  version: '25.4.9',
+  version: '25.4.10',
   categories: [
     {
       id: 'routine',
@@ -386,6 +386,68 @@ const SAMX_HELP_CENTER = Object.freeze({
 
 // ⭐ v23.3: مجمّدة (frozen) لتجنب reactivity — لا تتغير أبداً
 const JOB_TITLES = Object.freeze(['مدير معرض','نائب مدير معرض','مشرف منطقة','بائع']);
+
+// ⭐ v25.4.10: مساعدات التوزيع التلقائي الموزون حسب الدور (مدير المعرض = وزن قابل للتعديل 0..100%، البائع = 100%)
+function normalizeManagerTargetWeight(val) {
+  const n = Number(val);
+  if (!Number.isFinite(n)) return 60;
+  return Math.max(0, Math.min(100, Math.round(n)));
+}
+
+function isBranchManagerStaff(staffMember) {
+  if (!staffMember || typeof staffMember !== 'object') return false;
+  const role = String(staffMember.role || '').trim().toLowerCase();
+  if (role === 'branch_manager') return true;
+  const title = String(staffMember.jobTitle || '').trim().toLowerCase();
+  return title === 'مدير معرض' || title === 'مدير فرع' || title === 'branch_manager' || title === 'branch manager';
+}
+
+function computeWeightedTargetShares(presentStaff, totalTarget, managerWeightPct = 60) {
+  const list = Array.isArray(presentStaff) ? presentStaff : [];
+  if (!list.length) return [];
+  const total = Math.max(0, Math.round(Number(totalTarget) || 0));
+  if (total === 0) return list.map(() => 0);
+
+  const mgrWeight = normalizeManagerTargetWeight(managerWeightPct) / 100;
+  const rawWeights = list.map(s => (isBranchManagerStaff(s) ? mgrWeight : 1.0));
+  let totalWeight = rawWeights.reduce((sum, w) => sum + w, 0);
+  let weights = rawWeights;
+
+  // حالة أمان: منع القسمة على صفر عند غياب أي وزن موجب (مثلاً مدير معرض وحيد مع وزن 0%)
+  if (!Number.isFinite(totalWeight) || totalWeight <= 0) {
+    weights = list.map(() => 1.0);
+    totalWeight = list.length;
+  }
+
+  const shares = weights.map(w => Math.round((total * w) / totalWeight));
+  const diff = total - shares.reduce((sum, v) => sum + v, 0);
+
+  if (diff !== 0) {
+    // إضافة فرق التقريب البسيط إلى أول بائع حاضر (أو أول موظف ذي وزن موجب عند غياب البائعين)
+    let adjustIdx = list.findIndex((s, i) => !isBranchManagerStaff(s) && weights[i] > 0);
+    if (adjustIdx === -1) {
+      adjustIdx = weights.findIndex(w => w > 0);
+    }
+    if (adjustIdx === -1) adjustIdx = 0;
+
+    if (shares[adjustIdx] + diff >= 0) {
+      shares[adjustIdx] += diff;
+    } else {
+      let remaining = diff;
+      for (let i = 0; i < list.length && remaining !== 0; i++) {
+        const candidate = shares[i] + remaining;
+        if (candidate >= 0) {
+          shares[i] = candidate;
+          remaining = 0;
+        } else if (remaining < 0 && shares[i] > 0) {
+          remaining += shares[i];
+          shares[i] = 0;
+        }
+      }
+    }
+  }
+  return shares;
+}
 
 const PERMISSION_LIST = Object.freeze([
   { key:'enterDailySales', icon:'📊', label:'إدخال المبيعات اليومية' },
@@ -1435,6 +1497,7 @@ const appInstance = createApp({
         currencyFormat: 'symbol', // ⭐ v23.13: 'symbol' (⃁) أو 'text' (ر.س)
         uiScale: 100, // ⭐ v23.15: حجم عرض النوافذ والخطوط (90 | 100 | 115)
         paceTolerance: 3, // ⭐ v25.3.4: هامش التفاوت الافتراضي لتصنيف الوتيرة الشهرية (± نقطة مئوية)
+        branchManagerTargetWeight: 60, // ⭐ v25.4.10: وزن تارجت مدير المعرض (%) من حصة البائع
       },
 
       // ⭐ v19: نظام التخصيص (White-Label)
@@ -2129,22 +2192,38 @@ const appInstance = createApp({
       const anyExplicitHeroes = presentStaff.some(ps => Number(staffData[ps.id]?.heroesTarget) > 0);
       const anyExplicitChampions = presentStaff.some(ps => Number(staffData[ps.id]?.championsTarget) > 0);
 
+      const presentIndexMap = new Map();
+      presentStaff.forEach((ps, idx) => presentIndexMap.set(ps.id, idx));
+      const mgrWeightPct = normalizeManagerTargetWeight(this.settings?.branchManagerTargetWeight);
+      const fallbackBaseShares = (!anyExplicitBase && Number(d.baseTarget) > 0 && pCount > 0)
+        ? computeWeightedTargetShares(presentStaff, d.baseTarget, mgrWeightPct)
+        : null;
+      const fallbackHeroesShares = (!anyExplicitHeroes && Number(d.heroesTarget) > 0 && pCount > 0)
+        ? computeWeightedTargetShares(presentStaff, d.heroesTarget, mgrWeightPct)
+        : null;
+      const fallbackChampionsShares = (!anyExplicitChampions && Number(d.championsTarget) > 0 && pCount > 0)
+        ? computeWeightedTargetShares(presentStaff, d.championsTarget, mgrWeightPct)
+        : null;
+
       const rows = this.branchStaff.map(s => {
         const sd = staffData[s.id] || { target: 0, heroesTarget: 0, championsTarget: 0, sales: 0 };
         let target = Math.round(Number(sd.target) || 0);
         let heroesTarget = Math.round(Number(sd.heroesTarget) || 0);
         let championsTarget = Math.round(Number(sd.championsTarget) || 0);
         const present = this.isPresent(s.id);
+        const pIdx = presentIndexMap.get(s.id);
 
-        // ⭐ ربط فوري مع تارجت اليوم فقط إذا لم يوزع بعد أي تارجت فردي على الحاضرين
-        if (!anyExplicitBase && target === 0 && Number(d.baseTarget) > 0 && present && pCount > 0) {
-          target = Math.round(Number(d.baseTarget) / pCount);
-        }
-        if (!anyExplicitHeroes && heroesTarget === 0 && Number(d.heroesTarget) > 0 && present && pCount > 0) {
-          heroesTarget = Math.round(Number(d.heroesTarget) / pCount);
-        }
-        if (!anyExplicitChampions && championsTarget === 0 && Number(d.championsTarget) > 0 && present && pCount > 0) {
-          championsTarget = Math.round(Number(d.championsTarget) / pCount);
+        // ⭐ ربط فوري موزون حسب الدور فقط إذا لم يوزع بعد أي تارجت فردي على الحاضرين
+        if (present && pIdx !== undefined) {
+          if (fallbackBaseShares && target === 0) {
+            target = fallbackBaseShares[pIdx];
+          }
+          if (fallbackHeroesShares && heroesTarget === 0) {
+            heroesTarget = fallbackHeroesShares[pIdx];
+          }
+          if (fallbackChampionsShares && championsTarget === 0) {
+            championsTarget = fallbackChampionsShares[pIdx];
+          }
         }
 
         const sales = Number(sd.sales) || 0;
@@ -4985,7 +5064,7 @@ const appInstance = createApp({
       this.staffPage = 1;
       this._invalidateShareCache();
       this.scheduleSharePrewarm();
-      nextTick(() => this.autoDistributeCurrentDay(false));
+      nextTick(() => this.autoDistributeCurrentDay(false, { onlyIfEmpty: true }));
     },
     selectedBranchId(val) {
       if (val && String(this.monthlyBranchId).trim() !== String(val).trim()) {
@@ -4995,7 +5074,7 @@ const appInstance = createApp({
       this.staffPage = 1;
       this._invalidateShareCache();
       this.scheduleSharePrewarm();
-      nextTick(() => this.autoDistributeCurrentDay(false));
+      nextTick(() => this.autoDistributeCurrentDay(false, { onlyIfEmpty: true }));
     },
     currentView(val) {
       if (this.alertsDrawerOpen) {
@@ -7027,6 +7106,11 @@ const appInstance = createApp({
       } catch (e) {}
       const tol = Number(this.settings?.paceTolerance);
       this.settings.paceTolerance = Number.isFinite(tol) ? Math.max(1, Math.min(20, Math.round(tol))) : 3;
+      this.settings.branchManagerTargetWeight = normalizeManagerTargetWeight(this.settings?.branchManagerTargetWeight);
+    },
+    setBranchManagerTargetWeight(val) {
+      this.settings.branchManagerTargetWeight = normalizeManagerTargetWeight(val);
+      this.saveSettingsToStorage();
     },
     applyAllSettings() {
       this.applyFontSize();
@@ -7189,6 +7273,7 @@ const appInstance = createApp({
         currencyFormat: 'symbol',
         uiScale: 100,
         paceTolerance: 3,
+        branchManagerTargetWeight: 60,
       };
       this.applyAllSettings();
       this.saveSettingsToStorage();
@@ -7215,6 +7300,7 @@ const appInstance = createApp({
           if (!data.settings) throw new Error('invalid file');
           if (!confirm(this.t('confirm.importSettings'))) return;
           this.settings = { ...this.settings, ...data.settings };
+          this.settings.branchManagerTargetWeight = normalizeManagerTargetWeight(this.settings?.branchManagerTargetWeight);
           this.applyAllSettings();
           this.saveSettingsToStorage();
           this.showToast(this.t('toast.settings.imported'), 'success');
@@ -8236,6 +8322,9 @@ const appInstance = createApp({
       if (oldVal !== newVal) {
         sd[field] = newVal;
         if (this.daily && this.daily[key]) {
+          if (field === 'target' || field === 'heroesTarget' || field === 'championsTarget') {
+            this.daily[key].manualTargetDistribution = true;
+          }
           this.daily[key].updatedAt = Date.now();
         }
         this.markSyncPending(key);
@@ -8308,20 +8397,48 @@ const appInstance = createApp({
       this.showToast(this.t('toast.date.navigated', '', { date: dateStr }), 'success');
     },
     // ================================================================
-    //  ⭐ v23.27: التوزيع التلقائي الذكي المرتبط ببيانات الإكسل اليومية
+    //  ⭐ v23.27 / v25.4.10: التوزيع التلقائي الذكي الموزون حسب الدور (بائع = 100% / مدير معرض = وزن قابل للتعديل)
     // ================================================================
-    autoDistributeForDate(date, branchId, bumpTimestamp = true) {
-      if (!date || !branchId) return;
+    autoDistributeForDate(date, branchId, bumpTimestamp = true, options = {}) {
+      if (!date || !branchId) return { applied: false, reason: 'missing_context' };
+      const force = options && options.force === true;
+      const onlyIfEmpty = options && options.onlyIfEmpty === true;
       const normDate = normalizeDateStr(date) || date;
       const bId = String(branchId).trim();
       const key = `${normDate}|${bId}`;
       // Never mutate or bump updatedAt on a closed day during target distribution or viewing
-      if (typeof this.isDateBranchClosed === 'function' && this.isDateBranchClosed(normDate, bId)) return;
+      if (typeof this.isDateBranchClosed === 'function' && this.isDateBranchClosed(normDate, bId)) {
+        return { applied: false, reason: 'closed' };
+      }
       const rec = this.getDayRecord(normDate, bId, true);
-      if (!rec || rec.isClosed === true) return;
+      if (!rec || rec.isClosed === true) return { applied: false, reason: 'closed' };
+      // Never overwrite a user's manual target distribution unless explicitly forced
+      if (!force && rec.manualTargetDistribution === true) {
+        return { applied: false, reason: 'manual_locked' };
+      }
       const branchStaffList = this.staff.filter(s => s.branchId === bId);
-      if (!branchStaffList.length) return;
+      if (!branchStaffList.length) return { applied: false, reason: 'no_staff' };
       const present = branchStaffList.filter(s => this.attendance[`${normDate}|${s.id}`] !== false);
+
+      // On mere viewing/sync pull, never redistribute historical days or overwrite already saved staff targets
+      if (onlyIfEmpty && !force) {
+        if (this.todayStr && normDate < this.todayStr) {
+          return { applied: false, reason: 'historical_view' };
+        }
+        const existingStaffData = (rec.staffData && typeof rec.staffData === 'object') ? rec.staffData : {};
+        const hasAnySavedTarget = present.some(s => {
+          const sd = existingStaffData[s.id];
+          return sd && (
+            Number(sd.target) > 0 ||
+            Number(sd.heroesTarget) > 0 ||
+            Number(sd.championsTarget) > 0
+          );
+        });
+        if (hasAnySavedTarget) {
+          return { applied: false, reason: 'already_distributed' };
+        }
+      }
+
       let changed = false;
       if (present.length === 0) {
         branchStaffList.forEach(s => {
@@ -8332,23 +8449,32 @@ const appInstance = createApp({
           }
         });
         if (changed && bumpTimestamp) rec.updatedAt = Date.now();
-        return;
+        return { applied: false, reason: 'no_present', changed };
       }
-      const baseTotal = Number(rec.baseTarget) || 0;
-      const heroesTotal = Number(rec.heroesTarget) || 0;
-      const championsTotal = Number(rec.championsTarget) || 0;
-      const basePer = Math.round(baseTotal / present.length);
-      const heroesPer = Math.round(heroesTotal / present.length);
-      const championsPer = Math.round(championsTotal / present.length);
+
+      const baseTotal = Math.round(Number(rec.baseTarget) || 0);
+      const heroesTotal = Math.round(Number(rec.heroesTarget) || 0);
+      const championsTotal = Math.round(Number(rec.championsTarget) || 0);
+      const mgrWeightPct = normalizeManagerTargetWeight(this.settings?.branchManagerTargetWeight);
+
+      const baseShares = computeWeightedTargetShares(present, baseTotal, mgrWeightPct);
+      const heroesShares = computeWeightedTargetShares(present, heroesTotal, mgrWeightPct);
+      const championsShares = computeWeightedTargetShares(present, championsTotal, mgrWeightPct);
+      const shareIdxByStaffId = new Map();
+      present.forEach((s, idx) => shareIdxByStaffId.set(s.id, idx));
+
       branchStaffList.forEach(s => {
         const sd = this.ensureStaffRecord(key, s.id);
         if (!sd) return;
-        const isPresentNow = this.attendance[`${normDate}|${s.id}`] !== false;
-        if (isPresentNow) {
-          if (sd.target !== basePer || sd.heroesTarget !== heroesPer || sd.championsTarget !== championsPer) {
-            sd.target = basePer;
-            sd.heroesTarget = heroesPer;
-            sd.championsTarget = championsPer;
+        const idx = shareIdxByStaffId.get(s.id);
+        if (idx !== undefined) {
+          const bVal = baseShares[idx];
+          const hVal = heroesShares[idx];
+          const cVal = championsShares[idx];
+          if (sd.target !== bVal || sd.heroesTarget !== hVal || sd.championsTarget !== cVal) {
+            sd.target = bVal;
+            sd.heroesTarget = hVal;
+            sd.championsTarget = cVal;
             changed = true;
           }
         } else {
@@ -8360,16 +8486,59 @@ const appInstance = createApp({
           }
         }
       });
+      if (force) {
+        rec.manualTargetDistribution = false;
+      }
       if (changed && bumpTimestamp) rec.updatedAt = Date.now();
+      return { applied: true, changed, mgrWeightPct };
     },
-    autoDistributeCurrentDay(bumpTimestamp = true) {
-      if (this.settings.autoDistribute === false) return;
+    autoDistributeCurrentDay(bumpTimestamp = true, options = {}) {
+      if (!options.force && this.settings.autoDistribute === false) return { applied: false, reason: 'disabled' };
+      if (!this.selectedDate || !this.selectedBranchId) return { applied: false, reason: 'missing_context' };
+      const normDate = normalizeDateStr(this.selectedDate) || this.selectedDate;
+      const bId = String(this.selectedBranchId).trim();
+      if (typeof this.isDateBranchClosed === 'function' && this.isDateBranchClosed(normDate, bId)) {
+        return { applied: false, reason: 'closed' };
+      }
+      this.ensureDailyRecordFromMonthly(normDate, bId);
+      return this.autoDistributeForDate(normDate, bId, bumpTimestamp, options);
+    },
+    manualAutoDistributeCurrentDay() {
+      if (this.isDayClosed) {
+        this.showToast(this.t('dayClose.toast.locked'), 'warning');
+        return;
+      }
+      if (this.isPastDateLocked) {
+        this.showToast(this.t('toast.dateLocked', 'هذا التاريخ مقفل ولا يمكن تعديله 🔒'), 'warning');
+        return;
+      }
+      if (!this.canEditTarget) {
+        this.showToast(this.t('smartTarget.toast.editDenied'), 'error');
+        return;
+      }
       if (!this.selectedDate || !this.selectedBranchId) return;
       const normDate = normalizeDateStr(this.selectedDate) || this.selectedDate;
       const bId = String(this.selectedBranchId).trim();
-      if (typeof this.isDateBranchClosed === 'function' && this.isDateBranchClosed(normDate, bId)) return;
-      this.ensureDailyRecordFromMonthly(normDate, bId);
-      this.autoDistributeForDate(normDate, bId, bumpTimestamp);
+      const key = `${normDate}|${bId}`;
+      const rec = this.ensureDailyRecordFromMonthly(normDate, bId) || this.getDayRecord(normDate, bId, true);
+      const totalCheck = (Number(rec?.baseTarget) || 0) + (Number(rec?.heroesTarget) || 0) + (Number(rec?.championsTarget) || 0);
+      if (totalCheck <= 0) {
+        this.showToast(this.t('toast.distribution.noTargetToDistribute'), 'warning');
+        return;
+      }
+      const res = this.autoDistributeForDate(normDate, bId, true, { force: true });
+      if (res.reason === 'no_present') {
+        this.showToast(this.t('toast.distribution.noPresentStaff'), 'warning');
+        return;
+      }
+      if (res.applied) {
+        if (rec) rec.updatedAt = Date.now();
+        this.markSyncPending(key);
+        this.schedulePersist();
+        this.triggerCloudSyncDebounced();
+        const weight = normalizeManagerTargetWeight(this.settings?.branchManagerTargetWeight);
+        this.showToast(this.t('toast.distribution.weightedApplied', '', { weight }), 'success');
+      }
     },
 
     // ⭐ v23.27: استرداد أو إنشاء سجل اليوم من التارجت الشهري
@@ -9684,7 +9853,7 @@ const appInstance = createApp({
 
         // 7. ⭐ v23.28 / v25.4.7: إعادة حساب التارجت وتوزيعه بدون تعديل timestamp أو إفساد اليوميات المغلقة
         if (this.selectedDate && this.selectedBranchId) {
-          this.autoDistributeCurrentDay(false);
+          this.autoDistributeCurrentDay(false, { onlyIfEmpty: true });
         }
         this.refreshCharts();
 
