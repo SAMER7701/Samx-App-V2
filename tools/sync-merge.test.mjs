@@ -119,19 +119,20 @@ async function login(env, username, password) {
   return res.data.token;
 }
 
-test('all 6 files share unified version 25.4.12', () => {
+test('all 6 files share unified version 25.4.13', () => {
   const root = path.resolve(import.meta.dirname, '..');
   const read = (f) => fs.readFileSync(path.join(root, f), 'utf8');
 
-  assert.equal(JSON.parse(read('package.json')).version, '25.4.12');
-  assert.match(read('app.js'), /const APP_VERSION = '25\.4\.12';/);
-  assert.match(read('worker.js'), /const WORKER_VERSION = '25\.4\.12';/);
-  assert.match(read('server.js'), /const SERVER_VERSION = '25\.4\.12';/);
-  assert.match(read('service-worker.js'), /const CACHE_VERSION = 'samx-v25\.4\.12';/);
+  assert.equal(JSON.parse(read('package.json')).version, '25.4.13');
+  assert.match(read('app.js'), /const APP_VERSION = '25\.4\.13';/);
+  assert.match(read('worker.js'), /const WORKER_VERSION = '25\.4\.13';/);
+  assert.match(read('server.js'), /const SERVER_VERSION = '25\.4\.13';/);
+  assert.match(read('service-worker.js'), /const CACHE_VERSION = 'samx-v25\.4\.13';/);
   const html = read('index.html');
-  assert.match(html, /styles\.css\?v=25\.4\.12/);
-  assert.match(html, /stats-engine\.js\?v=25\.4\.12/);
-  assert.match(html, /app\.js\?v=25\.4\.12/);
+  assert.match(html, /styles\.css\?v=25\.4\.13/);
+  assert.match(html, /stats-engine\.js\?v=25\.4\.13/);
+  assert.match(html, /app\.js\?v=25\.4\.13/);
+  assert.doesNotMatch(html, /\?v=25\.4\.12\b/);
   assert.doesNotMatch(html, /\?v=25\.4\.11\b/);
   assert.doesNotMatch(html, /\?v=25\.4\.10\b/);
   assert.doesNotMatch(html, /\?v=25\.4\.9\b/);
@@ -236,6 +237,28 @@ test('ar.js and en.js have 100% key parity including v25.4.10 manager weight key
     'sic.radar.weakDay.title',
     'sic.radar.concentration.title',
     'sic.radar.qualityBleed.title',
+    // v25.4.13 Period Report closing plan, triple badges, executive rows
+    'pr.staff.badge.sales',
+    'pr.staff.badge.ach',
+    'pr.staff.badge.prod',
+    'pr.staff.dailyProdShare',
+    'pr.staff.sortHint',
+    'pr.staff.branchAvgLabel',
+    'pr.closing.title',
+    'pr.closing.titleAchieved',
+    'pr.closing.titleEnded',
+    'pr.closing.endedBadge',
+    'pr.closing.endedBanner',
+    'pr.closing.daysLabel',
+    'pr.closing.targetLabel',
+    'pr.closing.surplusLabel',
+    'pr.closing.dailyLabel',
+    'pr.closing.achievedNote',
+    'pr.stats.opHealthBadge',
+    'pr.stats.row.win',
+    'pr.stats.row.radar',
+    'pr.stats.row.directive',
+    'pr.stats.radarClear',
   ]) {
     assert.ok(ar[k], `Missing ar key: ${k}`);
     assert.ok(en[k], `Missing en key: ${k}`);
@@ -249,6 +272,79 @@ test('ar.js and en.js have 100% key parity including v25.4.10 manager weight key
   assert.doesNotMatch(en['sic.brief.dir.extraInvoicesTotal'], /daily|per day/i);
   assert.match(ar['sic.brief.gap.deficitInvoices'], /إجمالية/);
   assert.match(ar['sic.brief.dir.extraInvoicesDaily'], /يومياً/);
+});
+
+test('v25.4.13 computeMonthlyClosingPlan handles active, achieved, ended, and invalid targets without NaN', () => {
+  const root = path.resolve(import.meta.dirname, '..');
+  const appCode = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
+  const start = appCode.indexOf('function computeMonthlyClosingPlan(');
+  const end = appCode.indexOf('const SAMX_HELP_CENTER =', start);
+  assert.ok(start !== -1 && end > start, 'computeMonthlyClosingPlan must exist in app.js');
+
+  const computeMonthlyClosingPlan = new Function(`${appCode.slice(start, end)}; return computeMonthlyClosingPlan;`)();
+
+  // Active mode: Dec has 31 days; endDay = 21 => 10 remaining days; deficit = 25000 => 2500/day
+  const active = computeMonthlyClosingPlan({
+    monthKey: '2026-12',
+    monthBasicTarget: 100000,
+    monthSales: 75000,
+    endDay: 21,
+    recordedDaysInMonth: 20,
+  });
+  assert.equal(active.mode, 'active');
+  assert.equal(active.daysInMonth, 31);
+  assert.equal(active.remainingDays, 10);
+  assert.equal(active.remainingTarget, 25000);
+  assert.equal(active.requiredDaily, 2500);
+  assert.equal(active.avgDailyCurrent, 3750);
+  assert.equal(active.achieved, false);
+  assert.equal(active.monthEnded, false);
+
+  // Active rounding up check: 10001 / 10 => 1001
+  const ceilCheck = computeMonthlyClosingPlan({
+    monthKey: '2026-12',
+    monthBasicTarget: 50001,
+    monthSales: 40000,
+    endDay: 21,
+    recordedDaysInMonth: 21,
+  });
+  assert.equal(ceilCheck.requiredDaily, 1001);
+
+  // Achieved mode: surplus > 0, requiredDaily = 0
+  const achieved = computeMonthlyClosingPlan({
+    monthKey: '2026-12',
+    monthBasicTarget: 100000,
+    monthSales: 112500,
+    endDay: 25,
+    recordedDaysInMonth: 25,
+  });
+  assert.equal(achieved.mode, 'achieved');
+  assert.equal(achieved.achieved, true);
+  assert.equal(achieved.surplus, 12500);
+  assert.equal(achieved.remainingTarget, 0);
+  assert.equal(achieved.requiredDaily, 0);
+  assert.equal(Number.isFinite(achieved.requiredDaily), true);
+
+  // Ended mode: remainingDays = 0, deficit > 0 => NO division by zero / NaN / Infinity
+  const ended = computeMonthlyClosingPlan({
+    monthKey: '2026-11',
+    monthBasicTarget: 90000,
+    monthSales: 82000,
+    endDay: 30,
+    recordedDaysInMonth: 30,
+  });
+  assert.equal(ended.mode, 'ended');
+  assert.equal(ended.daysInMonth, 30);
+  assert.equal(ended.remainingDays, 0);
+  assert.equal(ended.monthEnded, true);
+  assert.equal(ended.remainingTarget, 8000);
+  assert.equal(ended.diff, -8000);
+  assert.equal(ended.requiredDaily, 0);
+  assert.equal(Number.isFinite(ended.requiredDaily), true);
+
+  // Invalid / zero target guards
+  assert.equal(computeMonthlyClosingPlan({ monthKey: '2026-12', monthBasicTarget: 0, monthSales: 5000, endDay: 10, recordedDaysInMonth: 10 }), null);
+  assert.equal(computeMonthlyClosingPlan({ monthKey: '', monthBasicTarget: 10000, monthSales: 5000, endDay: 10, recordedDaysInMonth: 10 }), null);
 });
 
 test('v25.4.11 Retail Intelligence functions compute What-If, Operational Health, Pattern Radar, and Executive Brief accurately without NaN', () => {

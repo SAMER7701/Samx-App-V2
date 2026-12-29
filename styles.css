@@ -14018,6 +14018,7 @@ html.light .pr-quick-shortcut-btn:hover {
 
 .pr-staff-table td {
   padding: 11px 10px;
+  text-align: start;
   border-bottom: 1px solid rgba(148, 163, 184, 0.1);
   color: #e2e8f0;
   vertical-align: middle;
@@ -14086,7 +14087,7 @@ html.light .pr-quick-shortcut-btn:hover {
 }
 
 .pr-absent-note {
-  color: #fbbf24;
+  color: #64748b;
   font-size: 11px;
   font-weight: 700;
 }
@@ -14512,23 +14513,28 @@ html.light .comprehensive-report-card:not(.is-export-card) .pr-block {
 }
 
 html.light .comprehensive-report-card:not(.is-export-card) .pr-header-bar {
-  background: linear-gradient(135deg, #0d1b34 0%, #15294d 100%);
-  border-color: rgba(180, 134, 41, 0.45);
-  color: #ffffff;
+  background: #ffffff;
+  border-color: #e2e8f0;
+  color: #0f172a;
 }
 
 html.light .comprehensive-report-card:not(.is-export-card) .pr-header-bar .pr-branch-name,
 html.light .comprehensive-report-card:not(.is-export-card) .pr-header-bar .pr-period-range {
-  color: #ffffff;
+  color: #0f172a;
 }
 
 html.light .comprehensive-report-card:not(.is-export-card) .pr-header-bar .pr-days-coverage {
-  color: #cbd5e1;
+  color: #475569;
 }
 
-html.light .comprehensive-report-card:not(.is-export-card) .pr-header-bar .pr-company-name,
+html.light .comprehensive-report-card:not(.is-export-card) .pr-header-bar .pr-company-name {
+  color: #475569;
+}
+
 html.light .comprehensive-report-card:not(.is-export-card) .pr-header-bar .pr-report-badge {
-  color: #f0cf88;
+  background: #fef3c7;
+  border-color: #f59e0b;
+  color: #92400e;
 }
 
 html.light .comprehensive-report-card:not(.is-export-card) .pr-hero-label,
@@ -14601,7 +14607,7 @@ html.light .comprehensive-report-card:not(.is-export-card) .pr-top-seller-tag {
 }
 
 html.light .comprehensive-report-card:not(.is-export-card) .pr-absent-note {
-  color: #b45309;
+  color: #64748b;
 }
 
 html.light .comprehensive-report-card:not(.is-export-card) .pr-team-total-row td {
@@ -14915,7 +14921,585 @@ html.light [style*="rgb(36, 51, 86)"] {
 }
 
 /* ========================================================================
-   🖼️ v25.3.20: ISOLATED 1080px EXECUTIVE DESKTOP IMAGE EXPORT CARD
+   v25.4.13: LIVE PERIOD REPORT — Closing Plan, Triple Badges, Sortable Table,
+   Operational Health Badge & 3 Pastel Executive Rows
+   ======================================================================== */
+.pr-closing-plan {
+  border-radius: 14px;
+  padding: 16px 18px;
+  border: 1px solid rgba(212, 168, 75, 0.38);
+  background: linear-gradient(135deg, rgba(212, 168, 75, 0.14) 0%, rgba(245, 198, 100, 0.06) 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.pr-closing-plan.mode-achieved {
+  border-color: rgba(16, 185, 129, 0.42);
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.16) 0%, rgba(5, 150, 105, 0.07) 100%);
+}
+
+.pr-closing-plan.mode-ended {
+  border-color: rgba(148, 163, 184, 0.34);
+  background: linear-gradient(135deg, rgba(100, 116, 139, 0.18) 0%, rgba(30, 41, 59, 0.32) 100%);
+}
+
+.pr-closing-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.pr-closing-title-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.pr-closing-icon {
+  font-size: 16px;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+.pr-closing-title {
+  margin: 0;
+  font-size: 14.5px;
+  font-weight: 800;
+  color: #f6dc9c;
+  line-height: 1.3;
+}
+
+.pr-closing-plan.mode-achieved .pr-closing-title {
+  color: #6ee7b7;
+}
+
+.pr-closing-plan.mode-ended .pr-closing-title {
+  color: #e2e8f0;
+}
+
+.pr-closing-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 11px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.pr-closing-pill.is-achieved {
+  background: rgba(16, 185, 129, 0.2);
+  border: 1px solid rgba(16, 185, 129, 0.45);
+  color: #6ee7b7;
+}
+
+.pr-closing-pill.is-ended {
+  background: rgba(148, 163, 184, 0.18);
+  border: 1px solid rgba(148, 163, 184, 0.4);
+  color: #cbd5e1;
+}
+
+.pr-closing-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.pr-closing-grid.is-two-col {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.pr-closing-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: start;
+  gap: 4px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: rgba(15, 23, 42, 0.48);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  min-width: 0;
+}
+
+.pr-closing-cell.is-highlight {
+  border-color: rgba(212, 168, 75, 0.48);
+  background: rgba(212, 168, 75, 0.12);
+}
+
+.pr-closing-cell.is-achieved-note {
+  border-color: rgba(16, 185, 129, 0.35);
+  background: rgba(16, 185, 129, 0.1);
+}
+
+.pr-closing-label {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #cbd5e1;
+}
+
+.pr-closing-val {
+  font-size: 18px;
+  font-weight: 900;
+  color: #ffffff;
+  line-height: 1.2;
+  align-self: flex-start;
+  unicode-bidi: isolate;
+}
+
+.pr-closing-val.is-surplus {
+  color: #34d399;
+}
+
+.pr-closing-val.is-deficit {
+  color: #fda4af;
+}
+
+.pr-closing-sub {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #94a3b8;
+  line-height: 1.35;
+}
+
+.pr-closing-note {
+  margin: 0;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #d1fae5;
+  line-height: 1.45;
+}
+
+.pr-closing-ended-line {
+  padding: 9px 12px;
+  border-radius: 9px;
+  background: rgba(190, 18, 60, 0.14);
+  border: 1px solid rgba(244, 63, 94, 0.35);
+  color: #fecdd3;
+  font-size: 13px;
+  font-weight: 800;
+  text-align: center;
+}
+
+/* Live Staff Header Sort + Triple Badges + Daily Prod Subline */
+.pr-section-title-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.pr-sort-hint {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #94a3b8;
+}
+
+.pr-sortable-th {
+  cursor: pointer;
+  user-select: none;
+  transition: color 0.15s ease, background-color 0.15s ease;
+}
+
+.pr-sortable-th:hover {
+  color: #f8fafc;
+}
+
+.pr-sortable-th.is-sorted {
+  color: #f0cf88;
+}
+
+.pr-sort-arrow {
+  display: inline-block;
+  margin-inline-start: 4px;
+  font-size: 10.5px;
+  opacity: 0.78;
+}
+
+.pr-emp-name-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: start;
+  gap: 4px;
+  min-width: 0;
+}
+
+.pr-badges-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.pr-triple-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 7px;
+  border-radius: 6px;
+  font-size: 10.5px;
+  font-weight: 800;
+  white-space: nowrap;
+  border: 1px solid transparent;
+}
+
+.pr-triple-badge.badge-sales {
+  background: rgba(212, 168, 75, 0.18);
+  border-color: rgba(212, 168, 75, 0.45);
+  color: #f6dc9c;
+}
+
+.pr-triple-badge.badge-ach {
+  background: rgba(16, 185, 129, 0.18);
+  border-color: rgba(16, 185, 129, 0.45);
+  color: #6ee7b7;
+}
+
+.pr-triple-badge.badge-prod {
+  background: rgba(56, 189, 248, 0.18);
+  border-color: rgba(56, 189, 248, 0.45);
+  color: #7dd3fc;
+}
+
+.pr-sales-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  line-height: 1.25;
+}
+
+.pr-sales-sub {
+  font-size: 11px;
+  font-weight: 600;
+  color: #94a3b8;
+  white-space: nowrap;
+}
+
+.pr-sc-metric .pr-sales-sub {
+  white-space: normal;
+  line-height: 1.35;
+}
+
+/* Mobile Sort Chip Bar (matches .pr-staff-cards <= 1023px) */
+.pr-mobile-sort-bar {
+  display: none;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.pr-msort-btn {
+  appearance: none;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  background: rgba(15, 23, 42, 0.65);
+  color: #cbd5e1;
+  border-radius: 999px;
+  padding: 6px 11px;
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  min-height: 34px;
+}
+
+.pr-msort-btn.active {
+  border-color: rgba(212, 168, 75, 0.65);
+  background: rgba(212, 168, 75, 0.2);
+  color: #f6dc9c;
+}
+
+/* Live Stats Operational Health Badge + 3 Wide Pastel Executive Rows */
+.pr-health-badge.op-excellent {
+  background: rgba(16, 185, 129, 0.18);
+  border-color: rgba(16, 185, 129, 0.46);
+  color: #6ee7b7;
+}
+
+.pr-health-badge.op-veryGood {
+  background: rgba(56, 189, 248, 0.18);
+  border-color: rgba(56, 189, 248, 0.46);
+  color: #7dd3fc;
+}
+
+.pr-health-badge.op-followUp {
+  background: rgba(245, 158, 11, 0.18);
+  border-color: rgba(245, 158, 11, 0.46);
+  color: #fcd34d;
+}
+
+.pr-health-badge.op-critical {
+  background: rgba(244, 63, 94, 0.18);
+  border-color: rgba(244, 63, 94, 0.46);
+  color: #fda4af;
+}
+
+.pr-health-badge.op-none {
+  background: rgba(148, 163, 184, 0.16);
+  border-color: rgba(148, 163, 184, 0.35);
+  color: #cbd5e1;
+}
+
+.pr-exec-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.pr-exec-row {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 13px 15px;
+  border-radius: 11px;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  background: rgba(15, 23, 42, 0.45);
+}
+
+.pr-exec-row.is-win,
+.pr-exec-row.is-radar.is-clear {
+  background: rgba(16, 185, 129, 0.12);
+  border-color: rgba(16, 185, 129, 0.34);
+}
+
+.pr-exec-row.is-radar {
+  background: rgba(244, 63, 94, 0.12);
+  border-color: rgba(244, 63, 94, 0.34);
+}
+
+.pr-exec-row.is-directive {
+  background: rgba(245, 158, 11, 0.12);
+  border-color: rgba(245, 158, 11, 0.34);
+}
+
+.pr-exec-row-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #f8fafc;
+}
+
+.pr-exec-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+
+.pr-exec-dot.is-win { background: #10b981; }
+.pr-exec-dot.is-radar { background: #f43f5e; }
+.pr-exec-dot.is-directive { background: #f59e0b; }
+
+.pr-exec-row-text {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: #e2e8f0;
+  font-weight: 600;
+}
+
+/* Light Mode Overrides — Clean Fintech Light */
+html.light .comprehensive-report-card:not(.is-export-card) .pr-closing-plan {
+  background: #fffbeb;
+  border-color: #fcd34d;
+}
+
+html.light .comprehensive-report-card:not(.is-export-card) .pr-closing-plan.mode-achieved {
+  background: #ecfdf5;
+  border-color: #6ee7b7;
+}
+
+html.light .comprehensive-report-card:not(.is-export-card) .pr-closing-plan.mode-ended {
+  background: #f8fafc;
+  border-color: #cbd5e1;
+}
+
+html.light .comprehensive-report-card:not(.is-export-card) .pr-closing-title {
+  color: #92400e;
+}
+
+html.light .comprehensive-report-card:not(.is-export-card) .pr-closing-plan.mode-achieved .pr-closing-title {
+  color: #065f46;
+}
+
+html.light .comprehensive-report-card:not(.is-export-card) .pr-closing-plan.mode-ended .pr-closing-title {
+  color: #334155;
+}
+
+html.light .comprehensive-report-card:not(.is-export-card) .pr-closing-pill.is-achieved {
+  background: #d1fae5;
+  border-color: #34d399;
+  color: #065f46;
+}
+
+html.light .comprehensive-report-card:not(.is-export-card) .pr-closing-pill.is-ended {
+  background: #e2e8f0;
+  border-color: #cbd5e1;
+  color: #334155;
+}
+
+html.light .comprehensive-report-card:not(.is-export-card) .pr-closing-cell {
+  background: #ffffff;
+  border-color: #e2e8f0;
+}
+
+html.light .comprehensive-report-card:not(.is-export-card) .pr-closing-cell.is-highlight {
+  background: #fef3c7;
+  border-color: #f59e0b;
+}
+
+html.light .comprehensive-report-card:not(.is-export-card) .pr-closing-cell.is-achieved-note {
+  background: #d1fae5;
+  border-color: #6ee7b7;
+}
+
+html.light .comprehensive-report-card:not(.is-export-card) .pr-closing-label {
+  color: #475569;
+}
+
+html.light .comprehensive-report-card:not(.is-export-card) .pr-closing-val {
+  color: #0f172a;
+}
+
+html.light .comprehensive-report-card:not(.is-export-card) .pr-closing-val.is-surplus {
+  color: #047857;
+}
+
+html.light .comprehensive-report-card:not(.is-export-card) .pr-closing-val.is-deficit {
+  color: #be123c;
+}
+
+html.light .comprehensive-report-card:not(.is-export-card) .pr-closing-sub {
+  color: #64748b;
+}
+
+html.light .comprehensive-report-card:not(.is-export-card) .pr-closing-note {
+  color: #065f46;
+}
+
+html.light .comprehensive-report-card:not(.is-export-card) .pr-closing-ended-line {
+  background: #fff1f2;
+  border-color: #fecdd3;
+  color: #9f1239;
+}
+
+html.light .comprehensive-report-card:not(.is-export-card) .pr-sort-hint,
+html.light .comprehensive-report-card:not(.is-export-card) .pr-sales-sub {
+  color: #64748b;
+}
+
+html.light .comprehensive-report-card:not(.is-export-card) .pr-sortable-th:hover {
+  color: #0f172a;
+}
+
+html.light .comprehensive-report-card:not(.is-export-card) .pr-sortable-th.is-sorted {
+  color: #92400e;
+}
+
+html.light .comprehensive-report-card:not(.is-export-card) .pr-triple-badge.badge-sales {
+  background: #fef3c7;
+  border-color: #f59e0b;
+  color: #92400e;
+}
+
+html.light .comprehensive-report-card:not(.is-export-card) .pr-triple-badge.badge-ach {
+  background: #ecfdf5;
+  border-color: #34d399;
+  color: #047857;
+}
+
+html.light .comprehensive-report-card:not(.is-export-card) .pr-triple-badge.badge-prod {
+  background: #eff6ff;
+  border-color: #60a5fa;
+  color: #1d4ed8;
+}
+
+html.light .comprehensive-report-card:not(.is-export-card) .pr-msort-btn {
+  background: #ffffff;
+  border-color: #cbd5e1;
+  color: #334155;
+}
+
+html.light .comprehensive-report-card:not(.is-export-card) .pr-msort-btn.active {
+  background: #fef3c7;
+  border-color: #d97706;
+  color: #92400e;
+}
+
+html.light .comprehensive-report-card:not(.is-export-card) .pr-health-badge.op-excellent {
+  background: #ecfdf5;
+  border-color: #6ee7b7;
+  color: #047857;
+}
+
+html.light .comprehensive-report-card:not(.is-export-card) .pr-health-badge.op-veryGood {
+  background: #eff6ff;
+  border-color: #93c5fd;
+  color: #1d4ed8;
+}
+
+html.light .comprehensive-report-card:not(.is-export-card) .pr-health-badge.op-followUp {
+  background: #fffbeb;
+  border-color: #fcd34d;
+  color: #b45309;
+}
+
+html.light .comprehensive-report-card:not(.is-export-card) .pr-health-badge.op-critical {
+  background: #fff1f2;
+  border-color: #fda4af;
+  color: #be123c;
+}
+
+html.light .comprehensive-report-card:not(.is-export-card) .pr-health-badge.op-none {
+  background: #f1f5f9;
+  border-color: #cbd5e1;
+  color: #475569;
+}
+
+html.light .comprehensive-report-card:not(.is-export-card) .pr-exec-row.is-win,
+html.light .comprehensive-report-card:not(.is-export-card) .pr-exec-row.is-radar.is-clear {
+  background: #ecfdf5;
+  border-color: #a7f3d0;
+}
+
+html.light .comprehensive-report-card:not(.is-export-card) .pr-exec-row.is-radar {
+  background: #fff1f2;
+  border-color: #fecdd3;
+}
+
+html.light .comprehensive-report-card:not(.is-export-card) .pr-exec-row.is-directive {
+  background: #fffbeb;
+  border-color: #fde68a;
+}
+
+html.light .comprehensive-report-card:not(.is-export-card) .pr-exec-row-label {
+  color: #0f172a;
+}
+
+html.light .comprehensive-report-card:not(.is-export-card) .pr-exec-row-text {
+  color: #1e293b;
+}
+
+@media (max-width: 1023px) {
+  .pr-mobile-sort-bar {
+    display: flex;
+  }
+}
+
+@media (max-width: 768px) {
+  .pr-closing-grid,
+  .pr-closing-grid.is-two-col {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ========================================================================
+   🖼️ v25.4.13: ISOLATED 1080px CLEAN FINTECH LIGHT EXPORT CARD (WhatsApp)
    Placed AFTER all @media queries — immune to mobile breakpoints & html.light
    ======================================================================== */
 .pr-export-template-host {
@@ -14938,87 +15522,93 @@ html.light [style*="rgb(36, 51, 86)"] {
 .period-export-desktop-card {
   display: flex !important;
   flex-direction: column !important;
-  gap: 12px !important;
+  gap: 14px !important;
   width: 1080px !important;
   min-width: 1080px !important;
   max-width: 1080px !important;
-  padding: 20px 22px 16px !important;
-  background: linear-gradient(168deg, #071022 0%, #0b1730 52%, #071021 100%) !important;
-  color: #f1f5f9 !important;
+  padding: 24px 24px 18px !important;
+  background: #f5f7fa !important;
+  color: #0f172a !important;
   font-family: 'SaudiRiyal', 'Cairo', 'Tajawal', system-ui, -apple-system, sans-serif !important;
-  border: 1.5px solid rgba(212, 168, 75, 0.34) !important;
+  border: 1px solid #e2e8f0 !important;
   border-radius: 0 !important;
   overflow: visible !important;
 }
 
 .period-export-desktop-card .ped-block {
   width: 100% !important;
-  padding: 13px 16px !important;
-  border-radius: 13px !important;
-  background: rgba(15, 27, 50, 0.88) !important;
-  border: 1px solid rgba(148, 163, 184, 0.2) !important;
+  padding: 18px 20px !important;
+  border-radius: 16px !important;
+  background: #ffffff !important;
+  border: 1px solid #e2e8f0 !important;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04) !important;
 }
 
-/* Block 1: Compact Single-Row Header */
+/* Block 1: Clean White Header with Direct Frameless Logo */
 .period-export-desktop-card .ped-header {
   display: flex !important;
   flex-direction: row !important;
   align-items: center !important;
   justify-content: space-between !important;
-  gap: 16px !important;
-  padding: 13px 18px !important;
-  background: linear-gradient(135deg, #0a172d 0%, #122446 100%) !important;
-  border: 1px solid rgba(212, 168, 75, 0.44) !important;
+  gap: 20px !important;
+  padding: 18px 22px !important;
+  background: #ffffff !important;
+  border: 1px solid #e2e8f0 !important;
 }
 
 .period-export-desktop-card .ped-header-start {
   display: flex !important;
   flex-direction: row !important;
   align-items: center !important;
-  gap: 13px !important;
+  gap: 16px !important;
   min-width: 0 !important;
   flex: 1 1 auto !important;
 }
 
+/* Frameless logo directly on white header card */
 .period-export-desktop-card .ped-logo {
-  width: 44px !important;
-  height: 44px !important;
-  border-radius: 11px !important;
-  background: #ffffff !important;
-  border: 1.5px solid rgba(212, 168, 75, 0.65) !important;
+  width: auto !important;
+  height: 58px !important;
+  max-width: 140px !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
   display: flex !important;
   align-items: center !important;
   justify-content: center !important;
-  padding: 5px !important;
+  padding: 0 !important;
   flex-shrink: 0 !important;
-  overflow: hidden !important;
+  overflow: visible !important;
 }
 
 .period-export-desktop-card .ped-logo img {
-  width: 100% !important;
-  height: 100% !important;
+  display: block !important;
+  width: auto !important;
+  height: 58px !important;
+  max-width: 140px !important;
   object-fit: contain !important;
 }
 
 .period-export-desktop-card .ped-brand-text {
   display: flex !important;
   flex-direction: column !important;
-  gap: 2px !important;
+  gap: 3px !important;
   min-width: 0 !important;
 }
 
 .period-export-desktop-card .ped-company-name {
-  font-size: 13px !important;
+  font-size: 15px !important;
   font-weight: 800 !important;
-  color: #e6c074 !important;
-  line-height: 1.2 !important;
+  color: #475569 !important;
+  line-height: 1.25 !important;
 }
 
 .period-export-desktop-card .ped-branch-name {
   margin: 0 !important;
-  font-size: 22px !important;
+  font-size: 28px !important;
   font-weight: 900 !important;
-  color: #ffffff !important;
+  color: #0f172a !important;
   line-height: 1.2 !important;
   white-space: nowrap !important;
   overflow: hidden !important;
@@ -15029,7 +15619,7 @@ html.light [style*="rgb(36, 51, 86)"] {
   display: flex !important;
   flex-direction: column !important;
   align-items: flex-end !important;
-  gap: 4px !important;
+  gap: 5px !important;
   text-align: end !important;
   flex-shrink: 0 !important;
 }
@@ -15037,12 +15627,12 @@ html.light [style*="rgb(36, 51, 86)"] {
 .period-export-desktop-card .ped-report-badge {
   display: inline-flex !important;
   align-items: center !important;
-  padding: 4px 12px !important;
+  padding: 5px 14px !important;
   border-radius: 999px !important;
-  background: rgba(212, 168, 75, 0.18) !important;
-  border: 1px solid rgba(212, 168, 75, 0.55) !important;
-  color: #f3d48c !important;
-  font-size: 12px !important;
+  background: #fef3c7 !important;
+  border: 1px solid #f59e0b !important;
+  color: #92400e !important;
+  font-size: 14px !important;
   font-weight: 800 !important;
   white-space: nowrap !important;
 }
@@ -15050,116 +15640,128 @@ html.light [style*="rgb(36, 51, 86)"] {
 .period-export-desktop-card .ped-date-range {
   display: inline-flex !important;
   align-items: center !important;
-  gap: 7px !important;
-  font-size: 14px !important;
+  gap: 8px !important;
+  font-size: 16px !important;
   font-weight: 800 !important;
-  color: #ffffff !important;
+  color: #0f172a !important;
 }
 
 .period-export-desktop-card .ped-range-sep {
-  color: #d4a84b !important;
+  color: #b45309 !important;
 }
 
 .period-export-desktop-card .ped-days-line {
-  font-size: 12px !important;
+  font-size: 14px !important;
   font-weight: 700 !important;
-  color: #94a3b8 !important;
+  color: #475569 !important;
 }
 
-/* Block 2: Unified Overall Performance + 5 Quality Boxes Row */
-.period-export-desktop-card .ped-hero-row {
+/* Block 2: De-stacked Hero + Full-Width 5-Metric Strip */
+.period-export-desktop-card .ped-hero-stack {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 16px !important;
+  padding: 20px 22px !important;
+}
+
+.period-export-desktop-card .ped-hero-top-row {
   display: flex !important;
   flex-direction: row !important;
   align-items: center !important;
   justify-content: space-between !important;
-  gap: 18px !important;
-  padding: 14px 16px !important;
+  gap: 20px !important;
+  padding-bottom: 14px !important;
+  border-bottom: 1px solid #e2e8f0 !important;
 }
 
-.period-export-desktop-card .ped-hero-main {
+.period-export-desktop-card .ped-hero-title-block {
   display: flex !important;
   flex-direction: column !important;
-  gap: 5px !important;
-  flex: 0 0 430px !important;
+  gap: 4px !important;
   min-width: 0 !important;
 }
 
 .period-export-desktop-card .ped-hero-label {
-  font-size: 12px !important;
-  font-weight: 700 !important;
-  color: #94a3b8 !important;
+  font-size: 15px !important;
+  font-weight: 800 !important;
+  color: #475569 !important;
 }
 
 .period-export-desktop-card .ped-hero-value-line {
   display: flex !important;
   flex-direction: row !important;
   align-items: baseline !important;
-  gap: 8px !important;
-  flex-wrap: wrap !important;
+  gap: 10px !important;
 }
 
 .period-export-desktop-card .ped-hero-amount {
-  font-size: 36px !important;
+  font-size: 48px !important;
   font-weight: 900 !important;
   line-height: 1.08 !important;
-  color: #ffffff !important;
+  color: #0f172a !important;
 }
 
 .period-export-desktop-card .ped-hero-currency {
   font-family: 'SaudiRiyal', 'Cairo', sans-serif !important;
-  font-size: 21px !important;
+  font-size: 26px !important;
   font-weight: 800 !important;
-  color: #e6c074 !important;
+  color: #b45309 !important;
+}
+
+.period-export-desktop-card .ped-hero-side-meta {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: flex-end !important;
+  gap: 6px !important;
+  text-align: end !important;
+  flex-shrink: 0 !important;
 }
 
 .period-export-desktop-card .ped-growth-badge {
   display: inline-flex !important;
   align-items: center !important;
-  gap: 5px !important;
-  padding: 3px 9px !important;
-  border-radius: 8px !important;
-  font-size: 12px !important;
+  gap: 6px !important;
+  padding: 5px 12px !important;
+  border-radius: 10px !important;
+  font-size: 14px !important;
   font-weight: 800 !important;
   border: 1px solid transparent !important;
 }
 
 .period-export-desktop-card .ped-growth-badge.is-up {
-  background: rgba(16, 185, 129, 0.16) !important;
-  border-color: rgba(16, 185, 129, 0.42) !important;
-  color: #34d399 !important;
+  background: #ecfdf5 !important;
+  border-color: #6ee7b7 !important;
+  color: #047857 !important;
 }
 
 .period-export-desktop-card .ped-growth-badge.is-down {
-  background: rgba(239, 68, 68, 0.16) !important;
-  border-color: rgba(239, 68, 68, 0.42) !important;
-  color: #f87171 !important;
+  background: #fff1f2 !important;
+  border-color: #fda4af !important;
+  color: #be123c !important;
 }
 
-.period-export-desktop-card .ped-hero-meta-line {
-  display: flex !important;
-  flex-wrap: wrap !important;
-  align-items: center !important;
-  gap: 6px !important;
-  font-size: 12.5px !important;
-  color: #cbd5e1 !important;
+.period-export-desktop-card .ped-avg-daily {
+  font-size: 16px !important;
+  font-weight: 700 !important;
+  color: #475569 !important;
 }
 
 .period-export-desktop-card .ped-avg-daily strong {
-  color: #ffffff !important;
-  font-weight: 800 !important;
+  color: #0f172a !important;
+  font-weight: 900 !important;
 }
 
 .period-export-desktop-card .ped-month-ref {
-  font-size: 11.5px !important;
-  color: #94a3b8 !important;
+  font-size: 13.5px !important;
+  font-weight: 700 !important;
+  color: #64748b !important;
 }
 
 .period-export-desktop-card .ped-quality-row {
   display: grid !important;
   grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
-  gap: 8px !important;
-  flex: 1 1 auto !important;
-  min-width: 0 !important;
+  gap: 12px !important;
+  width: 100% !important;
 }
 
 .period-export-desktop-card .ped-q-box {
@@ -15167,33 +15769,33 @@ html.light [style*="rgb(36, 51, 86)"] {
   flex-direction: column !important;
   align-items: center !important;
   justify-content: center !important;
-  gap: 4px !important;
-  padding: 10px 8px !important;
-  border-radius: 10px !important;
-  background: rgba(8, 16, 33, 0.85) !important;
-  border: 1px solid rgba(148, 163, 184, 0.16) !important;
+  gap: 5px !important;
+  padding: 13px 10px !important;
+  border-radius: 12px !important;
+  background: #f8fafc !important;
+  border: 1px solid #e2e8f0 !important;
   text-align: center !important;
 }
 
 .period-export-desktop-card .ped-q-label {
-  font-size: 11px !important;
+  font-size: 13.5px !important;
   font-weight: 700 !important;
-  color: #94a3b8 !important;
+  color: #475569 !important;
   white-space: nowrap !important;
 }
 
 .period-export-desktop-card .ped-q-val {
-  font-size: 16px !important;
+  font-size: 22px !important;
   font-weight: 900 !important;
-  color: #f8fafc !important;
+  color: #0f172a !important;
   white-space: nowrap !important;
 }
 
 .period-export-desktop-card .ped-q-val small {
   font-family: 'SaudiRiyal', 'Cairo', sans-serif !important;
-  font-size: 12px !important;
-  color: #e6c074 !important;
-  font-weight: 700 !important;
+  font-size: 15px !important;
+  color: #b45309 !important;
+  font-weight: 800 !important;
 }
 
 /* Section Headers */
@@ -15203,20 +15805,20 @@ html.light [style*="rgb(36, 51, 86)"] {
   align-items: center !important;
   justify-content: space-between !important;
   gap: 12px !important;
-  margin-bottom: 10px !important;
+  margin-bottom: 12px !important;
 }
 
 .period-export-desktop-card .ped-sec-title {
   margin: 0 !important;
-  font-size: 15px !important;
-  font-weight: 800 !important;
-  color: #ffffff !important;
+  font-size: 19px !important;
+  font-weight: 900 !important;
+  color: #0f172a !important;
 }
 
 .period-export-desktop-card .ped-sec-sub {
-  font-size: 12px !important;
+  font-size: 14px !important;
   font-weight: 700 !important;
-  color: #94a3b8 !important;
+  color: #475569 !important;
 }
 
 /* Block 3: Forced 3-Column Target Grid */
@@ -15230,15 +15832,16 @@ html.light [style*="rgb(36, 51, 86)"] {
 .period-export-desktop-card .ped-target-card {
   display: flex !important;
   flex-direction: column !important;
-  gap: 8px !important;
-  padding: 12px 14px !important;
-  border-radius: 11px !important;
-  background: rgba(8, 16, 33, 0.85) !important;
-  border: 1px solid rgba(148, 163, 184, 0.18) !important;
+  gap: 9px !important;
+  padding: 15px 16px !important;
+  border-radius: 12px !important;
+  background: #f8fafc !important;
+  border: 1px solid #e2e8f0 !important;
 }
 
 .period-export-desktop-card .ped-target-card.status-surplus {
-  border-color: rgba(16, 185, 129, 0.42) !important;
+  background: #ecfdf5 !important;
+  border-color: #6ee7b7 !important;
 }
 
 .period-export-desktop-card .ped-target-head {
@@ -15250,14 +15853,14 @@ html.light [style*="rgb(36, 51, 86)"] {
 }
 
 .period-export-desktop-card .ped-target-name {
-  font-size: 13.5px !important;
+  font-size: 16px !important;
   font-weight: 800 !important;
-  color: #e2e8f0 !important;
+  color: #0f172a !important;
   white-space: nowrap !important;
 }
 
 .period-export-desktop-card .ped-target-pct {
-  font-size: 17px !important;
+  font-size: 22px !important;
   font-weight: 900 !important;
   white-space: nowrap !important;
 }
@@ -15268,22 +15871,23 @@ html.light [style*="rgb(36, 51, 86)"] {
   align-items: center !important;
   justify-content: space-between !important;
   gap: 8px !important;
-  font-size: 12px !important;
-  color: #94a3b8 !important;
+  font-size: 14px !important;
+  color: #475569 !important;
+  font-weight: 700 !important;
   white-space: nowrap !important;
 }
 
 .period-export-desktop-card .ped-target-req strong {
-  color: #f8fafc !important;
-  font-size: 13px !important;
-  font-weight: 800 !important;
+  color: #0f172a !important;
+  font-size: 16px !important;
+  font-weight: 900 !important;
   white-space: nowrap !important;
 }
 
 .period-export-desktop-card .ped-target-track {
-  height: 7px !important;
+  height: 9px !important;
   border-radius: 999px !important;
-  background: rgba(148, 163, 184, 0.18) !important;
+  background: #e2e8f0 !important;
   overflow: hidden !important;
 }
 
@@ -15294,25 +15898,169 @@ html.light [style*="rgb(36, 51, 86)"] {
 
 .period-export-desktop-card .ped-target-fill.tone-surplus { background: #10b981 !important; }
 .period-export-desktop-card .ped-target-fill.tone-warn { background: #f59e0b !important; }
-.period-export-desktop-card .ped-target-fill.tone-deficit { background: #ef4444 !important; }
-.period-export-desktop-card .ped-target-fill.tone-muted { background: #64748b !important; }
+.period-export-desktop-card .ped-target-fill.tone-deficit { background: #f43f5e !important; }
+.period-export-desktop-card .ped-target-fill.tone-muted { background: #94a3b8 !important; }
 
 .period-export-desktop-card .ped-target-diff {
   display: inline-flex !important;
   align-items: baseline !important;
-  gap: 5px !important;
-  font-size: 12.5px !important;
+  gap: 6px !important;
+  font-size: 14.5px !important;
   font-weight: 800 !important;
   white-space: nowrap !important;
 }
 
-/* Block 4: Forced Horizontal Executive Staff Table */
+/* Block 3b: Monthly Target Closing Plan Strip (Creamy/Gold, Achieved, Ended) */
+.period-export-desktop-card .ped-closing-plan {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 12px !important;
+  padding: 16px 20px !important;
+  border-radius: 16px !important;
+  background: #fffbeb !important;
+  border: 1.5px solid #fcd34d !important;
+}
+
+.period-export-desktop-card .ped-closing-plan.mode-achieved {
+  background: #ecfdf5 !important;
+  border-color: #6ee7b7 !important;
+}
+
+.period-export-desktop-card .ped-closing-plan.mode-ended {
+  background: #f8fafc !important;
+  border-color: #cbd5e1 !important;
+}
+
+.period-export-desktop-card .ped-closing-head {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 12px !important;
+}
+
+.period-export-desktop-card .ped-closing-title {
+  margin: 0 !important;
+  font-size: 18px !important;
+  font-weight: 900 !important;
+  color: #92400e !important;
+}
+
+.period-export-desktop-card .ped-closing-plan.mode-achieved .ped-closing-title {
+  color: #065f46 !important;
+}
+
+.period-export-desktop-card .ped-closing-plan.mode-ended .ped-closing-title {
+  color: #334155 !important;
+}
+
+.period-export-desktop-card .ped-closing-pill {
+  display: inline-flex !important;
+  align-items: center !important;
+  padding: 5px 14px !important;
+  border-radius: 999px !important;
+  font-size: 14px !important;
+  font-weight: 800 !important;
+  white-space: nowrap !important;
+}
+
+.period-export-desktop-card .ped-closing-pill.is-achieved {
+  background: #d1fae5 !important;
+  border: 1px solid #34d399 !important;
+  color: #065f46 !important;
+}
+
+.period-export-desktop-card .ped-closing-pill.is-ended {
+  background: #e2e8f0 !important;
+  border: 1px solid #cbd5e1 !important;
+  color: #334155 !important;
+}
+
+.period-export-desktop-card .ped-closing-grid {
+  display: grid !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  gap: 12px !important;
+}
+
+.period-export-desktop-card .ped-closing-grid.is-two-col {
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+}
+
+.period-export-desktop-card .ped-closing-cell {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: flex-start !important;
+  text-align: start !important;
+  gap: 4px !important;
+  padding: 13px 16px !important;
+  border-radius: 12px !important;
+  background: #ffffff !important;
+  border: 1px solid #fde68a !important;
+}
+
+.period-export-desktop-card .ped-closing-plan.mode-achieved .ped-closing-cell {
+  border-color: #a7f3d0 !important;
+}
+
+.period-export-desktop-card .ped-closing-plan.mode-ended .ped-closing-cell {
+  border-color: #e2e8f0 !important;
+}
+
+.period-export-desktop-card .ped-closing-cell.is-highlight {
+  background: #fef3c7 !important;
+  border: 1.5px solid #f59e0b !important;
+}
+
+.period-export-desktop-card .ped-closing-cell.is-achieved-note {
+  background: #d1fae5 !important;
+  border-color: #6ee7b7 !important;
+}
+
+.period-export-desktop-card .ped-closing-label {
+  font-size: 13.5px !important;
+  font-weight: 700 !important;
+  color: #475569 !important;
+}
+
+.period-export-desktop-card .ped-closing-val {
+  font-size: 22px !important;
+  font-weight: 900 !important;
+  color: #0f172a !important;
+  line-height: 1.2 !important;
+}
+
+.period-export-desktop-card .ped-closing-sub {
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  color: #64748b !important;
+}
+
+.period-export-desktop-card .ped-closing-note {
+  margin: 0 !important;
+  font-size: 14px !important;
+  font-weight: 800 !important;
+  color: #065f46 !important;
+  line-height: 1.4 !important;
+}
+
+.period-export-desktop-card .ped-closing-ended-line {
+  padding: 10px 14px !important;
+  border-radius: 10px !important;
+  background: #fff1f2 !important;
+  border: 1px solid #fecdd3 !important;
+  color: #9f1239 !important;
+  font-size: 15px !important;
+  font-weight: 800 !important;
+  text-align: center !important;
+}
+
+/* Block 4: High-Readability Executive Staff Table with Triple Badges */
 .period-export-desktop-card .ped-staff-table {
   display: table !important;
   width: 100% !important;
   table-layout: fixed !important;
   border-collapse: collapse !important;
-  font-size: 13px !important;
+  font-size: 15px !important;
 }
 
 .period-export-desktop-card .ped-staff-table thead { display: table-header-group !important; }
@@ -15322,51 +16070,50 @@ html.light [style*="rgb(36, 51, 86)"] {
 .period-export-desktop-card .ped-staff-table th,
 .period-export-desktop-card .ped-staff-table td { display: table-cell !important; }
 
-.period-export-desktop-card .ped-col-emp { width: 32% !important; }
-.period-export-desktop-card .ped-col-att { width: 14% !important; }
-.period-export-desktop-card .ped-col-target { width: 16% !important; }
-.period-export-desktop-card .ped-col-sales { width: 16% !important; }
-.period-export-desktop-card .ped-col-ach { width: 22% !important; }
+.period-export-desktop-card .ped-col-emp { width: 34% !important; }
+.period-export-desktop-card .ped-col-att { width: 12% !important; }
+.period-export-desktop-card .ped-col-target { width: 14% !important; }
+.period-export-desktop-card .ped-col-sales { width: 20% !important; }
+.period-export-desktop-card .ped-col-ach { width: 20% !important; }
 
 .period-export-desktop-card .ped-staff-table th {
-  padding: 8px 10px !important;
+  padding: 11px 10px !important;
   text-align: start !important;
-  font-size: 11.5px !important;
+  font-size: 13.5px !important;
   font-weight: 800 !important;
-  color: #94a3b8 !important;
-  background: rgba(8, 16, 33, 0.72) !important;
-  border-bottom: 1px solid rgba(148, 163, 184, 0.24) !important;
+  color: #475569 !important;
+  background: #f8fafc !important;
+  border-bottom: 1.5px solid #cbd5e1 !important;
   white-space: nowrap !important;
 }
 
 .period-export-desktop-card .ped-staff-table td {
-  padding: 8px 10px !important;
-  border-bottom: 1px solid rgba(148, 163, 184, 0.12) !important;
-  color: #e2e8f0 !important;
+  padding: 12px 10px !important;
+  border-bottom: 1px solid #e2e8f0 !important;
+  color: #0f172a !important;
   vertical-align: middle !important;
-  white-space: nowrap !important;
 }
 
 .period-export-desktop-card .ped-staff-table tbody tr.is-top-seller {
-  background: rgba(212, 168, 75, 0.09) !important;
+  background: #fffbeb !important;
 }
 
 .period-export-desktop-card .ped-emp-cell {
   display: flex !important;
   flex-direction: row !important;
   align-items: center !important;
-  gap: 8px !important;
+  gap: 10px !important;
   min-width: 0 !important;
 }
 
 .period-export-desktop-card .ped-emp-rank {
-  width: 22px !important;
-  height: 22px !important;
-  border-radius: 6px !important;
-  background: rgba(148, 163, 184, 0.16) !important;
-  color: #cbd5e1 !important;
-  font-size: 11.5px !important;
-  font-weight: 800 !important;
+  width: 28px !important;
+  height: 28px !important;
+  border-radius: 8px !important;
+  background: #e2e8f0 !important;
+  color: #334155 !important;
+  font-size: 14px !important;
+  font-weight: 900 !important;
   display: inline-flex !important;
   align-items: center !important;
   justify-content: center !important;
@@ -15374,217 +16121,213 @@ html.light [style*="rgb(36, 51, 86)"] {
 }
 
 .period-export-desktop-card .is-top-seller .ped-emp-rank {
-  background: rgba(212, 168, 75, 0.26) !important;
-  color: #f3d48c !important;
+  background: #fef3c7 !important;
+  border: 1px solid #f59e0b !important;
+  color: #92400e !important;
+}
+
+.period-export-desktop-card .ped-emp-name-stack {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 4px !important;
+  min-width: 0 !important;
 }
 
 .period-export-desktop-card .ped-emp-name {
+  font-size: 16px !important;
   font-weight: 800 !important;
-  color: #ffffff !important;
+  color: #0f172a !important;
+  line-height: 1.25 !important;
   overflow: hidden !important;
   text-overflow: ellipsis !important;
+  white-space: nowrap !important;
 }
 
-.period-export-desktop-card .ped-top-tag {
-  display: inline-flex !important;
-  align-items: center !important;
-  padding: 2px 7px !important;
-  border-radius: 6px !important;
-  background: rgba(212, 168, 75, 0.2) !important;
-  border: 1px solid rgba(212, 168, 75, 0.45) !important;
-  color: #f3d48c !important;
-  font-size: 10.5px !important;
-  font-weight: 800 !important;
-  flex-shrink: 0 !important;
-}
-
-.period-export-desktop-card .ped-ach-inline {
-  display: inline-flex !important;
-  align-items: baseline !important;
+.period-export-desktop-card .ped-badges-wrap {
+  display: flex !important;
+  flex-wrap: wrap !important;
   gap: 5px !important;
 }
 
-.period-export-desktop-card .ped-ach-inline small {
+.period-export-desktop-card .ped-triple-badge {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 3px !important;
+  padding: 2px 8px !important;
+  border-radius: 6px !important;
   font-size: 11.5px !important;
+  font-weight: 800 !important;
+  white-space: nowrap !important;
+  border: 1px solid transparent !important;
+}
+
+.period-export-desktop-card .ped-triple-badge.badge-sales {
+  background: #fef3c7 !important;
+  border-color: #f59e0b !important;
+  color: #92400e !important;
+}
+
+.period-export-desktop-card .ped-triple-badge.badge-ach {
+  background: #ecfdf5 !important;
+  border-color: #34d399 !important;
+  color: #047857 !important;
+}
+
+.period-export-desktop-card .ped-triple-badge.badge-prod {
+  background: #eff6ff !important;
+  border-color: #60a5fa !important;
+  color: #1d4ed8 !important;
+}
+
+.period-export-desktop-card .ped-sales-stack {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 3px !important;
+  line-height: 1.25 !important;
+}
+
+.period-export-desktop-card .ped-sales-stack strong {
+  font-size: 16px !important;
+  font-weight: 900 !important;
+  color: #0f172a !important;
+}
+
+.period-export-desktop-card .ped-sales-sub {
+  font-size: 13px !important;
+  font-weight: 700 !important;
+  color: #475569 !important;
+  margin-top: 2px !important;
+  white-space: nowrap !important;
+}
+
+.period-export-desktop-card .ped-ach-inline {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 2px !important;
+  line-height: 1.25 !important;
+}
+
+.period-export-desktop-card .ped-ach-inline strong {
+  font-size: 16px !important;
+  font-weight: 900 !important;
+}
+
+.period-export-desktop-card .ped-ach-inline small {
+  font-size: 12.5px !important;
   font-weight: 700 !important;
   opacity: 0.92 !important;
+  white-space: nowrap !important;
 }
 
 .period-export-desktop-card .ped-team-total-row td {
-  padding: 10px 10px !important;
-  border-top: 1.5px solid rgba(212, 168, 75, 0.48) !important;
+  padding: 13px 10px !important;
+  border-top: 2px solid #d97706 !important;
   border-bottom: none !important;
-  background: rgba(212, 168, 75, 0.1) !important;
-  color: #ffffff !important;
+  background: #fef9ec !important;
+  color: #0f172a !important;
 }
 
 .period-export-desktop-card .ped-total-sales {
-  color: #f3d48c !important;
-  font-size: 14px !important;
+  color: #92400e !important;
+  font-size: 17px !important;
+  font-weight: 900 !important;
 }
 
 .period-export-desktop-card .ped-extra-note {
   margin-inline-start: 6px !important;
-  color: #94a3b8 !important;
-  font-size: 11px !important;
-  font-weight: 600 !important;
+  color: #64748b !important;
+  font-size: 12px !important;
+  font-weight: 700 !important;
 }
 
 .period-export-desktop-card .ped-empty-note {
-  padding: 12px !important;
+  padding: 16px !important;
   text-align: center !important;
-  color: #94a3b8 !important;
-  font-size: 12.5px !important;
+  color: #64748b !important;
+  font-size: 14px !important;
 }
 
-/* Block 5: Stats Summary & Forced 2x2 Recommendations Grid */
+/* Block 5: Retail Intelligence Summary — Health Badge + 3 Wide Pastel Executive Rows */
 .period-export-desktop-card .ped-health-badge {
   display: inline-flex !important;
   align-items: center !important;
   gap: 6px !important;
-  padding: 4px 12px !important;
+  padding: 6px 14px !important;
   border-radius: 999px !important;
-  font-size: 12.5px !important;
+  font-size: 14px !important;
   font-weight: 800 !important;
-  border: 1px solid rgba(148, 163, 184, 0.3) !important;
-  background: rgba(148, 163, 184, 0.14) !important;
-  color: #e2e8f0 !important;
+  border: 1px solid #cbd5e1 !important;
+  background: #f1f5f9 !important;
+  color: #334155 !important;
+  white-space: nowrap !important;
 }
 
-.period-export-desktop-card .ped-health-badge.grade-excellent { background: rgba(16, 185, 129, 0.18) !important; border-color: rgba(16, 185, 129, 0.46) !important; color: #34d399 !important; }
-.period-export-desktop-card .ped-health-badge.grade-good { background: rgba(56, 189, 248, 0.18) !important; border-color: rgba(56, 189, 248, 0.46) !important; color: #7dd3fc !important; }
-.period-export-desktop-card .ped-health-badge.grade-watch { background: rgba(245, 158, 11, 0.18) !important; border-color: rgba(245, 158, 11, 0.46) !important; color: #fbbf24 !important; }
-.period-export-desktop-card .ped-health-badge.grade-critical { background: rgba(239, 68, 68, 0.18) !important; border-color: rgba(239, 68, 68, 0.46) !important; color: #f87171 !important; }
+.period-export-desktop-card .ped-health-badge.op-excellent { background: #ecfdf5 !important; border-color: #6ee7b7 !important; color: #047857 !important; }
+.period-export-desktop-card .ped-health-badge.op-veryGood { background: #eff6ff !important; border-color: #93c5fd !important; color: #1d4ed8 !important; }
+.period-export-desktop-card .ped-health-badge.op-followUp { background: #fffbeb !important; border-color: #fcd34d !important; color: #b45309 !important; }
+.period-export-desktop-card .ped-health-badge.op-critical { background: #fff1f2 !important; border-color: #fda4af !important; color: #be123c !important; }
+.period-export-desktop-card .ped-health-badge.op-none { background: #f1f5f9 !important; border-color: #cbd5e1 !important; color: #475569 !important; }
 
-.period-export-desktop-card .ped-driver-bar {
-  padding: 9px 12px !important;
-  border-radius: 10px !important;
-  background: rgba(8, 16, 33, 0.85) !important;
-  border: 1px solid rgba(148, 163, 184, 0.16) !important;
-  margin-bottom: 10px !important;
-}
-
-.period-export-desktop-card .ped-driver-top {
+.period-export-desktop-card .ped-exec-rows {
   display: flex !important;
-  flex-direction: row !important;
-  align-items: center !important;
-  justify-content: space-between !important;
-  gap: 10px !important;
-  margin-bottom: 4px !important;
-}
-
-.period-export-desktop-card .ped-driver-kicker {
-  font-size: 12px !important;
-  font-weight: 800 !important;
-  color: #e6c074 !important;
-}
-
-.period-export-desktop-card .ped-driver-impacts {
-  display: inline-flex !important;
-  align-items: center !important;
-  gap: 7px !important;
-  font-size: 11.5px !important;
-  font-weight: 700 !important;
-  color: #94a3b8 !important;
-}
-
-.period-export-desktop-card .ped-driver-text {
-  margin: 0 !important;
-  font-size: 12px !important;
-  line-height: 1.45 !important;
-  color: #cbd5e1 !important;
-}
-
-.period-export-desktop-card .ped-alerts-row {
-  display: flex !important;
-  flex-direction: row !important;
-  gap: 10px !important;
-  margin-bottom: 10px !important;
-}
-
-.period-export-desktop-card .ped-alert-pill {
-  flex: 1 1 0 !important;
-  display: flex !important;
-  align-items: center !important;
-  gap: 7px !important;
-  padding: 7px 11px !important;
-  border-radius: 9px !important;
-  font-size: 12px !important;
-  font-weight: 700 !important;
-}
-
-.period-export-desktop-card .ped-alert-pill.is-danger {
-  background: rgba(239, 68, 68, 0.16) !important;
-  border: 1px solid rgba(239, 68, 68, 0.4) !important;
-  color: #fca5a5 !important;
-}
-
-.period-export-desktop-card .ped-alert-pill.is-warning {
-  background: rgba(245, 158, 11, 0.16) !important;
-  border: 1px solid rgba(245, 158, 11, 0.4) !important;
-  color: #fcd34d !important;
-}
-
-.period-export-desktop-card .ped-recs-grid {
-  display: grid !important;
-  grid-template-columns: repeat(2, 1fr) !important;
+  flex-direction: column !important;
   gap: 10px !important;
   width: 100% !important;
 }
 
-.period-export-desktop-card .ped-rec-card {
+.period-export-desktop-card .ped-exec-row {
   display: flex !important;
   flex-direction: column !important;
   gap: 5px !important;
-  padding: 10px 12px !important;
-  border-radius: 10px !important;
-  background: rgba(8, 16, 33, 0.85) !important;
-  border: 1px solid rgba(148, 163, 184, 0.16) !important;
-  border-inline-start: 3.5px solid #64748b !important;
+  padding: 13px 16px !important;
+  border-radius: 12px !important;
+  border: 1px solid #e2e8f0 !important;
+  background: #f8fafc !important;
 }
 
-.period-export-desktop-card .ped-rec-card.prio-critical { border-inline-start-color: #ef4444 !important; }
-.period-export-desktop-card .ped-rec-card.prio-high { border-inline-start-color: #f59e0b !important; }
-.period-export-desktop-card .ped-rec-card.prio-medium { border-inline-start-color: #38bdf8 !important; }
-.period-export-desktop-card .ped-rec-card.prio-low,
-.period-export-desktop-card .ped-rec-card.prio-positive { border-inline-start-color: #10b981 !important; }
+.period-export-desktop-card .ped-exec-row.is-win,
+.period-export-desktop-card .ped-exec-row.is-radar.is-clear {
+  background: #ecfdf5 !important;
+  border-color: #a7f3d0 !important;
+}
 
-.period-export-desktop-card .ped-rec-head {
+.period-export-desktop-card .ped-exec-row.is-radar {
+  background: #fff1f2 !important;
+  border-color: #fecdd3 !important;
+}
+
+.period-export-desktop-card .ped-exec-row.is-directive {
+  background: #fffbeb !important;
+  border-color: #fde68a !important;
+}
+
+.period-export-desktop-card .ped-exec-row-head {
   display: flex !important;
   flex-direction: row !important;
   align-items: center !important;
-  justify-content: space-between !important;
   gap: 8px !important;
+  font-size: 14.5px !important;
+  font-weight: 900 !important;
+  color: #0f172a !important;
 }
 
-.period-export-desktop-card .ped-rec-title {
-  font-size: 12.5px !important;
-  font-weight: 800 !important;
-  color: #f8fafc !important;
-  line-height: 1.3 !important;
-}
-
-.period-export-desktop-card .ped-rec-prio {
-  font-size: 10px !important;
-  font-weight: 800 !important;
-  padding: 2px 7px !important;
-  border-radius: 6px !important;
-  background: rgba(148, 163, 184, 0.16) !important;
-  color: #cbd5e1 !important;
-  white-space: nowrap !important;
+.period-export-desktop-card .ped-exec-dot {
+  width: 10px !important;
+  height: 10px !important;
+  border-radius: 999px !important;
   flex-shrink: 0 !important;
 }
 
-.period-export-desktop-card .ped-rec-prio.prio-critical { background: rgba(239, 68, 68, 0.2) !important; color: #fca5a5 !important; }
-.period-export-desktop-card .ped-rec-prio.prio-high { background: rgba(245, 158, 11, 0.2) !important; color: #fcd34d !important; }
-.period-export-desktop-card .ped-rec-prio.prio-medium { background: rgba(56, 189, 248, 0.2) !important; color: #7dd3fc !important; }
-.period-export-desktop-card .ped-rec-prio.prio-positive { background: rgba(16, 185, 129, 0.2) !important; color: #6ee7b7 !important; }
+.period-export-desktop-card .ped-exec-dot.is-win { background: #10b981 !important; }
+.period-export-desktop-card .ped-exec-dot.is-radar { background: #f43f5e !important; }
+.period-export-desktop-card .ped-exec-dot.is-directive { background: #f59e0b !important; }
 
-.period-export-desktop-card .ped-rec-desc {
+.period-export-desktop-card .ped-exec-row-text {
   margin: 0 !important;
-  font-size: 11.5px !important;
-  line-height: 1.45 !important;
-  color: #94a3b8 !important;
+  font-size: 15.5px !important;
+  line-height: 1.55 !important;
+  font-weight: 700 !important;
+  color: #1e293b !important;
 }
 
 .period-export-desktop-card .ped-footer {
@@ -15592,19 +16335,19 @@ html.light [style*="rgb(36, 51, 86)"] {
   flex-direction: row !important;
   align-items: center !important;
   justify-content: space-between !important;
-  padding-top: 8px !important;
-  border-top: 1px solid rgba(148, 163, 184, 0.18) !important;
-  font-size: 11.5px !important;
+  padding: 10px 4px 2px !important;
+  border-top: 1px solid #cbd5e1 !important;
+  font-size: 13.5px !important;
   font-weight: 700 !important;
-  color: #94a3b8 !important;
+  color: #64748b !important;
 }
 
-.period-export-desktop-card .tone-surplus { color: #34d399 !important; }
-.period-export-desktop-card .tone-warn { color: #fbbf24 !important; }
-.period-export-desktop-card .tone-deficit { color: #f87171 !important; }
+.period-export-desktop-card .tone-surplus { color: #047857 !important; }
+.period-export-desktop-card .tone-warn { color: #b45309 !important; }
+.period-export-desktop-card .tone-deficit { color: #be123c !important; }
 .period-export-desktop-card .tone-muted,
 .period-export-desktop-card .tone-inactive,
-.period-export-desktop-card .tone-neutral { color: #94a3b8 !important; }
+.period-export-desktop-card .tone-neutral { color: #64748b !important; }
 
 /* ========================================================================
    🖨️ v25.3.20: ISOLATED SINGLE-PAGE A4 PDF PRINT SHEET (#periodReportPrintSheet)

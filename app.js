@@ -1,18 +1,57 @@
 // ================================================================
-//  SAMX v25.4.12 — app.js
+//  SAMX v25.4.13 — app.js
 //  المالك: Smeer.S.A | المطور: SAMX Team
 //  © 2026 SAMX - جميع الحقوق محفوظة
 // ================================================================
 
-const APP_VERSION = '25.4.12';
+const APP_VERSION = '25.4.13';
 const APP_NAME = 'SAMX';
+
+// ⭐ v25.4.13: دالة حسابية نقية لخطة إقفال التارجت الشهري (تمنع القسمة على صفر)
+function computeMonthlyClosingPlan({ monthKey, monthBasicTarget, monthSales, endDay, recordedDaysInMonth }) {
+  const safeTarget = Math.max(0, Math.round(Number(monthBasicTarget) || 0));
+  if (!monthKey || !/^\d{4}-\d{2}$/.test(monthKey) || safeTarget <= 0) return null;
+  const year = Number(monthKey.slice(0, 4));
+  const month = Number(monthKey.slice(5, 7));
+  const daysInMonth = Math.max(28, new Date(year, month, 0).getDate() || 30);
+  const clampedEndDay = Math.min(daysInMonth, Math.max(1, Math.round(Number(endDay) || 1)));
+  const remainingDays = Math.max(0, daysInMonth - clampedEndDay);
+  const safeSales = Math.max(0, Math.round(Number(monthSales) || 0));
+  const diff = safeSales - safeTarget; // positive = surplus, negative = deficit
+  const remainingTarget = Math.max(0, Math.round(safeTarget - safeSales));
+  const surplus = diff >= 0 ? Math.round(diff) : 0;
+  const achieved = remainingTarget <= 0;
+  const monthEnded = remainingDays === 0;
+  const recDays = Math.max(0, Math.round(Number(recordedDaysInMonth) || 0));
+  const avgDailyCurrent = recDays > 0 ? Math.round(safeSales / recDays) : 0;
+  const requiredDaily = (!achieved && !monthEnded && remainingDays > 0)
+    ? Math.max(1, Math.ceil(remainingTarget / remainingDays))
+    : 0;
+  const mode = achieved ? 'achieved' : (monthEnded ? 'ended' : 'active');
+  return {
+    monthKey,
+    daysInMonth,
+    endDay: clampedEndDay,
+    remainingDays,
+    monthBasicTarget: safeTarget,
+    monthSales: safeSales,
+    remainingTarget,
+    surplus,
+    diff: Math.round(diff),
+    achieved,
+    monthEnded,
+    avgDailyCurrent,
+    requiredDaily,
+    mode,
+  };
+}
 
 // ================================================================
 //  ⭐ v25.3.0: مركز المساعدة والدليل الحي القابل للتحديث المستمر
 //  (In-App Interactive Living Documentation Schema)
 // ================================================================
 const SAMX_HELP_CENTER = Object.freeze({
-  version: '25.4.12',
+  version: '25.4.13',
   categories: [
     {
       id: 'routine',
@@ -1391,6 +1430,8 @@ const appInstance = createApp({
       reportShowGrowth: true,
       reportShowStaff: true,
       reportShowStats: true,
+      reportStaffSortKey: 'sales', // 'sales' | 'achievement' | 'dailyProd' | 'attendance'
+      reportStaffSortDir: 'desc',  // 'desc' | 'asc'
       reportImageGenerating: false,
       isPrintingPeriodReport: false,
       showSmartTargetModal: false,
@@ -4113,6 +4154,68 @@ const appInstance = createApp({
       };
     },
 
+    periodReportClosingPlan() {
+      const analysis = this.periodReportAnalysis;
+      if (!analysis || !analysis.period) return null;
+      const start = String(analysis.period.startDate || '');
+      const end = String(analysis.period.endDate || '');
+      if (!end || end.length < 10) return null;
+      const endMonthKey = end.slice(0, 7);
+      const isSingleMonth = !!(start && start.slice(0, 7) === endMonthKey);
+
+      const allowed = this.allowedBranches || [];
+      const branchId = this.periodReportResolvedBranchId;
+      const branchIds = branchId ? [branchId] : allowed.map(b => b.id).filter(Boolean);
+      const mt = this.monthlyTargets || {};
+      let monthBasicTarget = 0;
+      for (const bId of branchIds) {
+        let v = Number(mt[`${endMonthKey}|${bId}`]) || 0;
+        if (v <= 0) v = Number(mt[`${bId}|${endMonthKey}`]) || 0;
+        if (v <= 0) {
+          for (const k of Object.keys(mt)) {
+            if (k.includes(endMonthKey) && k.includes(bId)) {
+              const cand = Number(mt[k]) || 0;
+              if (cand > 0) { v = cand; break; }
+            }
+          }
+        }
+        monthBasicTarget += v;
+      }
+
+      if (monthBasicTarget <= 0) return null;
+
+      let monthSales = 0;
+      let recordedDaysInMonth = 0;
+      if (isSingleMonth) {
+        monthSales = Number(analysis.summary?.sales) || 0;
+        recordedDaysInMonth = Number(analysis.period?.recordedDays) || 0;
+      } else {
+        const series = Array.isArray(analysis.dailySeries) ? analysis.dailySeries : [];
+        for (const d of series) {
+          if (d && String(d.date || '').startsWith(endMonthKey)) {
+            monthSales += Number(d.sales) || 0;
+            if (d.recorded && (Number(d.sales) > 0 || Number(d.invoices) > 0)) {
+              recordedDaysInMonth++;
+            }
+          }
+        }
+      }
+
+      const plan = computeMonthlyClosingPlan({
+        monthKey: endMonthKey,
+        monthBasicTarget,
+        monthSales,
+        endDay: Number(end.slice(8, 10)),
+        recordedDaysInMonth,
+      });
+      if (!plan) return null;
+      return {
+        ...plan,
+        monthLabel: this.formatPeriodMonthName(endMonthKey),
+        isMultiMonth: !isSingleMonth,
+      };
+    },
+
     periodReportTargetRows() {
       const analysis = this.periodReportAnalysis;
       if (!analysis || !analysis.targets) return [];
@@ -4148,41 +4251,94 @@ const appInstance = createApp({
       if (!analysis || !analysis.staff) return [];
       const members = Array.isArray(analysis.staff.members) ? analysis.staff.members : [];
       const totalDays = analysis.period?.totalDays || 0;
+      const branchSales = Math.max(0, Number(analysis.summary?.sales) || 0);
+      const staffSalesTotal = Math.max(0, Number(analysis.staff?.totalStaffSales) || 0);
+      const shareBase = branchSales > 0 ? branchSales : staffSalesTotal;
       const dailySeries = Array.isArray(analysis.dailySeries) ? analysis.dailySeries : [];
       const activeDates = dailySeries.filter(d => d.recorded).map(d => d.date);
       const att = this.attendance || {};
 
-      return members.map((m, idx) => {
+      // Compute triple-badge winners across all members fairly (one person may earn multiple badges)
+      const enriched = members.map((m) => {
         let absentDays = 0;
         for (let i = 0; i < activeDates.length; i++) {
           if (att[`${activeDates[i]}|${m.id}`] === false) {
             absentDays++;
           }
         }
-        const offDays = Math.max(absentDays, Math.max(0, totalDays - (Number(m.workingDays) || 0)));
-        const isTopSeller = idx === 0 && m.sales > 0;
+        const worked = Number(m.workingDays) || 0;
+        const sales = Number(m.sales) || 0;
+        const offDays = Math.max(absentDays, Math.max(0, totalDays - worked));
         const pct = Number(m.achievementPct || 0);
-        const statusTone = m.workingDays === 0 && m.sales === 0
+        const dailyProd = worked > 0 ? Math.round(sales / worked) : 0;
+        const sharePct = shareBase > 0 ? Math.round((sales / shareBase) * 1000) / 10 : 0;
+        const statusTone = worked === 0 && sales === 0
           ? 'inactive'
           : (m.target > 0 ? (m.diff >= 0 ? 'surplus' : (pct >= 80 ? 'warn' : 'deficit')) : 'neutral');
         return {
           ...m,
-          rank: idx + 1,
+          workingDays: worked,
           totalPeriodDays: totalDays,
           absentDays,
           offDays,
-          isTopSeller,
+          dailyProd,
+          sharePct,
           statusTone,
         };
       });
+
+      const maxSales = enriched.reduce((mx, m) => Math.max(mx, Number(m.sales) || 0), 0);
+      const maxAch = enriched.reduce((mx, m) => (m.sales > 0 && m.target > 0 ? Math.max(mx, Number(m.achievementPct) || 0) : mx), 0);
+      const maxProd = enriched.reduce((mx, m) => (m.sales > 0 && m.workingDays > 0 ? Math.max(mx, m.dailyProd) : mx), 0);
+
+      const badged = enriched.map((m) => {
+        const isTopSales = maxSales > 0 && (Number(m.sales) || 0) === maxSales;
+        const isTopAchiever = maxAch > 0 && m.sales > 0 && m.target > 0 && (Number(m.achievementPct) || 0) === maxAch;
+        const isTopProductivity = maxProd > 0 && m.sales > 0 && m.workingDays > 0 && m.dailyProd === maxProd;
+        const badges = [];
+        if (isTopSales) badges.push({ key: 'sales', icon: '★', label: this.t('pr.staff.badge.sales'), cls: 'badge-sales' });
+        if (isTopAchiever) badges.push({ key: 'ach', icon: '🎯', label: this.t('pr.staff.badge.ach'), cls: 'badge-ach' });
+        if (isTopProductivity) badges.push({ key: 'prod', icon: '💎', label: this.t('pr.staff.badge.prod'), cls: 'badge-prod' });
+        return {
+          ...m,
+          isTopSeller: isTopSales,
+          isTopAchiever,
+          isTopProductivity,
+          badges,
+        };
+      });
+
+      const sortKey = this.reportStaffSortKey || 'sales';
+      const dirMul = this.reportStaffSortDir === 'asc' ? 1 : -1;
+      badged.sort((a, b) => {
+        let va = 0;
+        let vb = 0;
+        if (sortKey === 'achievement') {
+          va = a.target > 0 ? Number(a.achievementPct) || 0 : -1;
+          vb = b.target > 0 ? Number(b.achievementPct) || 0 : -1;
+        } else if (sortKey === 'dailyProd') {
+          va = a.dailyProd || 0;
+          vb = b.dailyProd || 0;
+        } else if (sortKey === 'attendance') {
+          va = a.workingDays || 0;
+          vb = b.workingDays || 0;
+        } else {
+          va = Number(a.sales) || 0;
+          vb = Number(b.sales) || 0;
+        }
+        return (va - vb) * dirMul || (Number(b.sales) || 0) - (Number(a.sales) || 0);
+      });
+
+      return badged.map((m, idx) => ({ ...m, rank: idx + 1 }));
     },
 
     periodReportTeamTotals() {
       const analysis = this.periodReportAnalysis;
       if (!analysis) {
-        return { sales: 0, target: 0, diff: 0, pct: 0, unassignedExtra: 0 };
+        return { sales: 0, avgDailySales: 0, target: 0, diff: 0, pct: 0, unassignedExtra: 0 };
       }
       const branchSales = analysis.summary.sales || 0;
+      const avgDailySales = Math.round(Number(analysis.summary.avgDailySales) || 0);
       const staffSales = analysis.staff?.totalStaffSales || 0;
       const unassignedExtra = Math.max(0, branchSales - staffSales);
       const basicTarget = analysis.targets?.basic?.target || 0;
@@ -4192,11 +4348,55 @@ const appInstance = createApp({
       const pct = effectiveTarget > 0 ? Math.round((branchSales / effectiveTarget) * 1000) / 10 : 0;
       return {
         sales: branchSales,
+        avgDailySales,
         target: Math.round(effectiveTarget),
         diff: Math.round(diff),
         pct,
         unassignedExtra: Math.round(unassignedExtra),
       };
+    },
+
+    periodReportOpHealth() {
+      const engine = typeof window !== 'undefined' ? window.SAMXStatsEngine : null;
+      const analysis = this.periodReportAnalysis;
+      if (!analysis || !engine || typeof engine.computeOperationalHealthScore !== 'function') return null;
+      return engine.computeOperationalHealthScore(analysis);
+    },
+
+    periodReportPatternRadar() {
+      const engine = typeof window !== 'undefined' ? window.SAMXStatsEngine : null;
+      const analysis = this.periodReportAnalysis;
+      if (!analysis || !engine || typeof engine.computePatternRadar !== 'function') return null;
+      return engine.computePatternRadar(analysis);
+    },
+
+    periodReportExecBrief() {
+      const engine = typeof window !== 'undefined' ? window.SAMXStatsEngine : null;
+      const analysis = this.periodReportAnalysis;
+      if (!analysis || !engine || typeof engine.computeExecutiveBrief !== 'function') return null;
+      return engine.computeExecutiveBrief(analysis, this.periodReportPatternRadar);
+    },
+
+    periodReportRadarAlert() {
+      const analysis = this.periodReportAnalysis;
+      const rad = this.periodReportPatternRadar;
+      if (!analysis || !rad) return { isAlert: false, text: this.t('pr.stats.radarClear') };
+      if (rad.qualityBleed && rad.qualityBleed.status === 'alert') {
+        return { isAlert: true, text: this.radarQualityBleedText(rad) };
+      }
+      if (analysis.momentum && analysis.momentum.earlySlowdownWarning) {
+        return {
+          isAlert: true,
+          text: this.t('pr.stats.slowdownBadge', '', { dropPct: analysis.momentum.slowdownDropPct }),
+        };
+      }
+      if (rad.concentration && rad.concentration.status === 'alert') {
+        return { isAlert: true, text: this.radarConcentrationText(rad) };
+      }
+      if (rad.weakestDay && rad.weakestDay.status === 'alert') {
+        return { isAlert: true, text: this.radarWeakDayText(rad) };
+      }
+      return { isAlert: false, text: this.t('pr.stats.radarClear') };
     },
 
     periodReportTopRecs() {
@@ -6106,6 +6306,35 @@ const appInstance = createApp({
       return this._formatReportPlainMoney(amount);
     },
 
+    togglePeriodStaffSort(colKey) {
+      if (this.reportStaffSortKey === colKey) {
+        this.reportStaffSortDir = this.reportStaffSortDir === 'desc' ? 'asc' : 'desc';
+      } else {
+        this.reportStaffSortKey = colKey;
+        this.reportStaffSortDir = 'desc';
+      }
+    },
+
+    periodStaffSortIndicator(colKey) {
+      if (this.reportStaffSortKey !== colKey) return '↕';
+      return this.reportStaffSortDir === 'asc' ? '↑' : '↓';
+    },
+
+    formatPeriodMonthName(monthKey) {
+      if (!monthKey || !/^\d{4}-\d{2}$/.test(monthKey)) return '';
+      try {
+        const y = Number(monthKey.slice(0, 4));
+        const m = Number(monthKey.slice(5, 7)) - 1;
+        const dt = new Date(y, m, 15);
+        return new Intl.DateTimeFormat(
+          this.currentLang === 'en' ? 'en-US' : 'ar-SA-u-ca-gregory',
+          { month: 'long', year: 'numeric' }
+        ).format(dt);
+      } catch (e) {
+        return monthKey;
+      }
+    },
+
     _formatReportPlainMoney(amount) {
       const val = Math.round(Number(amount) || 0);
       const unit = this.currentLang === 'en' ? 'SAR' : 'ر.س';
@@ -6319,7 +6548,7 @@ const appInstance = createApp({
       exportContainer.style.pointerEvents = 'none';
       exportContainer.style.overflow = 'visible';
       exportContainer.style.opacity = '1';
-      exportContainer.style.background = '#081123';
+      exportContainer.style.background = '#f5f7fa';
 
       const clone = targetEl.cloneNode(true);
       clone.classList.add('period-export-desktop-card', 'is-export-live-clone');
@@ -6385,7 +6614,7 @@ const appInstance = createApp({
                 height: exportHeight,
                 useCORS: true,
                 allowTaint: false,
-                backgroundColor: '#081123',
+                backgroundColor: '#f5f7fa',
                 logging: false,
                 scrollX: 0,
                 scrollY: 0,
@@ -6420,7 +6649,7 @@ const appInstance = createApp({
                     windowWidth: exportWidth,
                     windowHeight: exportHeight,
                     pixelRatio,
-                    backgroundColor: '#081123',
+                    backgroundColor: '#f5f7fa',
                     cacheBust: false,
                   });
                   if (dataUrl) {
