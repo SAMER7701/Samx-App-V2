@@ -1,10 +1,10 @@
 // ================================================================
-//  SAMX v25.4.10 — app.js
+//  SAMX v25.4.11 — app.js
 //  المالك: Smeer.S.A | المطور: SAMX Team
 //  © 2026 SAMX - جميع الحقوق محفوظة
 // ================================================================
 
-const APP_VERSION = '25.4.10';
+const APP_VERSION = '25.4.11';
 const APP_NAME = 'SAMX';
 
 // ================================================================
@@ -12,7 +12,7 @@ const APP_NAME = 'SAMX';
 //  (In-App Interactive Living Documentation Schema)
 // ================================================================
 const SAMX_HELP_CENTER = Object.freeze({
-  version: '25.4.10',
+  version: '25.4.11',
   categories: [
     {
       id: 'routine',
@@ -1375,6 +1375,14 @@ const appInstance = createApp({
         uptDelta: 0,
         aurDelta: 0,
       },
+      // ⭐ v25.4.11: محاكي نهاية الشهر السريع + حالة نسخ الخلاصة التنفيذية
+      monthEndSim: {
+        atvDelta: 0,
+        uptDelta: 0,
+        extraInvoicesPerDay: 0,
+      },
+      execBriefCopied: false,
+      _execBriefCopyTimer: null,
       // ⭐ v25.3.19: تقرير أداء المعرض الشامل (Comprehensive Branch Performance Report)
       reportBranchId: '',
       reportPreset: 'mtd', // 'last7' | 'thisWeek' | 'mtd' | 'lastMonth' | 'custom'
@@ -3969,6 +3977,35 @@ const appInstance = createApp({
       );
     },
 
+    // ⭐ v25.4.11: الوحدات التحليلية الأربع في مركز الذكاء الإحصائي (100% محلي)
+    sicOperationalHealth() {
+      const engine = typeof window !== 'undefined' ? window.SAMXStatsEngine : null;
+      const intel = this.statisticalIntelligence;
+      if (!engine || !intel || typeof engine.computeOperationalHealthScore !== 'function') return null;
+      return engine.computeOperationalHealthScore(intel);
+    },
+
+    sicPatternRadar() {
+      const engine = typeof window !== 'undefined' ? window.SAMXStatsEngine : null;
+      const intel = this.statisticalIntelligence;
+      if (!engine || !intel || typeof engine.computePatternRadar !== 'function') return null;
+      return engine.computePatternRadar(intel);
+    },
+
+    sicExecutiveBrief() {
+      const engine = typeof window !== 'undefined' ? window.SAMXStatsEngine : null;
+      const intel = this.statisticalIntelligence;
+      if (!engine || !intel || typeof engine.computeExecutiveBrief !== 'function') return null;
+      return engine.computeExecutiveBrief(intel, this.sicPatternRadar);
+    },
+
+    sicMonthEndWhatIf() {
+      const engine = typeof window !== 'undefined' ? window.SAMXStatsEngine : null;
+      const intel = this.statisticalIntelligence;
+      if (!engine || !intel || typeof engine.computeMonthEndWhatIf !== 'function') return null;
+      return engine.computeMonthEndWhatIf(intel, this.monthEndSim);
+    },
+
     // ================================================================
     //  ⭐ v25.3.19: تقرير أداء المعرض الشامل (Single Source: SAMXStatsEngine)
     // ================================================================
@@ -5793,6 +5830,128 @@ const appInstance = createApp({
         uptDelta: 0,
         aurDelta: 0,
       };
+    },
+
+    // ⭐ v25.4.11: أدوات الوحدات التحليلية الأربع في مركز الذكاء الإحصائي
+    resetMonthEndSim() {
+      this.monthEndSim = {
+        atvDelta: 0,
+        uptDelta: 0,
+        extraInvoicesPerDay: 0,
+      };
+    },
+
+    formatSicBriefText(desc, plainMoney = false) {
+      if (!desc || !desc.key) return '';
+      const moneyKeys = new Set(['surplus', 'deficit', 'impact', 'sales', 'atv']);
+      const formatted = {};
+      if (desc.params && typeof desc.params === 'object') {
+        for (const [k, v] of Object.entries(desc.params)) {
+          if (moneyKeys.has(k)) {
+            formatted[k] = plainMoney ? this._formatReportPlainMoney(v) : this.formatSAR(v);
+          } else {
+            formatted[k] = v;
+          }
+        }
+      }
+      return this.t(desc.key, '', formatted);
+    },
+
+    async copyExecutiveBriefForWhatsApp() {
+      const intel = this.statisticalIntelligence;
+      const brief = this.sicExecutiveBrief;
+      if (!intel || !brief) return;
+      const branchLabel = (intel.scope && intel.scope.branchName)
+        ? intel.scope.branchName
+        : this.t('sic.scope.allBranches');
+      const winText = this.formatSicBriefText(brief.win, true);
+      const gapText = this.formatSicBriefText(brief.gap, true);
+      const dirText = this.formatSicBriefText(brief.directive, true);
+      const message = [
+        this.t('sic.brief.wa.header', '', { branch: branchLabel }),
+        this.t('sic.brief.wa.period', '', {
+          start: intel.period.startDate,
+          end: intel.period.endDate,
+        }),
+        '',
+        this.t('sic.brief.wa.win', '', { text: winText }),
+        this.t('sic.brief.wa.gap', '', { text: gapText }),
+        this.t('sic.brief.wa.dir', '', { text: dirText }),
+      ].join('\n');
+
+      let copied = false;
+      try {
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+          await navigator.clipboard.writeText(message);
+          copied = true;
+        }
+      } catch (e) {}
+
+      if (!copied) {
+        try {
+          const ta = document.createElement('textarea');
+          ta.value = message;
+          ta.setAttribute('readonly', '');
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          ta.style.pointerEvents = 'none';
+          document.body.appendChild(ta);
+          ta.select();
+          ta.setSelectionRange(0, message.length);
+          copied = document.execCommand('copy');
+          document.body.removeChild(ta);
+        } catch (e) {}
+      }
+
+      if (copied) {
+        this.execBriefCopied = true;
+        if (this._execBriefCopyTimer) clearTimeout(this._execBriefCopyTimer);
+        this._execBriefCopyTimer = setTimeout(() => {
+          this.execBriefCopied = false;
+          this._execBriefCopyTimer = null;
+        }, 2000);
+        this.showToast(this.t('sic.brief.copiedToast'), 'success');
+      } else {
+        this.showToast(this.t('sic.brief.copyFailed'), 'warning');
+      }
+    },
+
+    radarWeakDayText(rad) {
+      const wd = rad && rad.weakestDay;
+      if (!wd || wd.status === 'insufficient') return this.t('sic.radar.weakDay.insufficient');
+      const dayName = this.sicDayLabel(wd.dow);
+      const pct = Math.abs(Number(wd.diffPct) || 0).toFixed(1);
+      if (wd.status === 'alert') {
+        return this.t('sic.radar.weakDay.alert', '', {
+          day: dayName,
+          pct,
+          weakAvg: this.formatSAR(wd.weakAvg),
+          restAvg: this.formatSAR(wd.restAvg),
+        });
+      }
+      return this.t('sic.radar.weakDay.ok', '', { day: dayName, pct });
+    },
+
+    radarConcentrationText(rad) {
+      const c = rad && rad.concentration;
+      if (!c || c.status === 'insufficient') return this.t('sic.radar.concentration.insufficient');
+      if (c.status === 'alert') {
+        return this.t('sic.radar.concentration.alert', '', { name: c.sellerName, pct: c.sharePct });
+      }
+      return this.t('sic.radar.concentration.ok', '', { name: c.sellerName, pct: c.sharePct });
+    },
+
+    radarQualityBleedText(rad) {
+      const q = rad && rad.qualityBleed;
+      if (!q || q.status === 'insufficient') return this.t('sic.radar.qualityBleed.insufficient');
+      if (q.status === 'alert') {
+        const seq = (q.streak || []).map(p => Number(p.upt).toFixed(2)).join(' → ');
+        return this.t('sic.radar.qualityBleed.alert', '', {
+          seq,
+          drop: Number(q.dropDelta || 0).toFixed(2),
+        });
+      }
+      return this.t('sic.radar.qualityBleed.ok');
     },
 
     formatSicRecText(key, params) {

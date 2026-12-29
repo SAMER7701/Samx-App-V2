@@ -1907,10 +1907,502 @@
     };
   }
 
+  // ================================================================
+  //  11. v25.4.11: Month-End What-If Simulator (ATV / UPT / Extra Invoices per Day)
+  // ================================================================
+  function computeMonthEndWhatIf(intel, adjustments) {
+    const data = intel && typeof intel === 'object' ? intel : {};
+    const adj = adjustments && typeof adjustments === 'object' ? adjustments : {};
+    const summary = data.summary || {};
+    const period = data.period || {};
+    const forecast = data.forecast || {};
+
+    const atvDelta = clamp(safeNum(adj.atvDelta, 0), 0, 50);
+    const uptDelta = round1(clamp(safeNum(adj.uptDelta, 0), 0, 1.0));
+    const extraInvPerDay = roundInt(clamp(safeNum(adj.extraInvoicesPerDay, 0), 0, 10));
+
+    const recordedDays = Math.max(0, safeNum(period.recordedDays, 0));
+    const isMonthEndHorizon = forecast.horizonType === 'month_end' && safeNum(forecast.remainingDays, 0) > 0;
+    const rawRemaining = Math.max(0, roundInt(safeNum(forecast.remainingDays, 0)));
+    const horizonDays = isMonthEndHorizon ? rawRemaining : Math.max(1, rawRemaining || 7);
+
+    const avgDailyInvoices = recordedDays > 0 ? safeDiv(summary.invoices, recordedDays, 0) : 0;
+    const baseAtv = safeNum(summary.atv, 0) > 0
+      ? safeNum(summary.atv, 0)
+      : safeDiv(summary.sales, summary.invoices, 0);
+    const baseUpt = safeNum(summary.upt, 0) > 0
+      ? safeNum(summary.upt, 0)
+      : safeDiv(summary.pieces, summary.invoices, 0);
+    const baseAur = safeNum(summary.aur, 0) > 0
+      ? safeNum(summary.aur, 0)
+      : safeDiv(summary.sales, summary.pieces, 0);
+
+    const newDailyInvoices = Math.max(0, avgDailyInvoices + extraInvPerDay);
+    const uptValuePerInv = baseAur > 0 ? uptDelta * baseAur : (baseUpt > 0 && baseAtv > 0 ? uptDelta * safeDiv(baseAtv, baseUpt, 0) : 0);
+    const ticketLift = atvDelta + uptValuePerInv;
+    const newAtv = baseAtv + ticketLift;
+
+    const baselineDailySales = avgDailyInvoices * baseAtv;
+    const projectedDailySales = newDailyInvoices * newAtv;
+    const dailyLift = Math.max(0, projectedDailySales - baselineDailySales);
+
+    const hasBaseline = recordedDays > 0 && (avgDailyInvoices > 0 || safeNum(summary.sales, 0) > 0);
+    const impactAtvSar = hasBaseline ? roundInt(Math.max(0, avgDailyInvoices * atvDelta * horizonDays)) : 0;
+    const impactUptSar = hasBaseline ? roundInt(Math.max(0, avgDailyInvoices * uptValuePerInv * horizonDays)) : 0;
+    const impactInvSar = hasBaseline ? roundInt(Math.max(0, extraInvPerDay * newAtv * horizonDays)) : 0;
+    const totalImpactSar = hasBaseline ? roundInt(Math.max(0, dailyLift * horizonDays)) : 0;
+
+    const horizonBasicTarget = safeNum(forecast.horizonTargets && forecast.horizonTargets.basic, 0);
+    const periodBasicTarget = safeNum(data.targets && data.targets.basic && data.targets.basic.target, 0);
+    const basicTarget = isMonthEndHorizon && horizonBasicTarget > 0 ? horizonBasicTarget : (periodBasicTarget > 0 ? periodBasicTarget : horizonBasicTarget);
+    const pctOfBasicTarget = hasBaseline && basicTarget > 0 ? round1(safeDiv(totalImpactSar * 100, basicTarget, 0)) : 0;
+
+    return {
+      hasBaseline,
+      isMonthEndHorizon,
+      horizonDays,
+      avgDailyInvoices: round1(avgDailyInvoices),
+      baseAtv: round2(baseAtv),
+      baseUpt: round2(baseUpt),
+      baseAur: round2(baseAur),
+      adjustments: {
+        atvDelta: roundInt(atvDelta),
+        uptDelta,
+        extraInvoicesPerDay: extraInvPerDay,
+      },
+      totalImpactSar,
+      pctOfBasicTarget,
+      basicTarget: roundInt(basicTarget),
+      breakdown: {
+        atvSar: impactAtvSar,
+        uptSar: impactUptSar,
+        invoicesSar: impactInvSar,
+      },
+    };
+  }
+
+  // ================================================================
+  //  12. v25.4.11: Operational Health Score (40 Target / 25 Quality / 20 Stability / 15 Balance)
+  // ================================================================
+  function computeOperationalHealthScore(intel) {
+    const data = intel && typeof intel === 'object' ? intel : {};
+    const summary = data.summary || {};
+    const period = data.period || {};
+    const targets = data.targets || {};
+    const drivers = data.drivers || {};
+    const momentum = data.momentum || {};
+    const staffIntel = data.staff || {};
+    const networkBenchmark = data.networkBenchmark || {};
+    const dailySeries = Array.isArray(data.dailySeries) ? data.dailySeries : [];
+
+    const recordedDays = safeNum(period.recordedDays, 0);
+    const totalSales = safeNum(summary.sales, 0);
+
+    if (recordedDays === 0 || totalSales <= 0) {
+      return {
+        score: 0,
+        grade: 'none',
+        hasData: false,
+        breakdown: {
+          target: { score: 0, max: 40, pct: 0 },
+          quality: { score: 0, max: 25, pct: 0 },
+          stability: { score: 0, max: 20, pct: 0 },
+          balance: { score: 0, max: 15, pct: 0 },
+        },
+      };
+    }
+
+    // 1. Target Achievement (40 pts)
+    let targetScore = 24;
+    const basicTarget = safeNum(targets.basic && targets.basic.target, 0);
+    const basicPct = safeNum(targets.basic && targets.basic.achievementPct, 0);
+    if (basicTarget > 0) {
+      const core = clamp(safeDiv(basicPct, 100, 0), 0, 1) * 36;
+      const bonus = basicPct > 100 ? clamp(safeDiv(basicPct - 100, 15, 0), 0, 1) * 4 : 0;
+      targetScore = clamp(core + bonus, 0, 40);
+    }
+
+    // 2. Sales Quality ATV / UPT (25 pts)
+    let qualityScore = 10;
+    if (safeNum(summary.invoices, 0) > 0 && safeNum(summary.pieces, 0) > 0) {
+      const uptPts = clamp(safeDiv(summary.upt, 1.8, 0), 0, 1) * 13;
+      let atvPts = 8.5;
+      if (drivers.hasPrevious && drivers.deltas && drivers.deltas.atvPct !== null) {
+        if (drivers.deltas.atvPct >= 3) atvPts = 12;
+        else if (drivers.deltas.atvPct >= -2) atvPts = 9.5;
+        else if (drivers.deltas.atvPct >= -8) atvPts = 6.5;
+        else atvPts = 4;
+      } else if (networkBenchmark && networkBenchmark.available) {
+        if (safeNum(networkBenchmark.gaps && networkBenchmark.gaps.atvPct, 0) >= 0) atvPts = 12;
+        else if (safeNum(networkBenchmark.gaps && networkBenchmark.gaps.atvPct, 0) >= -10) atvPts = 8.5;
+        else atvPts = 5;
+      } else if (safeNum(summary.atv, 0) >= 250) {
+        atvPts = 10.5;
+      }
+      qualityScore = clamp(uptPts + atvPts, 0, 25);
+    }
+
+    // 3. Performance Stability & Low Volatility (20 pts)
+    const activeSales = dailySeries
+      .filter(function (d) { return d && d.recorded && safeNum(d.sales, 0) > 0; })
+      .map(function (d) { return safeNum(d.sales, 0); });
+    let stabilityScore = 14;
+    if (activeSales.length >= 2) {
+      const mean = safeDiv(activeSales.reduce(function (a, b) { return a + b; }, 0), activeSales.length, 0);
+      if (mean > 0) {
+        const variance = safeDiv(
+          activeSales.reduce(function (acc, v) { return acc + Math.pow(v - mean, 2); }, 0),
+          activeSales.length,
+          0
+        );
+        const cv = safeDiv(Math.sqrt(Math.max(0, variance)), mean, 0);
+        // CV 0 => 20, CV 0.6 => ~5, CV >= 0.8 => min 3
+        stabilityScore = clamp((1 - clamp(cv / 0.8, 0, 1)) * 17 + 3, 0, 20);
+      }
+    }
+    if (momentum.earlySlowdownWarning) stabilityScore = Math.max(0, stabilityScore - 4);
+    if (safeNum(momentum.dropCount, 0) > 0) stabilityScore = Math.max(0, stabilityScore - Math.min(3, momentum.dropCount * 1.5));
+
+    // 4. Team Sales Fairness / Balance (15 pts)
+    let balanceScore = 11;
+    const totalStaff = safeNum(staffIntel.totalStaff, 0);
+    const activeStaff = safeNum(staffIntel.activeStaff, 0);
+    const top1Pct = safeNum(staffIntel.concentrationTop1Pct, 0);
+    if (activeStaff > 1 && totalStaff > 1) {
+      if (top1Pct <= 35) balanceScore = 15;
+      else if (top1Pct <= 45) balanceScore = 12.5;
+      else if (top1Pct <= 55) balanceScore = 8.5;
+      else if (top1Pct <= 65) balanceScore = 5;
+      else balanceScore = 2.5;
+    } else if (activeStaff === 1) {
+      balanceScore = 12;
+    } else {
+      balanceScore = 0;
+    }
+
+    const sTarget = round1(targetScore);
+    const sQuality = round1(qualityScore);
+    const sStability = round1(stabilityScore);
+    const sBalance = round1(balanceScore);
+    const total = roundInt(clamp(sTarget + sQuality + sStability + sBalance, 0, 100));
+
+    let grade = 'critical';
+    if (total >= 85) grade = 'excellent';
+    else if (total >= 70) grade = 'veryGood';
+    else if (total >= 50) grade = 'followUp';
+
+    return {
+      score: total,
+      grade,
+      hasData: true,
+      breakdown: {
+        target: { score: sTarget, max: 40, pct: roundInt(clamp((sTarget / 40) * 100, 0, 100)) },
+        quality: { score: sQuality, max: 25, pct: roundInt(clamp((sQuality / 25) * 100, 0, 100)) },
+        stability: { score: sStability, max: 20, pct: roundInt(clamp((sStability / 20) * 100, 0, 100)) },
+        balance: { score: sBalance, max: 15, pct: roundInt(clamp((sBalance / 15) * 100, 0, 100)) },
+      },
+    };
+  }
+
+  // ================================================================
+  //  13. v25.4.11: Pattern Radar (Weakest Day, >45% Concentration, 3-Day UPT Bleed)
+  // ================================================================
+  function computePatternRadar(intel) {
+    const data = intel && typeof intel === 'object' ? intel : {};
+    const dailySeries = Array.isArray(data.dailySeries) ? data.dailySeries : [];
+    const staffIntel = data.staff || {};
+
+    // 1. Weakest Day Effect (compares weakest DOW avg vs avg of remaining DOWs)
+    const activeDays = dailySeries.filter(function (d) { return d && d.recorded && safeNum(d.sales, 0) > 0; });
+    const dowBuckets = [[], [], [], [], [], [], []];
+    for (let i = 0; i < activeDays.length; i++) {
+      const dow = clamp(roundInt(activeDays[i].dow), 0, 6);
+      dowBuckets[dow].push(safeNum(activeDays[i].sales, 0));
+    }
+    const dowAvgs = [];
+    for (let d = 0; d < 7; d++) {
+      const arr = dowBuckets[d];
+      if (arr.length > 0) {
+        const sum = arr.reduce(function (a, b) { return a + b; }, 0);
+        dowAvgs.push({ dow: d, avg: safeDiv(sum, arr.length, 0), count: arr.length });
+      }
+    }
+
+    let weakestDay = {
+      status: 'insufficient', // 'insufficient' | 'alert' | 'ok'
+      dow: null,
+      weakAvg: 0,
+      restAvg: 0,
+      diffPct: 0,
+      sampleDays: activeDays.length,
+    };
+
+    if (activeDays.length >= 4 && dowAvgs.length >= 2) {
+      const sorted = dowAvgs.slice().sort(function (a, b) { return a.avg - b.avg; });
+      const weak = sorted[0];
+      const restArr = sorted.slice(1);
+      const restSum = restArr.reduce(function (s, x) { return s + x.avg; }, 0);
+      const restAvg = safeDiv(restSum, restArr.length, 0);
+      const diffPct = restAvg > 0 ? round1(safeDiv((weak.avg - restAvg) * 100, restAvg, 0)) : 0;
+      weakestDay = {
+        status: diffPct <= -15 ? 'alert' : 'ok',
+        dow: weak.dow,
+        weakAvg: roundInt(weak.avg),
+        restAvg: roundInt(restAvg),
+        diffPct,
+        sampleDays: activeDays.length,
+      };
+    }
+
+    // 2. Sales Concentration Risk (> 45% single employee share)
+    const activeStaffCount = safeNum(staffIntel.activeStaff, 0);
+    const totalStaffSales = safeNum(staffIntel.totalStaffSales, 0);
+    const topSharePct = safeNum(staffIntel.concentrationTop1Pct, 0);
+    const topSellerName = staffIntel.topSellerName || '';
+    let concentration = {
+      status: 'insufficient', // 'insufficient' | 'alert' | 'ok'
+      sellerName: topSellerName,
+      sharePct: topSharePct,
+      thresholdPct: 45,
+    };
+    if (activeStaffCount > 1 && totalStaffSales > 0) {
+      concentration.status = topSharePct > 45 ? 'alert' : 'ok';
+    }
+
+    // 3. Quality Bleed (UPT strictly declining for last 3 consecutive working days)
+    const uptDays = activeDays
+      .filter(function (d) { return safeNum(d.invoices, 0) > 0 && safeNum(d.pieces, 0) > 0; })
+      .map(function (d) {
+        return {
+          date: d.date,
+          upt: round2(safeDiv(d.pieces, d.invoices, 0)),
+        };
+      });
+
+    let qualityBleed = {
+      status: 'insufficient', // 'insufficient' | 'alert' | 'ok'
+      streak: [],
+      dropDelta: 0,
+      sampleDays: uptDays.length,
+    };
+
+    if (uptDays.length >= 3) {
+      const last3 = uptDays.slice(uptDays.length - 3);
+      const isDropping = last3[0].upt > last3[1].upt && last3[1].upt > last3[2].upt;
+      if (isDropping) {
+        qualityBleed = {
+          status: 'alert',
+          streak: last3,
+          dropDelta: round2(last3[0].upt - last3[2].upt),
+          sampleDays: uptDays.length,
+        };
+      } else {
+        qualityBleed = {
+          status: 'ok',
+          streak: last3,
+          dropDelta: 0,
+          sampleDays: uptDays.length,
+        };
+      }
+    }
+
+    return {
+      weakestDay,
+      concentration,
+      qualityBleed,
+      alertCount: (weakestDay.status === 'alert' ? 1 : 0) + (concentration.status === 'alert' ? 1 : 0) + (qualityBleed.status === 'alert' ? 1 : 0),
+    };
+  }
+
+  // ================================================================
+  //  14. v25.4.11: Executive Brief (Top Win / Top Gap / Today's Directive)
+  // ================================================================
+  function computeExecutiveBrief(intel, radar) {
+    const data = intel && typeof intel === 'object' ? intel : {};
+    const summary = data.summary || {};
+    const period = data.period || {};
+    const targets = data.targets || {};
+    const drivers = data.drivers || {};
+    const staffIntel = data.staff || {};
+    const momentum = data.momentum || {};
+    const rad = radar || computePatternRadar(data);
+
+    const hasData = safeNum(period.recordedDays, 0) > 0 && safeNum(summary.sales, 0) > 0;
+    if (!hasData) {
+      return {
+        hasData: false,
+        win: { key: 'sic.brief.emptyWin', params: {} },
+        gap: { key: 'sic.brief.emptyGap', params: {} },
+        directive: { key: 'sic.brief.emptyDirective', params: {} },
+      };
+    }
+
+    // 1. Top Win (Green Dot)
+    let win = null;
+    const basic = targets.basic || {};
+    const champions = targets.champions || {};
+    const members = Array.isArray(staffIntel.members) ? staffIntel.members : [];
+    const topAchiever = members
+      .filter(function (m) { return safeNum(m.sales, 0) > 0 && safeNum(m.target, 0) > 0; })
+      .sort(function (a, b) { return b.achievementPct - a.achievementPct; })[0];
+
+    if (champions.target > 0 && champions.reached) {
+      win = {
+        key: 'sic.brief.win.champions',
+        params: { pct: champions.achievementPct, surplus: champions.surplus },
+      };
+    } else if (basic.target > 0 && basic.reached) {
+      win = {
+        key: 'sic.brief.win.basic',
+        params: { pct: basic.achievementPct, surplus: basic.surplus },
+      };
+    } else if (topAchiever && topAchiever.achievementPct >= 100) {
+      win = {
+        key: 'sic.brief.win.topStaff',
+        params: { name: topAchiever.name, pct: topAchiever.achievementPct },
+      };
+    } else if (drivers.hasPrevious && safeNum(drivers.deltas && drivers.deltas.uptPct, 0) >= 3) {
+      win = {
+        key: 'sic.brief.win.uptJump',
+        params: { pct: drivers.deltas.uptPct, upt: safeNum(summary.upt, 0).toFixed(2) },
+      };
+    } else if (drivers.hasPrevious && safeNum(drivers.deltas && drivers.deltas.atvPct, 0) >= 3) {
+      win = {
+        key: 'sic.brief.win.atvJump',
+        params: { pct: drivers.deltas.atvPct, atv: roundInt(summary.atv) },
+      };
+    } else if (topAchiever) {
+      win = {
+        key: 'sic.brief.win.leadStaff',
+        params: { name: topAchiever.name, pct: topAchiever.achievementPct, sales: topAchiever.sales },
+      };
+    } else {
+      win = {
+        key: 'sic.brief.win.salesLogged',
+        params: { sales: roundInt(summary.sales), days: safeNum(period.recordedDays, 0) },
+      };
+    }
+
+    // 2. Top Gap (Red/Coral Dot)
+    let gap = null;
+    if (drivers.hasPrevious && drivers.driverDirection === 'down' && drivers.primaryDriver === 'invoices') {
+      gap = {
+        key: 'sic.brief.gap.invoicesDown',
+        params: {
+          pct: Math.abs(safeNum(drivers.deltas && drivers.deltas.invoicesPct, 0)),
+          impact: Math.abs(safeNum(drivers.decomposition && drivers.decomposition.invoicesSar, 0)),
+        },
+      };
+    } else if (drivers.hasPrevious && drivers.driverDirection === 'down' && drivers.primaryDriver === 'upt') {
+      gap = {
+        key: 'sic.brief.gap.uptDown',
+        params: {
+          upt: safeNum(summary.upt, 0).toFixed(2),
+          diff: Math.abs(safeNum(drivers.deltas && drivers.deltas.uptDiff, 0)).toFixed(2),
+          impact: Math.abs(safeNum(drivers.decomposition && drivers.decomposition.uptSar, 0)),
+        },
+      };
+    } else if (drivers.hasPrevious && drivers.driverDirection === 'down' && drivers.primaryDriver === 'aur') {
+      gap = {
+        key: 'sic.brief.gap.atvDown',
+        params: {
+          atv: roundInt(summary.atv),
+          impact: Math.abs(safeNum(drivers.decomposition && drivers.decomposition.aurSar, 0)),
+        },
+      };
+    } else if (rad.qualityBleed && rad.qualityBleed.status === 'alert') {
+      gap = {
+        key: 'sic.brief.gap.qualityBleed',
+        params: { drop: rad.qualityBleed.dropDelta.toFixed(2) },
+      };
+    } else if (basic.target > 0 && basic.deficit > 0) {
+      const invoices = safeNum(summary.invoices, 0);
+      const atv = safeNum(summary.atv, 0);
+      const upt = safeNum(summary.upt, 0);
+      if (invoices > 0 && upt > 0 && upt < 1.65) {
+        gap = {
+          key: 'sic.brief.gap.deficitUpt',
+          params: { deficit: basic.deficit, upt: upt.toFixed(2) },
+        };
+      } else if (invoices > 0 && atv > 0) {
+        gap = {
+          key: 'sic.brief.gap.deficitInvoices',
+          params: { deficit: basic.deficit, extraInv: Math.max(1, Math.ceil(safeDiv(basic.deficit, atv, 1))) },
+        };
+      } else {
+        gap = {
+          key: 'sic.brief.gap.deficitGeneral',
+          params: { deficit: basic.deficit, pct: basic.achievementPct },
+        };
+      }
+    } else if (rad.concentration && rad.concentration.status === 'alert') {
+      gap = {
+        key: 'sic.brief.gap.concentration',
+        params: { name: rad.concentration.sellerName, pct: rad.concentration.sharePct },
+      };
+    } else if (momentum.earlySlowdownWarning) {
+      gap = {
+        key: 'sic.brief.gap.slowdown',
+        params: { pct: momentum.slowdownDropPct },
+      };
+    } else {
+      gap = {
+        key: 'sic.brief.gap.none',
+        params: {},
+      };
+    }
+
+    // 3. Actionable Directive for Today (Gold Dot)
+    let directive = null;
+    if (rad.qualityBleed && rad.qualityBleed.status === 'alert') {
+      directive = {
+        key: 'sic.brief.dir.crossSell',
+        params: { targetUpt: round2(safeNum(summary.upt, 1.2) + 0.2).toFixed(2) },
+      };
+    } else if (drivers.primaryDriver === 'invoices' && drivers.driverDirection === 'down') {
+      directive = {
+        key: 'sic.brief.dir.traffic',
+        params: {},
+      };
+    } else if (rad.concentration && rad.concentration.status === 'alert') {
+      directive = {
+        key: 'sic.brief.dir.balanceTeam',
+        params: { name: rad.concentration.sellerName },
+      };
+    } else if (basic.target > 0 && basic.deficit > 0 && safeNum(summary.invoices, 0) > 0 && safeNum(summary.upt, 0) < 1.8) {
+      directive = {
+        key: 'sic.brief.dir.liftUpt',
+        params: { targetUpt: round2(safeNum(summary.upt, 1.2) + 0.2).toFixed(2) },
+      };
+    } else if (basic.target > 0 && basic.deficit > 0 && safeNum(summary.atv, 0) > 0) {
+      const dailyInv = Math.max(1, Math.ceil(safeDiv(basic.deficit, safeNum(summary.atv, 1) * Math.max(1, safeNum(data.forecast && data.forecast.remainingDays, 1)), 1)));
+      directive = {
+        key: 'sic.brief.dir.extraInvoices',
+        params: { count: dailyInv },
+      };
+    } else {
+      directive = {
+        key: 'sic.brief.dir.sustain',
+        params: {},
+      };
+    }
+
+    return {
+      hasData: true,
+      win,
+      gap,
+      directive,
+    };
+  }
+
   return {
     version: ENGINE_VERSION,
     analyzePeriod,
     simulateWhatIf,
+    computeMonthEndWhatIf,
+    computeOperationalHealthScore,
+    computePatternRadar,
+    computeExecutiveBrief,
     getPresetRange,
     // Pure helpers exported for testing & report reuse
     normalizeDate,

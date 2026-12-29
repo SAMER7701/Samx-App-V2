@@ -119,19 +119,20 @@ async function login(env, username, password) {
   return res.data.token;
 }
 
-test('all 6 files share unified version 25.4.10', () => {
+test('all 6 files share unified version 25.4.11', () => {
   const root = path.resolve(import.meta.dirname, '..');
   const read = (f) => fs.readFileSync(path.join(root, f), 'utf8');
 
-  assert.equal(JSON.parse(read('package.json')).version, '25.4.10');
-  assert.match(read('app.js'), /const APP_VERSION = '25\.4\.10';/);
-  assert.match(read('worker.js'), /const WORKER_VERSION = '25\.4\.10';/);
-  assert.match(read('server.js'), /const SERVER_VERSION = '25\.4\.10';/);
-  assert.match(read('service-worker.js'), /const CACHE_VERSION = 'samx-v25\.4\.10';/);
+  assert.equal(JSON.parse(read('package.json')).version, '25.4.11');
+  assert.match(read('app.js'), /const APP_VERSION = '25\.4\.11';/);
+  assert.match(read('worker.js'), /const WORKER_VERSION = '25\.4\.11';/);
+  assert.match(read('server.js'), /const SERVER_VERSION = '25\.4\.11';/);
+  assert.match(read('service-worker.js'), /const CACHE_VERSION = 'samx-v25\.4\.11';/);
   const html = read('index.html');
-  assert.match(html, /styles\.css\?v=25\.4\.10/);
-  assert.match(html, /stats-engine\.js\?v=25\.4\.10/);
-  assert.match(html, /app\.js\?v=25\.4\.10/);
+  assert.match(html, /styles\.css\?v=25\.4\.11/);
+  assert.match(html, /stats-engine\.js\?v=25\.4\.11/);
+  assert.match(html, /app\.js\?v=25\.4\.11/);
+  assert.doesNotMatch(html, /\?v=25\.4\.10\b/);
   assert.doesNotMatch(html, /\?v=25\.4\.9\b/);
   assert.doesNotMatch(html, /\?v=25\.4\.8\b/);
   assert.doesNotMatch(html, /25\.4\.7/);
@@ -216,6 +217,146 @@ test('ar.js and en.js have 100% key parity including v25.4.10 manager weight key
   assert.ok(ar['settings.branchManagerTargetWeight.hint']);
   assert.ok(en['settings.branchManagerTargetWeight.label']);
   assert.ok(en['settings.branchManagerTargetWeight.hint']);
+  // Verify v25.4.11 Retail Intelligence module keys exist in both locales
+  for (const k of [
+    'sic.brief.title',
+    'sic.brief.copyBtn',
+    'sic.sim.title',
+    'sic.sim.reset',
+    'sic.opHealth.title',
+    'sic.radar.title',
+    'sic.radar.weakDay.title',
+    'sic.radar.concentration.title',
+    'sic.radar.qualityBleed.title',
+  ]) {
+    assert.ok(ar[k], `Missing ar key: ${k}`);
+    assert.ok(en[k], `Missing en key: ${k}`);
+  }
+});
+
+test('v25.4.11 Retail Intelligence functions compute What-If, Operational Health, Pattern Radar, and Executive Brief accurately without NaN', () => {
+  const root = path.resolve(import.meta.dirname, '..');
+  const engineSrc = fs.readFileSync(path.join(root, 'libs/stats-engine.js'), 'utf8');
+  const win = {};
+  new Function('window', engineSrc)(win);
+  const engine = win.SAMXStatsEngine;
+  assert.ok(engine, 'SAMXStatsEngine should attach to window');
+
+  // 1) Empty / zero-data guards (no NaN)
+  const emptyIntel = {
+    period: { recordedDays: 0 },
+    summary: { sales: 0, invoices: 0, pieces: 0, atv: 0, upt: 0, aur: 0 },
+    forecast: { horizonType: 'month_end', remainingDays: 10, horizonTargets: { basic: 100000 } },
+    targets: { basic: { target: 100000, achievementPct: 0, deficit: 100000, reached: false } },
+    staff: { totalStaff: 0, activeStaff: 0, totalStaffSales: 0, concentrationTop1Pct: 0, members: [] },
+    dailySeries: [],
+    drivers: { hasPrevious: false },
+    momentum: {},
+  };
+  const emptySim = engine.computeMonthEndWhatIf(emptyIntel, { atvDelta: 20, uptDelta: 0.3, extraInvoicesPerDay: 2 });
+  assert.equal(emptySim.hasBaseline, false);
+  assert.equal(Number.isNaN(emptySim.totalImpactSar), false);
+  assert.equal(emptySim.totalImpactSar, 0);
+
+  const emptyHealth = engine.computeOperationalHealthScore(emptyIntel);
+  assert.equal(emptyHealth.hasData, false);
+  assert.equal(emptyHealth.score, 0);
+  assert.equal(emptyHealth.grade, 'none');
+  assert.equal(
+    emptyHealth.breakdown.target.max +
+      emptyHealth.breakdown.quality.max +
+      emptyHealth.breakdown.stability.max +
+      emptyHealth.breakdown.balance.max,
+    100
+  );
+
+  const emptyRadar = engine.computePatternRadar(emptyIntel);
+  assert.equal(emptyRadar.weakestDay.status, 'insufficient');
+  assert.equal(emptyRadar.concentration.status, 'insufficient');
+  assert.equal(emptyRadar.qualityBleed.status, 'insufficient');
+  assert.equal(emptyRadar.alertCount, 0);
+
+  const emptyBrief = engine.computeExecutiveBrief(emptyIntel, emptyRadar);
+  assert.equal(emptyBrief.hasData, false);
+  assert.equal(emptyBrief.win.key, 'sic.brief.emptyWin');
+  assert.equal(emptyBrief.gap.key, 'sic.brief.emptyGap');
+  assert.equal(emptyBrief.directive.key, 'sic.brief.emptyDirective');
+
+  // 2) Populated Month-End What-If Simulator
+  const richIntel = {
+    period: { recordedDays: 10 },
+    summary: { sales: 50000, invoices: 200, pieces: 360, atv: 250, upt: 1.8, aur: 138.89 },
+    forecast: { horizonType: 'month_end', remainingDays: 10, horizonTargets: { basic: 120000 } },
+    targets: {
+      basic: { target: 60000, achievementPct: 83.3, deficit: 10000, surplus: 0, reached: false },
+      champions: { target: 80000, achievementPct: 62.5, deficit: 30000, surplus: 0, reached: false },
+    },
+    drivers: { hasPrevious: false, deltas: {} },
+    momentum: { earlySlowdownWarning: false, dropCount: 0 },
+    staff: {
+      totalStaff: 3,
+      activeStaff: 3,
+      totalStaffSales: 50000,
+      concentrationTop1Pct: 44,
+      topSellerName: 'سالم',
+      members: [
+        { name: 'سالم', sales: 22000, target: 20000, achievementPct: 110 },
+        { name: 'فهد', sales: 15000, target: 20000, achievementPct: 75 },
+        { name: 'خالد', sales: 13000, target: 20000, achievementPct: 65 },
+      ],
+    },
+    dailySeries: [
+      { date: '2026-12-01', dow: 2, recorded: true, sales: 5000, invoices: 20, pieces: 40 }, // UPT 2.0
+      { date: '2026-12-02', dow: 3, recorded: true, sales: 5200, invoices: 20, pieces: 38 }, // UPT 1.9
+      { date: '2026-12-03', dow: 4, recorded: true, sales: 4900, invoices: 20, pieces: 34 }, // UPT 1.7
+      { date: '2026-12-04', dow: 5, recorded: true, sales: 3200, invoices: 20, pieces: 30 }, // UPT 1.5 (3-day strict bleed + weak day)
+    ],
+  };
+
+  const zeroSim = engine.computeMonthEndWhatIf(richIntel, { atvDelta: 0, uptDelta: 0, extraInvoicesPerDay: 0 });
+  assert.equal(zeroSim.hasBaseline, true);
+  assert.equal(zeroSim.totalImpactSar, 0);
+  assert.equal(zeroSim.pctOfBasicTarget, 0);
+
+  const liftedSim = engine.computeMonthEndWhatIf(richIntel, { atvDelta: 25, uptDelta: 0.2, extraInvoicesPerDay: 3 });
+  assert.equal(liftedSim.horizonDays, 10);
+  assert.ok(liftedSim.totalImpactSar > 10000, `Expected meaningful lift, got ${liftedSim.totalImpactSar}`);
+  assert.ok(liftedSim.pctOfBasicTarget > 0);
+  assert.ok(liftedSim.breakdown.atvSar > 0);
+  assert.ok(liftedSim.breakdown.uptSar > 0);
+  assert.ok(liftedSim.breakdown.invoicesSar > 0);
+
+  // 3) Operational Health Score weights & valid bounds
+  const health = engine.computeOperationalHealthScore(richIntel);
+  assert.equal(health.hasData, true);
+  assert.ok(health.score >= 0 && health.score <= 100);
+  assert.ok(['excellent', 'veryGood', 'followUp', 'critical'].includes(health.grade));
+  assert.equal(health.breakdown.target.max, 40);
+  assert.equal(health.breakdown.quality.max, 25);
+  assert.equal(health.breakdown.stability.max, 20);
+  assert.equal(health.breakdown.balance.max, 15);
+
+  // 4) Pattern Radar strict concentration boundary (44% ok vs 46% alert) + 3-day UPT bleed + weakest day
+  const radar44 = engine.computePatternRadar(richIntel);
+  assert.equal(radar44.concentration.status, 'ok', '44% must not alert (> 45% threshold)');
+  assert.equal(radar44.qualityBleed.status, 'alert', '3 strictly declining UPT days must alert');
+  assert.equal(radar44.qualityBleed.dropDelta, 0.4);
+  assert.equal(radar44.weakestDay.status, 'alert', 'DOW 5 avg 3200 vs rest ~5033 should alert');
+  assert.equal(radar44.weakestDay.dow, 5);
+
+  const radar46 = engine.computePatternRadar({
+    ...richIntel,
+    staff: { ...richIntel.staff, concentrationTop1Pct: 46 },
+  });
+  assert.equal(radar46.concentration.status, 'alert', '46% must alert (> 45% threshold)');
+  assert.equal(radar46.alertCount, 3);
+
+  // 5) Executive Brief returns structured win, gap, directive
+  const brief = engine.computeExecutiveBrief(richIntel, radar44);
+  assert.equal(brief.hasData, true);
+  assert.ok(brief.win && brief.win.key);
+  assert.ok(brief.gap && brief.gap.key);
+  assert.ok(brief.directive && brief.directive.key);
 });
 
 test('auth refresh renews valid token with 30-day rememberMe TTL and rejects invalid/deleted users', async () => {

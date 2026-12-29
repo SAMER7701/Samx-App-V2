@@ -73,8 +73,8 @@
 <!-- ⭐ v23.13: خط رمز الريال السعودي مضمّن كـ base64 — يعمل بدون إنترنت وعلى كافة الهواتف (iOS / Android) -->
 <link rel="stylesheet" href="libs/saudi-riyal-font.css">
 
-<!-- ⭐ v25.4.10: أنماط التطبيق المحدثة -->
-<link href="styles.css?v=25.4.10" rel="stylesheet">
+<!-- ⭐ v25.4.11: أنماط التطبيق المحدثة -->
+<link href="styles.css?v=25.4.11" rel="stylesheet">
 <!-- Vue 3 -->
 <script src="libs/vue.global.prod.js"></script>
 <!-- Chart.js -->
@@ -3094,7 +3094,7 @@
                 <div class="sic-title-text">
                   <div class="sic-title-row">
                     <h3 class="sic-heading">{{ t('sic.title') }}</h3>
-                    <span class="sic-version-tag tabular-num">v25.3.19</span>
+                    <span class="sic-version-tag tabular-num">v25.4.11</span>
                   </div>
                   <p class="sic-subtitle">{{ t('sic.subtitle') }}</p>
                 </div>
@@ -3192,84 +3192,293 @@
               </label>
             </div>
 
-            <!-- 2. بطاقة الملخص التنفيذي العليا (Hero Health & Drivers) -->
-            <div class="sic-hero-grid" data-testid="sic-hero-grid">
-              <!-- أ) مؤشر صحة المعرض الموحّد (0–100) -->
-              <section class="sic-card sic-health-card" data-testid="sic-health-card">
-                <div class="sic-card-head">
-                  <h4 class="sic-card-title">{{ t('sic.health.title') }}</h4>
-                  <span
-                    class="sic-grade-badge"
-                    :class="'grade-' + statisticalIntelligence.health.grade"
-                  >
-                    {{ statisticalIntelligence.health.hasData ? t('sic.health.grade.' + statisticalIntelligence.health.grade) : t('sic.health.noData') }}
-                  </span>
+            <!-- ════════════════════════════════════════════════════════
+                 ⭐ v25.4.11 — الوحدة 1: بطاقة «الخلاصة التنفيذية» (Executive Brief)
+                 ════════════════════════════════════════════════════════ -->
+            <section v-if="sicExecutiveBrief" class="sic-card sic-exec-brief" data-testid="sic-exec-brief">
+              <div class="sic-card-head sic-exec-brief-head">
+                <div>
+                  <h4 class="sic-card-title">{{ t('sic.brief.title') }}</h4>
+                  <p class="sic-card-sub">{{ t('sic.brief.subtitle') }}</p>
+                </div>
+                <button
+                  type="button"
+                  class="sic-wa-copy-btn"
+                  :class="{ 'is-copied': execBriefCopied }"
+                  @click="copyExecutiveBriefForWhatsApp"
+                  data-testid="sic-brief-copy-btn"
+                >
+                  <span aria-hidden="true">{{ execBriefCopied ? '✓' : '📋' }}</span>
+                  <span>{{ execBriefCopied ? t('sic.brief.copiedBtn') : t('sic.brief.copyBtn') }}</span>
+                </button>
+              </div>
+
+              <div class="sic-exec-brief-grid">
+                <div class="sic-brief-col is-win">
+                  <div class="sic-brief-col-label">
+                    <span class="sic-brief-dot dot-win" aria-hidden="true"></span>
+                    <span>{{ t('sic.brief.col.win') }}</span>
+                  </div>
+                  <p class="sic-brief-col-text" data-testid="sic-brief-win">{{ formatSicBriefText(sicExecutiveBrief.win) }}</p>
                 </div>
 
-                <div class="sic-health-body">
-                  <div class="sic-gauge-wrap" :class="'grade-' + statisticalIntelligence.health.grade">
-                    <svg class="sic-gauge-svg" viewBox="0 0 100 100" aria-hidden="true">
-                      <circle class="sic-gauge-track" cx="50" cy="50" r="44"></circle>
-                      <circle
-                        class="sic-gauge-fill"
-                        cx="50"
-                        cy="50"
-                        r="44"
-                        stroke-dasharray="276.46"
-                        :stroke-dashoffset="healthGaugeDashOffset(statisticalIntelligence.health.score)"
-                      ></circle>
-                    </svg>
-                    <div class="sic-gauge-center tabular-num">
-                      <strong class="sic-gauge-score" data-testid="sic-health-score">{{ statisticalIntelligence.health.score }}</strong>
-                      <span class="sic-gauge-sub">{{ t('sic.health.outOf') }}</span>
+                <div class="sic-brief-col is-gap">
+                  <div class="sic-brief-col-label">
+                    <span class="sic-brief-dot dot-gap" aria-hidden="true"></span>
+                    <span>{{ t('sic.brief.col.gap') }}</span>
+                  </div>
+                  <p class="sic-brief-col-text" data-testid="sic-brief-gap">{{ formatSicBriefText(sicExecutiveBrief.gap) }}</p>
+                </div>
+
+                <div class="sic-brief-col is-directive">
+                  <div class="sic-brief-col-label">
+                    <span class="sic-brief-dot dot-dir" aria-hidden="true"></span>
+                    <span>{{ t('sic.brief.col.directive') }}</span>
+                  </div>
+                  <p class="sic-brief-col-text" data-testid="sic-brief-dir">{{ formatSicBriefText(sicExecutiveBrief.directive) }}</p>
+                </div>
+              </div>
+            </section>
+
+            <!-- ════════════════════════════════════════════════════════
+                 ⭐ v25.4.11 — الوحدة 2 & 3: محاكي «ماذا لو؟» + مؤشر الصحة التشغيلية
+                 ════════════════════════════════════════════════════════ -->
+            <div class="sic-sim-health-grid" data-testid="sic-sim-health-grid">
+              <!-- الوحدة 2: محاكي «ماذا لو؟» لنهاية الشهر -->
+              <section v-if="sicMonthEndWhatIf" class="sic-card sic-sim-card" data-testid="sic-sim-card">
+                <div class="sic-card-head">
+                  <div>
+                    <h4 class="sic-card-title">🎛️ {{ t('sic.sim.title') }}</h4>
+                    <p class="sic-card-sub tabular-num">
+                      {{ sicMonthEndWhatIf.isMonthEndHorizon
+                        ? t('sic.sim.subtitleMonthEnd', { days: sicMonthEndWhatIf.horizonDays })
+                        : t('sic.sim.subtitleNext', { days: sicMonthEndWhatIf.horizonDays }) }}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    class="sic-reset-btn"
+                    @click="resetMonthEndSim"
+                    data-testid="sic-sim-reset"
+                  >↺ {{ t('sic.sim.reset') }}</button>
+                </div>
+
+                <div class="sic-sim-sliders">
+                  <div class="sic-slider-item">
+                    <div class="sic-slider-head">
+                      <label for="sic-sim-atv">{{ t('sic.sim.atvLabel') }}</label>
+                      <strong class="tabular-num" :class="monthEndSim.atvDelta > 0 ? 'is-pos' : ''" dir="ltr">
+                        +{{ formatSAR(monthEndSim.atvDelta) }}
+                      </strong>
                     </div>
+                    <input
+                      id="sic-sim-atv"
+                      type="range"
+                      min="0"
+                      max="50"
+                      step="5"
+                      v-model.number="monthEndSim.atvDelta"
+                      class="sic-range-input"
+                      data-testid="sic-sim-atv"
+                    >
+                    <div class="sic-sim-scale tabular-num"><span dir="ltr">0</span><span dir="ltr">+25</span><span dir="ltr">+50</span></div>
+                  </div>
+
+                  <div class="sic-slider-item">
+                    <div class="sic-slider-head">
+                      <label for="sic-sim-upt">{{ t('sic.sim.uptLabel') }}</label>
+                      <strong class="tabular-num" :class="monthEndSim.uptDelta > 0 ? 'is-pos' : ''">
+                        <span dir="ltr">+{{ Number(monthEndSim.uptDelta).toFixed(1) }}</span> {{ t('sic.sim.unitPieces') }}
+                      </strong>
+                    </div>
+                    <input
+                      id="sic-sim-upt"
+                      type="range"
+                      min="0"
+                      max="1"
+                      step="0.1"
+                      v-model.number="monthEndSim.uptDelta"
+                      class="sic-range-input"
+                      data-testid="sic-sim-upt"
+                    >
+                    <div class="sic-sim-scale tabular-num"><span dir="ltr">0.0</span><span dir="ltr">+0.5</span><span dir="ltr">+1.0</span></div>
+                  </div>
+
+                  <div class="sic-slider-item">
+                    <div class="sic-slider-head">
+                      <label for="sic-sim-inv">{{ t('sic.sim.extraInvLabel') }}</label>
+                      <strong class="tabular-num" :class="monthEndSim.extraInvoicesPerDay > 0 ? 'is-pos' : ''">
+                        <span dir="ltr">+{{ monthEndSim.extraInvoicesPerDay }}</span> {{ t('sic.sim.unitInv') }}
+                      </strong>
+                    </div>
+                    <input
+                      id="sic-sim-inv"
+                      type="range"
+                      min="0"
+                      max="10"
+                      step="1"
+                      v-model.number="monthEndSim.extraInvoicesPerDay"
+                      class="sic-range-input"
+                      data-testid="sic-sim-inv"
+                    >
+                    <div class="sic-sim-scale tabular-num"><span dir="ltr">0</span><span dir="ltr">+5</span><span dir="ltr">+10</span></div>
+                  </div>
+                </div>
+
+                <div class="sic-sim-impact-box tabular-num" data-testid="sic-sim-impact">
+                  <span class="sic-sim-impact-label">{{ t('sic.sim.impactPrefix') }}</span>
+                  <div class="sic-sim-impact-row">
+                    <strong class="sic-sim-impact-value" dir="ltr">+{{ formatSAR(sicMonthEndWhatIf.totalImpactSar) }}</strong>
+                    <span v-if="sicMonthEndWhatIf.basicTarget > 0" class="sic-sim-impact-pct">
+                      {{ t('sic.sim.ofBasicTarget', { pct: sicMonthEndWhatIf.pctOfBasicTarget }) }}
+                    </span>
+                    <span v-else class="sic-sim-impact-pct">{{ t('sic.sim.noTarget') }}</span>
+                  </div>
+                  <p v-if="!sicMonthEndWhatIf.hasBaseline" class="sic-sim-empty-note">{{ t('sic.sim.noBaseline') }}</p>
+                  <div v-else class="sic-sim-breakdown">
+                    <span>{{ t('sic.sim.leverAtv') }}: <span dir="ltr">+{{ formatSAR(sicMonthEndWhatIf.breakdown.atvSar) }}</span></span>
+                    <span>{{ t('sic.sim.leverUpt') }}: <span dir="ltr">+{{ formatSAR(sicMonthEndWhatIf.breakdown.uptSar) }}</span></span>
+                    <span>{{ t('sic.sim.leverInv') }}: <span dir="ltr">+{{ formatSAR(sicMonthEndWhatIf.breakdown.invoicesSar) }}</span></span>
+                  </div>
+                </div>
+              </section>
+
+              <!-- الوحدة 3: مؤشر الصحة التشغيلية (40 / 25 / 20 / 15) -->
+              <section v-if="sicOperationalHealth" class="sic-card sic-ophealth-card" data-testid="sic-ophealth-card">
+                <div class="sic-card-head">
+                  <div>
+                    <h4 class="sic-card-title">{{ t('sic.opHealth.title') }}</h4>
+                    <p class="sic-card-sub">{{ t('sic.opHealth.subtitle') }}</p>
+                  </div>
+                  <span
+                    class="sic-ophealth-badge"
+                    :class="'op-' + sicOperationalHealth.grade"
+                  >{{ t('sic.opHealth.grade.' + sicOperationalHealth.grade) }}</span>
+                </div>
+
+                <div class="sic-ophealth-body">
+                  <div class="sic-ophealth-ring-col">
+                    <div class="sic-gauge-wrap sic-op-gauge" :class="'op-' + sicOperationalHealth.grade">
+                      <svg class="sic-gauge-svg" viewBox="0 0 100 100" aria-hidden="true">
+                        <circle class="sic-gauge-track" cx="50" cy="50" r="44"></circle>
+                        <circle
+                          class="sic-gauge-fill"
+                          cx="50"
+                          cy="50"
+                          r="44"
+                          stroke-dasharray="276.46"
+                          :stroke-dashoffset="healthGaugeDashOffset(sicOperationalHealth.score)"
+                        ></circle>
+                      </svg>
+                      <div class="sic-gauge-center tabular-num">
+                        <strong class="sic-gauge-score" data-testid="sic-ophealth-score">{{ sicOperationalHealth.score }}</strong>
+                        <span class="sic-gauge-sub">{{ t('sic.opHealth.outOf') }}</span>
+                      </div>
+                    </div>
+                    <span class="sic-ophealth-grade-caption" :class="'op-' + sicOperationalHealth.grade">
+                      {{ t('sic.opHealth.grade.' + sicOperationalHealth.grade) }}
+                    </span>
                   </div>
 
                   <div class="sic-dim-list">
                     <div class="sic-dim-row">
                       <div class="sic-dim-meta">
-                        <span>{{ t('sic.health.dim.pace') }}</span>
-                        <strong class="tabular-num">{{ statisticalIntelligence.health.breakdown.pace.score }} / 40</strong>
+                        <span>{{ t('sic.opHealth.dim.target') }}</span>
+                        <strong class="tabular-num">{{ sicOperationalHealth.breakdown.target.score }} / 40</strong>
                       </div>
                       <div class="sic-dim-track">
-                        <div class="sic-dim-fill is-gold" :style="{ width: Math.min(100, (statisticalIntelligence.health.breakdown.pace.score / 40) * 100) + '%' }"></div>
+                        <div class="sic-dim-fill is-gold" :style="{ width: sicOperationalHealth.breakdown.target.pct + '%' }"></div>
                       </div>
                     </div>
 
                     <div class="sic-dim-row">
                       <div class="sic-dim-meta">
-                        <span>{{ t('sic.health.dim.quality') }}</span>
-                        <strong class="tabular-num">{{ statisticalIntelligence.health.breakdown.quality.score }} / 25</strong>
+                        <span>{{ t('sic.opHealth.dim.quality') }}</span>
+                        <strong class="tabular-num">{{ sicOperationalHealth.breakdown.quality.score }} / 25</strong>
                       </div>
                       <div class="sic-dim-track">
-                        <div class="sic-dim-fill is-blue" :style="{ width: Math.min(100, (statisticalIntelligence.health.breakdown.quality.score / 25) * 100) + '%' }"></div>
+                        <div class="sic-dim-fill is-blue" :style="{ width: sicOperationalHealth.breakdown.quality.pct + '%' }"></div>
                       </div>
                     </div>
 
                     <div class="sic-dim-row">
                       <div class="sic-dim-meta">
-                        <span>{{ t('sic.health.dim.team') }}</span>
-                        <strong class="tabular-num">{{ statisticalIntelligence.health.breakdown.team.score }} / 20</strong>
+                        <span>{{ t('sic.opHealth.dim.stability') }}</span>
+                        <strong class="tabular-num">{{ sicOperationalHealth.breakdown.stability.score }} / 20</strong>
                       </div>
                       <div class="sic-dim-track">
-                        <div class="sic-dim-fill is-emerald" :style="{ width: Math.min(100, (statisticalIntelligence.health.breakdown.team.score / 20) * 100) + '%' }"></div>
+                        <div class="sic-dim-fill is-emerald" :style="{ width: sicOperationalHealth.breakdown.stability.pct + '%' }"></div>
                       </div>
                     </div>
 
                     <div class="sic-dim-row">
                       <div class="sic-dim-meta">
-                        <span>{{ t('sic.health.dim.momentum') }}</span>
-                        <strong class="tabular-num">{{ statisticalIntelligence.health.breakdown.momentum.score }} / 15</strong>
+                        <span>{{ t('sic.opHealth.dim.balance') }}</span>
+                        <strong class="tabular-num">{{ sicOperationalHealth.breakdown.balance.score }} / 15</strong>
                       </div>
                       <div class="sic-dim-track">
-                        <div class="sic-dim-fill is-violet" :style="{ width: Math.min(100, (statisticalIntelligence.health.breakdown.momentum.score / 15) * 100) + '%' }"></div>
+                        <div class="sic-dim-fill is-violet" :style="{ width: sicOperationalHealth.breakdown.balance.pct + '%' }"></div>
                       </div>
                     </div>
                   </div>
                 </div>
               </section>
+            </div>
 
-              <!-- ب) بطاقة النمو والتفكيك الثلاثي لمحركات المبيعات -->
+            <!-- ════════════════════════════════════════════════════════
+                 ⭐ v25.4.11 — الوحدة 4: رادار كشف الأنماط الخفية (Pattern Radar)
+                 ════════════════════════════════════════════════════════ -->
+            <section v-if="sicPatternRadar" class="sic-card sic-radar-card" data-testid="sic-radar-card">
+              <div class="sic-card-head">
+                <div>
+                  <h4 class="sic-card-title">📡 {{ t('sic.radar.title') }}</h4>
+                  <p class="sic-card-sub">{{ t('sic.radar.subtitle') }}</p>
+                </div>
+                <span
+                  class="sic-radar-summary-pill tabular-num"
+                  :class="sicPatternRadar.alertCount > 0 ? 'has-alerts' : 'is-clear'"
+                >
+                  {{ sicPatternRadar.alertCount > 0
+                    ? t('sic.radar.alertsBadge', { count: sicPatternRadar.alertCount })
+                    : t('sic.radar.clearBadge') }}
+                </span>
+              </div>
+
+              <div class="sic-radar-grid">
+                <article class="sic-radar-tile" :class="'st-' + sicPatternRadar.weakestDay.status" data-testid="sic-radar-weakday">
+                  <div class="sic-radar-tile-head">
+                    <span class="sic-radar-tile-title">{{ t('sic.radar.weakDay.title') }}</span>
+                    <span class="sic-radar-tag" :class="'st-' + sicPatternRadar.weakestDay.status">
+                      {{ t('sic.radar.status.' + sicPatternRadar.weakestDay.status) }}
+                    </span>
+                  </div>
+                  <p class="sic-radar-tile-text tabular-num">{{ radarWeakDayText(sicPatternRadar) }}</p>
+                </article>
+
+                <article class="sic-radar-tile" :class="'st-' + sicPatternRadar.concentration.status" data-testid="sic-radar-concentration">
+                  <div class="sic-radar-tile-head">
+                    <span class="sic-radar-tile-title">{{ t('sic.radar.concentration.title') }}</span>
+                    <span class="sic-radar-tag" :class="'st-' + sicPatternRadar.concentration.status">
+                      {{ t('sic.radar.status.' + sicPatternRadar.concentration.status) }}
+                    </span>
+                  </div>
+                  <p class="sic-radar-tile-text tabular-num">{{ radarConcentrationText(sicPatternRadar) }}</p>
+                </article>
+
+                <article class="sic-radar-tile" :class="'st-' + sicPatternRadar.qualityBleed.status" data-testid="sic-radar-bleed">
+                  <div class="sic-radar-tile-head">
+                    <span class="sic-radar-tile-title">{{ t('sic.radar.qualityBleed.title') }}</span>
+                    <span class="sic-radar-tag" :class="'st-' + sicPatternRadar.qualityBleed.status">
+                      {{ t('sic.radar.status.' + sicPatternRadar.qualityBleed.status) }}
+                    </span>
+                  </div>
+                  <p class="sic-radar-tile-text tabular-num">{{ radarQualityBleedText(sicPatternRadar) }}</p>
+                </article>
+              </div>
+            </section>
+
+            <!-- 2. بطاقة النمو والتفكيك الثلاثي لمحركات المبيعات -->
+            <div class="sic-drivers-solo" data-testid="sic-hero-grid">
               <section class="sic-card sic-drivers-card" data-testid="sic-drivers-card">
                 <div class="sic-card-head">
                   <h4 class="sic-card-title">{{ t('sic.drivers.title') }}</h4>
@@ -9794,8 +10003,8 @@
   </section>
 </div>
 
-<script src="libs/stats-engine.js?v=25.4.10"></script>
-<script src="app.js?v=25.4.10"></script>
+<script src="libs/stats-engine.js?v=25.4.11"></script>
+<script src="app.js?v=25.4.11"></script>
 <script>
 // v19: تحديث شاشة التحميل بالهوية المخصصة
 (function() {
