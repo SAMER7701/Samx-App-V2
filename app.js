@@ -1,10 +1,10 @@
 // ================================================================
-//  SAMX v25.4.14 — app.js
+//  SAMX v25.4.15 — app.js
 //  المالك: Smeer.S.A | المطور: SAMX Team
 //  © 2026 SAMX - جميع الحقوق محفوظة
 // ================================================================
 
-const APP_VERSION = '25.4.14';
+const APP_VERSION = '25.4.15';
 const APP_NAME = 'SAMX';
 
 // ⭐ v25.4.13: دالة حسابية نقية لخطة إقفال التارجت الشهري (تمنع القسمة على صفر)
@@ -117,7 +117,7 @@ function computeDailyBranchTotals(staffRows, legacyInvoices, legacyPieces, manua
 //  (In-App Interactive Living Documentation Schema)
 // ================================================================
 const SAMX_HELP_CENTER = Object.freeze({
-  version: '25.4.14',
+  version: '25.4.15',
   categories: [
     {
       id: 'routine',
@@ -2539,19 +2539,49 @@ const appInstance = createApp({
       const r = this.staffRowsComputed.find(x => x.isTop);
       return r ? { name: r.name, sales: r.sales, pct: r.pct } : null;
     },
-    // ⭐ v23.2: قائمة الموظفين مرتّبة حسب خيار المشاركة
+    // ⭐ v23.2 / v25.4.15: قائمة الموظفين مرتّبة حسب خيار المشاركة + إظهار مرتجع يوم الراحة بوضوح
     summaryStaffSorted() {
       const present = this.staffRowsComputed.filter(s => s.present);
+      const offDayReturns = this.staffRowsComputed.filter(s => !s.present && s.isOffDayReturn && Number(s.sales) < 0);
       const sortBy = this.shareOptions.sortBy;
+      let sortedPresent;
       if (sortBy === 'alphabetical') {
-        return [...present].sort((a, b) => a.name.localeCompare(b.name, 'ar'));
-      }
-      if (sortBy === 'attendance') {
+        sortedPresent = [...present].sort((a, b) => a.name.localeCompare(b.name, 'ar'));
+      } else if (sortBy === 'attendance') {
         // ترتيب الحضور (نفس ترتيب الإدخال الأصلي)
-        return present;
+        sortedPresent = [...present];
+      } else {
+        // 'best' — الأعلى نسبة تحقيق لتارجته الفردي أولاً، ثم الأعلى مبيعاً
+        sortedPresent = [...present].sort((a, b) => (b.pct - a.pct) || (b.sales - a.sales));
       }
-      // 'best' — الأعلى نسبة تحقيق لتارجته الفردي أولاً، ثم الأعلى مبيعاً
-      return [...present].sort((a, b) => (b.pct - a.pct) || (b.sales - a.sales));
+      return offDayReturns.length > 0 ? [...sortedPresent, ...offDayReturns] : sortedPresent;
+    },
+
+    // ⭐ v25.4.15: أعلى جودة بيع اليوم (يُمنح فقط عند توفر ATV وUPT لأكثر من موظف حاضر)
+    summaryTopQualityStaffId() {
+      const eligible = (this.staffRowsComputed || []).filter(
+        s => s.present && Number(s.sales) > 0 && Number(s.atv) > 0 && Number(s.upt) > 0
+      );
+      if (eligible.length < 2) return null;
+      const maxAtv = eligible.reduce((mx, s) => Math.max(mx, Number(s.atv) || 0), 0);
+      const maxUpt = eligible.reduce((mx, s) => Math.max(mx, Number(s.upt) || 0), 0);
+      if (maxAtv <= 0 || maxUpt <= 0) return null;
+      let best = null;
+      let bestScore = -1;
+      for (const s of eligible) {
+        const score = 0.5 * (Number(s.atv) / maxAtv) + 0.5 * (Number(s.upt) / maxUpt);
+        const isBetter = score > bestScore + 1e-9
+          || (Math.abs(score - bestScore) <= 1e-9 && best && (
+            Number(s.upt) > Number(best.upt)
+            || (Number(s.upt) === Number(best.upt) && Number(s.atv) > Number(best.atv))
+            || (Number(s.upt) === Number(best.upt) && Number(s.atv) === Number(best.atv) && Number(s.sales) > Number(best.sales))
+          ));
+        if (!best || isBetter) {
+          best = s;
+          bestScore = score;
+        }
+      }
+      return best ? best.id : null;
     },
 
     dailyDerivedTotals() {
@@ -4396,6 +4426,10 @@ const appInstance = createApp({
         };
       });
 
+      const hasAnyQualityInPeriod = Boolean(analysis.staff.hasQualityData)
+        && enriched.some(m => m.weightedATV !== null || m.weightedUPT !== null);
+      const hasTopQualityWinner = hasAnyQualityInPeriod && enriched.some(m => m.isTopQuality);
+
       const maxSales = enriched.reduce((mx, m) => Math.max(mx, Number(m.sales) || 0), 0);
       const maxAch = enriched.reduce((mx, m) => (m.sales > 0 && m.target > 0 ? Math.max(mx, Number(m.achievementPct) || 0) : mx), 0);
       const maxProd = enriched.reduce((mx, m) => (m.sales > 0 && m.workingDays > 0 ? Math.max(mx, m.dailyProd) : mx), 0);
@@ -4403,16 +4437,22 @@ const appInstance = createApp({
       const badged = enriched.map((m) => {
         const isTopSales = maxSales > 0 && (Number(m.sales) || 0) === maxSales;
         const isTopAchiever = maxAch > 0 && m.sales > 0 && m.target > 0 && (Number(m.achievementPct) || 0) === maxAch;
-        const isTopProductivity = maxProd > 0 && m.sales > 0 && m.workingDays > 0 && m.dailyProd === maxProd;
+        const isTopProductivity = !hasTopQualityWinner && maxProd > 0 && m.sales > 0 && m.workingDays > 0 && m.dailyProd === maxProd;
+        const isTopQuality = hasTopQualityWinner && Boolean(m.isTopQuality);
         const badges = [];
         if (isTopSales) badges.push({ key: 'sales', icon: '★', label: this.t('pr.staff.badge.sales'), cls: 'badge-sales' });
         if (isTopAchiever) badges.push({ key: 'ach', icon: '🎯', label: this.t('pr.staff.badge.ach'), cls: 'badge-ach' });
-        if (isTopProductivity) badges.push({ key: 'prod', icon: '💎', label: this.t('pr.staff.badge.prod'), cls: 'badge-prod' });
+        if (isTopQuality) {
+          badges.push({ key: 'quality', icon: '💎', label: this.t('pr.staff.badge.quality'), cls: 'badge-quality' });
+        } else if (isTopProductivity) {
+          badges.push({ key: 'prod', icon: '💎', label: this.t('pr.staff.badge.prod'), cls: 'badge-prod' });
+        }
         return {
           ...m,
           isTopSeller: isTopSales,
           isTopAchiever,
           isTopProductivity,
+          isTopQuality,
           badges,
         };
       });
@@ -4420,6 +4460,15 @@ const appInstance = createApp({
       const sortKey = this.reportStaffSortKey || 'sales';
       const dirMul = this.reportStaffSortDir === 'asc' ? 1 : -1;
       badged.sort((a, b) => {
+        if (sortKey === 'atv' || sortKey === 'upt') {
+          const prop = sortKey === 'atv' ? 'weightedATV' : 'weightedUPT';
+          const na = a[prop] !== null && a[prop] !== undefined && Number.isFinite(Number(a[prop])) ? Number(a[prop]) : null;
+          const nb = b[prop] !== null && b[prop] !== undefined && Number.isFinite(Number(b[prop])) ? Number(b[prop]) : null;
+          if (na === null && nb === null) return (Number(b.sales) || 0) - (Number(a.sales) || 0);
+          if (na === null) return 1;
+          if (nb === null) return -1;
+          return (na - nb) * dirMul || (Number(b.sales) || 0) - (Number(a.sales) || 0);
+        }
         let va = 0;
         let vb = 0;
         if (sortKey === 'achievement') {
@@ -4439,6 +4488,11 @@ const appInstance = createApp({
       });
 
       return badged.map((m, idx) => ({ ...m, rank: idx + 1 }));
+    },
+
+    periodReportHasQualityData() {
+      const analysis = this.periodReportAnalysis;
+      return Boolean(analysis && analysis.staff && analysis.staff.hasQualityData);
     },
 
     periodReportTeamTotals() {
@@ -4492,6 +4546,9 @@ const appInstance = createApp({
       if (!analysis || !rad) return { isAlert: false, text: this.t('pr.stats.radarClear') };
       if (rad.qualityBleed && rad.qualityBleed.status === 'alert') {
         return { isAlert: true, text: this.radarQualityBleedText(rad) };
+      }
+      if (rad.staffQualityBleed && rad.staffQualityBleed.status === 'alert') {
+        return { isAlert: true, text: this.radarStaffBleedText(rad) };
       }
       if (analysis.momentum && analysis.momentum.earlySlowdownWarning) {
         return {
@@ -6199,6 +6256,23 @@ const appInstance = createApp({
       return this.t(desc.key, '', formatted);
     },
 
+    formatSicBriefDirective(brief, plainMoney = false) {
+      if (!brief || !brief.directive) return '—';
+      const base = this.formatSicBriefText(brief.directive, plainMoney);
+      if (brief.qualityStar && brief.qualityStar.name && brief.qualityStar.upt && brief.qualityStar.atv > 0) {
+        const atvStr = plainMoney
+          ? `${this.formatNum(Math.round(brief.qualityStar.atv))} ${this.currencySymbol}`
+          : this.formatSAR(brief.qualityStar.atv);
+        const suffix = this.t('sic.brief.dir.qualityStarSuffix', '', {
+          name: brief.qualityStar.name,
+          upt: brief.qualityStar.upt,
+          atv: atvStr,
+        });
+        return `${base} ${suffix}`;
+      }
+      return base;
+    },
+
     async copyExecutiveBriefForWhatsApp() {
       const intel = this.statisticalIntelligence;
       const brief = this.sicExecutiveBrief;
@@ -6224,7 +6298,7 @@ const appInstance = createApp({
       const upt = Number(summary.upt || 0).toFixed(2);
       const winText = this.formatSicBriefText(brief.win, true);
       const gapText = this.formatSicBriefText(brief.gap, true);
-      const dirText = this.formatSicBriefText(brief.directive, true);
+      const dirText = this.formatSicBriefDirective(brief, true);
       const message = [
         this.t('sic.brief.wa.header', '', { branch: branchLabel }),
         this.t('sic.brief.wa.period', '', {
@@ -6317,6 +6391,30 @@ const appInstance = createApp({
         });
       }
       return this.t('sic.radar.qualityBleed.ok');
+    },
+
+    radarStaffBleedText(rad) {
+      const s = rad && rad.staffQualityBleed;
+      if (!s || s.status === 'insufficient') return this.t('sic.radar.staffBleed.insufficient');
+      if (s.status === 'alert' && Array.isArray(s.alerts) && s.alerts.length > 0) {
+        const top = s.alerts[0];
+        const seq = (top.streak || []).map(p => Number(p.upt).toFixed(2)).join(' → ');
+        const drop = Number(top.dropDelta || 0).toFixed(2);
+        if (s.alerts.length > 1) {
+          return this.t('sic.radar.staffBleed.alertMulti', '', {
+            name: top.name,
+            more: s.alerts.length - 1,
+            seq,
+            drop,
+          });
+        }
+        return this.t('sic.radar.staffBleed.alert', '', {
+          name: top.name,
+          seq,
+          drop,
+        });
+      }
+      return this.t('sic.radar.staffBleed.ok');
     },
 
     formatSicRecText(key, params) {
@@ -6573,7 +6671,7 @@ const appInstance = createApp({
           const absent = row.offDays > 0
             ? ` (${this.t('pr.staff.absentTag', '', { days: row.offDays })})`
             : '';
-          lines.push(this.t('pr.text.staffLine', '', {
+          const baseLine = this.t('pr.text.staffLine', '', {
             rank: row.rank,
             name: row.name,
             crown,
@@ -6582,7 +6680,11 @@ const appInstance = createApp({
             absent,
             sales: this._formatReportPlainMoney(row.sales),
             pct: Number(row.achievementPct || 0).toFixed(0),
-          }));
+          });
+          const kpiParts = [];
+          if (row.weightedATV !== null && row.weightedATV > 0) kpiParts.push(`ATV: ${this.formatNum(Math.round(row.weightedATV))} ${this.currencySymbol}`);
+          if (row.weightedUPT !== null && row.weightedUPT > 0) kpiParts.push(`UPT: ${Number(row.weightedUPT).toFixed(2)}`);
+          lines.push(kpiParts.length > 0 ? `${baseLine} | ${kpiParts.join(' • ')}` : baseLine);
         }
         lines.push(this.t('pr.text.staffTotal', '', {
           sales: this._formatReportPlainMoney(this.periodReportTeamTotals.sales),

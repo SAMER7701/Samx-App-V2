@@ -119,19 +119,20 @@ async function login(env, username, password) {
   return res.data.token;
 }
 
-test('all 6 files share unified version 25.4.14', () => {
+test('all 6 files share unified version 25.4.15', () => {
   const root = path.resolve(import.meta.dirname, '..');
   const read = (f) => fs.readFileSync(path.join(root, f), 'utf8');
 
-  assert.equal(JSON.parse(read('package.json')).version, '25.4.14');
-  assert.match(read('app.js'), /const APP_VERSION = '25\.4\.14';/);
-  assert.match(read('worker.js'), /const WORKER_VERSION = '25\.4\.14';/);
-  assert.match(read('server.js'), /const SERVER_VERSION = '25\.4\.14';/);
-  assert.match(read('service-worker.js'), /const CACHE_VERSION = 'samx-v25\.4\.14';/);
+  assert.equal(JSON.parse(read('package.json')).version, '25.4.15');
+  assert.match(read('app.js'), /const APP_VERSION = '25\.4\.15';/);
+  assert.match(read('worker.js'), /const WORKER_VERSION = '25\.4\.15';/);
+  assert.match(read('server.js'), /const SERVER_VERSION = '25\.4\.15';/);
+  assert.match(read('service-worker.js'), /const CACHE_VERSION = 'samx-v25\.4\.15';/);
   const html = read('index.html');
-  assert.match(html, /styles\.css\?v=25\.4\.14/);
-  assert.match(html, /stats-engine\.js\?v=25\.4\.14/);
-  assert.match(html, /app\.js\?v=25\.4\.14/);
+  assert.match(html, /styles\.css\?v=25\.4\.15/);
+  assert.match(html, /stats-engine\.js\?v=25\.4\.15/);
+  assert.match(html, /app\.js\?v=25\.4\.15/);
+  assert.doesNotMatch(html, /\?v=25\.4\.14\b/);
   assert.doesNotMatch(html, /\?v=25\.4\.13\b/);
   assert.doesNotMatch(html, /\?v=25\.4\.12\b/);
   assert.doesNotMatch(html, /\?v=25\.4\.11\b/);
@@ -282,6 +283,32 @@ test('ar.js and en.js have 100% key parity including v25.4.10 manager weight key
     'dailyOps.targets.editPerStaffToggle',
     'dailyOps.targets.hidePerStaffToggle',
     'dailyOps.staffSheet.derivedNote',
+    // v25.4.15 Per-Staff ATV/UPT integration keys
+    'summary.staff.returnBadge',
+    'summary.staff.topQualityBadge',
+    'summary.staff.kpiLine',
+    'pr.staff.badge.quality',
+    'pr.staff.col.atv',
+    'pr.staff.col.upt',
+    'pr.staff.kpiInline',
+    'sic.quality.title',
+    'sic.quality.subtitle',
+    'sic.quality.branchAvg',
+    'sic.quality.topBadge',
+    'sic.quality.quadrant.star',
+    'sic.quality.quadrant.crossSell',
+    'sic.quality.quadrant.upsell',
+    'sic.quality.quadrant.coach',
+    'sic.quality.tip.star',
+    'sic.quality.tip.crossSell',
+    'sic.quality.tip.upsell',
+    'sic.quality.tip.coach',
+    'sic.radar.staffBleed.title',
+    'sic.radar.staffBleed.alert',
+    'sic.radar.staffBleed.alertMulti',
+    'sic.radar.staffBleed.ok',
+    'sic.radar.staffBleed.insufficient',
+    'sic.brief.dir.qualityStarSuffix',
   ]) {
     assert.ok(ar[k], `Missing ar key: ${k}`);
     assert.ok(en[k], `Missing en key: ${k}`);
@@ -647,6 +674,135 @@ test('v25.4.12 Executive Brief fairly splits top sales vs top achievement % and 
     assert.equal(endBrief.directive.params.deficit, 20000);
     assert.equal(endBrief.directive.params.count, 80);
   }
+});
+
+test('v25.4.15 weighted per-staff ATV/UPT, legacy fallback, coaching quadrants, 3-day individual UPT drop radar, and qualityStar', () => {
+  const root = path.resolve(import.meta.dirname, '..');
+  const engineSrc = fs.readFileSync(path.join(root, 'libs/stats-engine.js'), 'utf8');
+  const win = {};
+  new Function('window', engineSrc)(win);
+  const engine = win.SAMXStatsEngine;
+
+  // 1) All 4 coaching quadrants + invalid input guards
+  assert.equal(engine.classifySellerQuality(350, 2.5, 300, 2.0), 'star');
+  assert.equal(engine.classifySellerQuality(350, 1.5, 300, 2.0), 'crossSell');
+  assert.equal(engine.classifySellerQuality(250, 2.5, 300, 2.0), 'upsell');
+  assert.equal(engine.classifySellerQuality(250, 1.5, 300, 2.0), 'coach');
+  assert.equal(engine.classifySellerQuality(0, 2.0, 300, 2.0), null);
+  assert.equal(engine.classifySellerQuality(300, null, 300, 2.0), null);
+
+  // 2) Full period analysis with per-staff ATV/UPT, off-day return exclusion, and 3-day individual UPT decline
+  const branches = [{ id: 'br_1', name: 'الرياض' }];
+  const staff = [
+    { id: 's1', name: 'سالم', code: 'E01', branchId: 'br_1', jobTitle: 'بائع' },
+    { id: 's2', name: 'فهد', code: 'E02', branchId: 'br_1', jobTitle: 'بائع' },
+    { id: 's3', name: 'خالد', code: 'E03', branchId: 'br_1', jobTitle: 'بائع' },
+  ];
+  const daily = {
+    '2026-12-01|br_1': {
+      date: '2026-12-01', branchId: 'br_1', baseTarget: 9000, invoices: 30, pieces: 66,
+      staffData: {
+        s1: { sales: 2000, target: 3000, atv: 200, upt: 2.0 }, // 10 inv, 20 pcs
+        s2: { sales: 4000, target: 3000, atv: 400, upt: 2.5 }, // 10 inv, 25 pcs
+        s3: { sales: 2000, target: 3000, atv: 200, upt: 1.5 }, // 10 inv, 15 pcs
+      },
+    },
+    '2026-12-02|br_1': {
+      date: '2026-12-02', branchId: 'br_1', baseTarget: 9000, invoices: 30, pieces: 60,
+      staffData: {
+        s1: { sales: 6000, target: 3000, atv: 300, upt: 3.0 }, // 20 inv, 60 pcs
+        s2: { sales: 4000, target: 3000, atv: 400, upt: 2.0 }, // 10 inv, 20 pcs (declining)
+        s3: { sales: -500, target: 0, atv: 999, upt: 99, offDayReturn: true }, // off-day return MUST be ignored
+      },
+    },
+    '2026-12-03|br_1': {
+      date: '2026-12-03', branchId: 'br_1', baseTarget: 9000, invoices: 30, pieces: 60,
+      staffData: {
+        s1: { sales: 4000, target: 3000, atv: 400, upt: 3.0 }, // 10 inv, 30 pcs
+        s2: { sales: 3200, target: 3000, atv: 400, upt: 1.5 }, // 8 inv, 12 pcs (3-day drop: 2.5 -> 2.0 -> 1.5)
+        s3: { sales: 2000, target: 3000, atv: 200, upt: 1.5 }, // 10 inv, 15 pcs
+      },
+    },
+  };
+  const attendance = { '2026-12-02|s3': false };
+
+  const intel = engine.analyzePeriod({
+    startDate: '2026-12-01',
+    endDate: '2026-12-03',
+    branchId: 'br_1',
+    branches,
+    staff,
+    daily,
+    attendance,
+  });
+
+  assert.equal(intel.staff.hasQualityData, true);
+  const s1 = intel.staff.members.find(m => m.id === 's1');
+  const s2 = intel.staff.members.find(m => m.id === 's2');
+  const s3 = intel.staff.members.find(m => m.id === 's3');
+
+  // s1 weighted ATV = (2000+6000+4000)/(10+20+10) = 12000/40 = 300; weighted UPT = (20+60+30)/40 = 2.75
+  assert.equal(s1.periodInvoices, 40);
+  assert.equal(s1.periodPieces, 110);
+  assert.equal(s1.weightedATV, 300);
+  assert.equal(s1.weightedUPT, 2.75);
+  assert.equal(s1.isTopQuality, true);
+  assert.equal(intel.staff.topQualityId, 's1');
+
+  // s3 off-day return MUST NOT inflate workingDays, ATV, or UPT
+  assert.equal(s3.workingDays, 2);
+  assert.equal(s3.periodInvoices, 20);
+  assert.equal(s3.periodPieces, 30);
+  assert.equal(s3.weightedATV, 200);
+  assert.equal(s3.weightedUPT, 1.5);
+
+  // s2 should trigger individual 3-day UPT decline alert (2.5 -> 2.0 -> 1.5, drop 1.0)
+  const radar = engine.computePatternRadar(intel);
+  assert.equal(radar.staffQualityBleed.status, 'alert');
+  assert.equal(radar.staffQualityBleed.alerts.length, 1);
+  assert.equal(radar.staffQualityBleed.alerts[0].id, 's2');
+  assert.equal(radar.staffQualityBleed.alerts[0].dropDelta, 1);
+
+  // Executive Brief exposes qualityStar pointing to s1
+  const brief = engine.computeExecutiveBrief(intel, radar);
+  assert.ok(brief.qualityStar);
+  assert.equal(brief.qualityStar.name, 'سالم');
+  assert.equal(brief.qualityStar.atv, 300);
+  assert.equal(brief.qualityStar.upt, '2.75');
+
+  // 3) Legacy period WITHOUT per-staff ATV/UPT => hasQualityData=false, null metrics, no NaN
+  const legacyDaily = {
+    '2026-10-01|br_1': {
+      date: '2026-10-01', branchId: 'br_1', baseTarget: 5000, invoices: 20, pieces: 40,
+      staffData: {
+        s1: { sales: 3000, target: 2500 },
+        s2: { sales: 2000, target: 2500 },
+      },
+    },
+  };
+  const legacyIntel = engine.analyzePeriod({
+    startDate: '2026-10-01',
+    endDate: '2026-10-01',
+    branchId: 'br_1',
+    branches,
+    staff,
+    daily: legacyDaily,
+    attendance: {},
+  });
+  assert.equal(legacyIntel.staff.hasQualityData, false);
+  assert.equal(legacyIntel.staff.avgQualityATV, null);
+  assert.equal(legacyIntel.staff.avgQualityUPT, null);
+  assert.equal(legacyIntel.staff.topQualityId, null);
+  for (const m of legacyIntel.staff.members) {
+    assert.equal(m.weightedATV, null);
+    assert.equal(m.weightedUPT, null);
+    assert.equal(m.isTopQuality, false);
+    assert.equal(m.qualityQuadrant, null);
+  }
+  const legacyRadar = engine.computePatternRadar(legacyIntel);
+  assert.equal(legacyRadar.staffQualityBleed.status, 'insufficient');
+  const legacyBrief = engine.computeExecutiveBrief(legacyIntel, legacyRadar);
+  assert.equal(legacyBrief.qualityStar, null);
 });
 
 test('auth refresh renews valid token with 30-day rememberMe TTL and rejects invalid/deleted users', async () => {

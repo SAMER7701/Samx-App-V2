@@ -974,6 +974,13 @@
         dailySales: [],
         dailyTargetHits: 0,
         dailyTargetDays: 0,
+        // v25.4.15: Weighted per-staff KPI accumulators (active positive sales days with ATV/UPT only)
+        validQualitySales: 0,
+        validUptInvoices: 0,
+        periodInvoices: 0,
+        periodPieces: 0,
+        qualityDays: 0,
+        dailyUptSeries: [],
       };
     }
 
@@ -988,13 +995,14 @@
         const bStaff = byBranch[bId];
         const sdMap = rec.staffData && typeof rec.staffData === 'object' ? rec.staffData : {};
 
-        // Determine present staff on this active day
+        // Determine present staff on this active day (off-day returns stay excluded from working days & quality)
         const presentList = [];
         for (let i = 0; i < bStaff.length; i++) {
           const s = bStaff[i];
           const sRec = sdMap[s.id] || {};
-          const sSales = Math.max(0, safeNum(sRec.sales, 0));
-          const isExplicitlyAbsent = att[`${dateStr}|${s.id}`] === false;
+          const rawSales = safeNum(sRec.sales, 0);
+          const sSales = Math.max(0, rawSales);
+          const isExplicitlyAbsent = att[`${dateStr}|${s.id}`] === false || Boolean(sRec.offDayReturn) || rawSales < 0;
           const present = !isExplicitlyAbsent || sSales > 0;
           if (present) presentList.push(s);
         }
@@ -1007,7 +1015,8 @@
         for (let i = 0; i < presentList.length; i++) {
           const s = presentList[i];
           const sRec = sdMap[s.id] || {};
-          const sSales = Math.max(0, safeNum(sRec.sales, 0));
+          const rawSales = safeNum(sRec.sales, 0);
+          const sSales = Math.max(0, rawSales);
           let sTarget = Math.max(0, safeNum(sRec.target, 0));
           if (!anyExplicitTarget && sTarget === 0 && baseDayTarget > 0 && presentList.length > 0) {
             sTarget = safeDiv(baseDayTarget, presentList.length, 0);
@@ -1022,11 +1031,46 @@
             a.dailyTargetDays++;
             if (sSales >= sTarget) a.dailyTargetHits++;
           }
+
+          // v25.4.15: Weighted ATV/UPT accumulation (strictly active positive sales days, never off-day returns)
+          if (rawSales > 0 && !sRec.offDayReturn) {
+            const sAtv = safeNum(sRec.atv, 0);
+            const sUpt = safeNum(sRec.upt, 0);
+            if (sAtv > 0) {
+              const dInv = Math.max(0, Math.round(rawSales / sAtv));
+              if (dInv > 0) {
+                a.validQualitySales += rawSales;
+                a.periodInvoices += dInv;
+                a.qualityDays++;
+                if (sUpt > 0) {
+                  const dPcs = Math.max(0, Math.round(dInv * sUpt));
+                  a.validUptInvoices += dInv;
+                  a.periodPieces += dPcs;
+                  a.dailyUptSeries.push({ date: dateStr, upt: round2(sUpt) });
+                }
+              }
+            }
+          }
         }
       }
     }
 
     return accum;
+  }
+
+  function classifySellerQuality(atv, upt, avgAtv, avgUpt) {
+    const a = Number(atv);
+    const u = Number(upt);
+    const ma = Number(avgAtv);
+    const mu = Number(avgUpt);
+    if (!Number.isFinite(a) || a <= 0 || !Number.isFinite(u) || u <= 0) return null;
+    if (!Number.isFinite(ma) || ma <= 0 || !Number.isFinite(mu) || mu <= 0) return null;
+    const highAtv = a >= ma;
+    const highUpt = u >= mu;
+    if (highAtv && highUpt) return 'star';
+    if (highAtv && !highUpt) return 'crossSell';
+    if (!highAtv && highUpt) return 'upsell';
+    return 'coach';
   }
 
   function computeConsistencyScore(acc) {
@@ -1106,6 +1150,11 @@
       else if (achievementPct >= 80) status = 'on_track';
       else status = 'below';
 
+      const hasAtvData = cur.periodInvoices > 0;
+      const hasUptData = cur.validUptInvoices > 0 && cur.periodPieces > 0;
+      const weightedATV = hasAtvData ? roundInt(safeDiv(cur.validQualitySales, cur.periodInvoices, 0)) : null;
+      const weightedUPT = hasUptData ? round2(safeDiv(cur.periodPieces, cur.validUptInvoices, 0)) : null;
+
       items.push({
         id: s.id,
         name: s.name || '',
@@ -1122,12 +1171,82 @@
         personalGrowthPct,
         sharePct,
         status,
+        periodInvoices: cur.periodInvoices,
+        periodPieces: cur.periodPieces,
+        validQualitySales: roundInt(cur.validQualitySales),
+        validUptInvoices: cur.validUptInvoices,
+        qualityDays: cur.qualityDays,
+        hasQualityData: hasAtvData || hasUptData,
+        weightedATV,
+        weightedUPT,
+        dailyUptSeries: cur.dailyUptSeries,
+        isTopQuality: false,
+        qualityQuadrant: null,
       });
     }
 
     items.sort(function (a, b) {
       return b.sales - a.sales || b.achievementPct - a.achievementPct;
     });
+
+    // v25.4.15: Weighted branch quality averages + balanced top-quality seller + coaching quadrant
+    let totalQualitySales = 0;
+    let totalQualityInvoices = 0;
+    let totalUptPieces = 0;
+    let totalUptInvoices = 0;
+    const bothQualityMembers = [];
+    let maxAtv = 0;
+    let maxUpt = 0;
+
+    for (let i = 0; i < items.length; i++) {
+      const m = items[i];
+      if (m.periodInvoices > 0) {
+        totalQualitySales += m.validQualitySales;
+        totalQualityInvoices += m.periodInvoices;
+      }
+      if (m.validUptInvoices > 0 && m.periodPieces > 0) {
+        totalUptPieces += m.periodPieces;
+        totalUptInvoices += m.validUptInvoices;
+      }
+      if (m.weightedATV !== null && m.weightedATV > 0 && m.weightedUPT !== null && m.weightedUPT > 0) {
+        bothQualityMembers.push(m);
+        if (m.weightedATV > maxAtv) maxAtv = m.weightedATV;
+        if (m.weightedUPT > maxUpt) maxUpt = m.weightedUPT;
+      }
+    }
+
+    const hasQualityData = items.some(function (m) { return m.hasQualityData; });
+    const avgQualityATV = totalQualityInvoices > 0 ? roundInt(safeDiv(totalQualitySales, totalQualityInvoices, 0)) : null;
+    const avgQualityUPT = totalUptInvoices > 0 ? round2(safeDiv(totalUptPieces, totalUptInvoices, 0)) : null;
+
+    let topQualityMember = null;
+    let bestScore = -1;
+    for (let i = 0; i < bothQualityMembers.length; i++) {
+      const m = bothQualityMembers[i];
+      const atvNorm = maxAtv > 0 ? m.weightedATV / maxAtv : 0;
+      const uptNorm = maxUpt > 0 ? m.weightedUPT / maxUpt : 0;
+      const score = (atvNorm * 0.5) + (uptNorm * 0.5);
+      const isBetter = score > bestScore + 1e-9
+        || (Math.abs(score - bestScore) <= 1e-9 && topQualityMember && (
+          m.weightedUPT > topQualityMember.weightedUPT
+          || (m.weightedUPT === topQualityMember.weightedUPT && m.weightedATV > topQualityMember.weightedATV)
+          || (m.weightedUPT === topQualityMember.weightedUPT && m.weightedATV === topQualityMember.weightedATV && m.sales > topQualityMember.sales)
+        ));
+      if (!topQualityMember || isBetter) {
+        topQualityMember = m;
+        bestScore = score;
+      }
+    }
+
+    for (let i = 0; i < items.length; i++) {
+      const m = items[i];
+      if (topQualityMember && m.id === topQualityMember.id) {
+        m.isTopQuality = true;
+      }
+      if (m.weightedATV !== null && m.weightedUPT !== null && avgQualityATV !== null && avgQualityUPT !== null) {
+        m.qualityQuadrant = classifySellerQuality(m.weightedATV, m.weightedUPT, avgQualityATV, avgQualityUPT);
+      }
+    }
 
     const topSeller = items.length > 0 ? items[0] : null;
     const concentrationTop1Pct = topSeller && totalStaffSales > 0
@@ -1149,6 +1268,13 @@
       topSellerId: topSeller ? topSeller.id : null,
       topSellerName: topSeller ? topSeller.name : '',
       avgConsistency,
+      hasQualityData,
+      avgQualityATV,
+      avgQualityUPT,
+      topQualityId: topQualityMember ? topQualityMember.id : null,
+      topQualityName: topQualityMember ? topQualityMember.name : '',
+      topQualityATV: topQualityMember ? topQualityMember.weightedATV : null,
+      topQualityUPT: topQualityMember ? topQualityMember.weightedUPT : null,
       members: items,
     };
   }
@@ -2206,11 +2332,42 @@
       }
     }
 
+    // 4. v25.4.15: Individual Seller Quality Bleed (strictly declining UPT for last 3 working days)
+    const staffMembers = Array.isArray(staffIntel.members) ? staffIntel.members : [];
+    let eligibleStaffCount = 0;
+    const staffBleedAlerts = [];
+    for (let i = 0; i < staffMembers.length; i++) {
+      const m = staffMembers[i];
+      const series = Array.isArray(m && m.dailyUptSeries) ? m.dailyUptSeries : [];
+      if (series.length >= 3) {
+        eligibleStaffCount++;
+        const last3 = series.slice(series.length - 3);
+        if (last3[0].upt > last3[1].upt && last3[1].upt > last3[2].upt) {
+          staffBleedAlerts.push({
+            id: m.id,
+            name: m.name || '',
+            streak: last3,
+            dropDelta: round2(last3[0].upt - last3[2].upt),
+          });
+        }
+      }
+    }
+    staffBleedAlerts.sort(function (a, b) { return b.dropDelta - a.dropDelta; });
+    const staffQualityBleed = {
+      status: staffBleedAlerts.length > 0 ? 'alert' : (eligibleStaffCount > 0 ? 'ok' : 'insufficient'),
+      alerts: staffBleedAlerts,
+      sampleStaff: eligibleStaffCount,
+    };
+
     return {
       weakestDay,
       concentration,
       qualityBleed,
-      alertCount: (weakestDay.status === 'alert' ? 1 : 0) + (concentration.status === 'alert' ? 1 : 0) + (qualityBleed.status === 'alert' ? 1 : 0),
+      staffQualityBleed,
+      alertCount: (weakestDay.status === 'alert' ? 1 : 0)
+        + (concentration.status === 'alert' ? 1 : 0)
+        + (qualityBleed.status === 'alert' ? 1 : 0)
+        + (staffQualityBleed.status === 'alert' ? 1 : 0),
     };
   }
 
@@ -2460,11 +2617,26 @@
       };
     }
 
+    const qualityStar = (
+      staffIntel.hasQualityData
+      && staffIntel.topQualityName
+      && safeNum(staffIntel.topQualityATV, 0) > 0
+      && safeNum(staffIntel.topQualityUPT, 0) > 0
+    )
+      ? {
+        id: staffIntel.topQualityId || null,
+        name: staffIntel.topQualityName,
+        atv: roundInt(staffIntel.topQualityATV),
+        upt: Number(staffIntel.topQualityUPT).toFixed(2),
+      }
+      : null;
+
     return {
       hasData: true,
       win,
       gap,
       directive,
+      qualityStar,
     };
   }
 
@@ -2476,6 +2648,7 @@
     computeOperationalHealthScore,
     computePatternRadar,
     computeExecutiveBrief,
+    classifySellerQuality,
     getPresetRange,
     // Pure helpers exported for testing & report reuse
     normalizeDate,

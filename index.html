@@ -73,8 +73,8 @@
 <!-- ⭐ v23.13: خط رمز الريال السعودي مضمّن كـ base64 — يعمل بدون إنترنت وعلى كافة الهواتف (iOS / Android) -->
 <link rel="stylesheet" href="libs/saudi-riyal-font.css">
 
-<!-- ⭐ v25.4.14: أنماط التطبيق المحدثة -->
-<link href="styles.css?v=25.4.14" rel="stylesheet">
+<!-- ⭐ v25.4.15: أنماط التطبيق المحدثة -->
+<link href="styles.css?v=25.4.15" rel="stylesheet">
 <!-- Vue 3 -->
 <script src="libs/vue.global.prod.js"></script>
 <!-- Chart.js -->
@@ -2888,23 +2888,28 @@
                   <div v-for="(s, idx) in summaryStaffSorted"
                        :key="s.id"
                        class="staff-row"
-                       :class="[idx === 0 && s.sales > 0 ? 'rank-gold' : idx === 1 && s.sales > 0 ? 'rank-silver' : idx === 2 && s.sales > 0 ? 'rank-bronze' : 'rank-default', { champion: s.isTop && s.sales > 0 }]">
+                       :class="[s.isOffDayReturn ? 'is-offday-return' : (idx === 0 && s.sales > 0 ? 'rank-gold' : idx === 1 && s.sales > 0 ? 'rank-silver' : idx === 2 && s.sales > 0 ? 'rank-bronze' : 'rank-default'), { champion: s.present && s.isTop && s.sales > 0, 'is-top-quality': s.present && s.id === summaryTopQualityStaffId }]">
                     <div class="staff-row-top">
                       <div class="staff-row-identity">
-                        <span class="rank" dir="ltr">{{ idx + 1 }}</span>
+                        <span class="rank" dir="ltr">{{ s.isOffDayReturn ? '↺' : idx + 1 }}</span>
                         <span class="name">{{ shareOptions.showNames ? s.name : t('summary.staff.anonymous', '', { n: idx + 1 }) }}</span>
+                        <span v-if="s.isOffDayReturn" class="staff-return-badge">{{ t('summary.staff.returnBadge') }}</span>
+                        <span v-else-if="s.id === summaryTopQualityStaffId" class="staff-kpi-star-badge">{{ t('summary.staff.topQualityBadge') }}</span>
                       </div>
                       <div class="staff-row-numbers" dir="ltr">
-                        <span class="sales" v-if="shareOptions.showAbsolute">
+                        <span class="sales" :class="{ 'is-return-sales': s.isOffDayReturn }" v-if="shareOptions.showAbsolute">
                           {{ formatNum(s.sales) }} <small class="staff-cur">{{ currencySymbol }}</small>
                         </span>
-                        <span class="sales" v-else>{{ s.sales > 0 ? '✓' : '—' }}</span>
-                        <span class="pct" :class="s.target <= 0 ? 'tone-unavailable' : s.pct >= 100 ? 'tone-success' : s.pct >= 70 ? 'tone-warning' : 'tone-danger'">
+                        <span class="sales" v-else>{{ s.isOffDayReturn ? '−' : (s.sales > 0 ? '✓' : '—') }}</span>
+                        <span v-if="!s.isOffDayReturn" class="pct" :class="s.target <= 0 ? 'tone-unavailable' : s.pct >= 100 ? 'tone-success' : s.pct >= 70 ? 'tone-warning' : 'tone-danger'">
                           {{ s.target > 0 ? Math.round(s.pct) + '%' : '—' }}
                         </span>
                       </div>
                     </div>
-                    <div class="staff-progress-track">
+                    <div v-if="!s.isOffDayReturn && s.sales > 0 && s.atv > 0 && s.upt > 0" class="staff-kpi-subline tabular-num" dir="ltr">
+                      {{ t('summary.staff.kpiLine', '', { atv: formatNum(Math.round(s.atv)), cur: currencySymbol, upt: Number(s.upt).toFixed(2) }) }}
+                    </div>
+                    <div v-if="!s.isOffDayReturn" class="staff-progress-track">
                       <div class="staff-progress-fill"
                            :class="{ 'is-gold': idx === 0 && s.sales > 0, 'is-emerald': idx > 0 && s.target > 0 && s.pct >= 100, 'is-warning': s.target > 0 && s.pct >= 70 && s.pct < 100, 'is-danger': s.target > 0 && s.pct < 70 }"
                            :style="{ width: Math.min(100, Math.max(s.target > 0 ? s.pct : 0, 0)) + '%' }"></div>
@@ -3164,7 +3169,7 @@
                 <div class="sic-title-text">
                   <div class="sic-title-row">
                     <h3 class="sic-heading">{{ t('sic.title') }}</h3>
-                    <span class="sic-version-tag tabular-num">v25.4.14</span>
+                    <span class="sic-version-tag tabular-num">v25.4.15</span>
                   </div>
                   <p class="sic-subtitle">{{ t('sic.subtitle') }}</p>
                 </div>
@@ -3305,7 +3310,7 @@
                     <span class="sic-brief-dot dot-dir" aria-hidden="true"></span>
                     <span>{{ t('sic.brief.col.directive') }}</span>
                   </div>
-                  <p class="sic-brief-col-text" data-testid="sic-brief-dir">{{ formatSicBriefText(sicExecutiveBrief.directive) }}</p>
+                  <p class="sic-brief-col-text" data-testid="sic-brief-dir">{{ formatSicBriefDirective(sicExecutiveBrief) }}</p>
                 </div>
               </div>
             </section>
@@ -3543,6 +3548,16 @@
                     </span>
                   </div>
                   <p class="sic-radar-tile-text tabular-num">{{ radarQualityBleedText(sicPatternRadar) }}</p>
+                </article>
+
+                <article v-if="sicPatternRadar.staffQualityBleed" class="sic-radar-tile" :class="'st-' + sicPatternRadar.staffQualityBleed.status" data-testid="sic-radar-staff-bleed">
+                  <div class="sic-radar-tile-head">
+                    <span class="sic-radar-tile-title">{{ t('sic.radar.staffBleed.title') }}</span>
+                    <span class="sic-radar-tag" :class="'st-' + sicPatternRadar.staffQualityBleed.status">
+                      {{ t('sic.radar.status.' + sicPatternRadar.staffQualityBleed.status) }}
+                    </span>
+                  </div>
+                  <p class="sic-radar-tile-text tabular-num">{{ radarStaffBleedText(sicPatternRadar) }}</p>
                 </article>
               </div>
             </section>
@@ -4209,6 +4224,51 @@
                 <div v-else-if="statisticalIntelligence.staff.activeStaff > 1" class="sic-quiet-note">
                   <span>✓</span>
                   <span>{{ t('sic.team.balancedBadge', { pct: statisticalIntelligence.staff.concentrationTop1Pct }) }}</span>
+                </div>
+
+                <!-- ⭐ v25.4.15: مصفوفة تشخيص جودة البائعين (تظهر فقط عند توفر ATV/UPT فردياً) -->
+                <div v-if="statisticalIntelligence.staff.hasQualityData" class="sic-quality-matrix" data-testid="sic-quality-matrix">
+                  <div class="sic-qm-head">
+                    <div>
+                      <h5 class="sic-qm-title">💎 {{ t('sic.quality.title') }}</h5>
+                      <p class="sic-qm-sub">{{ t('sic.quality.subtitle') }}</p>
+                    </div>
+                    <span v-if="statisticalIntelligence.staff.avgQualityATV !== null && statisticalIntelligence.staff.avgQualityUPT !== null" class="sic-qm-avg-pill tabular-num">
+                      {{ t('sic.quality.branchAvg', '', {
+                        atv: formatSAR(statisticalIntelligence.staff.avgQualityATV),
+                        upt: Number(statisticalIntelligence.staff.avgQualityUPT).toFixed(2)
+                      }) }}
+                    </span>
+                  </div>
+                  <div class="sic-qm-grid">
+                    <article
+                      v-for="m in statisticalIntelligence.staff.members.filter(x => x.hasQualityData)"
+                      :key="'sic-qm-' + m.id"
+                      class="sic-qm-card tabular-num"
+                      :class="[m.qualityQuadrant ? 'q-' + m.qualityQuadrant : '', { 'is-top-quality': m.isTopQuality }]"
+                    >
+                      <div class="sic-qm-card-top">
+                        <div class="sic-qm-name-wrap">
+                          <strong>{{ m.name }}</strong>
+                          <span v-if="m.isTopQuality" class="sic-qm-top-badge">{{ t('sic.quality.topBadge') }}</span>
+                        </div>
+                        <span v-if="m.qualityQuadrant" class="sic-qm-qtag" :class="'q-' + m.qualityQuadrant">
+                          {{ t('sic.quality.quadrant.' + m.qualityQuadrant) }}
+                        </span>
+                      </div>
+                      <div class="sic-qm-metrics">
+                        <div class="sic-qm-metric">
+                          <span>{{ t('sic.quality.col.atv') }}</span>
+                          <strong dir="ltr">{{ m.weightedATV !== null ? formatSAR(m.weightedATV) : '—' }}</strong>
+                        </div>
+                        <div class="sic-qm-metric">
+                          <span>{{ t('sic.quality.col.upt') }}</span>
+                          <strong dir="ltr">{{ m.weightedUPT !== null ? Number(m.weightedUPT).toFixed(2) : '—' }}</strong>
+                        </div>
+                      </div>
+                      <p v-if="m.qualityQuadrant" class="sic-qm-tip">{{ t('sic.quality.tip.' + m.qualityQuadrant) }}</p>
+                    </article>
+                  </div>
                 </div>
 
                 <template v-if="statisticalIntelligence.staff.members.length > 0">
@@ -5819,6 +5879,14 @@
                         <span>{{ t('pr.staff.col.sales') }}</span>
                         <span class="pr-sort-arrow" aria-hidden="true">{{ periodStaffSortIndicator('sales') }}</span>
                       </th>
+                      <th v-if="periodReportHasQualityData" class="col-kpi pr-sortable-th" :class="{ 'is-sorted': reportStaffSortKey === 'atv' }" @click="togglePeriodStaffSort('atv')" data-testid="pr-sort-atv">
+                        <span>{{ t('pr.staff.col.atv') }}</span>
+                        <span class="pr-sort-arrow" aria-hidden="true">{{ periodStaffSortIndicator('atv') }}</span>
+                      </th>
+                      <th v-if="periodReportHasQualityData" class="col-kpi pr-sortable-th" :class="{ 'is-sorted': reportStaffSortKey === 'upt' }" @click="togglePeriodStaffSort('upt')" data-testid="pr-sort-upt">
+                        <span>{{ t('pr.staff.col.upt') }}</span>
+                        <span class="pr-sort-arrow" aria-hidden="true">{{ periodStaffSortIndicator('upt') }}</span>
+                      </th>
                       <th class="col-ach pr-sortable-th" :class="{ 'is-sorted': reportStaffSortKey === 'achievement' }" @click="togglePeriodStaffSort('achievement')" data-testid="pr-sort-achievement">
                         <span>{{ t('pr.staff.col.achievement') }}</span>
                         <span class="pr-sort-arrow" aria-hidden="true">{{ periodStaffSortIndicator('achievement') }}</span>
@@ -5861,6 +5929,14 @@
                           </small>
                         </div>
                       </td>
+                      <td v-if="periodReportHasQualityData" class="col-kpi tabular-num" dir="ltr">
+                        <span v-if="row.weightedATV !== null" class="pr-kpi-val">{{ formatNum(Math.round(row.weightedATV)) }} <small>{{ currencySymbol }}</small></span>
+                        <span v-else class="pr-kpi-empty">—</span>
+                      </td>
+                      <td v-if="periodReportHasQualityData" class="col-kpi tabular-num" dir="ltr">
+                        <span v-if="row.weightedUPT !== null" class="pr-kpi-val">{{ Number(row.weightedUPT).toFixed(2) }}</span>
+                        <span v-else class="pr-kpi-empty">—</span>
+                      </td>
                       <td class="col-ach tabular-num">
                         <div class="pr-ach-cell" :class="'tone-' + row.statusTone">
                           <strong>{{ row.target > 0 ? row.achievementPct.toFixed(1) + '%' : '—' }}</strong>
@@ -5886,6 +5962,14 @@
                           </small>
                         </div>
                       </td>
+                      <td v-if="periodReportHasQualityData" class="col-kpi tabular-num" dir="ltr">
+                        <strong v-if="periodReportAnalysis && periodReportAnalysis.staff && periodReportAnalysis.staff.avgQualityATV !== null">{{ formatNum(Math.round(periodReportAnalysis.staff.avgQualityATV)) }} <small>{{ currencySymbol }}</small></strong>
+                        <span v-else>—</span>
+                      </td>
+                      <td v-if="periodReportHasQualityData" class="col-kpi tabular-num" dir="ltr">
+                        <strong v-if="periodReportAnalysis && periodReportAnalysis.staff && periodReportAnalysis.staff.avgQualityUPT !== null">{{ Number(periodReportAnalysis.staff.avgQualityUPT).toFixed(2) }}</strong>
+                        <span v-else>—</span>
+                      </td>
                       <td class="tabular-num">
                         <div class="pr-ach-cell" :class="periodReportTeamTotals.diff >= 0 ? 'tone-surplus' : (periodReportTeamTotals.pct >= 75 ? 'tone-warn' : 'tone-deficit')">
                           <strong>{{ periodReportTeamTotals.target > 0 ? periodReportTeamTotals.pct.toFixed(1) + '%' : '—' }}</strong>
@@ -5910,6 +5994,12 @@
                 </button>
                 <button type="button" class="pr-msort-btn" :class="{ active: reportStaffSortKey === 'attendance' }" @click="togglePeriodStaffSort('attendance')">
                   {{ t('pr.staff.col.attendance') }} {{ periodStaffSortIndicator('attendance') }}
+                </button>
+                <button v-if="periodReportHasQualityData" type="button" class="pr-msort-btn" :class="{ active: reportStaffSortKey === 'atv' }" @click="togglePeriodStaffSort('atv')" data-testid="pr-msort-atv">
+                  {{ t('pr.staff.col.atv') }} {{ periodStaffSortIndicator('atv') }}
+                </button>
+                <button v-if="periodReportHasQualityData" type="button" class="pr-msort-btn" :class="{ active: reportStaffSortKey === 'upt' }" @click="togglePeriodStaffSort('upt')" data-testid="pr-msort-upt">
+                  {{ t('pr.staff.col.upt') }} {{ periodStaffSortIndicator('upt') }}
                 </button>
               </div>
 
@@ -5971,6 +6061,10 @@
                       </strong>
                     </div>
                   </div>
+                  <div v-if="row.weightedATV !== null || row.weightedUPT !== null" class="pr-sc-kpi-row tabular-num" dir="ltr">
+                    <span v-if="row.weightedATV !== null">ATV: <strong>{{ formatNum(Math.round(row.weightedATV)) }} {{ currencySymbol }}</strong></span>
+                    <span v-if="row.weightedUPT !== null">UPT: <strong>{{ Number(row.weightedUPT).toFixed(2) }}</strong></span>
+                  </div>
                 </div>
 
                 <!-- بطاقة إجمالي الفريق والمعرض -->
@@ -6028,7 +6122,7 @@
               </div>
               <div class="pr-exec-row is-directive">
                 <div class="pr-exec-row-label"><span class="pr-exec-dot is-directive"></span><strong>{{ t('pr.stats.row.directive') }}</strong></div>
-                <p class="pr-exec-row-text">{{ periodReportExecBrief ? formatSicBriefText(periodReportExecBrief.directive) : '—' }}</p>
+                <p class="pr-exec-row-text">{{ periodReportExecBrief ? formatSicBriefDirective(periodReportExecBrief) : '—' }}</p>
               </div>
             </div>
           </section>
@@ -6317,6 +6411,12 @@
                             share: row.sharePct.toFixed(1)
                           }) }}
                         </small>
+                        <small v-if="row.weightedATV !== null && row.weightedUPT !== null" class="ped-kpi-sub tabular-num" dir="ltr">
+                          {{ t('pr.staff.kpiInline', '', { atv: formatNum(Math.round(row.weightedATV)), cur: currencySymbol, upt: Number(row.weightedUPT).toFixed(2) }) }}
+                        </small>
+                        <small v-else-if="row.weightedATV !== null" class="ped-kpi-sub tabular-num" dir="ltr">
+                          ATV: {{ formatNum(Math.round(row.weightedATV)) }} {{ currencySymbol }}
+                        </small>
                       </div>
                     </td>
                     <td class="ped-col-ach tabular-num">
@@ -6395,7 +6495,7 @@
                     <span class="ped-exec-dot is-directive"></span>
                     <strong>{{ t('pr.stats.row.directive') }}</strong>
                   </div>
-                  <p class="ped-exec-row-text">{{ periodReportExecBrief ? formatSicBriefText(periodReportExecBrief.directive, true) : '—' }}</p>
+                  <p class="ped-exec-row-text">{{ periodReportExecBrief ? formatSicBriefDirective(periodReportExecBrief, true) : '—' }}</p>
                 </div>
               </div>
             </section>
@@ -8440,23 +8540,28 @@
                       <div v-for="(s, idx) in summaryStaffSorted"
                            :key="s.id"
                            class="staff-row"
-                           :class="[idx === 0 && s.sales > 0 ? 'rank-gold' : idx === 1 && s.sales > 0 ? 'rank-silver' : idx === 2 && s.sales > 0 ? 'rank-bronze' : 'rank-default', { champion: s.isTop && s.sales > 0 }]">
+                           :class="[s.isOffDayReturn ? 'is-offday-return' : (idx === 0 && s.sales > 0 ? 'rank-gold' : idx === 1 && s.sales > 0 ? 'rank-silver' : idx === 2 && s.sales > 0 ? 'rank-bronze' : 'rank-default'), { champion: s.present && s.isTop && s.sales > 0, 'is-top-quality': s.present && s.id === summaryTopQualityStaffId }]">
                         <div class="staff-row-top">
                           <div class="staff-row-identity">
-                            <span class="rank" dir="ltr">{{ idx + 1 }}</span>
+                            <span class="rank" dir="ltr">{{ s.isOffDayReturn ? '↺' : idx + 1 }}</span>
                             <span class="name">{{ shareOptions.showNames ? s.name : t('summary.staff.anonymous', '', { n: idx + 1 }) }}</span>
+                            <span v-if="s.isOffDayReturn" class="staff-return-badge">{{ t('summary.staff.returnBadge') }}</span>
+                            <span v-else-if="s.id === summaryTopQualityStaffId" class="staff-kpi-star-badge">{{ t('summary.staff.topQualityBadge') }}</span>
                           </div>
                           <div class="staff-row-numbers" dir="ltr">
-                            <span class="sales" v-if="shareOptions.showAbsolute">
+                            <span class="sales" :class="{ 'is-return-sales': s.isOffDayReturn }" v-if="shareOptions.showAbsolute">
                               {{ formatNum(s.sales) }} <small class="staff-cur">{{ currencySymbol }}</small>
                             </span>
-                            <span class="sales" v-else>{{ s.sales > 0 ? '✓' : '—' }}</span>
-                            <span class="pct" :class="s.target <= 0 ? 'tone-unavailable' : s.pct >= 100 ? 'tone-success' : s.pct >= 70 ? 'tone-warning' : 'tone-danger'">
+                            <span class="sales" v-else>{{ s.isOffDayReturn ? '−' : (s.sales > 0 ? '✓' : '—') }}</span>
+                            <span v-if="!s.isOffDayReturn" class="pct" :class="s.target <= 0 ? 'tone-unavailable' : s.pct >= 100 ? 'tone-success' : s.pct >= 70 ? 'tone-warning' : 'tone-danger'">
                               {{ s.target > 0 ? Math.round(s.pct) + '%' : '—' }}
                             </span>
                           </div>
                         </div>
-                        <div class="staff-progress-track">
+                        <div v-if="!s.isOffDayReturn && s.sales > 0 && s.atv > 0 && s.upt > 0" class="staff-kpi-subline tabular-num" dir="ltr">
+                          {{ t('summary.staff.kpiLine', '', { atv: formatNum(Math.round(s.atv)), cur: currencySymbol, upt: Number(s.upt).toFixed(2) }) }}
+                        </div>
+                        <div v-if="!s.isOffDayReturn" class="staff-progress-track">
                           <div class="staff-progress-fill"
                                :class="{ 'is-gold': idx === 0 && s.sales > 0, 'is-emerald': idx > 0 && s.target > 0 && s.pct >= 100, 'is-warning': s.target > 0 && s.pct >= 70 && s.pct < 100, 'is-danger': s.target > 0 && s.pct < 70 }"
                                :style="{ width: Math.min(100, Math.max(s.target > 0 ? s.pct : 0, 0)) + '%' }"></div>
@@ -10310,8 +10415,8 @@
   </section>
 </div>
 
-<script src="libs/stats-engine.js?v=25.4.14"></script>
-<script src="app.js?v=25.4.14"></script>
+<script src="libs/stats-engine.js?v=25.4.15"></script>
+<script src="app.js?v=25.4.15"></script>
 <script>
 // v19: تحديث شاشة التحميل بالهوية المخصصة
 (function() {

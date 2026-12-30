@@ -23546,6 +23546,379 @@ html.light .samx-hero-input-wrap.is-return {
   background: #fff1f2 !important;
 }
 
+/* ================================================================
+   v25.4.15 — Per-Staff ATV/UPT Integration Styles
+   (Daily Share Card 4:5 + Period Report + Retail Intelligence)
+   ================================================================ */
+
+/* 1. Daily Share Card (4:5) — KPI Sub-line, Off-day Return Badge & Top Quality Badge */
+.daily-summary-card .staff-row-identity {
+  flex-wrap: wrap;
+}
+.daily-summary-card .staff-row.is-offday-return {
+  background: #fff1f2 !important;
+  border: 1px solid #fecdd3 !important;
+}
+.daily-summary-card .staff-row.is-offday-return .rank {
+  background: #ffe4e6 !important;
+  color: #be123c !important;
+  border-color: #fda4af !important;
+}
+.daily-summary-card .staff-row .sales.is-return-sales {
+  color: #be123c !important;
+}
+.daily-summary-card .staff-return-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: #ffe4e6;
+  border: 1px solid #fda4af;
+  color: #be123c;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+.daily-summary-card .staff-kpi-star-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: #eff6ff;
+  border: 1px solid #93c5fd;
+  color: #1d4ed8;
+  font-size: 10.5px;
+  font-weight: 800;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+.daily-summary-card .staff-kpi-subline {
+  font-size: 12px;
+  font-weight: 700;
+  color: #475569;
+  line-height: 1.25;
+  padding-inline-start: 38px;
+  text-align: start;
+}
+.daily-summary-card.is-export-card .staff-return-badge {
+  font-size: 18px !important;
+  padding: 3px 11px !important;
+  border-radius: 8px !important;
+}
+.daily-summary-card.is-export-card .staff-kpi-star-badge {
+  font-size: 17px !important;
+  padding: 3px 10px !important;
+  border-radius: 8px !important;
+}
+.daily-summary-card.is-export-card .staff-kpi-subline {
+  font-size: 20px !important;
+  font-weight: 700 !important;
+  color: #334155 !important;
+  padding-inline-start: 48px !important;
+  margin-top: -2px !important;
+}
+.daily-summary-card.is-export-card.staff-density-compact .staff-kpi-subline {
+  font-size: 18px !important;
+}
+.daily-summary-card.is-export-card.staff-density-grid .staff-kpi-subline {
+  font-size: 16px !important;
+  padding-inline-start: 0 !important;
+}
+
+/* 2. Period Report — Blue Quality Badge, Sortable ATV/UPT & Export Sub-line */
+.pr-triple-badge.badge-quality {
+  background: rgba(59, 130, 246, 0.18);
+  border-color: rgba(96, 165, 250, 0.55);
+  color: #93c5fd;
+}
+html.light .comprehensive-report-card:not(.is-export-card) .pr-triple-badge.badge-quality {
+  background: #eff6ff;
+  border-color: #60a5fa;
+  color: #1d4ed8;
+}
+.period-export-desktop-card .ped-triple-badge.badge-quality {
+  background: #eff6ff !important;
+  border-color: #60a5fa !important;
+  color: #1d4ed8 !important;
+}
+.pr-staff-table .col-kpi {
+  text-align: center;
+  white-space: nowrap;
+}
+.pr-kpi-val {
+  font-weight: 700;
+  font-size: 12.5px;
+  color: #e2e8f0;
+}
+.pr-kpi-val small {
+  font-size: 10.5px;
+  opacity: 0.78;
+}
+.pr-kpi-empty {
+  color: #64748b;
+  font-weight: 600;
+}
+html.light .pr-kpi-val {
+  color: #0f172a;
+}
+.pr-sc-kpi-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed rgba(148, 163, 184, 0.28);
+  font-size: 12px;
+  color: #cbd5e1;
+}
+.pr-sc-kpi-row strong {
+  color: #f8fafc;
+}
+html.light .pr-sc-kpi-row {
+  border-top-color: #e2e8f0;
+  color: #475569;
+}
+html.light .pr-sc-kpi-row strong {
+  color: #0f172a;
+}
+.period-export-desktop-card .ped-kpi-sub {
+  display: block !important;
+  font-size: 12.5px !important;
+  font-weight: 700 !important;
+  color: #1e40af !important;
+  margin-top: 1px !important;
+}
+
+/* 3. Retail Intelligence Center — 4-Tile Pattern Radar & Seller Quality Coaching Matrix */
+.sic-radar-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+@media (min-width: 1180px) {
+  .sic-radar-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+@media (max-width: 640px) {
+  .sic-radar-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.sic-quality-matrix {
+  margin-bottom: 16px;
+  padding: 14px;
+  border-radius: 14px;
+  background: rgba(15, 23, 42, 0.45);
+  border: 1px solid rgba(148, 163, 184, 0.16);
+}
+.sic-qm-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.sic-qm-title {
+  margin: 0;
+  font-size: 14.5px;
+  font-weight: 800;
+  color: #f1f5f9;
+}
+.sic-qm-sub {
+  margin: 3px 0 0;
+  font-size: 12px;
+  color: #94a3b8;
+}
+.sic-qm-avg-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: rgba(59, 130, 246, 0.14);
+  border: 1px solid rgba(96, 165, 250, 0.35);
+  color: #93c5fd;
+  font-size: 11.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.sic-qm-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 10px;
+}
+.sic-qm-card {
+  padding: 11px 12px;
+  border-radius: 12px;
+  background: rgba(30, 41, 59, 0.55);
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.sic-qm-card.is-top-quality {
+  border-color: rgba(96, 165, 250, 0.55);
+  background: rgba(30, 58, 138, 0.18);
+}
+.sic-qm-card-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.sic-qm-name-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.sic-qm-name-wrap strong {
+  font-size: 13.5px;
+  font-weight: 800;
+  color: #f8fafc;
+}
+.sic-qm-top-badge {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  padding: 1px 7px;
+  border-radius: 6px;
+  font-size: 10px;
+  font-weight: 800;
+  background: rgba(59, 130, 246, 0.2);
+  border: 1px solid rgba(96, 165, 250, 0.45);
+  color: #93c5fd;
+  white-space: nowrap;
+}
+.sic-qm-qtag {
+  padding: 2px 8px;
+  border-radius: 6px;
+  font-size: 10.5px;
+  font-weight: 800;
+  white-space: nowrap;
+  border: 1px solid transparent;
+}
+.sic-qm-qtag.q-star {
+  background: rgba(16, 185, 129, 0.16);
+  border-color: rgba(52, 211, 153, 0.4);
+  color: #6ee7b7;
+}
+.sic-qm-qtag.q-crossSell {
+  background: rgba(59, 130, 246, 0.16);
+  border-color: rgba(96, 165, 250, 0.4);
+  color: #93c5fd;
+}
+.sic-qm-qtag.q-upsell {
+  background: rgba(245, 158, 11, 0.16);
+  border-color: rgba(251, 191, 36, 0.4);
+  color: #fcd34d;
+}
+.sic-qm-qtag.q-coach {
+  background: rgba(244, 63, 94, 0.14);
+  border-color: rgba(251, 113, 133, 0.4);
+  color: #fda4af;
+}
+.sic-qm-metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  padding: 7px 9px;
+  border-radius: 8px;
+  background: rgba(15, 23, 42, 0.5);
+}
+.sic-qm-metric {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.sic-qm-metric span {
+  font-size: 10px;
+  font-weight: 600;
+  color: #94a3b8;
+}
+.sic-qm-metric strong {
+  font-size: 13px;
+  font-weight: 800;
+  color: #f1f5f9;
+  align-self: flex-start;
+}
+.sic-qm-tip {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: #cbd5e1;
+}
+
+/* Light Mode (Clean Fintech) — Seller Quality Coaching Matrix */
+html.light .sic-quality-matrix {
+  background: #f8fafc;
+  border-color: #e2e8f0;
+}
+html.light .sic-qm-title {
+  color: #0f172a;
+}
+html.light .sic-qm-sub {
+  color: #64748b;
+}
+html.light .sic-qm-avg-pill {
+  background: #eff6ff;
+  border-color: #93c5fd;
+  color: #1d4ed8;
+}
+html.light .sic-qm-card {
+  background: #ffffff;
+  border-color: #e2e8f0;
+}
+html.light .sic-qm-card.is-top-quality {
+  background: #f8fbff;
+  border-color: #60a5fa;
+}
+html.light .sic-qm-name-wrap strong {
+  color: #0f172a;
+}
+html.light .sic-qm-top-badge {
+  background: #eff6ff;
+  border-color: #60a5fa;
+  color: #1d4ed8;
+}
+html.light .sic-qm-qtag.q-star {
+  background: #ecfdf5;
+  border-color: #6ee7b7;
+  color: #047857;
+}
+html.light .sic-qm-qtag.q-crossSell {
+  background: #eff6ff;
+  border-color: #93c5fd;
+  color: #1d4ed8;
+}
+html.light .sic-qm-qtag.q-upsell {
+  background: #fffbeb;
+  border-color: #fcd34d;
+  color: #b45309;
+}
+html.light .sic-qm-qtag.q-coach {
+  background: #fff1f2;
+  border-color: #fda4af;
+  color: #be123c;
+}
+html.light .sic-qm-metrics {
+  background: #f1f5f9;
+}
+html.light .sic-qm-metric span {
+  color: #64748b;
+}
+html.light .sic-qm-metric strong {
+  color: #0f172a;
+}
+html.light .sic-qm-tip {
+  color: #334155;
+}
+
 
 
 
