@@ -119,19 +119,20 @@ async function login(env, username, password) {
   return res.data.token;
 }
 
-test('all 6 files share unified version 25.4.13', () => {
+test('all 6 files share unified version 25.4.14', () => {
   const root = path.resolve(import.meta.dirname, '..');
   const read = (f) => fs.readFileSync(path.join(root, f), 'utf8');
 
-  assert.equal(JSON.parse(read('package.json')).version, '25.4.13');
-  assert.match(read('app.js'), /const APP_VERSION = '25\.4\.13';/);
-  assert.match(read('worker.js'), /const WORKER_VERSION = '25\.4\.13';/);
-  assert.match(read('server.js'), /const SERVER_VERSION = '25\.4\.13';/);
-  assert.match(read('service-worker.js'), /const CACHE_VERSION = 'samx-v25\.4\.13';/);
+  assert.equal(JSON.parse(read('package.json')).version, '25.4.14');
+  assert.match(read('app.js'), /const APP_VERSION = '25\.4\.14';/);
+  assert.match(read('worker.js'), /const WORKER_VERSION = '25\.4\.14';/);
+  assert.match(read('server.js'), /const SERVER_VERSION = '25\.4\.14';/);
+  assert.match(read('service-worker.js'), /const CACHE_VERSION = 'samx-v25\.4\.14';/);
   const html = read('index.html');
-  assert.match(html, /styles\.css\?v=25\.4\.13/);
-  assert.match(html, /stats-engine\.js\?v=25\.4\.13/);
-  assert.match(html, /app\.js\?v=25\.4\.13/);
+  assert.match(html, /styles\.css\?v=25\.4\.14/);
+  assert.match(html, /stats-engine\.js\?v=25\.4\.14/);
+  assert.match(html, /app\.js\?v=25\.4\.14/);
+  assert.doesNotMatch(html, /\?v=25\.4\.13\b/);
   assert.doesNotMatch(html, /\?v=25\.4\.12\b/);
   assert.doesNotMatch(html, /\?v=25\.4\.11\b/);
   assert.doesNotMatch(html, /\?v=25\.4\.10\b/);
@@ -259,6 +260,28 @@ test('ar.js and en.js have 100% key parity including v25.4.10 manager weight key
     'pr.stats.row.radar',
     'pr.stats.row.directive',
     'pr.stats.radarClear',
+    // v25.4.14 Action-First Daily Ops keys
+    'dailyOps.col.sales',
+    'dailyOps.col.atv',
+    'dailyOps.col.upt',
+    'dailyOps.col.derived',
+    'dailyOps.derivedInline',
+    'dailyOps.derivedStrip.title',
+    'dailyOps.derivedStrip.totalSales',
+    'dailyOps.derivedStrip.invoices',
+    'dailyOps.derivedStrip.pieces',
+    'dailyOps.derivedStrip.branchAtv',
+    'dailyOps.derivedStrip.branchUpt',
+    'dailyOps.derivedStrip.autoBadge',
+    'dailyOps.derivedStrip.legacyBadge',
+    'dailyOps.return.addBtn',
+    'dailyOps.return.removeBtn',
+    'dailyOps.return.badge',
+    'dailyOps.return.lockedHint',
+    'dailyOps.offDay.badge',
+    'dailyOps.targets.editPerStaffToggle',
+    'dailyOps.targets.hidePerStaffToggle',
+    'dailyOps.staffSheet.derivedNote',
   ]) {
     assert.ok(ar[k], `Missing ar key: ${k}`);
     assert.ok(en[k], `Missing en key: ${k}`);
@@ -278,7 +301,7 @@ test('v25.4.13 computeMonthlyClosingPlan handles active, achieved, ended, and in
   const root = path.resolve(import.meta.dirname, '..');
   const appCode = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
   const start = appCode.indexOf('function computeMonthlyClosingPlan(');
-  const end = appCode.indexOf('const SAMX_HELP_CENTER =', start);
+  const end = appCode.indexOf('function computeStaffDerivedCounts(', start);
   assert.ok(start !== -1 && end > start, 'computeMonthlyClosingPlan must exist in app.js');
 
   const computeMonthlyClosingPlan = new Function(`${appCode.slice(start, end)}; return computeMonthlyClosingPlan;`)();
@@ -345,6 +368,69 @@ test('v25.4.13 computeMonthlyClosingPlan handles active, achieved, ended, and in
   // Invalid / zero target guards
   assert.equal(computeMonthlyClosingPlan({ monthKey: '2026-12', monthBasicTarget: 0, monthSales: 5000, endDay: 10, recordedDaysInMonth: 10 }), null);
   assert.equal(computeMonthlyClosingPlan({ monthKey: '', monthBasicTarget: 10000, monthSales: 5000, endDay: 10, recordedDaysInMonth: 10 }), null);
+});
+
+test('v25.4.14 Action-First derived counts, off-day returns, weighted averages, and legacy preservation', () => {
+  const root = path.resolve(import.meta.dirname, '..');
+  const appCode = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
+  const start = appCode.indexOf('function computeStaffDerivedCounts(');
+  const end = appCode.indexOf('const SAMX_HELP_CENTER =', start);
+  assert.ok(start !== -1 && end > start, 'Action-First helpers must exist in app.js');
+
+  const { computeStaffDerivedCounts, normalizeOffDayReturnSales, computeDailyBranchTotals } = new Function(
+    `${appCode.slice(start, end)}; return { computeStaffDerivedCounts, normalizeOffDayReturnSales, computeDailyBranchTotals };`
+  )();
+
+  // 1) Derived counts with division-by-zero / NaN protection
+  assert.deepEqual(computeStaffDerivedCounts(1000, 200, 2.5), { invoices: 5, pieces: 13, hasDerived: true });
+  assert.deepEqual(computeStaffDerivedCounts(1000, 0, 2.5), { invoices: 0, pieces: 0, hasDerived: false });
+  assert.deepEqual(computeStaffDerivedCounts(0, 200, 2.5), { invoices: 0, pieces: 0, hasDerived: false });
+  assert.deepEqual(computeStaffDerivedCounts(-250, 200, 2.5), { invoices: 0, pieces: 0, hasDerived: false });
+  assert.deepEqual(computeStaffDerivedCounts(NaN, NaN, NaN), { invoices: 0, pieces: 0, hasDerived: false });
+  assert.deepEqual(computeStaffDerivedCounts(1200, 300, 0), { invoices: 4, pieces: 0, hasDerived: true });
+
+  // 2) Off-day return normalization: both +250 and -250 become -250
+  assert.equal(normalizeOffDayReturnSales('250'), -250);
+  assert.equal(normalizeOffDayReturnSales('-250'), -250);
+  assert.equal(normalizeOffDayReturnSales('1,250.5'), -1250.5);
+  assert.equal(normalizeOffDayReturnSales('0'), 0);
+  assert.equal(normalizeOffDayReturnSales(''), 0);
+
+  // 3) True weighted branch totals + off-day return subtraction (NOT average of averages)
+  const active = computeDailyBranchTotals([
+    { present: true, sales: 1000, atv: 200, upt: 2 },   // 5 inv, 10 pcs
+    { present: true, sales: 4000, atv: 400, upt: 3 },   // 10 inv, 30 pcs
+    { present: false, sales: -250, atv: 999, upt: 99 }, // off-day return: MUST ignore atv/upt!
+  ], 999, 999, 0);
+  assert.equal(active.hasAnyDerived, true);
+  assert.equal(active.isLegacy, false);
+  assert.equal(active.invoices, 15);
+  assert.equal(active.pieces, 40);
+  assert.equal(active.totalSales, 4750);
+  assert.ok(Math.abs(active.branchATV - (4750 / 15)) < 1e-6);
+  assert.ok(Math.abs(active.branchUPT - (40 / 15)) < 1e-6);
+
+  // 4) Legacy preservation: no present staff with atv > 0 keeps stored historical invoices/pieces
+  const legacy = computeDailyBranchTotals([
+    { present: true, sales: 5000, atv: 0, upt: 0 },
+    { present: false, sales: 0, atv: 0, upt: 0 },
+  ], 22, 55, 0);
+  assert.equal(legacy.hasAnyDerived, false);
+  assert.equal(legacy.isLegacy, true);
+  assert.equal(legacy.invoices, 22);
+  assert.equal(legacy.pieces, 55);
+  assert.ok(Math.abs(legacy.branchATV - (5000 / 22)) < 1e-6);
+  assert.ok(Math.abs(legacy.branchUPT - (55 / 22)) < 1e-6);
+
+  // 5) Only off-day return, zero present sales => safe 0 ATV/UPT (no NaN/Infinity)
+  const onlyReturn = computeDailyBranchTotals([
+    { present: false, sales: -250, atv: 0, upt: 0 },
+  ], 0, 0, 0);
+  assert.equal(onlyReturn.totalSales, -250);
+  assert.equal(onlyReturn.invoices, 0);
+  assert.equal(onlyReturn.pieces, 0);
+  assert.equal(onlyReturn.branchATV, 0);
+  assert.equal(onlyReturn.branchUPT, 0);
 });
 
 test('v25.4.11 Retail Intelligence functions compute What-If, Operational Health, Pattern Radar, and Executive Brief accurately without NaN', () => {

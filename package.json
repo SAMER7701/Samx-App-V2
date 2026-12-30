@@ -1,7 +1,7 @@
 {
   "name": "samx-app",
   "private": true,
-  "version": "25.4.13",
+  "version": "25.4.14",
   "type": "module",
   "scripts": {
     "dev": "node server.js",

@@ -73,8 +73,8 @@
 <!-- ⭐ v23.13: خط رمز الريال السعودي مضمّن كـ base64 — يعمل بدون إنترنت وعلى كافة الهواتف (iOS / Android) -->
 <link rel="stylesheet" href="libs/saudi-riyal-font.css">
 
-<!-- ⭐ v25.4.13: أنماط التطبيق المحدثة -->
-<link href="styles.css?v=25.4.13" rel="stylesheet">
+<!-- ⭐ v25.4.14: أنماط التطبيق المحدثة -->
+<link href="styles.css?v=25.4.14" rel="stylesheet">
 <!-- Vue 3 -->
 <script src="libs/vue.global.prod.js"></script>
 <!-- Chart.js -->
@@ -1685,10 +1685,9 @@
           </div>
 
           <!-- ============================================================
-               ⭐ v25.4.1: التشغيل الميداني المضغوط على الجوال (<= 768px)
+               ⭐ v25.4.14: شريط التاريخ المضغوط للجوال (<= 768px) — أعلى جدول الموظفين مباشرة
                ============================================================ -->
-          <div class="field-ops-mobile-wrap" data-testid="mobile-field-ops">
-            <!-- 1. سطر التاريخ المضغوط (< التاريخ >) + حالة اليومية -->
+          <div class="field-ops-mobile-wrap field-ops-mobile-top" data-testid="mobile-field-date-wrap">
             <div class="field-ops-date-bar">
               <div class="field-ops-stepper">
                 <button
@@ -1722,8 +1721,514 @@
                 <span>{{ isDayClosed ? t('contextBar.statusClosed') : (isPastDateLocked ? t('contextBar.statusLocked') : t('contextBar.statusOpen')) }}</span>
               </span>
             </div>
+          </div>
 
-            <!-- 2. بطاقة إنجاز اليوم المضغوطة (حلقة دائرية + إجمالي اليوم + الفارق + 3 شارات تارجت) -->
+          <!-- ============================================================
+               ⭐ v25.4.14: الإدخال أولاً (Action-First) — قائمة الموظفين بمربعات رسمية (المبيعات | ATV | UPT)
+               ============================================================ -->
+          <section class="staff-ops-section card" data-testid="staff-ops-section">
+            <!-- ترويسة القسم والأدوات + الفلتر السريع -->
+            <div class="staff-ops-header">
+              <div class="staff-ops-title-row">
+                <div class="staff-ops-title-group">
+                  <h3 class="staff-ops-title">{{ t('dashboard.staff.title') }}</h3>
+                  <span class="staff-ops-present-meta tabular-num">
+                    {{ t('dashboard.staff.table.presentCount', '', { count: presentCount }) }} / {{ branchStaff.length }}
+                  </span>
+                </div>
+                <div class="staff-ops-actions">
+                  <button type="button" @click="markAllPresent" :disabled="!canManageAttendance" class="btn-ghost btn-sm">{{ t('dashboard.staff.actions.markAllPresent') }}</button>
+                  <button type="button" @click="exportDailyExcel" :disabled="!selectedBranch || !canExport" class="btn-success-subtle btn-sm">{{ t('dashboard.staff.actions.excel') }}</button>
+                  <button type="button" @click="showCompareModal=true" class="btn-ghost btn-sm">{{ t('dashboard.staff.actions.compare') }}</button>
+                  <button type="button" @click="clearAllSales" :disabled="!canEnterDailySales" class="btn-danger-subtle btn-sm">{{ t('dashboard.staff.actions.clearAll') }}</button>
+                </div>
+              </div>
+
+              <!-- شريط الفلترة السريعة غير المدمّرة للعرض فقط -->
+              <div v-if="branchStaff.length > 0" class="staff-filter-bar" role="group" :aria-label="t('staffSection.filter.label')" data-testid="staff-filter-bar">
+                <button
+                  type="button"
+                  class="staff-filter-btn"
+                  :class="{ active: staffSalesFilter === 'all' }"
+                  :aria-pressed="staffSalesFilter === 'all'"
+                  @click="staffSalesFilter = 'all'"
+                >
+                  <span>{{ t('staffSection.filter.all') }}</span>
+                  <span class="staff-filter-count tabular-num">{{ staffFilterCounts.all }}</span>
+                </button>
+                <button
+                  type="button"
+                  class="staff-filter-btn"
+                  :class="{ active: staffSalesFilter === 'achieved' }"
+                  :aria-pressed="staffSalesFilter === 'achieved'"
+                  @click="staffSalesFilter = 'achieved'"
+                >
+                  <span>{{ t('staffSection.filter.achieved') }}</span>
+                  <span class="staff-filter-count tabular-num">{{ staffFilterCounts.achieved }}</span>
+                </button>
+                <button
+                  type="button"
+                  class="staff-filter-btn"
+                  :class="{ active: staffSalesFilter === 'remaining' }"
+                  :aria-pressed="staffSalesFilter === 'remaining'"
+                  @click="staffSalesFilter = 'remaining'"
+                >
+                  <span>{{ t('staffSection.filter.remaining') }}</span>
+                  <span class="staff-filter-count tabular-num">{{ staffFilterCounts.remaining }}</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- حالة عدم وجود موظفين في الفرع -->
+            <div v-if="branchStaff.length === 0" class="staff-empty-notice">{{ t('dashboard.staff.empty') }}</div>
+
+            <!-- حالة فلتر بدون نتائج مطابقة -->
+            <div v-else-if="filteredStaffRows.length === 0" class="staff-filter-empty">
+              <span>{{ t('staffSection.emptyFilter') }}</span>
+              <button type="button" class="btn-ghost btn-sm" @click="staffSalesFilter = 'all'">{{ t('staffSection.showAllBtn') }}</button>
+            </div>
+
+            <template v-else>
+              <!-- 1) تصميم الكمبيوتر (min-width: 1024px): جدول إدخال سريع بمربعات رسمية لـ (المبيعات | ATV | UPT) -->
+              <div class="staff-desktop-view" data-testid="staff-desktop-table">
+                <table class="staff-exec-table staff-action-first-table">
+                  <thead>
+                    <tr>
+                      <th class="col-att">{{ t('dashboard.staff.table.attendance') }}</th>
+                      <th class="col-emp">{{ t('dashboard.staff.table.employee') }}</th>
+                      <th class="col-sales">{{ t('dailyOps.col.sales') }}</th>
+                      <th class="col-metric">{{ t('dailyOps.col.atv') }}</th>
+                      <th class="col-metric">{{ t('dailyOps.col.upt') }}</th>
+                      <th class="col-derived">{{ t('dailyOps.col.derived') }}</th>
+                      <th class="col-ach">{{ t('staffSection.col.achievement') }}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr
+                      v-for="s in filteredPaginatedStaff"
+                      :key="s.id"
+                      :class="['staff-exec-row', s.present ? 'is-present' : 'is-absent', { 'is-off-return': s.isOffDayReturn }]"
+                      :data-staff-row="s.id"
+                    >
+                      <td class="col-att">
+                        <div class="staff-att-stack">
+                          <button
+                            type="button"
+                            @click="toggleAttendance(s.id)"
+                            :disabled="!canManageAttendance"
+                            :class="['attendance-pill-btn', s.present ? 'is-present' : 'is-absent']"
+                            :title="s.present ? t('monitor.presentTooltip') : t('monitor.absentTooltip')"
+                            :data-testid="'staff-att-btn-' + s.id"
+                          >
+                            {{ s.present ? t('monitor.presentBadge') : t('dailyOps.offDay.badge') }}
+                          </button>
+                          <button
+                            v-if="!s.present"
+                            type="button"
+                            @click="toggleOffDayReturn(s.id)"
+                            :disabled="!canEnterDailySales || isDayClosed || isPastDateLocked"
+                            :class="['staff-return-toggle-btn', { 'is-active': s.isOffDayReturn }]"
+                            :data-testid="'staff-return-toggle-' + s.id"
+                          >
+                            {{ s.isOffDayReturn ? t('dailyOps.return.removeBtn') : t('dailyOps.return.addBtn') }}
+                          </button>
+                        </div>
+                      </td>
+                      <td class="col-emp">
+                        <div class="staff-emp-cell">
+                          <div class="avatar-wrapper">
+                            <div class="staff-avatar small">
+                              <img v-if="getStaffPhoto(s.id)" :src="getStaffPhoto(s.id)" :alt="s.name">
+                              <span v-else>{{ s.name.charAt(0) }}</span>
+                            </div>
+                            <label class="avatar-upload-btn" :title="t('dashboard.staff.avatar.uploadTitle', '', { name: s.name })">
+                              📷
+                              <input type="file" accept="image/*" @change="uploadStaffPhoto(s.id, $event)" style="display:none;">
+                            </label>
+                          </div>
+                          <div class="staff-emp-info">
+                            <div class="staff-emp-name-line">
+                              <span class="staff-emp-name">{{ s.name }}</span>
+                              <span v-if="s.isTop" class="staff-top-crown" aria-hidden="true">🏆</span>
+                              <span v-if="s.isOffDayReturn" class="staff-return-badge" :data-testid="'staff-return-badge-' + s.id">{{ t('dailyOps.return.badge') }}</span>
+                            </div>
+                            <span class="staff-emp-role">{{ jobTitleLabel(s.jobTitle) }}</span>
+                            <div v-if="s.present" class="staff-micro-bar" aria-hidden="true">
+                              <div
+                                class="staff-micro-fill"
+                                :class="s.championsTarget > 0 && s.championsPct >= 100 ? 'tone-champions' : s.pct >= 100 ? 'tone-good' : s.pct >= 70 ? 'tone-warn' : 'tone-low'"
+                                :style="{ width: Math.min(s.pct, 100) + '%' }"
+                              ></div>
+                            </div>
+                          </div>
+                        </div>
+                      </td>
+                      <td class="col-sales">
+                        <div class="staff-formal-input-wrap" :class="{ 'is-return': s.isOffDayReturn, 'is-locked': !s.present && !s.isOffDayReturn }">
+                          <span v-if="s.isOffDayReturn" class="staff-return-minus" aria-hidden="true">−</span>
+                          <input
+                            :type="s.isOffDayReturn ? 'text' : 'number'"
+                            :min="s.isOffDayReturn ? undefined : '0'"
+                            step="any"
+                            inputmode="decimal"
+                            lang="en"
+                            dir="ltr"
+                            :value="s.sales === 0 ? '' : (s.isOffDayReturn ? Math.abs(s.sales) : s.sales)"
+                            @focus="$event.target.select()"
+                            @input="updateStaffField(s.id, 'sales', $event.target.value)"
+                            @keydown.enter.prevent="onStaffInputEnter(s.id, 'sales')"
+                            :data-staff-sales="s.id"
+                            :disabled="!canEnterDailySales || (!s.present && !s.isOffDayReturn) || isDayClosed"
+                            :readonly="isDayClosed"
+                            class="staff-formal-input is-sales tabular-num"
+                            :class="{ 'is-return': s.isOffDayReturn }"
+                            :placeholder="s.isOffDayReturn ? t('dailyOps.return.placeholder') : (!s.present ? '—' : (isDayClosed ? t('monitor.dayClosedPlaceholder') : '0'))"
+                            :aria-label="s.name + ' - ' + (s.isOffDayReturn ? t('dailyOps.return.ariaLabel') : t('dailyOps.col.sales'))"
+                          >
+                        </div>
+                      </td>
+                      <td class="col-metric">
+                        <input
+                          type="number"
+                          min="0"
+                          step="any"
+                          inputmode="decimal"
+                          lang="en"
+                          dir="ltr"
+                          :value="(!s.present || s.atv === 0) ? '' : s.atv"
+                          @focus="$event.target.select()"
+                          @input="updateStaffField(s.id, 'atv', $event.target.value)"
+                          @keydown.enter.prevent="onStaffInputEnter(s.id, 'atv')"
+                          :data-staff-atv="s.id"
+                          :disabled="!canEnterDailySales || !s.present || isDayClosed"
+                          :readonly="isDayClosed"
+                          class="staff-formal-input is-metric tabular-num"
+                          :placeholder="!s.present ? '—' : '0'"
+                          :title="!s.present ? t('dailyOps.return.lockedHint') : t('dailyOps.col.atv')"
+                          :aria-label="s.name + ' - ' + t('dailyOps.col.atv')"
+                        >
+                      </td>
+                      <td class="col-metric">
+                        <input
+                          type="number"
+                          min="0"
+                          step="any"
+                          inputmode="decimal"
+                          lang="en"
+                          dir="ltr"
+                          :value="(!s.present || s.upt === 0) ? '' : s.upt"
+                          @focus="$event.target.select()"
+                          @input="updateStaffField(s.id, 'upt', $event.target.value)"
+                          @keydown.enter.prevent="onStaffInputEnter(s.id, 'upt')"
+                          :data-staff-upt="s.id"
+                          :disabled="!canEnterDailySales || !s.present || isDayClosed"
+                          :readonly="isDayClosed"
+                          class="staff-formal-input is-metric tabular-num"
+                          :placeholder="!s.present ? '—' : '0'"
+                          :title="!s.present ? t('dailyOps.return.lockedHint') : t('dailyOps.col.upt')"
+                          :aria-label="s.name + ' - ' + t('dailyOps.col.upt')"
+                        >
+                      </td>
+                      <td class="col-derived">
+                        <span v-if="s.present && s.hasDerived" class="staff-derived-inline tabular-num" :data-testid="'staff-derived-' + s.id">
+                          {{ t('dailyOps.derivedInline', '', { inv: formatNum(s.derivedInvoices), pcs: formatNum(s.derivedPieces) }) }}
+                        </span>
+                        <span v-else-if="!s.present" class="staff-derived-muted">{{ t('dailyOps.return.lockedHint') }}</span>
+                        <span v-else class="staff-derived-muted">—</span>
+                      </td>
+                      <td class="col-ach">
+                        <div class="staff-ach-cell">
+                          <div class="staff-ach-top">
+                            <span
+                              v-if="s.present"
+                              class="staff-ach-pct tabular-num"
+                              :class="s.pct >= 100 ? 'is-good' : s.pct >= 70 ? 'is-warn' : s.pct > 0 ? 'is-low' : 'is-zero'"
+                            >{{ s.pct.toFixed(0) }}%</span>
+                            <span v-if="s.isOffDayReturn" class="staff-ach-pct is-return-val tabular-num" dir="ltr">{{ formatSAR(s.sales) }}</span>
+                            <span v-else-if="!s.present" class="staff-tier-badge tier-muted">{{ t('dailyOps.offDay.badge') }}</span>
+                            <span v-else class="staff-tier-badge" :class="'tier-' + getStaffTierMeta(s).tone">{{ getStaffTierMeta(s).label }}</span>
+                            <button
+                              type="button"
+                              class="staff-quick-edit-trigger"
+                              @click="openStaffQuickEdit(s)"
+                              :title="t('staffSheet.quickEditBtnTitle')"
+                              :aria-label="t('staffSheet.quickEditBtnTitle') + ' — ' + s.name"
+                              data-testid="staff-quick-edit-desktop-btn"
+                            >
+                              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M12 20h9" />
+                                <path d="M16.5 3.5a2.121 2.121 0 1 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
+                              </svg>
+                            </button>
+                          </div>
+                          <div v-if="s.present && s.target > 0" class="staff-ach-sub tabular-num">
+                            <span>{{ t('staffSection.tier.basic') }}: {{ formatNum(Math.round(s.target)) }}</span>
+                          </div>
+                        </div>
+                      </td>
+                    </tr>
+                  </tbody>
+                  <!-- صف الإجماليات يحسب دائماً كامل موظفي الفرع دون أي تأثر بالفلتر البصري -->
+                  <tfoot data-testid="staff-totals-footer">
+                    <tr class="staff-exec-totals">
+                      <td colspan="2" class="totals-label-cell">
+                        {{ t('dashboard.staff.table.total') }}
+                        <span class="totals-present-sub tabular-num">({{ t('dashboard.staff.table.presentCount', '', { count: presentCount }) }})</span>
+                      </td>
+                      <td class="col-sales totals-sales tabular-num">{{ formatSAR(staffSalesTotal) }}</td>
+                      <td class="col-metric totals-metric tabular-num">{{ formatSAR(branchATV) }}</td>
+                      <td class="col-metric totals-metric tabular-num">{{ branchUPT.toFixed(2) }}</td>
+                      <td class="col-derived totals-derived tabular-num">
+                        {{ t('dailyOps.derivedInline', '', { inv: formatNum(branchInvoices), pcs: formatNum(branchPieces) }) }}
+                      </td>
+                      <td class="col-ach totals-pct tabular-num">
+                        <span :class="staffTargetTotal && (staffSalesTotal/staffTargetTotal*100) >= 100 ? 'is-good' : staffTargetTotal && (staffSalesTotal/staffTargetTotal*100) >= 70 ? 'is-warn' : staffTargetTotal ? 'is-low' : 'is-zero'">
+                          {{ staffTargetTotal ? ((staffSalesTotal/staffTargetTotal)*100).toFixed(0) : 0 }}%
+                        </span>
+                      </td>
+                    </tr>
+                  </tfoot>
+                </table>
+
+                <div v-if="filteredTotalStaffPages > 1" class="staff-pagination-bar">
+                  <button type="button" @click="staffPage = Math.max(1, staffPage - 1)" :disabled="staffPage === 1" class="btn-ghost btn-sm">{{ t('dashboard.staff.pagination.prev') }}</button>
+                  <span class="staff-page-indicator tabular-num">{{ t('dashboard.staff.pagination.page', '', { current: staffPage, total: filteredTotalStaffPages }) }}</span>
+                  <button type="button" @click="staffPage = Math.min(filteredTotalStaffPages, staffPage + 1)" :disabled="staffPage === filteredTotalStaffPages" class="btn-ghost btn-sm">{{ t('dashboard.staff.pagination.next') }}</button>
+                </div>
+              </div>
+
+              <!-- 2) تصميم التابلت والجوال (max-width: 1023px — حتى 360px): بطاقة لكل موظف بـ 3 مربعات رسمية في صف واحد -->
+              <div class="staff-compact-view" data-testid="staff-compact-cards">
+                <div class="staff-compact-grid">
+                  <article
+                    v-for="s in filteredBranchStaffSorted"
+                    :key="'compact-' + s.id"
+                    :class="['staff-compact-card', s.present ? 'is-present' : 'is-absent', { 'is-off-return': s.isOffDayReturn }]"
+                    :data-staff-card="s.id"
+                  >
+                    <!-- أعلى البطاقة: الموظف + الدور + شارة مرتجع | زر الحضور + زر + مرتجع -->
+                    <div class="staff-cc-head">
+                      <div class="staff-cc-identity">
+                        <div class="avatar-wrapper">
+                          <div class="staff-avatar small">
+                            <img v-if="getStaffPhoto(s.id)" :src="getStaffPhoto(s.id)" :alt="s.name">
+                            <span v-else>{{ s.name.charAt(0) }}</span>
+                          </div>
+                        </div>
+                        <div class="staff-cc-name-wrap">
+                          <div class="staff-emp-name-line">
+                            <span class="staff-emp-name">{{ s.name }}</span>
+                            <span v-if="s.isTop" class="staff-top-crown" aria-hidden="true">🏆</span>
+                            <span v-if="s.isOffDayReturn" class="staff-return-badge">{{ t('dailyOps.return.badge') }}</span>
+                          </div>
+                          <span class="staff-emp-role">{{ jobTitleLabel(s.jobTitle) }}</span>
+                        </div>
+                      </div>
+                      <div class="staff-cc-head-actions">
+                        <button
+                          v-if="!s.present"
+                          type="button"
+                          @click="toggleOffDayReturn(s.id)"
+                          :disabled="!canEnterDailySales || isDayClosed || isPastDateLocked"
+                          :class="['staff-return-toggle-btn', { 'is-active': s.isOffDayReturn }]"
+                        >
+                          {{ s.isOffDayReturn ? t('dailyOps.return.removeBtn') : t('dailyOps.return.addBtn') }}
+                        </button>
+                        <button
+                          type="button"
+                          @click="toggleAttendance(s.id)"
+                          :disabled="!canManageAttendance"
+                          :class="['attendance-pill-btn staff-cc-att-btn', s.present ? 'is-present' : 'is-absent']"
+                          :title="s.present ? t('monitor.presentTooltip') : t('monitor.absentTooltip')"
+                        >
+                          {{ s.present ? t('monitor.presentBadge') : t('dailyOps.offDay.badge') }}
+                        </button>
+                        <button
+                          type="button"
+                          class="staff-quick-edit-trigger staff-cc-edit-btn"
+                          @click="openStaffQuickEdit(s)"
+                          :title="t('staffSheet.quickEditBtnTitle')"
+                          :aria-label="t('staffSheet.quickEditBtnTitle') + ' — ' + s.name"
+                          data-testid="staff-quick-edit-btn"
+                        >
+                          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M12 20h9" />
+                            <path d="M16.5 3.5a2.121 2.121 0 1 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
+                          </svg>
+                        </button>
+                      </div>
+                    </div>
+
+                    <!-- الوسط: 3 مربعات إدخال رسمية جنباً إلى جنب في صف واحد نظيف (المبيعات | ATV | UPT) -->
+                    <div class="staff-cc-triple-inputs">
+                      <div class="staff-cc-input-col">
+                        <label class="staff-cc-field-label">{{ s.isOffDayReturn ? t('dailyOps.return.badge') : t('dailyOps.col.sales') }}</label>
+                        <div class="staff-formal-input-wrap" :class="{ 'is-return': s.isOffDayReturn, 'is-locked': !s.present && !s.isOffDayReturn }">
+                          <span v-if="s.isOffDayReturn" class="staff-return-minus" aria-hidden="true">−</span>
+                          <input
+                            :type="s.isOffDayReturn ? 'text' : 'number'"
+                            :min="s.isOffDayReturn ? undefined : '0'"
+                            step="any"
+                            inputmode="decimal"
+                            lang="en"
+                            dir="ltr"
+                            :value="s.sales === 0 ? '' : (s.isOffDayReturn ? Math.abs(s.sales) : s.sales)"
+                            @focus="$event.target.select()"
+                            @input="updateStaffField(s.id, 'sales', $event.target.value)"
+                            @keydown.enter.prevent="onStaffInputEnter(s.id, 'sales')"
+                            :data-staff-sales="s.id"
+                            :disabled="!canEnterDailySales || (!s.present && !s.isOffDayReturn) || isDayClosed"
+                            :readonly="isDayClosed"
+                            class="staff-formal-input is-mobile-triple is-sales tabular-num"
+                            :class="{ 'is-return': s.isOffDayReturn }"
+                            :placeholder="!s.present && !s.isOffDayReturn ? '—' : '0'"
+                            :aria-label="s.name + ' - ' + (s.isOffDayReturn ? t('dailyOps.return.ariaLabel') : t('dailyOps.col.sales'))"
+                          >
+                        </div>
+                      </div>
+
+                      <div class="staff-cc-input-col">
+                        <label class="staff-cc-field-label">{{ t('dailyOps.col.atv') }}</label>
+                        <input
+                          type="number"
+                          min="0"
+                          step="any"
+                          inputmode="decimal"
+                          lang="en"
+                          dir="ltr"
+                          :value="(!s.present || s.atv === 0) ? '' : s.atv"
+                          @focus="$event.target.select()"
+                          @input="updateStaffField(s.id, 'atv', $event.target.value)"
+                          @keydown.enter.prevent="onStaffInputEnter(s.id, 'atv')"
+                          :data-staff-atv="s.id"
+                          :disabled="!canEnterDailySales || !s.present || isDayClosed"
+                          :readonly="isDayClosed"
+                          class="staff-formal-input is-mobile-triple is-metric tabular-num"
+                          :placeholder="!s.present ? '—' : '0'"
+                          :aria-label="s.name + ' - ' + t('dailyOps.col.atv')"
+                        >
+                      </div>
+
+                      <div class="staff-cc-input-col">
+                        <label class="staff-cc-field-label">{{ t('dailyOps.col.upt') }}</label>
+                        <input
+                          type="number"
+                          min="0"
+                          step="any"
+                          inputmode="decimal"
+                          lang="en"
+                          dir="ltr"
+                          :value="(!s.present || s.upt === 0) ? '' : s.upt"
+                          @focus="$event.target.select()"
+                          @input="updateStaffField(s.id, 'upt', $event.target.value)"
+                          @keydown.enter.prevent="onStaffInputEnter(s.id, 'upt')"
+                          :data-staff-upt="s.id"
+                          :disabled="!canEnterDailySales || !s.present || isDayClosed"
+                          :readonly="isDayClosed"
+                          class="staff-formal-input is-mobile-triple is-metric tabular-num"
+                          :placeholder="!s.present ? '—' : '0'"
+                          :aria-label="s.name + ' - ' + t('dailyOps.col.upt')"
+                        >
+                      </div>
+                    </div>
+
+                    <!-- أسفل البطاقة: الفواتير والقطع المستنتجة + نسبة الإنجاز + شريط التقدم المصغّر -->
+                    <div class="staff-cc-meta-row">
+                      <span v-if="s.present && s.hasDerived" class="staff-derived-inline tabular-num">
+                        {{ t('dailyOps.derivedInline', '', { inv: formatNum(s.derivedInvoices), pcs: formatNum(s.derivedPieces) }) }}
+                      </span>
+                      <span v-else-if="!s.present" class="staff-derived-muted">{{ t('dailyOps.return.lockedHint') }}</span>
+                      <span v-else class="staff-derived-muted">—</span>
+
+                      <div class="staff-cc-ach-inline tabular-num">
+                        <span
+                          v-if="s.present"
+                          class="staff-cc-pct-sm"
+                          :class="s.pct >= 100 ? 'is-good' : s.pct >= 70 ? 'is-warn' : s.pct > 0 ? 'is-low' : 'is-zero'"
+                        >{{ s.pct.toFixed(0) }}%</span>
+                        <span v-else-if="s.isOffDayReturn" class="staff-cc-pct-sm is-return-val" dir="ltr">{{ formatSAR(s.sales) }}</span>
+                      </div>
+                    </div>
+
+                    <div v-if="s.present" class="staff-micro-bar staff-cc-bar" aria-hidden="true">
+                      <div
+                        class="staff-micro-fill"
+                        :class="s.championsTarget > 0 && s.championsPct >= 100 ? 'tone-champions' : s.pct >= 100 ? 'tone-good' : s.pct >= 70 ? 'tone-warn' : 'tone-low'"
+                        :style="{ width: Math.min(s.pct, 100) + '%' }"
+                      ></div>
+                    </div>
+                  </article>
+                </div>
+
+                <!-- ملخص الإجماليات أسفل القائمة على التابلت والجوال -->
+                <div class="staff-compact-totals" data-testid="staff-compact-totals">
+                  <div class="staff-ct-top">
+                    <div class="staff-ct-title">
+                      <span>{{ t('staffSection.totalsTitle') }}</span>
+                      <span class="staff-ct-present tabular-num">({{ t('dashboard.staff.table.presentCount', '', { count: presentCount }) }})</span>
+                    </div>
+                    <div class="staff-ct-sales tabular-num">{{ formatSAR(staffSalesTotal) }}</div>
+                  </div>
+                  <div class="staff-ct-tiers tabular-num">
+                    <span>{{ t('dailyOps.derivedInline', '', { inv: formatNum(branchInvoices), pcs: formatNum(branchPieces) }) }}</span>
+                    <span aria-hidden="true">·</span>
+                    <span>ATV: <strong>{{ formatSAR(branchATV) }}</strong></span>
+                    <span aria-hidden="true">·</span>
+                    <span>UPT: <strong>{{ branchUPT.toFixed(2) }}</strong></span>
+                  </div>
+                </div>
+              </div>
+            </template>
+          </section>
+
+          <!-- ============================================================
+               ⭐ v25.4.14: شريط الإجماليات المستنتجة لحظياً (للقراءة فقط) — أسفل قائمة الموظفين مباشرة
+               ============================================================ -->
+          <section
+            class="live-derived-strip card"
+            :class="{ 'is-legacy': dailyDerivedTotals.isLegacy }"
+            data-testid="live-derived-totals-strip"
+            :aria-label="t('dailyOps.derivedStrip.title')"
+          >
+            <div class="live-derived-head">
+              <span class="live-derived-title">{{ t('dailyOps.derivedStrip.title') }}</span>
+              <span
+                class="live-derived-badge"
+                :class="dailyDerivedTotals.isLegacy ? 'is-legacy' : 'is-auto'"
+                data-testid="live-derived-source-badge"
+              >
+                {{ dailyDerivedTotals.isLegacy ? t('dailyOps.derivedStrip.legacyBadge') : t('dailyOps.derivedStrip.autoBadge') }}
+              </span>
+            </div>
+            <div class="live-derived-grid tabular-num">
+              <div class="live-derived-cell is-primary">
+                <span class="live-derived-label">{{ t('dailyOps.derivedStrip.totalSales') }}</span>
+                <strong class="live-derived-val" data-testid="derived-total-sales">{{ formatSAR(branchSales) }}</strong>
+              </div>
+              <div class="live-derived-cell">
+                <span class="live-derived-label">{{ t('dailyOps.derivedStrip.invoices') }}</span>
+                <strong class="live-derived-val" data-testid="derived-total-invoices">{{ formatNum(branchInvoices) }}</strong>
+              </div>
+              <div class="live-derived-cell">
+                <span class="live-derived-label">{{ t('dailyOps.derivedStrip.pieces') }}</span>
+                <strong class="live-derived-val" data-testid="derived-total-pieces">{{ formatNum(branchPieces) }}</strong>
+              </div>
+              <div class="live-derived-cell">
+                <span class="live-derived-label">{{ t('dailyOps.derivedStrip.branchAtv') }}</span>
+                <strong class="live-derived-val" data-testid="derived-branch-atv">{{ formatSAR(branchATV) }}</strong>
+              </div>
+              <div class="live-derived-cell">
+                <span class="live-derived-label">{{ t('dailyOps.derivedStrip.branchUpt') }}</span>
+                <strong class="live-derived-val" data-testid="derived-branch-upt">{{ branchUPT.toFixed(2) }}</strong>
+              </div>
+            </div>
+          </section>
+
+          <!-- ============================================================
+               ⭐ v25.4.14: بطاقة إنجاز اليوم المضغوطة والاختصارات للجوال (أسفل جدول الموظفين)
+               ============================================================ -->
+          <div class="field-ops-mobile-wrap field-ops-mobile-bottom" data-testid="mobile-field-ops">
+            <!-- بطاقة إنجاز اليوم المضغوطة (حلقة دائرية + إجمالي اليوم + الفارق + 3 شارات تارجت + مؤشرات مستنتجة للقراءة فقط) -->
             <section class="field-ops-hero-card" data-testid="mobile-field-hero">
               <div class="field-ops-hero-main">
                 <div class="field-ops-ring-wrap" :aria-label="t('fieldOps.todayProgress')">
@@ -1767,47 +2272,18 @@
                 </span>
               </div>
 
-              <!-- ⭐ v25.4.4: حقلا الفواتير والقطع ظاهران دائماً أسفل مستويات التارجت + سطر ATV/UPT لحظي -->
-              <div class="field-ops-quick-ops" data-testid="mobile-quick-ops-row">
-                <div class="field-ops-quick-field">
-                  <label class="field-ops-quick-label" for="mobile-hero-invoices-input">{{ t('heroKpi.ops.invoices') }}</label>
-                  <input
-                    id="mobile-hero-invoices-input"
-                    data-testid="mobile-invoices-input"
-                    type="number"
-                    min="0"
-                    inputmode="numeric"
-                    lang="en"
-                    dir="ltr"
-                    :value="branchInvoicesInput === 0 ? '' : branchInvoicesInput"
-                    @focus="$event.target.select()"
-                    @input="branchInvoicesInput = Number($event.target.value) || 0"
-                    :disabled="!canEnterDailySales"
-                    class="field-ops-quick-input is-invoices tabular-num"
-                    placeholder="0"
-                  >
-                </div>
-                <div class="field-ops-quick-field">
-                  <label class="field-ops-quick-label" for="mobile-hero-pieces-input">{{ t('heroKpi.ops.pieces') }}</label>
-                  <input
-                    id="mobile-hero-pieces-input"
-                    data-testid="mobile-pieces-input"
-                    type="number"
-                    min="0"
-                    inputmode="numeric"
-                    lang="en"
-                    dir="ltr"
-                    :value="branchPiecesInput === 0 ? '' : branchPiecesInput"
-                    @focus="$event.target.select()"
-                    @input="branchPiecesInput = Number($event.target.value) || 0"
-                    :disabled="!canEnterDailySales"
-                    class="field-ops-quick-input is-pieces tabular-num"
-                    placeholder="0"
-                  >
-                </div>
-              </div>
-
+              <!-- مؤشرات مستنتجة للقراءة فقط (تم إلغاء الإدخال اليدوي للفواتير والقطع) -->
               <div class="field-ops-live-ratios tabular-num" data-testid="mobile-ops-atv-upt">
+                <span class="field-ops-ratio-item">
+                  <span class="field-ops-ratio-k">{{ t('heroKpi.ops.invoices') }}:</span>
+                  <strong class="field-ops-ratio-v" data-testid="mobile-invoices-value">{{ formatNum(branchInvoices) }}</strong>
+                </span>
+                <span class="field-ops-tier-sep" aria-hidden="true">·</span>
+                <span class="field-ops-ratio-item">
+                  <span class="field-ops-ratio-k">{{ t('heroKpi.ops.pieces') }}:</span>
+                  <strong class="field-ops-ratio-v" data-testid="mobile-pieces-value">{{ formatNum(branchPieces) }}</strong>
+                </span>
+                <span class="field-ops-tier-sep" aria-hidden="true">·</span>
                 <span class="field-ops-ratio-item">
                   <span class="field-ops-ratio-k">{{ t('heroKpi.ops.atv') }}:</span>
                   <strong class="field-ops-ratio-v" data-testid="mobile-atv-value">{{ formatSAR(branchATV) }}</strong>
@@ -1833,7 +2309,7 @@
               </div>
             </section>
 
-            <!-- 3. شريط الاختصارات الأفقي السريع (4 أزرار كبسولية >= 40px تحلّ محل الشريط العائم على الجوال) -->
+            <!-- شريط الاختصارات الأفقي السريع -->
             <div class="field-ops-shortcuts" role="toolbar" :aria-label="t('dock.ariaLabel')" data-testid="mobile-daily-shortcuts">
               <button
                 type="button"
@@ -1879,10 +2355,10 @@
           </div>
 
           <!-- ============================================================
-               ⭐ v25.3.16: بطاقة البطل الموحدة (Unified Hero KPI Card)
+               ⭐ v25.4.14: بطاقة التارجت اليومي، التوزيع التلقائي، المبيعات الإضافية، الوتيرة الشهرية، وإغلاق اليومية
                ============================================================ -->
           <section class="hero-kpi-card" :class="{ 'is-mobile-collapsed': !mobileHeroDetailsOpen }" data-testid="hero-kpi-card" :aria-label="t('heroKpi.totalToday')">
-            <!-- الطبقة 1: الرقم البطل + شارة الحالة المدمجة + أدوات التحكم السريعة -->
+            <!-- الطبقة 1: الرقم البطل + شارة الحالة المدمجة + أدوات التارجت وإغلاق اليومية -->
             <div class="hero-kpi-header">
               <div class="hero-kpi-primary">
                 <div class="hero-kpi-kicker-row">
@@ -1919,7 +2395,13 @@
                   </span>
                 </div>
                 <div class="hero-quick-controls">
-                  <span class="hero-autodist-hint">{{ t('dashboard.staff.actions.autoDistHint') }}</span>
+                  <button
+                    type="button"
+                    @click="manualAutoDistributeCurrentDay"
+                    :disabled="!canEditTarget || isDayClosed || isPastDateLocked || branchStaff.length === 0"
+                    class="btn-ghost btn-sm"
+                    data-testid="btn-auto-distribute"
+                  >{{ t('dashboard.staff.actions.autoDistribute') }}</button>
                   <button
                     type="button"
                     data-action="close-day"
@@ -2046,7 +2528,43 @@
               </div>
             </div>
 
-            <!-- حقل المبيعات العامة بدون موظف (مدمج ونظيف دون إهدار مساحة) -->
+            <!-- زر طي/إظهار تعديل التارجت الفردي للموظفين (للحفاظ على بساطة جدول الإدخال العلوي) -->
+            <div v-if="branchStaff.length > 0 && canEditTarget" class="per-staff-targets-wrap">
+              <button
+                type="button"
+                class="per-staff-targets-toggle"
+                @click="showPerStaffTargets = !showPerStaffTargets"
+                :aria-expanded="showPerStaffTargets"
+                data-testid="toggle-per-staff-targets-btn"
+              >
+                <span>{{ showPerStaffTargets ? t('dailyOps.targets.hidePerStaffToggle') : t('dailyOps.targets.editPerStaffToggle') }}</span>
+                <span aria-hidden="true">{{ showPerStaffTargets ? '▲' : '▼' }}</span>
+              </button>
+              <div v-if="showPerStaffTargets" class="per-staff-targets-grid" data-testid="per-staff-targets-panel">
+                <div v-for="s in branchStaffSorted" :key="'tgt-' + s.id" class="per-staff-target-row" :class="{ 'is-absent': !s.present }">
+                  <div class="pst-name-col">
+                    <span class="pst-name">{{ s.name }}</span>
+                    <span v-if="!s.present" class="pst-off-tag">{{ t('dailyOps.offDay.badge') }}</span>
+                  </div>
+                  <div class="pst-inputs-col">
+                    <label class="pst-field">
+                      <span>{{ t('staffSection.tier.basic') }}</span>
+                      <input type="number" min="0" inputmode="decimal" :value="s.target === 0 ? '' : Math.round(s.target)" @input="updateStaffField(s.id, 'target', $event.target.value)" :disabled="!canEditTarget || !s.present" class="staff-formal-input is-compact tabular-num" placeholder="0">
+                    </label>
+                    <label class="pst-field">
+                      <span>{{ t('staffSection.tier.challenge') }}</span>
+                      <input type="number" min="0" inputmode="decimal" :value="s.heroesTarget === 0 ? '' : Math.round(s.heroesTarget)" @input="updateStaffField(s.id, 'heroesTarget', $event.target.value)" :disabled="!canEditTarget || !s.present" class="staff-formal-input is-compact tabular-num" placeholder="0">
+                    </label>
+                    <label class="pst-field">
+                      <span>{{ t('staffSection.tier.champions') }}</span>
+                      <input type="number" min="0" inputmode="decimal" :value="s.championsTarget === 0 ? '' : Math.round(s.championsTarget)" @input="updateStaffField(s.id, 'championsTarget', $event.target.value)" :disabled="!canEditTarget || !s.present" class="staff-formal-input is-compact tabular-num" placeholder="0">
+                    </label>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- حقل المبيعات العامة بدون موظف -->
             <div v-if="canEnterDailySales || branchManualExtra > 0" class="hero-manual-extra-row">
               <label class="hero-manual-extra-label" for="hero-manual-extra-input">{{ t('dashboard.target.manualExtraLabel') }}</label>
               <input
@@ -2063,42 +2581,19 @@
               >
             </div>
 
-            <!-- الطبقة 3: شريط التميز التشغيلي والوتيرة الشهرية (Operational Excellence & Pace Bar) -->
+            <!-- الطبقة 3: مؤشرات الكفاءة المستنتجة للقراءة فقط + الوتيرة الشهرية (MTD) -->
             <div class="hero-ops-bar" data-testid="hero-ops-bar">
-              <!-- الفواتير + القطع + ATV + UPT (2x2 على الجوال، صف واحد متزن على الكمبيوتر) -->
               <div class="hero-ops-core">
-                <div class="hero-ops-field">
-                  <label class="hero-ops-label" for="hero-invoices-input">{{ t('heroKpi.ops.invoices') }}</label>
-                  <input
-                    id="hero-invoices-input"
-                    data-testid="hero-invoices-input"
-                    type="number"
-                    min="0"
-                    inputmode="numeric"
-                    :value="branchInvoicesInput === 0 ? '' : branchInvoicesInput"
-                    @focus="$event.target.select()"
-                    @input="branchInvoicesInput = Number($event.target.value) || 0"
-                    :disabled="!canEnterDailySales"
-                    class="hero-ops-input is-invoices tabular-num"
-                    placeholder="0"
-                  >
+                <div class="hero-ops-metric">
+                  <span class="hero-ops-metric-label">{{ t('dailyOps.derivedStrip.invoices') }}</span>
+                  <div class="hero-ops-metric-val tabular-num" data-testid="hero-invoices-value">{{ formatNum(branchInvoices) }}</div>
+                  <span class="hero-ops-metric-sub">{{ dailyDerivedTotals.isLegacy ? t('dashboard.staff.table.total') : 'Σ' }}</span>
                 </div>
 
-                <div class="hero-ops-field">
-                  <label class="hero-ops-label" for="hero-pieces-input">{{ t('heroKpi.ops.pieces') }}</label>
-                  <input
-                    id="hero-pieces-input"
-                    data-testid="hero-pieces-input"
-                    type="number"
-                    min="0"
-                    inputmode="numeric"
-                    :value="branchPiecesInput === 0 ? '' : branchPiecesInput"
-                    @focus="$event.target.select()"
-                    @input="branchPiecesInput = Number($event.target.value) || 0"
-                    :disabled="!canEnterDailySales"
-                    class="hero-ops-input is-pieces tabular-num"
-                    placeholder="0"
-                  >
+                <div class="hero-ops-metric">
+                  <span class="hero-ops-metric-label">{{ t('dailyOps.derivedStrip.pieces') }}</span>
+                  <div class="hero-ops-metric-val tabular-num" data-testid="hero-pieces-value">{{ formatNum(branchPieces) }}</div>
+                  <span class="hero-ops-metric-sub">{{ dailyDerivedTotals.isLegacy ? t('dashboard.staff.table.total') : 'Σ' }}</span>
                 </div>
 
                 <div class="hero-ops-metric">
@@ -2117,7 +2612,7 @@
                 </div>
               </div>
 
-              <!-- الوتيرة الشهرية (MTD) مع حقلي تارجت الشهر ومبيعات الشهر وشريط التقدم المضغوط -->
+              <!-- الوتيرة الشهرية (MTD) -->
               <div class="hero-ops-mtd">
                 <div class="hero-mtd-top">
                   <div class="hero-mtd-title-wrap">
@@ -2186,431 +2681,6 @@
                 </div>
               </div>
             </div>
-          </section>
-
-          <!-- ============================================================
-               ⭐ v25.3.16: قسم أداء ومبيعات الموظفين (جدول تنفيذي هادئ >=1024px + بطاقات مدمجة <=1023px)
-               ============================================================ -->
-          <section class="staff-ops-section card" data-testid="staff-ops-section">
-            <!-- ترويسة القسم والأدوات + الفلتر السريع -->
-            <div class="staff-ops-header">
-              <div class="staff-ops-title-row">
-                <div class="staff-ops-title-group">
-                  <h3 class="staff-ops-title">{{ t('dashboard.staff.title') }}</h3>
-                  <span class="staff-ops-present-meta tabular-num">
-                    {{ t('dashboard.staff.table.presentCount', '', { count: presentCount }) }} / {{ branchStaff.length }}
-                  </span>
-                </div>
-                <div class="staff-ops-actions">
-                  <button
-                    type="button"
-                    data-action="close-day"
-                    @click.stop="forceCloseCurrentDay($event)"
-                    class="btn-close-day-action btn-sm staff-close-day-btn"
-                    :class="isDayClosed ? 'is-closed' : 'is-open'"
-                    :title="isDayClosed ? t('dayClose.tooltipClosedAdmin') : t('dayClose.tooltipOpen')"
-                  >
-                    <span v-if="!isDayClosed">🔒 {{ t('dayClose.closeBtn') }}</span>
-                    <span v-else>🔓 {{ t('dayClose.closedReopenBtn') }}</span>
-                  </button>
-                  <button type="button" @click="exportDailyExcel" :disabled="!selectedBranch || !canExport" class="btn-success-subtle btn-sm">{{ t('dashboard.staff.actions.excel') }}</button>
-                  <button type="button" @click="showCompareModal=true" class="btn-ghost btn-sm">{{ t('dashboard.staff.actions.compare') }}</button>
-                  <button type="button" @click="manualAutoDistributeCurrentDay" :disabled="!canEditTarget || isDayClosed || isPastDateLocked || branchStaff.length === 0" class="btn-ghost btn-sm" data-testid="btn-auto-distribute">{{ t('dashboard.staff.actions.autoDistribute') }}</button>
-                  <button type="button" @click="markAllPresent" :disabled="!canManageAttendance" class="btn-ghost btn-sm">{{ t('dashboard.staff.actions.markAllPresent') }}</button>
-                  <button type="button" @click="clearAllSales" :disabled="!canEnterDailySales" class="btn-danger-subtle btn-sm">{{ t('dashboard.staff.actions.clearAll') }}</button>
-                </div>
-              </div>
-
-              <!-- شريط الفلترة السريعة غير المدمّرة للعرض فقط -->
-              <div v-if="branchStaff.length > 0" class="staff-filter-bar" role="group" :aria-label="t('staffSection.filter.label')" data-testid="staff-filter-bar">
-                <button
-                  type="button"
-                  class="staff-filter-btn"
-                  :class="{ active: staffSalesFilter === 'all' }"
-                  :aria-pressed="staffSalesFilter === 'all'"
-                  @click="staffSalesFilter = 'all'"
-                >
-                  <span>{{ t('staffSection.filter.all') }}</span>
-                  <span class="staff-filter-count tabular-num">{{ staffFilterCounts.all }}</span>
-                </button>
-                <button
-                  type="button"
-                  class="staff-filter-btn"
-                  :class="{ active: staffSalesFilter === 'achieved' }"
-                  :aria-pressed="staffSalesFilter === 'achieved'"
-                  @click="staffSalesFilter = 'achieved'"
-                >
-                  <span>{{ t('staffSection.filter.achieved') }}</span>
-                  <span class="staff-filter-count tabular-num">{{ staffFilterCounts.achieved }}</span>
-                </button>
-                <button
-                  type="button"
-                  class="staff-filter-btn"
-                  :class="{ active: staffSalesFilter === 'remaining' }"
-                  :aria-pressed="staffSalesFilter === 'remaining'"
-                  @click="staffSalesFilter = 'remaining'"
-                >
-                  <span>{{ t('staffSection.filter.remaining') }}</span>
-                  <span class="staff-filter-count tabular-num">{{ staffFilterCounts.remaining }}</span>
-                </button>
-              </div>
-            </div>
-
-            <!-- حالة عدم وجود موظفين في الفرع -->
-            <div v-if="branchStaff.length === 0" class="staff-empty-notice">{{ t('dashboard.staff.empty') }}</div>
-
-            <!-- حالة فلتر بدون نتائج مطابقة -->
-            <div v-else-if="filteredStaffRows.length === 0" class="staff-filter-empty">
-              <span>{{ t('staffSection.emptyFilter') }}</span>
-              <button type="button" class="btn-ghost btn-sm" @click="staffSalesFilter = 'all'">{{ t('staffSection.showAllBtn') }}</button>
-            </div>
-
-            <template v-else>
-              <!-- 1) تصميم الكمبيوتر (min-width: 1024px): جدول تنفيذي هادئ بلا ضوضاء بصرية -->
-              <div class="staff-desktop-view" data-testid="staff-desktop-table">
-                <table class="staff-exec-table">
-                  <thead>
-                    <tr>
-                      <th class="col-att">{{ t('dashboard.staff.table.attendance') }}</th>
-                      <th class="col-emp">{{ t('dashboard.staff.table.employee') }}</th>
-                      <th class="col-num">{{ t('heroKpi.target.basic') }}</th>
-                      <th class="col-num">{{ t('heroKpi.target.challenge') }}</th>
-                      <th class="col-num">{{ t('heroKpi.target.champions') }}</th>
-                      <th class="col-sales">{{ t('dashboard.staff.table.sales') }}</th>
-                      <th class="col-ach">{{ t('staffSection.col.achievement') }}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <tr v-for="s in filteredPaginatedStaff" :key="s.id" :class="['staff-exec-row', s.present ? 'is-present' : 'is-absent']">
-                      <td class="col-att">
-                        <button
-                          type="button"
-                          @click="toggleAttendance(s.id)"
-                          :disabled="!canManageAttendance"
-                          :class="['attendance-pill-btn', s.present ? 'is-present' : 'is-absent']"
-                          :title="s.present ? t('monitor.presentTooltip') : t('monitor.absentTooltip')"
-                        >
-                          {{ s.present ? t('monitor.presentBadge') : t('monitor.absentBadge') }}
-                        </button>
-                      </td>
-                      <td class="col-emp">
-                        <div class="staff-emp-cell">
-                          <div class="avatar-wrapper">
-                            <div class="staff-avatar small">
-                              <img v-if="getStaffPhoto(s.id)" :src="getStaffPhoto(s.id)" :alt="s.name">
-                              <span v-else>{{ s.name.charAt(0) }}</span>
-                            </div>
-                            <label class="avatar-upload-btn" :title="t('dashboard.staff.avatar.uploadTitle', '', { name: s.name })">
-                              📷
-                              <input type="file" accept="image/*" @change="uploadStaffPhoto(s.id, $event)" style="display:none;">
-                            </label>
-                          </div>
-                          <div class="staff-emp-info">
-                            <div class="staff-emp-name-line">
-                              <span class="staff-emp-name">{{ s.name }}</span>
-                              <span v-if="s.isTop" class="staff-top-crown" aria-hidden="true">🏆</span>
-                            </div>
-                            <span class="staff-emp-role">{{ jobTitleLabel(s.jobTitle) }}</span>
-                            <div class="staff-micro-bar" aria-hidden="true">
-                              <div
-                                class="staff-micro-fill"
-                                :class="s.championsTarget > 0 && s.championsPct >= 100 ? 'tone-champions' : s.pct >= 100 ? 'tone-good' : s.pct >= 70 ? 'tone-warn' : 'tone-low'"
-                                :style="{ width: Math.min(s.pct, 100) + '%' }"
-                              ></div>
-                            </div>
-                          </div>
-                        </div>
-                      </td>
-                      <td class="col-num">
-                        <input
-                          type="number"
-                          min="0"
-                          inputmode="decimal"
-                          :value="s.target === 0 ? '' : Math.round(s.target)"
-                          @focus="$event.target.select()"
-                          @input="updateStaffField(s.id, 'target', $event.target.value)"
-                          :disabled="!canEditTarget"
-                          class="staff-quiet-target-input tabular-num"
-                          placeholder="0"
-                          :aria-label="s.name + ' - ' + t('heroKpi.target.basic')"
-                        >
-                      </td>
-                      <td class="col-num">
-                        <input
-                          type="number"
-                          min="0"
-                          inputmode="decimal"
-                          :value="s.heroesTarget === 0 ? '' : Math.round(s.heroesTarget)"
-                          @focus="$event.target.select()"
-                          @input="updateStaffField(s.id, 'heroesTarget', $event.target.value)"
-                          :disabled="!canEditTarget"
-                          class="staff-quiet-target-input tabular-num"
-                          placeholder="0"
-                          :aria-label="s.name + ' - ' + t('heroKpi.target.challenge')"
-                        >
-                      </td>
-                      <td class="col-num">
-                        <input
-                          type="number"
-                          min="0"
-                          inputmode="decimal"
-                          :value="s.championsTarget === 0 ? '' : Math.round(s.championsTarget)"
-                          @focus="$event.target.select()"
-                          @input="updateStaffField(s.id, 'championsTarget', $event.target.value)"
-                          :disabled="!canEditTarget"
-                          class="staff-quiet-target-input tabular-num"
-                          placeholder="0"
-                          :aria-label="s.name + ' - ' + t('heroKpi.target.champions')"
-                        >
-                      </td>
-                      <td class="col-sales">
-                        <input
-                          type="number"
-                          min="0"
-                          step="any"
-                          inputmode="decimal"
-                          :value="s.sales === 0 ? '' : s.sales"
-                          @focus="$event.target.select()"
-                          @input="updateStaffField(s.id, 'sales', $event.target.value)"
-                          @keydown.enter.prevent="onSalesEnter(s.id)"
-                          :data-staff-sales="s.id"
-                          :disabled="!canEnterDailySales || !s.present || isDayClosed"
-                          :readonly="isDayClosed"
-                          class="sales-input staff-focal-sales-input tabular-num"
-                          :placeholder="isDayClosed ? t('monitor.dayClosedPlaceholder') : t('monitor.salesPlaceholder')"
-                          :aria-label="s.name + ' - ' + t('dashboard.staff.table.sales')"
-                        >
-                      </td>
-                      <td class="col-ach">
-                        <div class="staff-ach-cell">
-                          <div class="staff-ach-top">
-                            <span
-                              class="staff-ach-pct tabular-num"
-                              :class="s.pct >= 100 ? 'is-good' : s.pct >= 70 ? 'is-warn' : s.pct > 0 ? 'is-low' : 'is-zero'"
-                            >{{ s.pct.toFixed(0) }}%</span>
-                            <span class="staff-tier-badge" :class="'tier-' + getStaffTierMeta(s).tone">{{ getStaffTierMeta(s).label }}</span>
-                            <button
-                              type="button"
-                              class="staff-quick-edit-trigger"
-                              @click="openStaffQuickEdit(s)"
-                              :title="t('staffSheet.quickEditBtnTitle')"
-                              :aria-label="t('staffSheet.quickEditBtnTitle') + ' — ' + s.name"
-                              data-testid="staff-quick-edit-desktop-btn"
-                            >
-                              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                                <path d="M12 20h9" />
-                                <path d="M16.5 3.5a2.121 2.121 0 1 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
-                              </svg>
-                            </button>
-                          </div>
-                          <div class="staff-ach-sub tabular-num">
-                            <span v-if="s.heroesTarget > 0">{{ t('staffSection.tier.challenge') }} {{ s.heroesPct.toFixed(0) }}%</span>
-                            <span v-if="s.heroesTarget > 0 && s.championsTarget > 0" aria-hidden="true">·</span>
-                            <span v-if="s.championsTarget > 0">{{ t('staffSection.tier.champions') }} {{ s.championsPct.toFixed(0) }}%</span>
-                          </div>
-                        </div>
-                      </td>
-                    </tr>
-                  </tbody>
-                  <!-- صف الإجماليات يحسب دائماً كامل موظفي الفرع دون أي تأثر بالفلتر البصري -->
-                  <tfoot data-testid="staff-totals-footer">
-                    <tr class="staff-exec-totals">
-                      <td colspan="2" class="totals-label-cell">
-                        {{ t('dashboard.staff.table.total') }}
-                        <span class="totals-present-sub tabular-num">({{ t('dashboard.staff.table.presentCount', '', { count: presentCount }) }})</span>
-                      </td>
-                      <td class="col-num totals-target tabular-num">{{ formatSAR(staffTargetTotal) }}</td>
-                      <td class="col-num totals-target tabular-num">{{ formatSAR(staffHeroesTargetTotal) }}</td>
-                      <td class="col-num totals-target tabular-num">{{ formatSAR(staffChampionsTargetTotal) }}</td>
-                      <td class="col-sales totals-sales tabular-num">{{ formatSAR(staffSalesTotal) }}</td>
-                      <td class="col-ach totals-pct tabular-num">
-                        <span :class="staffTargetTotal && (staffSalesTotal/staffTargetTotal*100) >= 100 ? 'is-good' : staffTargetTotal && (staffSalesTotal/staffTargetTotal*100) >= 70 ? 'is-warn' : staffTargetTotal ? 'is-low' : 'is-zero'">
-                          {{ staffTargetTotal ? ((staffSalesTotal/staffTargetTotal)*100).toFixed(0) : 0 }}%
-                        </span>
-                        <span class="totals-sub-pcts">
-                          {{ staffHeroesTargetTotal ? ((staffSalesTotal/staffHeroesTargetTotal)*100).toFixed(0) : 0 }}% · {{ staffChampionsTargetTotal ? ((staffSalesTotal/staffChampionsTargetTotal)*100).toFixed(0) : 0 }}%
-                        </span>
-                      </td>
-                    </tr>
-                  </tfoot>
-                </table>
-
-                <div v-if="filteredTotalStaffPages > 1" class="staff-pagination-bar">
-                  <button type="button" @click="staffPage = Math.max(1, staffPage - 1)" :disabled="staffPage === 1" class="btn-ghost btn-sm">{{ t('dashboard.staff.pagination.prev') }}</button>
-                  <span class="staff-page-indicator tabular-num">{{ t('dashboard.staff.pagination.page', '', { current: staffPage, total: filteredTotalStaffPages }) }}</span>
-                  <button type="button" @click="staffPage = Math.min(filteredTotalStaffPages, staffPage + 1)" :disabled="staffPage === filteredTotalStaffPages" class="btn-ghost btn-sm">{{ t('dashboard.staff.pagination.next') }}</button>
-                </div>
-              </div>
-
-              <!-- 2) تصميم التابلت والجوال (max-width: 1023px — يشمل iPad Mini 768px والجوال حتى 360px): بطاقات موظفين انسيابية -->
-              <div class="staff-compact-view" data-testid="staff-compact-cards">
-                <div class="staff-compact-grid">
-                  <article
-                    v-for="s in filteredBranchStaffSorted"
-                    :key="'compact-' + s.id"
-                    :class="['staff-compact-card', s.present ? 'is-present' : 'is-absent']"
-                  >
-                    <!-- أعلى البطاقة: الموظف + الدور | زر الحضور في الطرف الآخر -->
-                    <div class="staff-cc-head">
-                      <div class="staff-cc-identity">
-                        <div class="avatar-wrapper">
-                          <div class="staff-avatar small">
-                            <img v-if="getStaffPhoto(s.id)" :src="getStaffPhoto(s.id)" :alt="s.name">
-                            <span v-else>{{ s.name.charAt(0) }}</span>
-                          </div>
-                          <label class="avatar-upload-btn" :title="t('dashboard.staff.avatar.uploadTitle', '', { name: s.name })">
-                            📷
-                            <input type="file" accept="image/*" @change="uploadStaffPhoto(s.id, $event)" style="display:none;">
-                          </label>
-                        </div>
-                        <div class="staff-cc-name-wrap">
-                          <div class="staff-emp-name-line">
-                            <span class="staff-emp-name">{{ s.name }}</span>
-                            <span v-if="s.isTop" class="staff-top-crown" aria-hidden="true">🏆</span>
-                          </div>
-                          <span class="staff-emp-role">{{ jobTitleLabel(s.jobTitle) }}</span>
-                        </div>
-                      </div>
-                      <div class="staff-cc-head-actions">
-                        <button
-                          type="button"
-                          class="staff-quick-edit-trigger staff-cc-edit-btn"
-                          @click="openStaffQuickEdit(s)"
-                          :title="t('staffSheet.quickEditBtnTitle')"
-                          :aria-label="t('staffSheet.quickEditBtnTitle') + ' — ' + s.name"
-                          data-testid="staff-quick-edit-btn"
-                        >
-                          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                            <path d="M12 20h9" />
-                            <path d="M16.5 3.5a2.121 2.121 0 1 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
-                          </svg>
-                        </button>
-                        <button
-                          type="button"
-                          @click="toggleAttendance(s.id)"
-                          :disabled="!canManageAttendance"
-                          :class="['attendance-pill-btn staff-cc-att-btn', s.present ? 'is-present' : 'is-absent']"
-                          :title="s.present ? t('monitor.presentTooltip') : t('monitor.absentTooltip')"
-                        >
-                          {{ s.present ? t('monitor.presentBadge') : t('monitor.absentBadge') }}
-                        </button>
-                      </div>
-                    </div>
-
-                    <!-- الوسط (بؤرة التركيز): حقل إدخال المبيعات (>=42px) + نسبة الإنجاز + شارة المستوى + شريط التقدم المصغّر -->
-                    <div class="staff-cc-focus">
-                      <div class="staff-cc-sales-wrap">
-                        <input
-                          type="number"
-                          min="0"
-                          step="any"
-                          inputmode="decimal"
-                          lang="en"
-                          dir="ltr"
-                          :value="s.sales === 0 ? '' : s.sales"
-                          @focus="$event.target.select()"
-                          @input="updateStaffField(s.id, 'sales', $event.target.value)"
-                          @keydown.enter.prevent="onSalesEnter(s.id)"
-                          :data-staff-sales="s.id"
-                          :disabled="!canEnterDailySales || !s.present || isDayClosed"
-                          :readonly="isDayClosed"
-                          class="sales-input staff-cc-sales-input tabular-num"
-                          :placeholder="isDayClosed ? t('monitor.dayClosedPlaceholder') : t('monitor.salesPlaceholder')"
-                          :aria-label="s.name + ' - ' + t('dashboard.staff.mobile.salesLabel')"
-                        >
-                      </div>
-                      <div class="staff-cc-ach">
-                        <span
-                          class="staff-cc-pct tabular-num"
-                          :class="s.pct >= 100 ? 'is-good' : s.pct >= 70 ? 'is-warn' : s.pct > 0 ? 'is-low' : 'is-zero'"
-                        >{{ s.pct.toFixed(0) }}%</span>
-                        <span class="staff-tier-badge" :class="'tier-' + getStaffTierMeta(s).tone">{{ getStaffTierMeta(s).label }}</span>
-                      </div>
-                    </div>
-
-                    <div class="staff-micro-bar staff-cc-bar" aria-hidden="true">
-                      <div
-                        class="staff-micro-fill"
-                        :class="s.championsTarget > 0 && s.championsPct >= 100 ? 'tone-champions' : s.pct >= 100 ? 'tone-good' : s.pct >= 70 ? 'tone-warn' : 'tone-low'"
-                        :style="{ width: Math.min(s.pct, 100) + '%' }"
-                      ></div>
-                    </div>
-
-                    <!-- أسفل البطاقة: سطر مضغوط هادئ لقيم التارجت الثلاث بأرقام إنجليزية قياسية (en-US: 0-9) -->
-                    <div class="staff-cc-targets-line" data-testid="staff-card-targets-footer">
-                      <div class="staff-cc-titem">
-                        <span class="staff-cc-tlabel">{{ t('staffSection.tier.basic') }}</span>
-                        <input
-                          type="text"
-                          inputmode="numeric"
-                          lang="en"
-                          dir="ltr"
-                          :value="s.target === 0 ? '' : formatNum(Math.round(s.target))"
-                          @focus="$event.target.select()"
-                          @input="updateStaffField(s.id, 'target', $event.target.value)"
-                          :disabled="!canEditTarget"
-                          class="staff-cc-tinput tabular-num"
-                          placeholder="0"
-                          :aria-label="s.name + ' - ' + t('heroKpi.target.basic')"
-                        >
-                      </div>
-                      <span class="staff-cc-tsep" aria-hidden="true">•</span>
-                      <div class="staff-cc-titem">
-                        <span class="staff-cc-tlabel">{{ t('staffSection.tier.challenge') }}</span>
-                        <input
-                          type="text"
-                          inputmode="numeric"
-                          lang="en"
-                          dir="ltr"
-                          :value="s.heroesTarget === 0 ? '' : formatNum(Math.round(s.heroesTarget))"
-                          @focus="$event.target.select()"
-                          @input="updateStaffField(s.id, 'heroesTarget', $event.target.value)"
-                          :disabled="!canEditTarget"
-                          class="staff-cc-tinput tabular-num"
-                          placeholder="0"
-                          :aria-label="s.name + ' - ' + t('heroKpi.target.challenge')"
-                        >
-                      </div>
-                      <span class="staff-cc-tsep" aria-hidden="true">•</span>
-                      <div class="staff-cc-titem">
-                        <span class="staff-cc-tlabel">{{ t('staffSection.tier.champions') }}</span>
-                        <input
-                          type="text"
-                          inputmode="numeric"
-                          lang="en"
-                          dir="ltr"
-                          :value="s.championsTarget === 0 ? '' : formatNum(Math.round(s.championsTarget))"
-                          @focus="$event.target.select()"
-                          @input="updateStaffField(s.id, 'championsTarget', $event.target.value)"
-                          :disabled="!canEditTarget"
-                          class="staff-cc-tinput tabular-num"
-                          placeholder="0"
-                          :aria-label="s.name + ' - ' + t('heroKpi.target.champions')"
-                        >
-                      </div>
-                    </div>
-                  </article>
-                </div>
-
-                <!-- ملخص الإجماليات أسفل القائمة على التابلت والجوال (دائماً كامل الموظفين دون تأثر بالفلتر) -->
-                <div class="staff-compact-totals" data-testid="staff-compact-totals">
-                  <div class="staff-ct-top">
-                    <div class="staff-ct-title">
-                      <span>{{ t('staffSection.totalsTitle') }}</span>
-                      <span class="staff-ct-present tabular-num">({{ t('dashboard.staff.table.presentCount', '', { count: presentCount }) }})</span>
-                    </div>
-                    <div class="staff-ct-sales tabular-num">{{ formatSAR(staffSalesTotal) }}</div>
-                  </div>
-                  <div class="staff-ct-tiers tabular-num">
-                    <span>{{ t('staffSection.tier.basic') }}: <strong>{{ formatSAR(staffTargetTotal) }}</strong> ({{ staffTargetTotal ? ((staffSalesTotal/staffTargetTotal)*100).toFixed(0) : 0 }}%)</span>
-                    <span aria-hidden="true">·</span>
-                    <span>{{ t('staffSection.tier.challenge') }}: <strong>{{ formatSAR(staffHeroesTargetTotal) }}</strong> ({{ staffHeroesTargetTotal ? ((staffSalesTotal/staffHeroesTargetTotal)*100).toFixed(0) : 0 }}%)</span>
-                    <span aria-hidden="true">·</span>
-                    <span>{{ t('staffSection.tier.champions') }}: <strong>{{ formatSAR(staffChampionsTargetTotal) }}</strong> ({{ staffChampionsTargetTotal ? ((staffSalesTotal/staffChampionsTargetTotal)*100).toFixed(0) : 0 }}%)</span>
-                  </div>
-                </div>
-              </div>
-            </template>
           </section>
 
           <!-- ============================================================
@@ -3094,7 +3164,7 @@
                 <div class="sic-title-text">
                   <div class="sic-title-row">
                     <h3 class="sic-heading">{{ t('sic.title') }}</h3>
-                    <span class="sic-version-tag tabular-num">v25.4.13</span>
+                    <span class="sic-version-tag tabular-num">v25.4.14</span>
                   </div>
                   <p class="sic-subtitle">{{ t('sic.subtitle') }}</p>
                 </div>
@@ -9018,25 +9088,43 @@
               </div>
             </div>
 
-            <!-- 2) Hero Sales Numeric Input -->
+            <!-- 2) Hero Sales Numeric Input (+ Off-day Return toggle) -->
             <div class="samx-form-block">
               <div class="samx-field-head">
-                <label class="samx-field-label" for="samx-staff-hero-sales">{{ t('staffSheet.salesLabel') }}</label>
-                <span v-if="staffQuickEdit.target > 0" class="samx-field-hint tabular-num">
+                <label class="samx-field-label" for="samx-staff-hero-sales">
+                  {{ staffQuickEdit.attendanceStatus !== 'present' && staffQuickEdit.offDayReturn ? t('dailyOps.return.ariaLabel') : t('staffSheet.salesLabel') }}
+                </label>
+                <button
+                  v-if="staffQuickEdit.attendanceStatus !== 'present' && canEnterDailySales && !isDayClosed"
+                  type="button"
+                  class="staff-return-toggle-btn"
+                  :class="{ 'is-active': staffQuickEdit.offDayReturn }"
+                  @click="staffQuickEdit.offDayReturn = !staffQuickEdit.offDayReturn"
+                >
+                  {{ staffQuickEdit.offDayReturn ? t('dailyOps.return.removeBtn') : t('dailyOps.return.addBtn') }}
+                </button>
+                <span v-else-if="staffQuickEdit.target > 0" class="samx-field-hint tabular-num">
                   {{ t('staffSheet.targetLabel') }}: {{ formatSAR(staffQuickEdit.target) }}
                 </span>
               </div>
-              <div class="samx-hero-input-wrap" :class="{ 'is-disabled': !canEnterDailySales || staffQuickEdit.attendanceStatus !== 'present' || isDayClosed }">
+              <div
+                class="samx-hero-input-wrap"
+                :class="{
+                  'is-disabled': !canEnterDailySales || (staffQuickEdit.attendanceStatus !== 'present' && !staffQuickEdit.offDayReturn) || isDayClosed,
+                  'is-return': staffQuickEdit.attendanceStatus !== 'present' && staffQuickEdit.offDayReturn
+                }"
+              >
+                <span v-if="staffQuickEdit.attendanceStatus !== 'present' && staffQuickEdit.offDayReturn" class="staff-return-minus" aria-hidden="true">−</span>
                 <input
                   id="samx-staff-hero-sales"
-                  type="number"
+                  :type="staffQuickEdit.attendanceStatus !== 'present' && staffQuickEdit.offDayReturn ? 'text' : 'number'"
                   min="0"
                   step="any"
                   inputmode="decimal"
                   v-model="staffQuickEdit.sales"
                   @focus="$event.target.select()"
                   @keydown.enter.prevent="saveStaffQuickEdit()"
-                  :disabled="!canEnterDailySales || staffQuickEdit.attendanceStatus !== 'present' || isDayClosed"
+                  :disabled="!canEnterDailySales || (staffQuickEdit.attendanceStatus !== 'present' && !staffQuickEdit.offDayReturn) || isDayClosed"
                   class="samx-hero-num-input tabular-num"
                   placeholder="0"
                   data-testid="staff-sheet-sales-input"
@@ -9044,45 +9132,51 @@
                 <span class="samx-hero-input-cur">{{ currencySymbol }}</span>
               </div>
               <p v-if="isDayClosed" class="samx-field-warn">{{ t('staffSheet.closedNotice') }}</p>
-              <p v-else-if="staffQuickEdit.attendanceStatus !== 'present'" class="samx-field-note">{{ t('staffSheet.absentHint') }}</p>
+              <p v-else-if="staffQuickEdit.attendanceStatus !== 'present' && !staffQuickEdit.offDayReturn" class="samx-field-note">{{ t('staffSheet.absentHint') }}</p>
             </div>
 
-            <!-- 3) Compact 2-Column Row: Invoices & Pieces -->
+            <!-- 3) Per-staff ATV & UPT (auto-derives branch Invoices & Pieces) -->
             <div class="samx-form-block">
               <div class="samx-two-col-row">
                 <div class="samx-sub-field">
-                  <label class="samx-field-label" for="samx-staff-invoices">{{ t('staffSheet.invoicesLabel') }}</label>
+                  <label class="samx-field-label" for="samx-staff-atv">{{ t('dailyOps.col.atv') }}</label>
                   <input
-                    id="samx-staff-invoices"
+                    id="samx-staff-atv"
                     type="number"
                     min="0"
-                    step="1"
-                    inputmode="numeric"
-                    v-model="staffQuickEdit.invoices"
+                    step="any"
+                    inputmode="decimal"
+                    v-model="staffQuickEdit.atv"
                     @focus="$event.target.select()"
-                    :disabled="!canEnterDailySales || isDayClosed"
+                    :disabled="!canEnterDailySales || staffQuickEdit.attendanceStatus !== 'present' || isDayClosed"
                     class="samx-compact-num-input tabular-num"
-                    placeholder="0"
-                    data-testid="staff-sheet-invoices-input"
+                    :placeholder="staffQuickEdit.attendanceStatus !== 'present' ? '—' : '0'"
+                    data-testid="staff-sheet-atv-input"
                   >
                 </div>
                 <div class="samx-sub-field">
-                  <label class="samx-field-label" for="samx-staff-pieces">{{ t('staffSheet.piecesLabel') }}</label>
+                  <label class="samx-field-label" for="samx-staff-upt">{{ t('dailyOps.col.upt') }}</label>
                   <input
-                    id="samx-staff-pieces"
+                    id="samx-staff-upt"
                     type="number"
                     min="0"
-                    step="1"
-                    inputmode="numeric"
-                    v-model="staffQuickEdit.pieces"
+                    step="any"
+                    inputmode="decimal"
+                    v-model="staffQuickEdit.upt"
                     @focus="$event.target.select()"
-                    :disabled="!canEnterDailySales || isDayClosed"
+                    :disabled="!canEnterDailySales || staffQuickEdit.attendanceStatus !== 'present' || isDayClosed"
                     class="samx-compact-num-input tabular-num"
-                    placeholder="0"
-                    data-testid="staff-sheet-pieces-input"
+                    :placeholder="staffQuickEdit.attendanceStatus !== 'present' ? '—' : '0'"
+                    data-testid="staff-sheet-upt-input"
                   >
                 </div>
               </div>
+              <p class="samx-field-note">
+                {{ t('dailyOps.staffSheet.derivedNote') }}
+                <template v-if="staffQuickEditImpact.derivedInvoices > 0">
+                  — <strong>{{ t('dailyOps.derivedInline', '', { inv: formatNum(staffQuickEditImpact.derivedInvoices), pcs: formatNum(staffQuickEditImpact.derivedPieces) }) }}</strong>
+                </template>
+              </p>
             </div>
 
             <!-- 4) Optional Daily Target Override (for permitted managers) -->
@@ -10216,8 +10310,8 @@
   </section>
 </div>
 
-<script src="libs/stats-engine.js?v=25.4.13"></script>
-<script src="app.js?v=25.4.13"></script>
+<script src="libs/stats-engine.js?v=25.4.14"></script>
+<script src="app.js?v=25.4.14"></script>
 <script>
 // v19: تحديث شاشة التحميل بالهوية المخصصة
 (function() {

@@ -3,10 +3,10 @@
 //  المالك: Smeer.S.A | المطور: SAMX Team
 //  © 2026 SAMX - جميع الحقوق محفوظة
 //  يدمج تقديم الأصول الثابتة (Static Assets) مع نقاط المصادقة والمزامنة وتصدير الصور (/api/auth/login, /api/auth/refresh, /api/sync, /api/health, /api/export-image)
-//  إصدار: v25.4.13 — ترقية تقرير الفترة الشامل وبطاقة التصدير لواتساب (Clean Fintech)
+//  إصدار: v25.4.14 — إعادة تنظيم التشغيل اليومي (الإدخال أولاً + استنتاج الفواتير والقطع + مرتجع يوم الراحة)
 // ================================================================
 
-const WORKER_VERSION = '25.4.13';
+const WORKER_VERSION = '25.4.14';
 const MAX_EXPORT_IMAGE_DATA_CHARS = 4500000;
 const MAX_EXPORT_REQUEST_CHARS = 7000000;
 const SESSION_TTL_DEFAULT_MS = 24 * 60 * 60 * 1000;

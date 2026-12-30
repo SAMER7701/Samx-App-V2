@@ -1,10 +1,10 @@
 // ================================================================
-//  SAMX v25.4.13 — app.js
+//  SAMX v25.4.14 — app.js
 //  المالك: Smeer.S.A | المطور: SAMX Team
 //  © 2026 SAMX - جميع الحقوق محفوظة
 // ================================================================
 
-const APP_VERSION = '25.4.13';
+const APP_VERSION = '25.4.14';
 const APP_NAME = 'SAMX';
 
 // ⭐ v25.4.13: دالة حسابية نقية لخطة إقفال التارجت الشهري (تمنع القسمة على صفر)
@@ -46,12 +46,78 @@ function computeMonthlyClosingPlan({ monthKey, monthBasicTarget, monthSales, end
   };
 }
 
+// ⭐ v25.4.14: دوال حسابية نقية لشاشة التشغيل اليومي (Action-First: الإدخال أولاً + الاستنتاج التلقائي + مرتجع يوم الراحة)
+function computeStaffDerivedCounts(sales, atv, upt) {
+  const s = Number(sales);
+  const a = Number(atv);
+  const u = Number(upt);
+  if (!Number.isFinite(s) || s <= 0 || !Number.isFinite(a) || a <= 0) {
+    return { invoices: 0, pieces: 0, hasDerived: false };
+  }
+  const invoices = Math.max(0, Math.round(s / a));
+  const pieces = (invoices > 0 && Number.isFinite(u) && u > 0)
+    ? Math.max(0, Math.round(invoices * u))
+    : 0;
+  return { invoices, pieces, hasDerived: invoices > 0 };
+}
+
+function normalizeOffDayReturnSales(rawValue) {
+  const raw = String(rawValue ?? '').trim();
+  if (!raw) return 0;
+  const normalized = (typeof normalizeDigits === 'function' ? normalizeDigits(raw) : raw)
+    .replace(/,/g, '')
+    .replace(/[^\d.-]/g, '');
+  const num = Number(normalized);
+  if (!Number.isFinite(num) || num === 0) return 0;
+  return -Math.abs(num);
+}
+
+function computeDailyBranchTotals(staffRows, legacyInvoices, legacyPieces, manualExtra) {
+  const rows = Array.isArray(staffRows) ? staffRows : [];
+  let staffSales = 0;
+  let derivedInvoices = 0;
+  let derivedPieces = 0;
+  let hasAnyDerived = false;
+  for (let i = 0; i < rows.length; i++) {
+    const r = rows[i];
+    if (!r) continue;
+    staffSales += Number(r.sales) || 0;
+    if (r.present) {
+      const d = computeStaffDerivedCounts(r.sales, r.atv, r.upt);
+      if (d.hasDerived) {
+        hasAnyDerived = true;
+        derivedInvoices += d.invoices;
+        derivedPieces += d.pieces;
+      }
+    }
+  }
+  const safeExtra = Number(manualExtra) || 0;
+  const totalSales = staffSales + safeExtra;
+  const safeLegacyInv = Math.max(0, Math.round(Number(legacyInvoices) || 0));
+  const safeLegacyPcs = Math.max(0, Math.round(Number(legacyPieces) || 0));
+  const invoices = hasAnyDerived ? derivedInvoices : safeLegacyInv;
+  const pieces = hasAnyDerived ? derivedPieces : safeLegacyPcs;
+  const isLegacy = !hasAnyDerived && (safeLegacyInv > 0 || safeLegacyPcs > 0);
+  const branchATV = invoices > 0 ? totalSales / invoices : 0;
+  const branchUPT = invoices > 0 ? pieces / invoices : 0;
+  return {
+    staffSales,
+    totalSales,
+    invoices,
+    pieces,
+    branchATV,
+    branchUPT,
+    hasAnyDerived,
+    isLegacy,
+  };
+}
+
 // ================================================================
 //  ⭐ v25.3.0: مركز المساعدة والدليل الحي القابل للتحديث المستمر
 //  (In-App Interactive Living Documentation Schema)
 // ================================================================
 const SAMX_HELP_CENTER = Object.freeze({
-  version: '25.4.13',
+  version: '25.4.14',
   categories: [
     {
       id: 'routine',
@@ -1396,6 +1462,7 @@ const appInstance = createApp({
       alertsDrawerOpen: false,
       alertsDrawerFilter: 'all',
       staffSalesFilter: 'all', // 'all' | 'achieved' | 'remaining' — بصري فقط ولا يؤثر على الإجماليات
+      showPerStaffTargets: false, // ⭐ v25.4.14: طي/إظهار جدول التارجت الفردي داخل بطاقة التارجت السفلية
       previewServerReachable: null, // null | true | false — فحص اتصال فعلي عبر /api/health
       _shareCapabilitiesVersion: 0,
       mobileKeyboardVisible: false,
@@ -1678,15 +1745,14 @@ const appInstance = createApp({
         staffName: '',
         jobTitle: '',
         attendanceStatus: 'present', // 'present' | 'rest' | 'leave'
+        offDayReturn: false,
         sales: '',
+        atv: '',
+        upt: '',
         target: 0,
         heroesTarget: 0,
         championsTarget: 0,
-        invoices: '',
-        pieces: '',
         initialPresent: true,
-        initialInvoices: 0,
-        initialPieces: 0,
       },
       staffOffReasons: {},
       showBranchSheet: false,
@@ -1778,12 +1844,17 @@ const appInstance = createApp({
     // ⭐ v25.4.2: شريط الأثر الحي المدمج داخل لوح تعديل مبيعات الموظف (قراءة لحظية دون أي تعديل على معادلات stats-engine)
     staffQuickEditImpact() {
       const f = this.staffQuickEdit || {};
-      const salesNum = Math.max(0, Number(f.sales) || 0);
-      const targetNum = Math.max(0, Number(f.target) || 0);
+      const isOffReturn = f.attendanceStatus !== 'present' && Boolean(f.offDayReturn);
+      const rawSales = Number(f.sales) || 0;
+      const salesNum = isOffReturn ? -Math.abs(rawSales) : Math.max(0, rawSales);
+      const targetNum = f.attendanceStatus === 'present' ? Math.max(0, Number(f.target) || 0) : 0;
       const pct = targetNum > 0 ? (salesNum / targetNum) * 100 : 0;
       const diff = salesNum - targetNum;
       const isAchieved = targetNum > 0 && salesNum >= targetNum;
-      const tone = targetNum <= 0 ? 'neutral' : (pct >= 100 ? 'good' : pct >= 70 ? 'warn' : 'low');
+      const tone = isOffReturn ? 'low' : (targetNum <= 0 ? 'neutral' : (pct >= 100 ? 'good' : pct >= 70 ? 'warn' : 'low'));
+      const derived = (!isOffReturn && f.attendanceStatus === 'present')
+        ? computeStaffDerivedCounts(salesNum, f.atv, f.upt)
+        : { invoices: 0, pieces: 0, hasDerived: false };
       return {
         salesNum,
         target: targetNum,
@@ -1793,6 +1864,9 @@ const appInstance = createApp({
         remaining: Math.max(0, targetNum - salesNum),
         surplus: Math.max(0, salesNum - targetNum),
         isAchieved,
+        isOffReturn,
+        derivedInvoices: derived.invoices,
+        derivedPieces: derived.pieces,
         tone,
       };
     },
@@ -2276,10 +2350,35 @@ const appInstance = createApp({
         }
 
         const sales = Number(sd.sales) || 0;
+        const atv = Math.max(0, Number(sd.atv) || 0);
+        const upt = Math.max(0, Number(sd.upt) || 0);
+        const isOffDayReturn = !present && (Boolean(sd.offDayReturn) || sales < 0);
+        const derived = present
+          ? computeStaffDerivedCounts(sales, atv, upt)
+          : { invoices: 0, pieces: 0, hasDerived: false };
         const pct = target > 0 ? (sales / target) * 100 : 0;
         const heroesPct = heroesTarget > 0 ? (sales / heroesTarget) * 100 : 0;
         const championsPct = championsTarget > 0 ? (sales / championsTarget) * 100 : 0;
-        return { id: s.id, name: s.name, code: s.code, jobTitle: s.jobTitle, target, heroesTarget, championsTarget, sales, pct, heroesPct, championsPct, present };
+        return {
+          id: s.id,
+          name: s.name,
+          code: s.code,
+          jobTitle: s.jobTitle,
+          target,
+          heroesTarget,
+          championsTarget,
+          sales,
+          atv,
+          upt,
+          isOffDayReturn,
+          derivedInvoices: derived.invoices,
+          derivedPieces: derived.pieces,
+          hasDerived: derived.hasDerived,
+          pct,
+          heroesPct,
+          championsPct,
+          present,
+        };
       });
       const valid = rows.filter(r => r.present && r.sales > 0);
       let topId = null;
@@ -2455,16 +2554,26 @@ const appInstance = createApp({
       return [...present].sort((a, b) => (b.pct - a.pct) || (b.sales - a.sales));
     },
 
-    branchInvoices() { return Number(this.dayData?.invoices) || 0; },
-    branchPieces() { return Number(this.dayData?.pieces) || 0; },
-    branchUPT() {
-      const inv = this.branchInvoices;
-      return inv > 0 ? this.branchPieces / inv : 0;
+    dailyDerivedTotals() {
+      const d = this.dayData || {};
+      const res = computeDailyBranchTotals(
+        this.staffRowsComputed,
+        Number(d.invoices) || 0,
+        Number(d.pieces) || 0,
+        Number(d.manualExtra) || 0
+      );
+      const branchSalesVal = this.branchSales;
+      return {
+        ...res,
+        totalSales: branchSalesVal,
+        branchATV: res.invoices > 0 ? branchSalesVal / res.invoices : 0,
+      };
     },
-    branchATV() {
-      const inv = this.branchInvoices;
-      return inv > 0 ? this.branchSales / inv : 0;
-    },
+
+    branchInvoices() { return this.dailyDerivedTotals.invoices; },
+    branchPieces() { return this.dailyDerivedTotals.pieces; },
+    branchUPT() { return this.dailyDerivedTotals.branchUPT; },
+    branchATV() { return this.dailyDerivedTotals.branchATV; },
 
     kpiMonthlySummary() {
       const targetBranchId = this.selectedBranchId || this.monthlyBranchId;
@@ -5955,26 +6064,59 @@ const appInstance = createApp({
       } catch (e) { /* لا شيء — بعض المتصفحات تحظر */ }
     },
 
-    // ⭐ v23.10 / v25.3.16: Enter في حقل المبيعات → انتقل للموظف التالي (مع دعم العرض المرئي على الجدول والبطاقات)
-    onSalesEnter(staffId) {
+    // ⭐ v25.4.14: تنقل سريع بزر Enter داخل صف الموظف (المبيعات → ATV → UPT → الموظف الحاضر التالي)
+    onStaffInputEnter(staffId, field = 'sales') {
+      const focusSelector = (selector) => {
+        setTimeout(() => {
+          const matches = Array.from(document.querySelectorAll(selector));
+          const el = matches.find(node => node.offsetParent !== null && !node.disabled) || matches[0];
+          if (el) {
+            el.focus();
+            el.select();
+            return;
+          }
+          if (document.activeElement && document.activeElement.blur) {
+            document.activeElement.blur();
+          }
+        }, 30);
+      };
+
+      const row = this.staffRowsComputed.find(s => s.id === staffId);
+      if (field === 'sales') {
+        if (row && row.present) {
+          focusSelector(`input[data-staff-atv="${staffId}"]`);
+          return;
+        }
+        // إذا كان موظف راحة في وضع المرتجع، أغلق أو انتقل للموظف التالي القابل للإدخال
+        const editable = this.staffRowsComputed.filter(s => s.present || s.isOffDayReturn);
+        const curIdx = editable.findIndex(s => s.id === staffId);
+        if (curIdx >= 0 && curIdx < editable.length - 1) {
+          focusSelector(`input[data-staff-sales="${editable[curIdx + 1].id}"]`);
+        } else if (document.activeElement && document.activeElement.blur) {
+          document.activeElement.blur();
+        }
+        return;
+      }
+
+      if (field === 'atv') {
+        focusSelector(`input[data-staff-upt="${staffId}"]`);
+        return;
+      }
+
+      // field === 'upt' → الموظف الحاضر التالي
       const present = this.staffRowsComputed.filter(s => s.present);
       const idx = present.findIndex(s => s.id === staffId);
       if (idx < 0 || idx >= present.length - 1) {
-        // آخر موظف → أغلق الكيبورد
         if (document.activeElement && document.activeElement.blur) {
           document.activeElement.blur();
         }
         return;
       }
-      const nextId = present[idx + 1].id;
-      setTimeout(() => {
-        const matches = Array.from(document.querySelectorAll(`input[data-staff-sales="${nextId}"]`));
-        const el = matches.find(node => node.offsetParent !== null && !node.disabled) || matches[0];
-        if (el) {
-          el.focus();
-          el.select();
-        }
-      }, 50);
+      focusSelector(`input[data-staff-sales="${present[idx + 1].id}"]`);
+    },
+
+    onSalesEnter(staffId) {
+      this.onStaffInputEnter(staffId, 'sales');
     },
 
     // ⭐ v25.3.16: شارة مستوى الموظف للعرض التنفيذي الهادئ والبطاقات المدمجة
@@ -8264,22 +8406,20 @@ const appInstance = createApp({
       const attK = this.attKey(staffRow.id);
       const isPres = this.attendance[attK] !== false;
       const savedReason = (this.staffOffReasons && this.staffOffReasons[attK]) || 'rest';
-      const curInvoices = Number(this.branchInvoicesInput) || 0;
-      const curPieces = Number(this.branchPiecesInput) || 0;
+      const isOffReturn = !isPres && (Boolean(staffRow.isOffDayReturn) || Number(staffRow.sales) < 0);
       this.staffQuickEdit = {
         staffId: staffRow.id,
         staffName: staffRow.name || '',
         jobTitle: staffRow.jobTitle || '',
         attendanceStatus: isPres ? 'present' : savedReason,
-        sales: staffRow.sales > 0 ? staffRow.sales : '',
+        offDayReturn: isOffReturn,
+        sales: staffRow.sales !== 0 ? (isOffReturn ? Math.abs(staffRow.sales) : staffRow.sales) : '',
+        atv: (isPres && Number(staffRow.atv) > 0) ? staffRow.atv : '',
+        upt: (isPres && Number(staffRow.upt) > 0) ? staffRow.upt : '',
         target: Math.round(Number(staffRow.target) || 0),
         heroesTarget: Math.round(Number(staffRow.heroesTarget) || 0),
         championsTarget: Math.round(Number(staffRow.championsTarget) || 0),
-        invoices: curInvoices > 0 ? curInvoices : '',
-        pieces: curPieces > 0 ? curPieces : '',
         initialPresent: isPres,
-        initialInvoices: curInvoices,
-        initialPieces: curPieces,
       };
       this.showStaffQuickEdit = true;
       this.vibrate(8);
@@ -8292,6 +8432,12 @@ const appInstance = createApp({
       if (!this.canManageAttendance || this.isDayClosed || this.isPastDateLocked) return;
       if (!['present', 'rest', 'leave'].includes(status)) return;
       this.staffQuickEdit.attendanceStatus = status;
+      if (status === 'present') {
+        this.staffQuickEdit.offDayReturn = false;
+      } else {
+        this.staffQuickEdit.atv = '';
+        this.staffQuickEdit.upt = '';
+      }
       this.vibrate(10);
     },
     saveStaffQuickEdit() {
@@ -8323,20 +8469,40 @@ const appInstance = createApp({
           this.toggleAttendance(f.staffId);
         }
 
-        if (this.canEnterDailySales && wantPresent) {
-          const newSales = Math.max(0, Number(f.sales) || 0);
-          this.updateStaffField(f.staffId, 'sales', newSales);
+        if (this.canEnterDailySales) {
+          const normDate = (typeof this.normalizeDateStr === 'function' ? this.normalizeDateStr(this.selectedDate) : normalizeDateStr(this.selectedDate)) || this.selectedDate;
+          const key = `${normDate}|${String(this.selectedBranchId).trim()}`;
+          if (wantPresent) {
+            const newSales = Math.max(0, Number(f.sales) || 0);
+            const newAtv = Math.max(0, Number(f.atv) || 0);
+            const newUpt = Math.max(0, Number(f.upt) || 0);
+            this.updateStaffField(f.staffId, 'sales', newSales);
+            this.updateStaffField(f.staffId, 'atv', newAtv);
+            this.updateStaffField(f.staffId, 'upt', newUpt);
+          } else {
+            const sd = this.ensureStaffRecord(key, f.staffId);
+            if (sd) {
+              sd.offDayReturn = Boolean(f.offDayReturn);
+              sd.atv = 0;
+              sd.upt = 0;
+              if (sd.offDayReturn) {
+                sd.sales = normalizeOffDayReturnSales(f.sales);
+              } else {
+                sd.sales = 0;
+              }
+              if (this.daily && this.daily[key]) {
+                this.daily[key].updatedAt = Date.now();
+              }
+              this.recalcDailyDerivedTotals(key, { forceClearIfEmpty: false });
+              this.markSyncPending(key);
+              this.schedulePersist();
+            }
+          }
         }
 
-        if (this.canEnterDailySales) {
-          const newInv = Math.max(0, Math.round(Number(f.invoices) || 0));
-          const newPcs = Math.max(0, Math.round(Number(f.pieces) || 0));
-          if (newInv !== f.initialInvoices) {
-            this.branchInvoicesInput = newInv;
-          }
-          if (newPcs !== f.initialPieces) {
-            this.branchPiecesInput = newPcs;
-          }
+        if (this.canEditTarget && wantPresent) {
+          const newTarget = Math.max(0, Math.round(Number(f.target) || 0));
+          this.updateStaffField(f.staffId, 'target', newTarget);
         }
 
         this.showStaffQuickEdit = false;
@@ -8710,6 +8876,82 @@ const appInstance = createApp({
     // ================================================================
     //  Update Staff Field
     // ================================================================
+    recalcDailyDerivedTotals(key, opts = {}) {
+      if (!key || !this.daily || !this.daily[key]) return;
+      const rec = this.daily[key];
+      const sdMap = (rec.staffData && typeof rec.staffData === 'object') ? rec.staffData : {};
+      const datePart = String(key).split('|')[0];
+      let hasAnyDerived = false;
+      let totalInv = 0;
+      let totalPcs = 0;
+      for (const [sId, sd] of Object.entries(sdMap)) {
+        if (!sd || typeof sd !== 'object') continue;
+        const isPres = this.attendance[`${datePart}|${sId}`] !== false;
+        if (!isPres) continue;
+        const res = computeStaffDerivedCounts(sd.sales, sd.atv, sd.upt);
+        if (res.hasDerived) {
+          hasAnyDerived = true;
+          totalInv += res.invoices;
+          totalPcs += res.pieces;
+        }
+      }
+      if (hasAnyDerived) {
+        rec.invoices = totalInv;
+        rec.pieces = totalPcs;
+      } else if (opts.forceClearIfEmpty) {
+        rec.invoices = 0;
+        rec.pieces = 0;
+      }
+    },
+
+    toggleOffDayReturn(staffId) {
+      if (this.isDayClosed) {
+        this.showToast(this.t('dayClose.toast.locked'), 'warning');
+        return;
+      }
+      if (this.isPastDateLocked) {
+        this.showToast(this.t('toast.dateLocked', 'هذا التاريخ مقفل ولا يمكن تعديله 🔒'), 'warning');
+        return;
+      }
+      if (!this.canEnterDailySales) {
+        this.showToast(this.t('dashboard.toast.noPermission', 'غير مصرح لك بالتعديل'), 'warning');
+        return;
+      }
+      if (!this.selectedBranchId || !staffId || this.isPresent(staffId)) return;
+      const normDate = (typeof this.normalizeDateStr === 'function' ? this.normalizeDateStr(this.selectedDate) : normalizeDateStr(this.selectedDate)) || this.selectedDate;
+      const key = `${normDate}|${String(this.selectedBranchId).trim()}`;
+      const sd = this.ensureStaffRecord(key, staffId);
+      if (!sd) return;
+      const enabling = !sd.offDayReturn;
+      sd.offDayReturn = enabling;
+      sd.atv = 0;
+      sd.upt = 0;
+      if (!enabling) {
+        sd.sales = 0;
+      } else if (sd.sales > 0) {
+        sd.sales = normalizeOffDayReturnSales(sd.sales);
+      }
+      if (this.daily && this.daily[key]) {
+        this.daily[key].updatedAt = Date.now();
+      }
+      this.recalcDailyDerivedTotals(key, { forceClearIfEmpty: false });
+      this.markSyncPending(key);
+      this.updateLiveTime();
+      this.schedulePersist();
+      this.triggerCloudSyncDebounced();
+      this.vibrate(10);
+      if (enabling) {
+        this.showToast(this.t('dailyOps.return.addedToast'), 'info');
+        setTimeout(() => {
+          const matches = Array.from(document.querySelectorAll(`input[data-staff-sales="${staffId}"]`));
+          const el = matches.find(node => node.offsetParent !== null && !node.disabled) || matches[0];
+          if (el) { el.focus(); el.select(); }
+        }, 40);
+      } else {
+        this.showToast(this.t('dailyOps.return.removedToast'), 'success');
+      }
+    },
+
     updateStaffField(staffId, field, value) {
       if (this.isDayClosed) {
         this.showToast(this.t('dayClose.toast.locked'), 'warning');
@@ -8724,12 +8966,32 @@ const appInstance = createApp({
       const key = `${normDate}|${String(this.selectedBranchId).trim()}`;
       const sd = this.ensureStaffRecord(key, staffId);
       if (!sd) return;
+
+      const isPres = this.isPresent(staffId);
+      const isReturnMode = !isPres && (Boolean(sd.offDayReturn) || Number(sd.sales) < 0);
+
+      // حماية صارمة: لا يُسمح بإدخال ATV/UPT في يوم الراحة/الإجازة أبداً
+      if (!isPres && (field === 'atv' || field === 'upt')) {
+        return;
+      }
+      // في يوم الراحة لا يُسمح بتعديل المبيعات إلا عند تفعيل زر (+ مرتجع)
+      if (!isPres && field === 'sales' && !isReturnMode) {
+        return;
+      }
+
       const oldVal = sd[field] || 0;
-      const cleanStr = (typeof normalizeDigits === 'function' ? normalizeDigits(String(value ?? '')) : String(value ?? '')).replace(/,/g, '').replace(/[^\d.]/g, '');
-      const parsedVal = Number(cleanStr) || 0;
-      const newVal = (field === 'target' || field === 'heroesTarget' || field === 'championsTarget')
-        ? Math.round(parsedVal)
-        : parsedVal;
+      let newVal = 0;
+      if (!isPres && field === 'sales' && isReturnMode) {
+        newVal = normalizeOffDayReturnSales(value);
+        sd.offDayReturn = true;
+      } else {
+        const cleanStr = (typeof normalizeDigits === 'function' ? normalizeDigits(String(value ?? '')) : String(value ?? '')).replace(/,/g, '').replace(/[^\d.]/g, '');
+        const parsedVal = Math.max(0, Number(cleanStr) || 0);
+        newVal = (field === 'target' || field === 'heroesTarget' || field === 'championsTarget')
+          ? Math.round(parsedVal)
+          : parsedVal;
+      }
+
       if (oldVal !== newVal) {
         sd[field] = newVal;
         if (this.daily && this.daily[key]) {
@@ -8737,6 +8999,10 @@ const appInstance = createApp({
             this.daily[key].manualTargetDistribution = true;
           }
           this.daily[key].updatedAt = Date.now();
+        }
+        if (field === 'sales' || field === 'atv' || field === 'upt') {
+          const forceClear = field === 'atv' || field === 'upt' || (field === 'sales' && Number(sd.atv) > 0);
+          this.recalcDailyDerivedTotals(key, { forceClearIfEmpty: forceClear });
         }
         this.markSyncPending(key);
         this.updateLiveTime();
@@ -8747,13 +9013,15 @@ const appInstance = createApp({
         // ⭐ v24.3.0: تسجيل العمليات مع تأخير مؤقت (Debounce) لمنع اختناق الخيط الرئيسي على الموبايل
         this.debounceStaffFieldLog(staffId, field, oldVal, newVal, sName, bName);
 
-        if (field === 'sales') {
+        if (field === 'sales' || field === 'atv' || field === 'upt') {
           this.flashKpi('branchSales');
           this.flashKpi('basePct');
           this.flashKpi('heroesPct');
           this.flashKpi('championsPct');
-          this.checkConfetti();
-          this.scheduleStaffChartRefresh();
+          if (field === 'sales') {
+            this.checkConfetti();
+            this.scheduleStaffChartRefresh();
+          }
         }
         this.schedulePersist();
       }
@@ -10903,7 +11171,33 @@ const appInstance = createApp({
       }
       const key = this.attKey(staffId);
       const cur = this.attendance[key] !== false;
-      this.attendance[key] = !cur;
+      const nextPresent = !cur;
+      this.attendance[key] = nextPresent;
+
+      // ⭐ v25.4.14: تصفير حقول الجودة/المرتجع عند التبديل وإعادة حساب الإجماليات المستنتجة
+      if (this.selectedBranchId) {
+        const normDate = (typeof this.normalizeDateStr === 'function' ? this.normalizeDateStr(this.selectedDate) : normalizeDateStr(this.selectedDate)) || this.selectedDate;
+        const dayKey = `${normDate}|${String(this.selectedBranchId).trim()}`;
+        const sd = this.daily && this.daily[dayKey] && this.daily[dayKey].staffData && this.daily[dayKey].staffData[staffId];
+        if (sd) {
+          const hadDerived = Number(sd.atv) > 0;
+          if (!nextPresent) {
+            sd.atv = 0;
+            sd.upt = 0;
+            sd.offDayReturn = false;
+            if (Number(sd.sales) < 0) sd.sales = 0;
+          } else {
+            sd.offDayReturn = false;
+            if (Number(sd.sales) < 0) sd.sales = 0;
+          }
+          if (this.daily[dayKey]) {
+            this.daily[dayKey].updatedAt = Date.now();
+          }
+          this.recalcDailyDerivedTotals(dayKey, { forceClearIfEmpty: hadDerived });
+          this.markSyncPending(dayKey);
+        }
+      }
+
       this.vibrate(15);   // ⭐ v23.10
       this.autoDistributeCurrentDay();
       this.schedulePersist();
@@ -10912,7 +11206,7 @@ const appInstance = createApp({
       const staffMember = this.staff.find(s => s.id === staffId);
       const sName = staffMember ? staffMember.name : staffId;
       const bName = this.selectedBranch ? this.selectedBranch.name : '';
-      this.logActivity('👥 تسجيل حضور', `${sName}: ${!cur ? 'حاضر ✅' : 'غائب ❌'} (${bName} • ${this.selectedDate})`, {
+      this.logActivity('👥 تسجيل حضور', `${sName}: ${nextPresent ? 'حاضر ✅' : 'غائب ❌'} (${bName} • ${this.selectedDate})`, {
         category: 'users', level: 'info', branchName: bName
       });
     },
@@ -11084,10 +11378,17 @@ const appInstance = createApp({
       const normDate = (typeof this.normalizeDateStr === 'function' ? this.normalizeDateStr(this.selectedDate) : normalizeDateStr(this.selectedDate)) || this.selectedDate;
       const d = (this.selectedBranchId && normDate) ? this.normalizeDayRecord(`${normDate}|${this.selectedBranchId}`) : this.dayData;
       if (d && d.staffData) {
-        Object.values(d.staffData).forEach(sd => { sd.sales = 0; });
+        Object.values(d.staffData).forEach(sd => {
+          sd.sales = 0;
+          sd.atv = 0;
+          sd.upt = 0;
+          sd.offDayReturn = false;
+        });
       }
       if (d) {
         d.manualExtra = 0;
+        d.invoices = 0;
+        d.pieces = 0;
         d.updatedAt = Date.now();
         this.markSyncPending(`${normDate}|${String(this.selectedBranchId).trim()}`);
       }
@@ -11509,13 +11810,16 @@ const appInstance = createApp({
       const rec = this.normalizeDayRecord(key);
       if (!rec || !staffId) return null;
       if (!rec.staffData[staffId]) {
-        rec.staffData[staffId] = { target: 0, heroesTarget: 0, championsTarget: 0, sales: 0 };
+        rec.staffData[staffId] = { target: 0, heroesTarget: 0, championsTarget: 0, sales: 0, atv: 0, upt: 0, offDayReturn: false };
       }
       const sd = rec.staffData[staffId];
       if (typeof sd.target          !== 'number') sd.target          = Number(sd.target)          || 0;
       if (typeof sd.heroesTarget    !== 'number') sd.heroesTarget    = Number(sd.heroesTarget)    || 0;
       if (typeof sd.championsTarget !== 'number') sd.championsTarget = Number(sd.championsTarget) || 0;
       if (typeof sd.sales           !== 'number') sd.sales           = Number(sd.sales)           || 0;
+      if (typeof sd.atv             !== 'number') sd.atv             = Math.max(0, Number(sd.atv) || 0);
+      if (typeof sd.upt             !== 'number') sd.upt             = Math.max(0, Number(sd.upt) || 0);
+      if (typeof sd.offDayReturn    !== 'boolean') sd.offDayReturn   = Boolean(sd.offDayReturn || sd.sales < 0);
       return sd;
     },
 
