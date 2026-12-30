@@ -1,10 +1,10 @@
 // ================================================================
-//  SAMX v25.4.15 — app.js
+//  SAMX v25.4.16 — app.js
 //  المالك: Smeer.S.A | المطور: SAMX Team
 //  © 2026 SAMX - جميع الحقوق محفوظة
 // ================================================================
 
-const APP_VERSION = '25.4.15';
+const APP_VERSION = '25.4.16';
 const APP_NAME = 'SAMX';
 
 // ⭐ v25.4.13: دالة حسابية نقية لخطة إقفال التارجت الشهري (تمنع القسمة على صفر)
@@ -117,7 +117,7 @@ function computeDailyBranchTotals(staffRows, legacyInvoices, legacyPieces, manua
 //  (In-App Interactive Living Documentation Schema)
 // ================================================================
 const SAMX_HELP_CENTER = Object.freeze({
-  version: '25.4.15',
+  version: '25.4.16',
   categories: [
     {
       id: 'routine',
@@ -2582,6 +2582,16 @@ const appInstance = createApp({
         }
       }
       return best ? best.id : null;
+    },
+
+    // ⭐ v25.4.16: بطل اليوم (صاحب أعلى مبيعات فعلية موجبة بين الحاضرين)
+    summaryTopSalesStaffId() {
+      const eligible = (this.staffRowsComputed || []).filter(
+        s => s.present && !s.isOffDayReturn && Number(s.sales) > 0
+      );
+      if (!eligible.length) return null;
+      const sorted = [...eligible].sort((a, b) => (Number(b.sales) - Number(a.sales)) || (Number(b.pct) - Number(a.pct)));
+      return sorted[0].id;
     },
 
     dailyDerivedTotals() {
@@ -6271,6 +6281,34 @@ const appInstance = createApp({
         return `${base} ${suffix}`;
       }
       return base;
+    },
+
+    // ⭐ v25.4.16: سطر KPI الكامل لكل موظف داخل بطاقة مشاركة اليوم 4:5 (محمي من القسمة على صفر وNaN)
+    hasStaffSummaryKpi(s) {
+      if (!s || s.isOffDayReturn || !s.present) return false;
+      const sales = Number(s.sales);
+      const atv = Number(s.atv);
+      const upt = Number(s.upt);
+      if (!Number.isFinite(sales) || sales <= 0 || !Number.isFinite(atv) || atv <= 0) return false;
+      const derived = computeStaffDerivedCounts(sales, atv, Number.isFinite(upt) && upt > 0 ? upt : 0);
+      return derived.hasDerived && derived.invoices > 0;
+    },
+
+    getStaffSummaryKpiParts(s) {
+      if (!this.hasStaffSummaryKpi(s)) return null;
+      const sales = Number(s.sales);
+      const atv = Number(s.atv);
+      const upt = Number(s.upt);
+      const hasUpt = Number.isFinite(upt) && upt > 0;
+      const derived = computeStaffDerivedCounts(sales, atv, hasUpt ? upt : 0);
+      if (!derived.hasDerived || derived.invoices <= 0) return null;
+      return {
+        atv: this.formatNum(Math.round(atv)),
+        upt: hasUpt ? upt.toFixed(2) : null,
+        invoices: this.formatNum(derived.invoices),
+        pieces: hasUpt ? this.formatNum(derived.pieces) : null,
+        hasUpt,
+      };
     },
 
     async copyExecutiveBriefForWhatsApp() {

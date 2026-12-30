@@ -3,10 +3,10 @@
 //  المالك: Smeer.S.A | المطور: SAMX Team
 //  © 2026 SAMX - جميع الحقوق محفوظة
 //  يدمج تقديم الأصول الثابتة (Static Assets) مع نقاط المصادقة والمزامنة وتصدير الصور (/api/auth/login, /api/auth/refresh, /api/sync, /api/health, /api/export-image)
-//  إصدار: v25.4.15 — ربط مؤشرات ATV وUPT الفردية ببطاقة اليوم وتقرير الفترة ومركز الذكاء الإحصائي
+//  إصدار: v25.4.16 — ترقية بطاقة مشاركة اليوم 4:5 لإبراز مؤشرات KPI للفرع ولكل موظف بتوازن بصري
 // ================================================================
 
-const WORKER_VERSION = '25.4.15';
+const WORKER_VERSION = '25.4.16';
 const MAX_EXPORT_IMAGE_DATA_CHARS = 4500000;
 const MAX_EXPORT_REQUEST_CHARS = 7000000;
 const SESSION_TTL_DEFAULT_MS = 24 * 60 * 60 * 1000;

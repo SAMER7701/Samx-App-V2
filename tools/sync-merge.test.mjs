@@ -119,19 +119,20 @@ async function login(env, username, password) {
   return res.data.token;
 }
 
-test('all 6 files share unified version 25.4.15', () => {
+test('all 6 files share unified version 25.4.16', () => {
   const root = path.resolve(import.meta.dirname, '..');
   const read = (f) => fs.readFileSync(path.join(root, f), 'utf8');
 
-  assert.equal(JSON.parse(read('package.json')).version, '25.4.15');
-  assert.match(read('app.js'), /const APP_VERSION = '25\.4\.15';/);
-  assert.match(read('worker.js'), /const WORKER_VERSION = '25\.4\.15';/);
-  assert.match(read('server.js'), /const SERVER_VERSION = '25\.4\.15';/);
-  assert.match(read('service-worker.js'), /const CACHE_VERSION = 'samx-v25\.4\.15';/);
+  assert.equal(JSON.parse(read('package.json')).version, '25.4.16');
+  assert.match(read('app.js'), /const APP_VERSION = '25\.4\.16';/);
+  assert.match(read('worker.js'), /const WORKER_VERSION = '25\.4\.16';/);
+  assert.match(read('server.js'), /const SERVER_VERSION = '25\.4\.16';/);
+  assert.match(read('service-worker.js'), /const CACHE_VERSION = 'samx-v25\.4\.16';/);
   const html = read('index.html');
-  assert.match(html, /styles\.css\?v=25\.4\.15/);
-  assert.match(html, /stats-engine\.js\?v=25\.4\.15/);
-  assert.match(html, /app\.js\?v=25\.4\.15/);
+  assert.match(html, /styles\.css\?v=25\.4\.16/);
+  assert.match(html, /stats-engine\.js\?v=25\.4\.16/);
+  assert.match(html, /app\.js\?v=25\.4\.16/);
+  assert.doesNotMatch(html, /\?v=25\.4\.15\b/);
   assert.doesNotMatch(html, /\?v=25\.4\.14\b/);
   assert.doesNotMatch(html, /\?v=25\.4\.13\b/);
   assert.doesNotMatch(html, /\?v=25\.4\.12\b/);
@@ -309,6 +310,14 @@ test('ar.js and en.js have 100% key parity including v25.4.10 manager weight key
     'sic.radar.staffBleed.ok',
     'sic.radar.staffBleed.insufficient',
     'sic.brief.dir.qualityStarSuffix',
+    // v25.4.16 Daily Share Card 4:5 KPI upgrade keys
+    'summary.staff.heroBadge',
+    'summary.staff.heroesSubtitle',
+    'summary.staff.kpiFullLine',
+    'summary.staff.kpiAtvInvLine',
+    'summary.quality.monthAvg',
+    'summary.stat.invoicesUnit',
+    'summary.stat.piecesUnit',
   ]) {
     assert.ok(ar[k], `Missing ar key: ${k}`);
     assert.ok(en[k], `Missing en key: ${k}`);

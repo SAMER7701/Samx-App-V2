@@ -73,8 +73,8 @@
 <!-- ⭐ v23.13: خط رمز الريال السعودي مضمّن كـ base64 — يعمل بدون إنترنت وعلى كافة الهواتف (iOS / Android) -->
 <link rel="stylesheet" href="libs/saudi-riyal-font.css">
 
-<!-- ⭐ v25.4.15: أنماط التطبيق المحدثة -->
-<link href="styles.css?v=25.4.15" rel="stylesheet">
+<!-- ⭐ v25.4.16: أنماط التطبيق المحدثة -->
+<link href="styles.css?v=25.4.16" rel="stylesheet">
 <!-- Vue 3 -->
 <script src="libs/vue.global.prod.js"></script>
 <!-- Chart.js -->
@@ -2837,64 +2837,68 @@
                 </div>
               </div>
 
-              <!-- 5. Sales Quality Strip (Full-Width Horizontal Row — Zero duplicate DAILY/MONTHLY tags) -->
+              <!-- 5. Sales Quality Strip (v25.4.16: Today full KPIs + Monthly Avg, high contrast) -->
               <div v-if="shareOptions.showATV || shareOptions.showUPT || shareOptions.showInvoices || shareOptions.showPieces"
                    class="summary-panel summary-quality-strip">
-                <div v-if="shareOptions.showATV || shareOptions.showUPT" class="quality-strip-row">
-                  <div class="quality-group">
-                    <span class="quality-group-label">{{ t('summary.quality.today') }}</span>
-                    <div class="quality-metrics-inline" dir="ltr">
-                      <span v-if="shareOptions.showATV" class="quality-metric-item">
-                        <span class="quality-lbl">{{ t('summary.stat.atv') }}</span>
-                        <strong class="quality-val">{{ summaryMonthlyQuality.dailyATV !== null ? formatNum(Math.round(summaryMonthlyQuality.dailyATV)) : '—' }}</strong>
-                      </span>
-                      <span v-if="shareOptions.showATV && shareOptions.showUPT" class="quality-metric-sep">/</span>
-                      <span v-if="shareOptions.showUPT" class="quality-metric-item">
-                        <span class="quality-lbl">{{ t('summary.stat.upt') }}</span>
-                        <strong class="quality-val">{{ summaryMonthlyQuality.dailyUPT !== null ? summaryMonthlyQuality.dailyUPT.toFixed(2) : '—' }}</strong>
-                      </span>
-                    </div>
-                  </div>
-                  <div class="quality-strip-divider" aria-hidden="true"></div>
-                  <div class="quality-group">
-                    <span class="quality-group-label">{{ t('summary.quality.month') }}</span>
-                    <div class="quality-metrics-inline" dir="ltr">
-                      <span v-if="shareOptions.showATV" class="quality-metric-item">
-                        <span class="quality-lbl">{{ t('summary.stat.atv') }}</span>
-                        <strong class="quality-val">{{ summaryMonthlyQuality.monthlyATV !== null ? formatNum(Math.round(summaryMonthlyQuality.monthlyATV)) : '—' }}</strong>
-                      </span>
-                      <span v-if="shareOptions.showATV && shareOptions.showUPT" class="quality-metric-sep">/</span>
-                      <span v-if="shareOptions.showUPT" class="quality-metric-item">
-                        <span class="quality-lbl">{{ t('summary.stat.upt') }}</span>
-                        <strong class="quality-val">{{ summaryMonthlyQuality.monthlyUPT !== null ? summaryMonthlyQuality.monthlyUPT.toFixed(2) : '—' }}</strong>
-                      </span>
-                    </div>
+                <div class="quality-strip-today">
+                  <span class="quality-row-label">{{ t('summary.quality.today') }}:</span>
+                  <div class="quality-today-items">
+                    <span v-if="shareOptions.showATV" class="quality-inline-metric" dir="ltr">
+                      <span class="quality-lbl">{{ t('summary.stat.atv') }}</span>
+                      <strong class="quality-val">{{ summaryMonthlyQuality.dailyATV !== null ? formatNum(Math.round(summaryMonthlyQuality.dailyATV)) : '—' }}</strong>
+                      <small v-if="summaryMonthlyQuality.dailyATV !== null" class="quality-cur">{{ currencySymbol }}</small>
+                    </span>
+                    <span v-if="shareOptions.showATV && shareOptions.showUPT" class="quality-metric-sep">/</span>
+                    <span v-if="shareOptions.showUPT" class="quality-inline-metric" dir="ltr">
+                      <span class="quality-lbl">{{ t('summary.stat.upt') }}</span>
+                      <strong class="quality-val">{{ summaryMonthlyQuality.dailyUPT !== null ? summaryMonthlyQuality.dailyUPT.toFixed(2) : '—' }}</strong>
+                    </span>
+                    <span v-if="(shareOptions.showATV || shareOptions.showUPT) && (shareOptions.showInvoices || shareOptions.showPieces)" class="quality-dot-sep" aria-hidden="true">•</span>
+                    <span v-if="shareOptions.showInvoices" class="quality-extra-chip">
+                      <strong dir="ltr">{{ formatNum(branchInvoices) }}</strong> {{ t('summary.stat.invoicesUnit') }}
+                    </span>
+                    <span v-if="shareOptions.showInvoices && shareOptions.showPieces" class="quality-dot-sep" aria-hidden="true">•</span>
+                    <span v-if="shareOptions.showPieces" class="quality-extra-chip">
+                      <strong dir="ltr">{{ formatNum(branchPieces) }}</strong> {{ t('summary.stat.piecesUnit') }}
+                    </span>
                   </div>
                 </div>
-                <div v-if="shareOptions.showInvoices || shareOptions.showPieces"
-                     class="summary-quality-extras"
-                     :class="{ 'has-border': shareOptions.showATV || shareOptions.showUPT }">
-                  <span v-if="shareOptions.showInvoices" class="quality-extra-chip">{{ t('summary.stat.invoices') }}: <strong dir="ltr">{{ formatNum(branchInvoices) }}</strong></span>
-                  <span v-if="shareOptions.showPieces" class="quality-extra-chip">{{ t('summary.stat.pieces') }}: <strong dir="ltr">{{ formatNum(branchPieces) }}</strong></span>
+                <div v-if="shareOptions.showATV || shareOptions.showUPT" class="quality-strip-month">
+                  <span class="quality-row-label is-month">{{ t('summary.quality.monthAvg') }}:</span>
+                  <div class="quality-month-items">
+                    <span v-if="shareOptions.showATV" class="quality-inline-metric">
+                      <span class="quality-lbl">{{ t('summary.stat.atv') }}</span>
+                      <strong class="quality-val is-month">{{ summaryMonthlyQuality.monthlyATV !== null ? formatNum(Math.round(summaryMonthlyQuality.monthlyATV)) : '—' }}</strong>
+                    </span>
+                    <span v-if="shareOptions.showATV && shareOptions.showUPT" class="quality-metric-sep">/</span>
+                    <span v-if="shareOptions.showUPT" class="quality-inline-metric">
+                      <span class="quality-lbl">{{ t('summary.stat.upt') }}</span>
+                      <strong class="quality-val is-month">{{ summaryMonthlyQuality.monthlyUPT !== null ? summaryMonthlyQuality.monthlyUPT.toFixed(2) : '—' }}</strong>
+                    </span>
+                  </div>
                 </div>
               </div>
 
-              <!-- 6. Today's Heroes (High-Contrast Wide Rows + Progress Bar Below Row) -->
+              <!-- 6. Today's Heroes (v25.4.16: Full Per-Staff KPIs + Hero & Top KPI Badges + Progress Bar) -->
               <div v-if="summaryStaffSorted.length > 0" class="summary-panel summary-staff">
-                <div class="summary-panel-head">
+                <div class="summary-panel-head summary-panel-head-stack">
                   <span class="summary-panel-title">{{ t('summary.staff.heroesTitle') }}</span>
+                  <span class="summary-panel-sub">{{ t('summary.staff.heroesSubtitle') }}</span>
                 </div>
                 <div class="staff-list">
                   <div v-for="(s, idx) in summaryStaffSorted"
                        :key="s.id"
                        class="staff-row"
-                       :class="[s.isOffDayReturn ? 'is-offday-return' : (idx === 0 && s.sales > 0 ? 'rank-gold' : idx === 1 && s.sales > 0 ? 'rank-silver' : idx === 2 && s.sales > 0 ? 'rank-bronze' : 'rank-default'), { champion: s.present && s.isTop && s.sales > 0, 'is-top-quality': s.present && s.id === summaryTopQualityStaffId }]">
+                       :class="[s.isOffDayReturn ? 'is-offday-return' : (idx === 0 && s.sales > 0 ? 'rank-gold' : idx === 1 && s.sales > 0 ? 'rank-silver' : idx === 2 && s.sales > 0 ? 'rank-bronze' : 'rank-default'), { champion: s.present && s.id === summaryTopSalesStaffId, 'is-top-quality': s.present && s.id === summaryTopQualityStaffId }]">
                     <div class="staff-row-top">
                       <div class="staff-row-identity">
                         <span class="rank" dir="ltr">{{ s.isOffDayReturn ? '↺' : idx + 1 }}</span>
                         <span class="name">{{ shareOptions.showNames ? s.name : t('summary.staff.anonymous', '', { n: idx + 1 }) }}</span>
                         <span v-if="s.isOffDayReturn" class="staff-return-badge">{{ t('summary.staff.returnBadge') }}</span>
-                        <span v-else-if="s.id === summaryTopQualityStaffId" class="staff-kpi-star-badge">{{ t('summary.staff.topQualityBadge') }}</span>
+                        <template v-else-if="s.present">
+                          <span v-if="s.id === summaryTopSalesStaffId" class="staff-hero-badge">{{ t('summary.staff.heroBadge') }}</span>
+                          <span v-if="s.id === summaryTopQualityStaffId" class="staff-kpi-star-badge">{{ t('summary.staff.topQualityBadge') }}</span>
+                        </template>
                       </div>
                       <div class="staff-row-numbers" dir="ltr">
                         <span class="sales" :class="{ 'is-return-sales': s.isOffDayReturn }" v-if="shareOptions.showAbsolute">
@@ -2906,8 +2910,18 @@
                         </span>
                       </div>
                     </div>
-                    <div v-if="!s.isOffDayReturn && s.sales > 0 && s.atv > 0 && s.upt > 0" class="staff-kpi-subline tabular-num" dir="ltr">
-                      {{ t('summary.staff.kpiLine', '', { atv: formatNum(Math.round(s.atv)), cur: currencySymbol, upt: Number(s.upt).toFixed(2) }) }}
+                    <div v-if="hasStaffSummaryKpi(s)" class="staff-kpi-subline tabular-num">
+                      <span class="kpi-seg" dir="ltr">ATV: <strong>{{ getStaffSummaryKpiParts(s).atv }}</strong> {{ currencySymbol }}</span>
+                      <template v-if="getStaffSummaryKpiParts(s).hasUpt">
+                        <span class="kpi-sep" aria-hidden="true">•</span>
+                        <span class="kpi-seg" dir="ltr">UPT: <strong>{{ getStaffSummaryKpiParts(s).upt }}</strong></span>
+                      </template>
+                      <span class="kpi-sep" aria-hidden="true">•</span>
+                      <span class="kpi-seg"><strong dir="ltr">{{ getStaffSummaryKpiParts(s).invoices }}</strong> {{ t('summary.stat.invoicesUnit') }}</span>
+                      <template v-if="getStaffSummaryKpiParts(s).hasUpt">
+                        <span class="kpi-sep" aria-hidden="true">•</span>
+                        <span class="kpi-seg"><strong dir="ltr">{{ getStaffSummaryKpiParts(s).pieces }}</strong> {{ t('summary.stat.piecesUnit') }}</span>
+                      </template>
                     </div>
                     <div v-if="!s.isOffDayReturn" class="staff-progress-track">
                       <div class="staff-progress-fill"
@@ -3169,7 +3183,7 @@
                 <div class="sic-title-text">
                   <div class="sic-title-row">
                     <h3 class="sic-heading">{{ t('sic.title') }}</h3>
-                    <span class="sic-version-tag tabular-num">v25.4.15</span>
+                    <span class="sic-version-tag tabular-num">v25.4.16</span>
                   </div>
                   <p class="sic-subtitle">{{ t('sic.subtitle') }}</p>
                 </div>
@@ -8489,64 +8503,68 @@
                     </div>
                   </div>
 
-                  <!-- 5. Sales Quality Strip (Full-Width Horizontal Row — Zero duplicate DAILY/MONTHLY tags) -->
+                  <!-- 5. Sales Quality Strip (v25.4.16: Today full KPIs + Monthly Avg, high contrast) -->
                   <div v-if="shareOptions.showATV || shareOptions.showUPT || shareOptions.showInvoices || shareOptions.showPieces"
                        class="summary-panel summary-quality-strip">
-                    <div v-if="shareOptions.showATV || shareOptions.showUPT" class="quality-strip-row">
-                      <div class="quality-group">
-                        <span class="quality-group-label">{{ t('summary.quality.today') }}</span>
-                        <div class="quality-metrics-inline" dir="ltr">
-                          <span v-if="shareOptions.showATV" class="quality-metric-item">
-                            <span class="quality-lbl">{{ t('summary.stat.atv') }}</span>
-                            <strong class="quality-val">{{ summaryMonthlyQuality.dailyATV !== null ? formatNum(Math.round(summaryMonthlyQuality.dailyATV)) : '—' }}</strong>
-                          </span>
-                          <span v-if="shareOptions.showATV && shareOptions.showUPT" class="quality-metric-sep">/</span>
-                          <span v-if="shareOptions.showUPT" class="quality-metric-item">
-                            <span class="quality-lbl">{{ t('summary.stat.upt') }}</span>
-                            <strong class="quality-val">{{ summaryMonthlyQuality.dailyUPT !== null ? summaryMonthlyQuality.dailyUPT.toFixed(2) : '—' }}</strong>
-                          </span>
-                        </div>
-                      </div>
-                      <div class="quality-strip-divider" aria-hidden="true"></div>
-                      <div class="quality-group">
-                        <span class="quality-group-label">{{ t('summary.quality.month') }}</span>
-                        <div class="quality-metrics-inline" dir="ltr">
-                          <span v-if="shareOptions.showATV" class="quality-metric-item">
-                            <span class="quality-lbl">{{ t('summary.stat.atv') }}</span>
-                            <strong class="quality-val">{{ summaryMonthlyQuality.monthlyATV !== null ? formatNum(Math.round(summaryMonthlyQuality.monthlyATV)) : '—' }}</strong>
-                          </span>
-                          <span v-if="shareOptions.showATV && shareOptions.showUPT" class="quality-metric-sep">/</span>
-                          <span v-if="shareOptions.showUPT" class="quality-metric-item">
-                            <span class="quality-lbl">{{ t('summary.stat.upt') }}</span>
-                            <strong class="quality-val">{{ summaryMonthlyQuality.monthlyUPT !== null ? summaryMonthlyQuality.monthlyUPT.toFixed(2) : '—' }}</strong>
-                          </span>
-                        </div>
+                    <div class="quality-strip-today">
+                      <span class="quality-row-label">{{ t('summary.quality.today') }}:</span>
+                      <div class="quality-today-items">
+                        <span v-if="shareOptions.showATV" class="quality-inline-metric" dir="ltr">
+                          <span class="quality-lbl">{{ t('summary.stat.atv') }}</span>
+                          <strong class="quality-val">{{ summaryMonthlyQuality.dailyATV !== null ? formatNum(Math.round(summaryMonthlyQuality.dailyATV)) : '—' }}</strong>
+                          <small v-if="summaryMonthlyQuality.dailyATV !== null" class="quality-cur">{{ currencySymbol }}</small>
+                        </span>
+                        <span v-if="shareOptions.showATV && shareOptions.showUPT" class="quality-metric-sep">/</span>
+                        <span v-if="shareOptions.showUPT" class="quality-inline-metric" dir="ltr">
+                          <span class="quality-lbl">{{ t('summary.stat.upt') }}</span>
+                          <strong class="quality-val">{{ summaryMonthlyQuality.dailyUPT !== null ? summaryMonthlyQuality.dailyUPT.toFixed(2) : '—' }}</strong>
+                        </span>
+                        <span v-if="(shareOptions.showATV || shareOptions.showUPT) && (shareOptions.showInvoices || shareOptions.showPieces)" class="quality-dot-sep" aria-hidden="true">•</span>
+                        <span v-if="shareOptions.showInvoices" class="quality-extra-chip">
+                          <strong dir="ltr">{{ formatNum(branchInvoices) }}</strong> {{ t('summary.stat.invoicesUnit') }}
+                        </span>
+                        <span v-if="shareOptions.showInvoices && shareOptions.showPieces" class="quality-dot-sep" aria-hidden="true">•</span>
+                        <span v-if="shareOptions.showPieces" class="quality-extra-chip">
+                          <strong dir="ltr">{{ formatNum(branchPieces) }}</strong> {{ t('summary.stat.piecesUnit') }}
+                        </span>
                       </div>
                     </div>
-                    <div v-if="shareOptions.showInvoices || shareOptions.showPieces"
-                         class="summary-quality-extras"
-                         :class="{ 'has-border': shareOptions.showATV || shareOptions.showUPT }">
-                      <span v-if="shareOptions.showInvoices" class="quality-extra-chip">{{ t('summary.stat.invoices') }}: <strong dir="ltr">{{ formatNum(branchInvoices) }}</strong></span>
-                      <span v-if="shareOptions.showPieces" class="quality-extra-chip">{{ t('summary.stat.pieces') }}: <strong dir="ltr">{{ formatNum(branchPieces) }}</strong></span>
+                    <div v-if="shareOptions.showATV || shareOptions.showUPT" class="quality-strip-month">
+                      <span class="quality-row-label is-month">{{ t('summary.quality.monthAvg') }}:</span>
+                      <div class="quality-month-items">
+                        <span v-if="shareOptions.showATV" class="quality-inline-metric">
+                          <span class="quality-lbl">{{ t('summary.stat.atv') }}</span>
+                          <strong class="quality-val is-month">{{ summaryMonthlyQuality.monthlyATV !== null ? formatNum(Math.round(summaryMonthlyQuality.monthlyATV)) : '—' }}</strong>
+                        </span>
+                        <span v-if="shareOptions.showATV && shareOptions.showUPT" class="quality-metric-sep">/</span>
+                        <span v-if="shareOptions.showUPT" class="quality-inline-metric">
+                          <span class="quality-lbl">{{ t('summary.stat.upt') }}</span>
+                          <strong class="quality-val is-month">{{ summaryMonthlyQuality.monthlyUPT !== null ? summaryMonthlyQuality.monthlyUPT.toFixed(2) : '—' }}</strong>
+                        </span>
+                      </div>
                     </div>
                   </div>
 
-                  <!-- 6. Today's Heroes (High-Contrast Wide Rows + Progress Bar Below Row) -->
+                  <!-- 6. Today's Heroes (v25.4.16: Full Per-Staff KPIs + Hero & Top KPI Badges + Progress Bar) -->
                   <div v-if="summaryStaffSorted.length > 0" class="summary-panel summary-staff">
-                    <div class="summary-panel-head">
+                    <div class="summary-panel-head summary-panel-head-stack">
                       <span class="summary-panel-title">{{ t('summary.staff.heroesTitle') }}</span>
+                      <span class="summary-panel-sub">{{ t('summary.staff.heroesSubtitle') }}</span>
                     </div>
                     <div class="staff-list">
                       <div v-for="(s, idx) in summaryStaffSorted"
                            :key="s.id"
                            class="staff-row"
-                           :class="[s.isOffDayReturn ? 'is-offday-return' : (idx === 0 && s.sales > 0 ? 'rank-gold' : idx === 1 && s.sales > 0 ? 'rank-silver' : idx === 2 && s.sales > 0 ? 'rank-bronze' : 'rank-default'), { champion: s.present && s.isTop && s.sales > 0, 'is-top-quality': s.present && s.id === summaryTopQualityStaffId }]">
+                           :class="[s.isOffDayReturn ? 'is-offday-return' : (idx === 0 && s.sales > 0 ? 'rank-gold' : idx === 1 && s.sales > 0 ? 'rank-silver' : idx === 2 && s.sales > 0 ? 'rank-bronze' : 'rank-default'), { champion: s.present && s.id === summaryTopSalesStaffId, 'is-top-quality': s.present && s.id === summaryTopQualityStaffId }]">
                         <div class="staff-row-top">
                           <div class="staff-row-identity">
                             <span class="rank" dir="ltr">{{ s.isOffDayReturn ? '↺' : idx + 1 }}</span>
                             <span class="name">{{ shareOptions.showNames ? s.name : t('summary.staff.anonymous', '', { n: idx + 1 }) }}</span>
                             <span v-if="s.isOffDayReturn" class="staff-return-badge">{{ t('summary.staff.returnBadge') }}</span>
-                            <span v-else-if="s.id === summaryTopQualityStaffId" class="staff-kpi-star-badge">{{ t('summary.staff.topQualityBadge') }}</span>
+                            <template v-else-if="s.present">
+                              <span v-if="s.id === summaryTopSalesStaffId" class="staff-hero-badge">{{ t('summary.staff.heroBadge') }}</span>
+                              <span v-if="s.id === summaryTopQualityStaffId" class="staff-kpi-star-badge">{{ t('summary.staff.topQualityBadge') }}</span>
+                            </template>
                           </div>
                           <div class="staff-row-numbers" dir="ltr">
                             <span class="sales" :class="{ 'is-return-sales': s.isOffDayReturn }" v-if="shareOptions.showAbsolute">
@@ -8558,8 +8576,18 @@
                             </span>
                           </div>
                         </div>
-                        <div v-if="!s.isOffDayReturn && s.sales > 0 && s.atv > 0 && s.upt > 0" class="staff-kpi-subline tabular-num" dir="ltr">
-                          {{ t('summary.staff.kpiLine', '', { atv: formatNum(Math.round(s.atv)), cur: currencySymbol, upt: Number(s.upt).toFixed(2) }) }}
+                        <div v-if="hasStaffSummaryKpi(s)" class="staff-kpi-subline tabular-num">
+                          <span class="kpi-seg" dir="ltr">ATV: <strong>{{ getStaffSummaryKpiParts(s).atv }}</strong> {{ currencySymbol }}</span>
+                          <template v-if="getStaffSummaryKpiParts(s).hasUpt">
+                            <span class="kpi-sep" aria-hidden="true">•</span>
+                            <span class="kpi-seg" dir="ltr">UPT: <strong>{{ getStaffSummaryKpiParts(s).upt }}</strong></span>
+                          </template>
+                          <span class="kpi-sep" aria-hidden="true">•</span>
+                          <span class="kpi-seg"><strong dir="ltr">{{ getStaffSummaryKpiParts(s).invoices }}</strong> {{ t('summary.stat.invoicesUnit') }}</span>
+                          <template v-if="getStaffSummaryKpiParts(s).hasUpt">
+                            <span class="kpi-sep" aria-hidden="true">•</span>
+                            <span class="kpi-seg"><strong dir="ltr">{{ getStaffSummaryKpiParts(s).pieces }}</strong> {{ t('summary.stat.piecesUnit') }}</span>
+                          </template>
                         </div>
                         <div v-if="!s.isOffDayReturn" class="staff-progress-track">
                           <div class="staff-progress-fill"
@@ -10415,8 +10443,8 @@
   </section>
 </div>
 
-<script src="libs/stats-engine.js?v=25.4.15"></script>
-<script src="app.js?v=25.4.15"></script>
+<script src="libs/stats-engine.js?v=25.4.16"></script>
+<script src="app.js?v=25.4.16"></script>
 <script>
 // v19: تحديث شاشة التحميل بالهوية المخصصة
 (function() {
