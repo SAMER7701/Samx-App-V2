@@ -2,11 +2,13 @@
 //  SAMX Cloudflare Worker — worker.js
 //  المالك: Smeer.S.A | المطور: SAMX Team
 //  © 2026 SAMX - جميع الحقوق محفوظة
-//  يدمج تقديم الأصول الثابتة (Static Assets) مع نقاط المصادقة والمزامنة وتصدير الصور (/api/auth/login, /api/auth/refresh, /api/sync, /api/health, /api/export-image)
-//  إصدار: v25.4.16 — ترقية بطاقة مشاركة اليوم 4:5 لإبراز مؤشرات KPI للفرع ولكل موظف بتوازن بصري
+//  يدمج تقديم الأصول الثابتة (Static Assets) مع نقاط المصادقة والمزامنة وتصدير الصور والاستيراد الذكي (/api/auth/login, /api/auth/refresh, /api/sync, /api/health, /api/export-image, /api/pos-ocr)
+//  إصدار: v25.4.18 — الاستيراد الذكي من صورة الكاشير (POS OCR) + مرتجع فروع أخرى / بدون موظف
 // ================================================================
 
-const WORKER_VERSION = '25.4.16';
+const WORKER_VERSION = '25.4.18';
+const MAX_POS_OCR_BASE64_CHARS = 4000000;
+const POS_OCR_ALLOWED_MIMES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 const MAX_EXPORT_IMAGE_DATA_CHARS = 4500000;
 const MAX_EXPORT_REQUEST_CHARS = 7000000;
 const SESSION_TTL_DEFAULT_MS = 24 * 60 * 60 * 1000;
@@ -402,6 +404,7 @@ function scoreDailyRecordRichness(rec) {
     (Number(rec.invoices) > 0 ? 5 : 0) +
     (Number(rec.pieces) > 0 ? 5 : 0) +
     (Number(rec.baseTarget) > 0 ? 2 : 0) +
+    (Number(rec.externalReturn) < 0 ? 3 : 0) +
     (rec.isClosed === true ? 3 : 0)
   );
 }
@@ -416,6 +419,8 @@ function getDailySalesSum(rec) {
   }
   total += Number(rec.manualExtra) || 0;
   if (total === 0 && Number(rec.sales) > 0) total = Number(rec.sales);
+  const extRet = Number(rec.externalReturn) || 0;
+  if (extRet < 0) total += extRet;
   return total;
 }
 
@@ -432,6 +437,7 @@ function isPlaceholderDailyRecord(rec) {
   if (!rec || typeof rec !== 'object') return true;
   if (rec.isClosed === true || Number(rec.closedAt) > 0 || Number(rec.reopenedAt) > 0) return false;
   if (getDailySalesSum(rec) > 0) return false;
+  if ((Number(rec.externalReturn) || 0) < 0) return false;
   if (Number(rec.invoices) > 0 || Number(rec.pieces) > 0) return false;
   return true;
 }
@@ -672,6 +678,10 @@ export default {
       return handleExportImage(request, env);
     }
 
+    if (url.pathname === '/api/pos-ocr') {
+      return handlePosOcr(request, env);
+    }
+
     if (url.pathname.startsWith('/api/')) {
       return new Response(JSON.stringify({ success: false, error: 'Endpoint not found' }), {
         status: 404,
@@ -714,6 +724,231 @@ function sanitizeExportFilename(rawName) {
     return fallback;
   }
   return cleaned;
+}
+
+const POS_OCR_SYSTEM_INSTRUCTION = [
+  'You are a strict POS retail report OCR extractor.',
+  'Extract ONLY visible numbers and names from the uploaded POS screenshot.',
+  'Convert Arabic-Indic digits to Western digits.',
+  'Preserve negative signs for returns (e.g. -250 or (250) becomes -250).',
+  'Normalize reportDate to YYYY-MM-DD when visible, otherwise null.',
+  'Extract branchNetSales (total branch/store net sales) when visible, otherwise null.',
+  'Extract each row in the performers table into performers: { name, upt, atv, netSales }.',
+  'Never invent missing figures; use null for missing upt, atv, reportDate, or branchNetSales.',
+  'Return strictly valid JSON matching the requested schema.',
+].join(' ');
+
+const POS_OCR_USER_PROMPT = 'Extract reportDate, branchNetSales, and the performers rows (name, upt, atv, netSales) from this POS report screenshot.';
+
+const POS_OCR_GEMINI_REST_SCHEMA = {
+  type: 'OBJECT',
+  properties: {
+    reportDate: { type: 'STRING', nullable: true },
+    branchNetSales: { type: 'NUMBER', nullable: true },
+    performers: {
+      type: 'ARRAY',
+      items: {
+        type: 'OBJECT',
+        properties: {
+          name: { type: 'STRING' },
+          upt: { type: 'NUMBER', nullable: true },
+          atv: { type: 'NUMBER', nullable: true },
+          netSales: { type: 'NUMBER' },
+        },
+        required: ['name', 'netSales'],
+      },
+    },
+  },
+  required: ['performers'],
+};
+
+function sanitizePosOcrNumber(val, allowNegative = true) {
+  if (val === null || val === undefined || val === '') return null;
+  if (typeof val === 'number') {
+    if (!Number.isFinite(val)) return null;
+    return allowNegative ? val : Math.max(0, val);
+  }
+  let s = normalizeDigits(String(val)).trim();
+  const isParenNeg = /^\(.*\)$/.test(s);
+  s = s.replace(/[(),\s]/g, '').replace(/[^\d.-]/g, '');
+  if (!s) return null;
+  const num = Number(s);
+  if (!Number.isFinite(num)) return null;
+  const signed = isParenNeg ? -Math.abs(num) : num;
+  return allowNegative ? signed : Math.max(0, signed);
+}
+
+function sanitizePosOcrResult(raw) {
+  const obj = (raw && typeof raw === 'object') ? raw : {};
+  const reportDate = obj.reportDate ? normalizeDateStr(obj.reportDate) : null;
+  const rawBranchNet = sanitizePosOcrNumber(obj.branchNetSales, true);
+  const branchNetSales = rawBranchNet !== null ? Math.round(rawBranchNet * 100) / 100 : null;
+  const rawPerformers = Array.isArray(obj.performers) ? obj.performers : [];
+  const performers = [];
+  for (const row of rawPerformers.slice(0, 40)) {
+    if (!row || typeof row !== 'object') continue;
+    const name = String(row.name || '').trim().slice(0, 120);
+    if (!name) continue;
+    const netSalesRaw = sanitizePosOcrNumber(row.netSales, true);
+    if (netSalesRaw === null) continue;
+    const uptRaw = sanitizePosOcrNumber(row.upt, false);
+    const atvRaw = sanitizePosOcrNumber(row.atv, false);
+    performers.push({
+      name,
+      upt: uptRaw !== null ? Math.round(uptRaw * 100) / 100 : null,
+      atv: atvRaw !== null ? Math.round(atvRaw * 100) / 100 : null,
+      netSales: Math.round(netSalesRaw * 100) / 100,
+    });
+  }
+  return { reportDate, branchNetSales, performers };
+}
+
+async function handlePosOcr(request, env) {
+  const headers = buildCorsHeaders(request, env);
+  if (request.method === 'OPTIONS') {
+    return new Response(null, { status: 204, headers });
+  }
+  if (request.method !== 'POST') {
+    return new Response(JSON.stringify({ success: false, code: 'METHOD_NOT_ALLOWED', error: 'Method not allowed' }), { status: 405, headers });
+  }
+
+  const db = env && env.DB ? env.DB : null;
+  const secret = await getAuthSecret(env, db);
+  const tokenPayload = await verifySessionToken(request.headers.get('Authorization') || '', secret);
+  if (!tokenPayload) {
+    return new Response(JSON.stringify({ success: false, code: 'UNAUTHORIZED', error: 'Authentication required' }), { status: 401, headers });
+  }
+
+  const role = String(tokenPayload.role || 'viewer');
+  if (role === 'viewer') {
+    return new Response(JSON.stringify({ success: false, code: 'FORBIDDEN', error: 'Daily sales entry permission required' }), { status: 403, headers });
+  }
+  if (role !== 'admin' && db) {
+    try {
+      await ensureCloudPartitionsSchema(db);
+      const authPart = await readUsersPartition(db);
+      const userRec = (authPart.users || []).find(u => u && (
+        (tokenPayload.sub && String(u.id || '') === String(tokenPayload.sub)) ||
+        (tokenPayload.username && String(u.username || '').toLowerCase() === String(tokenPayload.username).toLowerCase())
+      ));
+      if (userRec && userRec.permissions && userRec.permissions.enterDailySales === false) {
+        return new Response(JSON.stringify({ success: false, code: 'FORBIDDEN', error: 'Daily sales entry permission required' }), { status: 403, headers });
+      }
+    } catch (e) {
+      // Proceed only when token role already verified as non-viewer
+    }
+  }
+
+  let body = null;
+  try {
+    body = await request.json();
+  } catch (e) {
+    return new Response(JSON.stringify({ success: false, code: 'INVALID_JSON', error: 'Invalid JSON payload' }), { status: 400, headers });
+  }
+
+  const rawBase64 = typeof body?.imageBase64 === 'string' ? body.imageBase64.trim() : '';
+  let mimeType = typeof body?.mimeType === 'string' ? body.mimeType.trim().toLowerCase() : '';
+  let cleanBase64 = rawBase64;
+  const dataUrlMatch = rawBase64.match(/^data:(image\/(?:jpeg|png|webp));base64,(.+)$/s);
+  if (dataUrlMatch) {
+    mimeType = dataUrlMatch[1].toLowerCase();
+    cleanBase64 = dataUrlMatch[2];
+  }
+  cleanBase64 = cleanBase64.replace(/[\r\n\s]/g, '');
+
+  if (!POS_OCR_ALLOWED_MIMES.has(mimeType)) {
+    return new Response(JSON.stringify({ success: false, code: 'INVALID_MIME', error: 'Unsupported image MIME type' }), { status: 400, headers });
+  }
+  if (!cleanBase64) {
+    return new Response(JSON.stringify({ success: false, code: 'MISSING_IMAGE', error: 'Missing image payload' }), { status: 400, headers });
+  }
+  if (cleanBase64.length > MAX_POS_OCR_BASE64_CHARS) {
+    return new Response(JSON.stringify({ success: false, code: 'PAYLOAD_TOO_LARGE', error: 'Image is too large' }), { status: 413, headers });
+  }
+  if (!/^[A-Za-z0-9+/]+={0,2}$/.test(cleanBase64) || (cleanBase64.length % 4) !== 0) {
+    return new Response(JSON.stringify({ success: false, code: 'INVALID_BASE64', error: 'Invalid base64 image data' }), { status: 400, headers });
+  }
+
+  const apiKey = String((env && env.GEMINI_API_KEY) || '').trim();
+  if (!apiKey) {
+    return new Response(JSON.stringify({
+      success: false,
+      code: 'OCR_UNAVAILABLE',
+      error: 'POS OCR service is not configured',
+    }), { status: 503, headers });
+  }
+
+  const model = String((env && env.GEMINI_POS_MODEL) || 'gemini-2.5-flash').trim();
+  try {
+    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+    const apiRes = await fetch(endpoint, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-goog-api-key': apiKey,
+      },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: POS_OCR_SYSTEM_INSTRUCTION }] },
+        contents: [{
+          role: 'user',
+          parts: [
+            { inlineData: { mimeType, data: cleanBase64 } },
+            { text: POS_OCR_USER_PROMPT },
+          ],
+        }],
+        generationConfig: {
+          temperature: 0,
+          responseMimeType: 'application/json',
+          responseSchema: POS_OCR_GEMINI_REST_SCHEMA,
+        },
+      }),
+    });
+
+    if (apiRes.status === 429) {
+      return new Response(JSON.stringify({
+        success: false,
+        code: 'OCR_QUOTA_EXCEEDED',
+        error: 'POS OCR quota exceeded',
+      }), { status: 429, headers });
+    }
+    if (!apiRes.ok) {
+      return new Response(JSON.stringify({
+        success: false,
+        code: 'OCR_UNAVAILABLE',
+        error: 'POS OCR service temporarily unavailable',
+      }), { status: 503, headers });
+    }
+
+    const apiJson = await apiRes.json();
+    const outText = apiJson?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+    if (!outText) {
+      return new Response(JSON.stringify({
+        success: false,
+        code: 'OCR_EMPTY_RESULT',
+        error: 'Could not extract data from the image',
+      }), { status: 422, headers });
+    }
+
+    let parsed;
+    try {
+      parsed = JSON.parse(outText);
+    } catch (e) {
+      return new Response(JSON.stringify({
+        success: false,
+        code: 'OCR_PARSE_ERROR',
+        error: 'Could not parse OCR response',
+      }), { status: 422, headers });
+    }
+
+    const data = sanitizePosOcrResult(parsed);
+    return new Response(JSON.stringify({ success: true, data }), { status: 200, headers });
+  } catch (e) {
+    return new Response(JSON.stringify({
+      success: false,
+      code: 'OCR_UNAVAILABLE',
+      error: 'POS OCR service temporarily unavailable',
+    }), { status: 503, headers });
+  }
 }
 
 async function handleExportImage(request, env) {

@@ -119,19 +119,21 @@ async function login(env, username, password) {
   return res.data.token;
 }
 
-test('all 6 files share unified version 25.4.16', () => {
+test('all 6 files share unified version 25.4.18', () => {
   const root = path.resolve(import.meta.dirname, '..');
   const read = (f) => fs.readFileSync(path.join(root, f), 'utf8');
 
-  assert.equal(JSON.parse(read('package.json')).version, '25.4.16');
-  assert.match(read('app.js'), /const APP_VERSION = '25\.4\.16';/);
-  assert.match(read('worker.js'), /const WORKER_VERSION = '25\.4\.16';/);
-  assert.match(read('server.js'), /const SERVER_VERSION = '25\.4\.16';/);
-  assert.match(read('service-worker.js'), /const CACHE_VERSION = 'samx-v25\.4\.16';/);
+  assert.equal(JSON.parse(read('package.json')).version, '25.4.18');
+  assert.match(read('app.js'), /const APP_VERSION = '25\.4\.18';/);
+  assert.match(read('worker.js'), /const WORKER_VERSION = '25\.4\.18';/);
+  assert.match(read('server.js'), /const SERVER_VERSION = '25\.4\.18';/);
+  assert.match(read('service-worker.js'), /const CACHE_VERSION = 'samx-v25\.4\.18';/);
   const html = read('index.html');
-  assert.match(html, /styles\.css\?v=25\.4\.16/);
-  assert.match(html, /stats-engine\.js\?v=25\.4\.16/);
-  assert.match(html, /app\.js\?v=25\.4\.16/);
+  assert.match(html, /styles\.css\?v=25\.4\.18/);
+  assert.match(html, /stats-engine\.js\?v=25\.4\.18/);
+  assert.match(html, /app\.js\?v=25\.4\.18/);
+  assert.doesNotMatch(html, /\?v=25\.4\.17\b/);
+  assert.doesNotMatch(html, /\?v=25\.4\.16\b/);
   assert.doesNotMatch(html, /\?v=25\.4\.15\b/);
   assert.doesNotMatch(html, /\?v=25\.4\.14\b/);
   assert.doesNotMatch(html, /\?v=25\.4\.13\b/);
@@ -318,6 +320,19 @@ test('ar.js and en.js have 100% key parity including v25.4.10 manager weight key
     'summary.quality.monthAvg',
     'summary.stat.invoicesUnit',
     'summary.stat.piecesUnit',
+    // v25.4.18 Smart POS OCR + externalReturn keys
+    'dailyOps.externalReturn.addBtn',
+    'dailyOps.externalReturn.title',
+    'dailyOps.externalReturn.clearBtn',
+    'summary.externalReturnChip',
+    'pr.externalReturnChip',
+    'dailyOps.posOcr.openBtn',
+    'dailyOps.posOcr.modalTitle',
+    'dailyOps.posOcr.fallbackUnavailable',
+    'dailyOps.posOcr.dateMismatchTitle',
+    'dailyOps.posOcr.diffNegTitle',
+    'dailyOps.posOcr.diffPosTitle',
+    'dailyOps.posOcr.commitBtn',
   ]) {
     assert.ok(ar[k], `Missing ar key: ${k}`);
     assert.ok(en[k], `Missing en key: ${k}`);
@@ -1156,3 +1171,161 @@ test('historical day close from mobile syncs to D1, survives newer empty placeho
   const unauth = await reqJson(env, '/api/sync', { method: 'GET', token: 'invalid.token.value' });
   assert.equal(unauth.status, 401);
 });
+
+test('v25.4.18 Arabic reversed name matching, diff detector, and externalReturn normalization', () => {
+  const root = path.resolve(import.meta.dirname, '..');
+  const appCode = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
+  const start = appCode.indexOf('function normalizeOffDayReturnSales(');
+  const end = appCode.indexOf('const SAMX_HELP_CENTER =', start);
+  assert.ok(start !== -1 && end > start, 'v25.4.18 helpers must exist in app.js');
+
+  const {
+    normalizeExternalReturn,
+    normalizeArabicNameForMatch,
+    matchPosPerformerToStaff,
+    reconcilePosOcrDiff,
+  } = new Function(
+    `${appCode.slice(start, end)}; return { normalizeExternalReturn, normalizeArabicNameForMatch, matchPosPerformerToStaff, reconcilePosOcrDiff };`
+  )();
+
+  // 1) externalReturn normalization always <= 0
+  assert.equal(normalizeExternalReturn('250'), -250);
+  assert.equal(normalizeExternalReturn('-250'), -250);
+  assert.equal(normalizeExternalReturn('0'), 0);
+  assert.equal(normalizeExternalReturn(''), 0);
+
+  // 2) Arabic normalization (hamza, diacritics, taa marbuta, yaa)
+  assert.equal(normalizeArabicNameForMatch('أَحمَدُ الجيعان'), 'احمد الجيعان');
+  assert.equal(normalizeArabicNameForMatch('نائف الجيعان'), 'نايف الجيعان');
+
+  // 3) Reversed Arabic first/last name match ("الجيعان نايف" <-> "نائف الجيعان")
+  const staff = [
+    { id: 's1', name: 'نائف الجيعان' },
+    { id: 's2', name: 'فاطمة العتيبي' },
+    { id: 's3', name: 'محمد الدوسري' },
+  ];
+  const m1 = matchPosPerformerToStaff('الجيعان نايف', staff);
+  assert.ok(m1, 'Must match reversed Arabic name');
+  assert.equal(m1.staffId, 's1');
+  assert.ok(m1.score >= 95);
+
+  const m2 = matchPosPerformerToStaff('العتيبى فاطمه', staff);
+  assert.ok(m2, 'Must match normalized taa marbuta and alif maqsura');
+  assert.equal(m2.staffId, 's2');
+
+  const mMiss = matchPosPerformerToStaff('موظف فرع آخر', staff);
+  assert.equal(mMiss, null);
+
+  // 4) Diff detector: negative, positive, match, unknown
+  const neg = reconcilePosOcrDiff(9750, [{ netSales: 6000 }, { netSales: 4000 }]);
+  assert.equal(neg.status, 'negative');
+  assert.equal(neg.performersSum, 10000);
+  assert.equal(neg.diff, -250);
+
+  const pos = reconcilePosOcrDiff(11200, [{ netSales: 6000 }, { netSales: 4000 }]);
+  assert.equal(pos.status, 'positive');
+  assert.equal(pos.diff, 1200);
+
+  const match = reconcilePosOcrDiff(10000, [{ netSales: 6000 }, { netSales: 4000 }]);
+  assert.equal(match.status, 'match');
+  assert.equal(match.diff, 0);
+
+  const ignored = reconcilePosOcrDiff(6000, [{ netSales: 6000 }, { netSales: 500, mapping: 'ignore' }]);
+  assert.equal(ignored.status, 'match');
+
+  const unknown = reconcilePosOcrDiff(null, [{ netSales: 5000 }]);
+  assert.equal(unknown.status, 'unknown');
+  assert.equal(unknown.diff, null);
+});
+
+test('v25.4.18 /api/pos-ocr enforces auth, RBAC, MIME validation, graceful 503, and preserves externalReturn in D1 sync', async () => {
+  const env = createEnv(); // GEMINI_API_KEY intentionally unset
+  const tinyJpegB64 = '/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/wAALCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAACf/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AVN//2Q==';
+
+  // 1) Unauthenticated => 401
+  const noAuth = await reqJson(env, '/api/pos-ocr', {
+    method: 'POST',
+    body: { imageBase64: tinyJpegB64, mimeType: 'image/jpeg' },
+  });
+  assert.equal(noAuth.status, 401);
+
+  // 2) Admin login => missing GEMINI_API_KEY returns graceful 503 (never 500/key leak)
+  const adminToken = await login(env, 'admin', 'AdminPass123!');
+  const badMime = await reqJson(env, '/api/pos-ocr', {
+    method: 'POST',
+    token: adminToken,
+    body: { imageBase64: tinyJpegB64, mimeType: 'image/svg+xml' },
+  });
+  assert.equal(badMime.status, 400);
+  assert.equal(badMime.data.code, 'INVALID_MIME');
+
+  const missingKey = await reqJson(env, '/api/pos-ocr', {
+    method: 'POST',
+    token: adminToken,
+    body: { imageBase64: tinyJpegB64, mimeType: 'image/jpeg' },
+  });
+  assert.equal(missingKey.status, 503);
+  assert.equal(missingKey.data.success, false);
+  assert.equal(missingKey.data.code, 'OCR_UNAVAILABLE');
+
+  // 3) Viewer role => 403 forbidden
+  const pull = await reqJson(env, '/api/sync', { method: 'GET', token: adminToken });
+  const existingAdmin = pull.data.data.users.find(u => u.username === 'admin');
+  await reqJson(env, '/api/sync', {
+    method: 'POST',
+    token: adminToken,
+    body: {
+      payload: {
+        branches: [{ id: 'br_1', name: 'الرياض' }],
+        staff: [{ id: 'st_1', name: 'سالم', branchId: 'br_1' }],
+        users: [
+          existingAdmin,
+          { id: 'u_view', username: 'viewer1', newPassword: 'ViewerPass123!', fullName: 'مشاهد', role: 'viewer', branchId: 'br_1', permissions: { enterDailySales: false } },
+        ],
+        daily: {
+          '2026-12-28|br_1': {
+            date: '2026-12-28',
+            branchId: 'br_1',
+            externalReturn: -350,
+            externalReturnNote: 'مرتجع فرع جدة',
+            staffData: {},
+            updatedAt: Date.UTC(2026, 11, 28, 12, 0, 0),
+          },
+        },
+      },
+    },
+  });
+
+  const viewerToken = await login(env, 'viewer1', 'ViewerPass123!');
+  const viewerAttempt = await reqJson(env, '/api/pos-ocr', {
+    method: 'POST',
+    token: viewerToken,
+    body: { imageBase64: tinyJpegB64, mimeType: 'image/jpeg' },
+  });
+  assert.equal(viewerAttempt.status, 403);
+  assert.equal(viewerAttempt.data.code, 'FORBIDDEN');
+
+  // 4) Record containing ONLY externalReturn < 0 must survive newer empty placeholder sync
+  await reqJson(env, '/api/sync', {
+    method: 'POST',
+    token: adminToken,
+    body: {
+      payload: {
+        branches: [{ id: 'br_1', name: 'الرياض' }],
+        staff: [{ id: 'st_1', name: 'سالم', branchId: 'br_1' }],
+        daily: {
+          '2026-12-28|br_1': {
+            date: '2026-12-28',
+            branchId: 'br_1',
+            staffData: {},
+            updatedAt: Date.UTC(2026, 11, 28, 15, 0, 0),
+          },
+        },
+      },
+    },
+  });
+  const afterPull = await reqJson(env, '/api/sync', { method: 'GET', token: adminToken });
+  assert.equal(afterPull.data.data.daily['2026-12-28|br_1'].externalReturn, -350);
+  assert.equal(afterPull.data.data.daily['2026-12-28|br_1'].externalReturnNote, 'مرتجع فرع جدة');
+});
+

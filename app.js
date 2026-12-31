@@ -1,10 +1,10 @@
 // ================================================================
-//  SAMX v25.4.16 — app.js
+//  SAMX v25.4.18 — app.js
 //  المالك: Smeer.S.A | المطور: SAMX Team
 //  © 2026 SAMX - جميع الحقوق محفوظة
 // ================================================================
 
-const APP_VERSION = '25.4.16';
+const APP_VERSION = '25.4.18';
 const APP_NAME = 'SAMX';
 
 // ⭐ v25.4.13: دالة حسابية نقية لخطة إقفال التارجت الشهري (تمنع القسمة على صفر)
@@ -112,12 +112,137 @@ function computeDailyBranchTotals(staffRows, legacyInvoices, legacyPieces, manua
   };
 }
 
+// ⭐ v25.4.18: دوال نقية لمرتجع الفروع الأخرى + الاستيراد الذكي من صورة الكاشير (POS OCR)
+function normalizeExternalReturn(rawValue) {
+  return normalizeOffDayReturnSales(rawValue);
+}
+
+function normalizeArabicNameForMatch(raw) {
+  return String(raw ?? '')
+    .trim()
+    .replace(/[\u064B-\u065F\u0670\u0640]/g, '')
+    .replace(/[أإآٱ]/g, 'ا')
+    .replace(/ة/g, 'ه')
+    .replace(/ى/g, 'ي')
+    .replace(/ئ/g, 'ي')
+    .replace(/ؤ/g, 'و')
+    .replace(/[^\u0600-\u06FFa-zA-Z0-9\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .toLowerCase()
+    .trim();
+}
+
+function _levenshteinSimilarity(a, b) {
+  if (a === b) return 1;
+  const la = a.length;
+  const lb = b.length;
+  if (!la || !lb) return 0;
+  const dp = new Array(lb + 1);
+  for (let j = 0; j <= lb; j++) dp[j] = j;
+  for (let i = 1; i <= la; i++) {
+    let prev = dp[0];
+    dp[0] = i;
+    for (let j = 1; j <= lb; j++) {
+      const tmp = dp[j];
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      dp[j] = Math.min(dp[j] + 1, dp[j - 1] + 1, prev + cost);
+      prev = tmp;
+    }
+  }
+  const dist = dp[lb];
+  return 1 - dist / Math.max(la, lb);
+}
+
+function matchPosPerformerToStaff(ocrName, staffList) {
+  const normOcr = normalizeArabicNameForMatch(ocrName);
+  if (!normOcr) return null;
+  const ocrTokens = normOcr.split(' ').filter(Boolean);
+  if (!ocrTokens.length) return null;
+  const ocrSorted = [...ocrTokens].sort().join(' ');
+  const list = Array.isArray(staffList) ? staffList : [];
+  let best = null;
+
+  for (const s of list) {
+    if (!s || !s.id || !s.name) continue;
+    const normStaff = normalizeArabicNameForMatch(s.name);
+    if (!normStaff) continue;
+    const staffTokens = normStaff.split(' ').filter(Boolean);
+    if (!staffTokens.length) continue;
+    const staffSorted = [...staffTokens].sort().join(' ');
+
+    let score = 0;
+    if (normOcr === normStaff) {
+      score = 100;
+    } else if (ocrSorted === staffSorted) {
+      score = 95;
+    } else {
+      const staffSet = new Set(staffTokens);
+      const ocrSet = new Set(ocrTokens);
+      let overlap = 0;
+      for (const tok of ocrSet) {
+        if (staffSet.has(tok)) {
+          overlap += 1;
+        } else if (tok.length >= 3) {
+          for (const st of staffSet) {
+            if (_levenshteinSimilarity(tok, st) >= 0.8) {
+              overlap += 0.85;
+              break;
+            }
+          }
+        }
+      }
+      const maxLen = Math.max(ocrSet.size, staffSet.size);
+      const minLen = Math.min(ocrSet.size, staffSet.size);
+      if (overlap >= minLen && minLen >= 1 && overlap >= 1.7) {
+        score = 80 + Math.round((overlap / maxLen) * 12);
+      } else if (ocrTokens.length === 1 && staffTokens.length >= 1) {
+        const firstSim = _levenshteinSimilarity(ocrTokens[0], staffTokens[0]);
+        if (firstSim >= 0.92 && staffTokens.length === 1) score = 88;
+      }
+      const simSorted = _levenshteinSimilarity(ocrSorted, staffSorted);
+      const simDirect = _levenshteinSimilarity(normOcr, normStaff);
+      const simScore = Math.round(Math.max(simSorted, simDirect) * 100);
+      if (simScore >= 78 && simScore > score) {
+        score = Math.min(92, simScore);
+      }
+    }
+
+    if (score >= 75 && (!best || score > best.score)) {
+      best = {
+        staffId: s.id,
+        staffName: s.name,
+        score,
+        exact: score >= 95,
+      };
+    }
+  }
+  return best;
+}
+
+function reconcilePosOcrDiff(branchNetSales, performers) {
+  const rows = Array.isArray(performers) ? performers : [];
+  let sum = 0;
+  for (const r of rows) {
+    if (!r || r.mapping === 'ignore') continue;
+    const val = Number(r.netSales);
+    if (Number.isFinite(val)) sum += val;
+  }
+  const performersSum = Math.round(sum * 100) / 100;
+  if (branchNetSales === null || branchNetSales === undefined || branchNetSales === '' || !Number.isFinite(Number(branchNetSales))) {
+    return { status: 'unknown', branchNetSales: null, performersSum, diff: null };
+  }
+  const safeBranch = Math.round(Number(branchNetSales) * 100) / 100;
+  const diff = Math.round((safeBranch - performersSum) * 100) / 100;
+  const status = Math.abs(diff) <= 0.5 ? 'match' : (diff < 0 ? 'negative' : 'positive');
+  return { status, branchNetSales: safeBranch, performersSum, diff };
+}
+
 // ================================================================
 //  ⭐ v25.3.0: مركز المساعدة والدليل الحي القابل للتحديث المستمر
 //  (In-App Interactive Living Documentation Schema)
 // ================================================================
 const SAMX_HELP_CENTER = Object.freeze({
-  version: '25.4.16',
+  version: '25.4.18',
   categories: [
     {
       id: 'routine',
@@ -759,6 +884,7 @@ function _scoreDailyRecordRichness(rec) {
   if ((Number(rec.invoices) || 0) > 0) score += 4;
   if ((Number(rec.pieces) || 0) > 0) score += 4;
   if ((Number(rec.manualExtra) || 0) > 0) score += 3;
+  if ((Number(rec.externalReturn) || 0) < 0) score += 3;
   if (rec.isClosed) score += 1;
   return score;
 }
@@ -773,6 +899,8 @@ function _getDailySalesSum(rec) {
   }
   total += Number(rec.manualExtra) || 0;
   if (total === 0 && Number(rec.sales) > 0) total = Number(rec.sales);
+  const extRet = Number(rec.externalReturn) || 0;
+  if (extRet < 0) total += extRet;
   return total;
 }
 
@@ -789,6 +917,7 @@ function _isPlaceholderDailyRecord(rec) {
   if (!rec || typeof rec !== 'object') return true;
   if (rec.isClosed === true || Number(rec.closedAt) > 0 || Number(rec.reopenedAt) > 0) return false;
   if (_getDailySalesSum(rec) > 0) return false;
+  if ((Number(rec.externalReturn) || 0) < 0) return false;
   if (Number(rec.invoices) > 0 || Number(rec.pieces) > 0) return false;
   return true;
 }
@@ -1587,6 +1716,25 @@ const appInstance = createApp({
       lockError: '',
       _lockTimer: null,
 
+      // ⭐ v25.4.18: مرتجع فروع أخرى + الاستيراد الذكي من صورة الكاشير (POS OCR)
+      showExternalReturnRow: false,
+      posOcrModalOpen: false,
+      posOcrStep: 'crop', // 'crop' | 'review'
+      posOcrImageDataUrl: '',
+      posOcrImageNaturalW: 0,
+      posOcrImageNaturalH: 0,
+      posOcrCrop: { x: 0.04, y: 0.06, w: 0.92, h: 0.72 },
+      _posOcrDrag: null,
+      posOcrLoading: false,
+      posOcrError: '',
+      posOcrErrorType: 'warning',
+      posOcrResult: null,
+      posOcrRows: [],
+      posOcrDiffHandled: false,
+      posOcrQueuedExternalDiff: 0,
+      posOcrDiffStaffId: '',
+      posOcrDiffAssignSummary: '',
+
       // Charts
       staffChartInstance: null,
       trendChartInstance: null,
@@ -1668,8 +1816,8 @@ const appInstance = createApp({
       shareOptions: {
         showNames: true,
         showAbsolute: true,
-        showInvoices: false,
-        showPieces: false,
+        showInvoices: true,
+        showPieces: true,
         showUPT: true,
         showATV: true,
         showMonthlyProgress: true, // ⭐ v23.15: نسبة وصول الفرع مع التارجت الشهري
@@ -2464,7 +2612,16 @@ const appInstance = createApp({
     staffTargetTotal() { return this.staffRowsComputed.filter(r => r.present).reduce((sum, r) => sum + r.target, 0); },
     staffHeroesTargetTotal() { return this.staffRowsComputed.filter(r => r.present).reduce((sum, r) => sum + r.heroesTarget, 0); },
     staffChampionsTargetTotal() { return this.staffRowsComputed.filter(r => r.present).reduce((sum, r) => sum + r.championsTarget, 0); },
-    branchSales() { return this.staffSalesTotal + (Number(this.dayData?.manualExtra) || 0); },
+    branchExternalReturn() {
+      const val = Number(this.dayData?.externalReturn) || 0;
+      return val < 0 ? val : 0;
+    },
+    branchExternalReturnNote() {
+      return String(this.dayData?.externalReturnNote || '').trim();
+    },
+    branchSales() {
+      return this.staffSalesTotal + (Number(this.dayData?.manualExtra) || 0) + this.branchExternalReturn;
+    },
     basePct() {
       const t = Number(this.dayData?.baseTarget) || 0;
       return t > 0 ? (this.branchSales / t) * 100 : 0;
@@ -2602,11 +2759,11 @@ const appInstance = createApp({
         Number(d.pieces) || 0,
         Number(d.manualExtra) || 0
       );
-      const branchSalesVal = this.branchSales;
+      const grossForKpi = this.staffSalesTotal + (Number(d.manualExtra) || 0);
       return {
         ...res,
-        totalSales: branchSalesVal,
-        branchATV: res.invoices > 0 ? branchSalesVal / res.invoices : 0,
+        totalSales: this.branchSales,
+        branchATV: res.invoices > 0 ? grossForKpi / res.invoices : 0,
       };
     },
 
@@ -2624,7 +2781,7 @@ const appInstance = createApp({
       const [y, m] = targetMonth.split('-').map(Number);
       const daysInMonth = new Date(y, m, 0).getDate();
 
-      let totalSales = 0, totalInvoices = 0, totalPieces = 0, daysCount = 0;
+      let totalSales = 0, totalSalesForAtv = 0, totalInvoices = 0, totalPieces = 0, daysCount = 0;
       const seenDays = new Set();
       const normSelectedDate = (typeof this.normalizeDateStr === 'function' ? this.normalizeDateStr(this.selectedDate) : normalizeDateStr(this.selectedDate)) || this.selectedDate;
 
@@ -2656,10 +2813,14 @@ const appInstance = createApp({
 
         let daySales = dayStaffSales + (Number(d?.manualExtra) || 0);
         if (daySales === 0 && Number(d?.sales) > 0) daySales = Number(d.sales);
+        let daySalesForAtv = daySales;
+        const dayExtRet = Number(d?.externalReturn) || 0;
+        if (dayExtRet < 0) daySales += dayExtRet;
 
         // ربط مباشر مع بيانات اليوم الحي إذا كان اليوم المختار ولم يسجل بعد في daily
         if (dateStr === normSelectedDate && typeof this.branchSales === 'number' && this.branchSales > 0 && daySales === 0) {
           daySales = Math.round(this.branchSales);
+          daySalesForAtv = daySales - normalizeExternalReturn(this.dayData && this.dayData.externalReturn);
           if (dayInv === 0 && this.branchInvoices > 0) dayInv = this.branchInvoices;
           if (dayPcs === 0 && this.branchPieces > 0) dayPcs = this.branchPieces;
           seenDays.add(dateStr);
@@ -2670,6 +2831,7 @@ const appInstance = createApp({
           daysCount++;
         }
         totalSales += daySales;
+        totalSalesForAtv += daySalesForAtv;
         totalInvoices += dayInv;
         totalPieces += dayPcs;
       }
@@ -2685,10 +2847,12 @@ const appInstance = createApp({
             if (!seenDays.has(parsed.normDate)) {
               seenDays.add(parsed.normDate);
               const daySales = this.calcDayRecordSales(d);
+              const daySalesForAtv = daySales - normalizeExternalReturn(d && d.externalReturn);
               const dayInv = Number(d.invoices) || 0;
               const dayPcs = Number(d.pieces) || 0;
               if (daySales > 0 || dayInv > 0 || dayPcs > 0) daysCount++;
               totalSales += daySales;
+              totalSalesForAtv += daySalesForAtv;
               totalInvoices += dayInv;
               totalPieces += dayPcs;
             }
@@ -2701,7 +2865,7 @@ const appInstance = createApp({
         invoices: Math.round(totalInvoices),
         pieces: Math.round(totalPieces),
         upt: totalInvoices > 0 ? totalPieces / totalInvoices : 0,
-        atv: totalInvoices > 0 ? totalSales / totalInvoices : 0,
+        atv: totalInvoices > 0 ? totalSalesForAtv / totalInvoices : 0,
         daysCount,
       };
     },
@@ -2764,8 +2928,10 @@ const appInstance = createApp({
       const dailyInv = Math.max(0, Number(this.branchInvoices) || 0);
       const dailyPcs = Math.max(0, Number(this.branchPieces) || 0);
       const dailySales = Number(this.branchSales) || 0;
+      const dailyExtRet = normalizeExternalReturn(this.dayData && this.dayData.externalReturn);
+      const dailySalesForAtv = dailySales - dailyExtRet;
 
-      const dailyATV = dailyInv > 0 ? dailySales / dailyInv : null;
+      const dailyATV = dailyInv > 0 ? dailySalesForAtv / dailyInv : null;
       const dailyUPT = dailyInv > 0 ? dailyPcs / dailyInv : null;
 
       if (!bId || !this.selectedDate) {
@@ -2808,14 +2974,17 @@ const appInstance = createApp({
         if (seenDates.has(dateStr)) continue;
         seenDates.add(dateStr);
         let daySales = 0;
+        let daySalesForAtv = 0;
         let dayInv = 0;
         let dayPcs = 0;
         if (dateStr === normSelectedDate) {
           daySales = dailySales;
+          daySalesForAtv = dailySalesForAtv;
           dayInv = dailyInv;
           dayPcs = dailyPcs;
         } else {
           daySales = this.calcDayRecordSales(rec);
+          daySalesForAtv = daySales - normalizeExternalReturn(rec && rec.externalReturn);
           dayInv = Math.max(0, Number(rec.invoices) || 0);
           dayPcs = Math.max(0, Number(rec.pieces) || 0);
         }
@@ -2823,7 +2992,7 @@ const appInstance = createApp({
         mtdInvoices += dayInv;
         mtdPieces += dayPcs;
         if (dayInv > 0) {
-          invoicedDaysSales += daySales;
+          invoicedDaysSales += daySalesForAtv;
         }
       }
 
@@ -2833,7 +3002,7 @@ const appInstance = createApp({
         mtdInvoices += dailyInv;
         mtdPieces += dailyPcs;
         if (dailyInv > 0) {
-          invoicedDaysSales += dailySales;
+          invoicedDaysSales += dailySalesForAtv;
         }
       }
 
@@ -3175,6 +3344,8 @@ const appInstance = createApp({
         }
         let sales = staffSales + (Number(rec.manualExtra) || 0);
         if (sales === 0 && Number(rec.sales) > 0) sales = Number(rec.sales);
+        const extRet = Number(rec.externalReturn) || 0;
+        if (extRet < 0) sales += extRet;
 
         let inv = Number(rec.invoices) || 0;
         let pcs = Number(rec.pieces) || 0;
@@ -3225,7 +3396,7 @@ const appInstance = createApp({
             staffSales += (Number(item?.sales) || 0);
           });
         }
-        let sales = staffSales + (Number(d.manualExtra) || 0);
+        let sales = staffSales + (Number(d.manualExtra) || 0) + Math.min(0, Number(d.externalReturn) || 0);
         if (this.selectedBranchId === b.id && typeof this.branchSales === 'number' && this.branchSales > 0) {
           sales = Math.max(sales, this.branchSales);
         }
@@ -3267,7 +3438,7 @@ const appInstance = createApp({
             staffSales += (Number(item?.sales) || 0);
           });
         }
-        let sales = staffSales + (Number(d.manualExtra) || 0);
+        let sales = staffSales + (Number(d.manualExtra) || 0) + Math.min(0, Number(d.externalReturn) || 0);
         if (this.selectedBranchId === b.id && typeof this.branchSales === 'number' && this.branchSales > 0) {
           sales = Math.max(sales, this.branchSales);
         }
@@ -3594,7 +3765,7 @@ const appInstance = createApp({
       const alerts = [];
       if (this.selectedBranch && this.isTodaySelected) {
         const d = this.dayData || { baseTarget: 0, heroesTarget: 0, championsTarget: 0, manualExtra: 0, staffData: {}, invoices: 0, pieces: 0 };
-        const totalSales = this.staffSalesTotal + (Number(d.manualExtra) || 0);
+        const totalSales = this.branchSales;
         if (totalSales === 0 && ((Number(d.baseTarget) || 0) > 0 || this.branchStaff.length > 0)) {
           alerts.push({
             icon: '⏰',
@@ -4243,7 +4414,23 @@ const appInstance = createApp({
       const _branchId = this.periodReportResolvedBranchId;
       const _branches = this.allowedBranches || [];
       const _staff = this.staff;
-      const _daily = this.daily;
+      const _rawDaily = this.daily || {};
+      // ⭐ v25.4.18: خصم مرتجع الفروع الأخرى عبر نسخة سطحية دون تعديل libs/stats-engine.js
+      let _daily = _rawDaily;
+      let hasExtReturn = false;
+      for (const dk of Object.keys(_rawDaily)) {
+        const rec = _rawDaily[dk];
+        if (rec && (Number(rec.externalReturn) || 0) < 0) {
+          if (!hasExtReturn) {
+            _daily = { ..._rawDaily };
+            hasExtReturn = true;
+          }
+          _daily[dk] = {
+            ...rec,
+            manualExtra: (Number(rec.manualExtra) || 0) + Math.min(0, Number(rec.externalReturn) || 0),
+          };
+        }
+      }
       const _mBase = this.monthlyTargets;
       const _mHero = this.monthlyHeroesTargets;
       const _mChamp = this.monthlyChampionsTargets;
@@ -4264,6 +4451,44 @@ const appInstance = createApp({
         preset: this.reportPreset,
         todayStr: _today,
       });
+    },
+
+    periodReportExternalReturnTotal() {
+      const range = this.periodReportDateRange;
+      if (!range || !range.startDate || !range.endDate || !this.daily) return 0;
+      const resolvedBranch = this.periodReportResolvedBranchId;
+      const allowedIds = new Set((this.allowedBranches || []).map(b => String(b.id || '').trim()));
+      let sum = 0;
+      for (const [k, rec] of Object.entries(this.daily)) {
+        if (!rec || typeof rec !== 'object') continue;
+        const ext = Number(rec.externalReturn) || 0;
+        if (ext >= 0) continue;
+        const parsed = typeof parseDailyKey === 'function' ? parseDailyKey(k) : null;
+        if (!parsed || !parsed.normDate || !parsed.branchId) continue;
+        if (parsed.normDate < range.startDate || parsed.normDate > range.endDate) continue;
+        if (resolvedBranch && resolvedBranch !== 'ALL') {
+          if (parsed.branchId !== String(resolvedBranch).trim()) continue;
+        } else if (allowedIds.size > 0 && !allowedIds.has(parsed.branchId)) {
+          continue;
+        }
+        sum += ext;
+      }
+      return Math.round(sum * 100) / 100;
+    },
+
+    posOcrOffDayStaffOptions() {
+      return (this.branchStaff || []).filter(s => s && !this.isPresent(s.id));
+    },
+
+    posOcrDiffInfo() {
+      if (!this.posOcrResult) return { status: 'unknown', branchNetSales: null, performersSum: 0, diff: null };
+      return reconcilePosOcrDiff(this.posOcrResult.branchNetSales, this.posOcrRows);
+    },
+
+    posOcrDateMismatch() {
+      const ocrDate = this.posOcrResult?.reportDate || '';
+      const selDate = (typeof this.normalizeDateStr === 'function' ? this.normalizeDateStr(this.selectedDate) : normalizeDateStr(this.selectedDate)) || this.selectedDate;
+      return Boolean(ocrDate && selDate && ocrDate !== selDate);
     },
 
     periodReportSingleMonthRef() {
@@ -4788,7 +5013,7 @@ const appInstance = createApp({
             staffSales += (Number(item?.sales) || 0);
           });
         }
-        let sales = Math.round(staffSales + (Number(d.manualExtra) || 0));
+        let sales = Math.round(staffSales + (Number(d.manualExtra) || 0) + Math.min(0, Number(d.externalReturn) || 0));
         if (sales === 0 && Number(d.sales) > 0) sales = Math.round(Number(d.sales));
 
         // إذا كان هذا اليوم هو اليوم المختار واليوم الحالي وله مبيعات معروضة مباشرة
@@ -9044,6 +9269,422 @@ const appInstance = createApp({
       }
     },
 
+    // ⭐ v25.4.18: إدارة مرتجع الفروع الأخرى / بدون موظف
+    toggleExternalReturnRow() {
+      if (this.isDayClosed || this.isPastDateLocked || !this.canEnterDailySales) return;
+      this.showExternalReturnRow = !this.showExternalReturnRow;
+      if (this.showExternalReturnRow) {
+        setTimeout(() => {
+          const el = document.querySelector('[data-testid="external-return-amount"]');
+          if (el) { el.focus(); el.select(); }
+        }, 40);
+      }
+    },
+
+    setExternalReturn(rawValue) {
+      if (this.isDayClosed) { this.showToast(this.t('dayClose.toast.locked'), 'warning'); return; }
+      if (this.isPastDateLocked) { this.showToast(this.t('toast.dateLocked', 'هذا التاريخ مقفل ولا يمكن تعديله 🔒'), 'warning'); return; }
+      if (!this.canEnterDailySales || !this.selectedBranchId) return;
+      const normDate = (typeof this.normalizeDateStr === 'function' ? this.normalizeDateStr(this.selectedDate) : normalizeDateStr(this.selectedDate)) || this.selectedDate;
+      const key = `${normDate}|${String(this.selectedBranchId).trim()}`;
+      const rec = this.normalizeDayRecord(key);
+      if (!rec) return;
+      const nextVal = normalizeExternalReturn(rawValue);
+      if ((Number(rec.externalReturn) || 0) !== nextVal) {
+        rec.externalReturn = nextVal;
+        rec.updatedAt = Date.now();
+        this.markSyncPending(key);
+        this.updateLiveTime();
+        this.schedulePersist();
+        this.triggerCloudSyncDebounced();
+        this.flashKpi('branchSales');
+      }
+    },
+
+    setExternalReturnNote(rawNote) {
+      if (this.isDayClosed || this.isPastDateLocked || !this.canEnterDailySales || !this.selectedBranchId) return;
+      const normDate = (typeof this.normalizeDateStr === 'function' ? this.normalizeDateStr(this.selectedDate) : normalizeDateStr(this.selectedDate)) || this.selectedDate;
+      const key = `${normDate}|${String(this.selectedBranchId).trim()}`;
+      const rec = this.normalizeDayRecord(key);
+      if (!rec) return;
+      const clean = String(rawNote ?? '').slice(0, 80);
+      if (String(rec.externalReturnNote || '') !== clean) {
+        rec.externalReturnNote = clean;
+        rec.updatedAt = Date.now();
+        this.markSyncPending(key);
+        this.schedulePersist();
+        this.triggerCloudSyncDebounced();
+      }
+    },
+
+    clearExternalReturn() {
+      if (this.isDayClosed || this.isPastDateLocked || !this.canEnterDailySales || !this.selectedBranchId) return;
+      const normDate = (typeof this.normalizeDateStr === 'function' ? this.normalizeDateStr(this.selectedDate) : normalizeDateStr(this.selectedDate)) || this.selectedDate;
+      const key = `${normDate}|${String(this.selectedBranchId).trim()}`;
+      const rec = this.normalizeDayRecord(key);
+      if (!rec) return;
+      rec.externalReturn = 0;
+      rec.externalReturnNote = '';
+      rec.updatedAt = Date.now();
+      this.showExternalReturnRow = false;
+      this.markSyncPending(key);
+      this.updateLiveTime();
+      this.schedulePersist();
+      this.triggerCloudSyncDebounced();
+      this.showToast(this.t('dailyOps.externalReturn.clearedToast'), 'success');
+    },
+
+    // ⭐ v25.4.18: الاستيراد الذكي من صورة الكاشير (POS Screenshot Import)
+    openPosOcrFilePicker() {
+      if (!this.canEnterDailySales || this.isDayClosed || this.isPastDateLocked) {
+        this.showToast(this.t('dailyOps.posOcr.disabledHint'), 'warning');
+        return;
+      }
+      const input = document.getElementById('pos-ocr-file-input');
+      if (input) {
+        input.value = '';
+        input.click();
+      }
+    },
+
+    onPosOcrFileSelected(event) {
+      const file = event?.target?.files?.[0];
+      if (!file) return;
+      const allowed = ['image/jpeg', 'image/png', 'image/webp'];
+      if (!allowed.includes(String(file.type || '').toLowerCase())) {
+        this.showToast(this.t('dailyOps.posOcr.invalidImage'), 'warning');
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = () => {
+        const dataUrl = typeof reader.result === 'string' ? reader.result : '';
+        if (!dataUrl) return;
+        const img = new Image();
+        img.onload = () => {
+          this.posOcrImageDataUrl = dataUrl;
+          this.posOcrImageNaturalW = img.naturalWidth || 1000;
+          this.posOcrImageNaturalH = img.naturalHeight || 1000;
+          this.resetPosOcrCrop();
+          this.posOcrStep = 'crop';
+          this.posOcrError = '';
+          this.posOcrResult = null;
+          this.posOcrRows = [];
+          this.posOcrDiffHandled = false;
+          this.posOcrQueuedExternalDiff = 0;
+          this.posOcrDiffStaffId = '';
+          this.posOcrDiffAssignSummary = '';
+          this.posOcrModalOpen = true;
+        };
+        img.onerror = () => {
+          this.showToast(this.t('dailyOps.posOcr.invalidImage'), 'warning');
+        };
+        img.src = dataUrl;
+      };
+      reader.readAsDataURL(file);
+    },
+
+    resetPosOcrCrop() {
+      this.posOcrCrop = { x: 0.04, y: 0.06, w: 0.92, h: 0.72 };
+    },
+
+    closePosOcrModal() {
+      this.posOcrModalOpen = false;
+      this.posOcrLoading = false;
+      this._posOcrDrag = null;
+      this.endPosOcrPointer();
+    },
+
+    startPosOcrCropDrag(e, mode = 'move') {
+      if (this.posOcrLoading) return;
+      const stage = e.currentTarget?.closest?.('.pos-crop-stage') || document.querySelector('.pos-crop-stage');
+      if (!stage) return;
+      const rect = stage.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      e.preventDefault();
+      e.stopPropagation();
+      this._posOcrDrag = {
+        mode,
+        startX: e.clientX,
+        startY: e.clientY,
+        stageW: rect.width,
+        stageH: rect.height,
+        orig: { ...this.posOcrCrop },
+      };
+      window.addEventListener('pointermove', this.onPosOcrPointerMove, { passive: false });
+      window.addEventListener('pointerup', this.endPosOcrPointer);
+      window.addEventListener('pointercancel', this.endPosOcrPointer);
+    },
+
+    onPosOcrPointerMove(e) {
+      const d = this._posOcrDrag;
+      if (!d) return;
+      e.preventDefault();
+      const dx = (e.clientX - d.startX) / d.stageW;
+      const dy = (e.clientY - d.startY) / d.stageH;
+      const minSize = 0.12;
+      let { x, y, w, h } = d.orig;
+      if (d.mode === 'move') {
+        x = Math.min(Math.max(0, x + dx), 1 - w);
+        y = Math.min(Math.max(0, y + dy), 1 - h);
+      } else {
+        if (d.mode.includes('w')) {
+          const maxShift = w - minSize;
+          const shift = Math.min(Math.max(-x, dx), maxShift);
+          x += shift;
+          w -= shift;
+        }
+        if (d.mode.includes('e')) {
+          w = Math.min(Math.max(minSize, w + dx), 1 - x);
+        }
+        if (d.mode.includes('n')) {
+          const maxShift = h - minSize;
+          const shift = Math.min(Math.max(-y, dy), maxShift);
+          y += shift;
+          h -= shift;
+        }
+        if (d.mode.includes('s')) {
+          h = Math.min(Math.max(minSize, h + dy), 1 - y);
+        }
+      }
+      this.posOcrCrop = { x, y, w, h };
+    },
+
+    endPosOcrPointer() {
+      this._posOcrDrag = null;
+      window.removeEventListener('pointermove', this.onPosOcrPointerMove);
+      window.removeEventListener('pointerup', this.endPosOcrPointer);
+      window.removeEventListener('pointercancel', this.endPosOcrPointer);
+    },
+
+    async buildCroppedPosOcrBase64() {
+      return new Promise((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => {
+          const nw = img.naturalWidth || 1000;
+          const nh = img.naturalHeight || 1000;
+          const c = this.posOcrCrop || { x: 0, y: 0, w: 1, h: 1 };
+          const sx = Math.max(0, Math.round(c.x * nw));
+          const sy = Math.max(0, Math.round(c.y * nh));
+          const sw = Math.max(10, Math.min(nw - sx, Math.round(c.w * nw)));
+          const sh = Math.max(10, Math.min(nh - sy, Math.round(c.h * nh)));
+          const maxW = 1200;
+          const scale = sw > maxW ? (maxW / sw) : 1;
+          const tw = Math.max(1, Math.round(sw * scale));
+          const th = Math.max(1, Math.round(sh * scale));
+          const canvas = document.createElement('canvas');
+          canvas.width = tw;
+          canvas.height = th;
+          const ctx = canvas.getContext('2d');
+          ctx.fillStyle = '#FFFFFF';
+          ctx.fillRect(0, 0, tw, th);
+          ctx.drawImage(img, sx, sy, sw, sh, 0, 0, tw, th);
+          const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
+          const base64 = dataUrl.split(',')[1] || '';
+          resolve({ base64, mimeType: 'image/jpeg' });
+        };
+        img.onerror = () => reject(new Error('image_load_failed'));
+        img.src = this.posOcrImageDataUrl;
+      });
+    },
+
+    hydratePosOcrReview(data) {
+      const safe = (data && typeof data === 'object') ? data : {};
+      const performers = Array.isArray(safe.performers) ? safe.performers : [];
+      const activeStaff = this.branchStaff || [];
+      this.posOcrResult = {
+        reportDate: safe.reportDate || null,
+        branchNetSales: (safe.branchNetSales !== null && safe.branchNetSales !== undefined && Number.isFinite(Number(safe.branchNetSales)))
+          ? Number(safe.branchNetSales)
+          : null,
+      };
+      this.posOcrRows = performers.map((p, idx) => {
+        const netSales = Number(p.netSales) || 0;
+        const match = matchPosPerformerToStaff(p.name, activeStaff);
+        const mapping = match ? match.staffId : (netSales < 0 ? 'external_return' : 'ignore');
+        const autoTag = match
+          ? (netSales < 0 ? 'off_day_return' : 'matched')
+          : (netSales < 0 ? 'external_auto' : 'unmatched');
+        return {
+          key: `ocr_${idx}_${Date.now()}`,
+          ocrName: String(p.name || '').trim(),
+          netSales,
+          atv: (p.atv !== null && p.atv !== undefined && Number.isFinite(Number(p.atv))) ? Number(p.atv) : null,
+          upt: (p.upt !== null && p.upt !== undefined && Number.isFinite(Number(p.upt))) ? Number(p.upt) : null,
+          mapping,
+          matchedScore: match ? match.score : 0,
+          autoTag,
+        };
+      });
+      this.posOcrDiffHandled = false;
+      this.posOcrQueuedExternalDiff = 0;
+      this.posOcrDiffStaffId = this.posOcrOffDayStaffOptions[0]?.id || '';
+      this.posOcrDiffAssignSummary = '';
+      this.posOcrError = '';
+      this.posOcrStep = 'review';
+      this.posOcrModalOpen = true;
+    },
+
+    async compressAndSendPosOcr() {
+      if (!this.posOcrImageDataUrl || this.posOcrLoading) return;
+      this.posOcrLoading = true;
+      this.posOcrError = '';
+      try {
+        let token = String(this.authToken || '').trim();
+        if (!token) {
+          try {
+            const rawStored = localStorage.getItem(SAMX_AUTH_TOKEN_KEY) || '';
+            if (rawStored.startsWith('{')) {
+              const parsed = JSON.parse(rawStored);
+              if (parsed && typeof parsed.token === 'string') token = parsed.token.trim();
+            } else {
+              token = rawStored.trim();
+            }
+          } catch (e) { token = ''; }
+        }
+        if (!token) {
+          this.posOcrErrorType = 'warning';
+          this.posOcrError = this.t('dailyOps.posOcr.fallbackNoSession');
+          return;
+        }
+        const { base64, mimeType } = await this.buildCroppedPosOcrBase64();
+        const res = await fetch('/api/pos-ocr', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${token}`,
+          },
+          body: JSON.stringify({ imageBase64: base64, mimeType }),
+        });
+        let json = null;
+        try { json = await res.json(); } catch (e) { json = null; }
+        if (res.status === 401 || res.status === 403) {
+          this.posOcrErrorType = 'warning';
+          this.posOcrError = this.t('dailyOps.posOcr.fallbackNoSession');
+          return;
+        }
+        if (res.status === 429 || json?.code === 'OCR_QUOTA_EXCEEDED') {
+          this.posOcrErrorType = 'warning';
+          this.posOcrError = this.t('dailyOps.posOcr.fallbackQuota');
+          return;
+        }
+        if (res.status === 422 || json?.code === 'OCR_EMPTY_RESULT') {
+          this.posOcrErrorType = 'warning';
+          this.posOcrError = this.t('dailyOps.posOcr.fallbackEmpty');
+          return;
+        }
+        if (!res.ok || !json?.success || !json?.data) {
+          this.posOcrErrorType = 'warning';
+          this.posOcrError = this.t('dailyOps.posOcr.fallbackUnavailable');
+          return;
+        }
+        this.hydratePosOcrReview(json.data);
+      } catch (e) {
+        this.posOcrErrorType = 'warning';
+        this.posOcrError = this.t('dailyOps.posOcr.fallbackUnavailable');
+      } finally {
+        this.posOcrLoading = false;
+      }
+    },
+
+    applyPosOcrDiffToExternal() {
+      const diff = Number(this.posOcrDiffInfo?.diff) || 0;
+      if (diff >= -0.5) return;
+      this.posOcrQueuedExternalDiff = Math.round(diff * 100) / 100;
+      this.posOcrDiffHandled = true;
+      this.posOcrDiffAssignSummary = this.t('dailyOps.posOcr.diffNegApplied', '', { diff: this.formatSAR(diff) });
+    },
+
+    applyPosOcrDiffToStaffReturn() {
+      const diff = Number(this.posOcrDiffInfo?.diff) || 0;
+      const staffId = this.posOcrDiffStaffId;
+      if (diff >= -0.5 || !staffId) return;
+      const staffObj = (this.branchStaff || []).find(s => s.id === staffId);
+      if (!staffObj) return;
+      this.posOcrRows.push({
+        key: `ocr_diff_${Date.now()}`,
+        ocrName: `${staffObj.name} (${this.t('dailyOps.return.badge')})`,
+        netSales: Math.round(diff * 100) / 100,
+        atv: null,
+        upt: null,
+        mapping: staffId,
+        matchedScore: 100,
+        autoTag: 'off_day_return',
+      });
+      this.posOcrDiffHandled = true;
+      this.posOcrDiffAssignSummary = this.t('dailyOps.posOcr.diffNegApplied', '', { diff: this.formatSAR(diff) });
+    },
+
+    commitPosOcrToDaily() {
+      if (this.isDayClosed || this.isPastDateLocked || !this.canEnterDailySales || !this.selectedBranchId) return;
+      const normDate = (typeof this.normalizeDateStr === 'function' ? this.normalizeDateStr(this.selectedDate) : normalizeDateStr(this.selectedDate)) || this.selectedDate;
+      const key = `${normDate}|${String(this.selectedBranchId).trim()}`;
+      const rec = this.normalizeDayRecord(key);
+      if (!rec) return;
+
+      let filledCount = 0;
+      let externalSum = Number(this.posOcrQueuedExternalDiff) || 0;
+
+      for (const row of this.posOcrRows) {
+        if (!row || row.mapping === 'ignore') continue;
+        const net = Number(row.netSales) || 0;
+        if (row.mapping === 'external_return') {
+          externalSum += net < 0 ? net : -Math.abs(net);
+          filledCount += 1;
+          continue;
+        }
+        const staffId = row.mapping;
+        const sd = this.ensureStaffRecord(key, staffId);
+        if (!sd) continue;
+
+        if (net < 0) {
+          // مرتجع موظف → تلقائياً يوم راحة + مرتجع مع إغلاق ATV/UPT
+          if (!this.attendance[key]) this.attendance[key] = {};
+          this.attendance[key][staffId] = 'rest';
+          sd.offDayReturn = true;
+          sd.sales = normalizeOffDayReturnSales(net);
+          sd.atv = 0;
+          sd.upt = 0;
+        } else {
+          if (!this.attendance[key]) this.attendance[key] = {};
+          if (!this.isPresent(staffId)) {
+            this.attendance[key][staffId] = 'present';
+          }
+          sd.offDayReturn = false;
+          sd.sales = Math.round(net * 100) / 100;
+          if (row.atv !== null && Number.isFinite(Number(row.atv)) && Number(row.atv) >= 0) {
+            sd.atv = Math.round(Number(row.atv) * 100) / 100;
+          }
+          if (row.upt !== null && Number.isFinite(Number(row.upt)) && Number(row.upt) >= 0) {
+            sd.upt = Math.round(Number(row.upt) * 100) / 100;
+          }
+        }
+        filledCount += 1;
+      }
+
+      if (externalSum < 0) {
+        const nextExt = Math.round(externalSum * 100) / 100;
+        rec.externalReturn = normalizeExternalReturn(nextExt);
+        this.showExternalReturnRow = true;
+      }
+
+      rec.updatedAt = Date.now();
+      this.recalcDailyDerivedTotals(key, { forceClearIfEmpty: false });
+      this.markSyncPending(key);
+      this.updateLiveTime();
+      this.schedulePersist();
+      this.triggerCloudSyncDebounced();
+      this.closePosOcrModal();
+      this.flashKpi('branchSales');
+      if (externalSum < 0) {
+        this.showToast(this.t('dailyOps.posOcr.commitWithExternal', '', {
+          count: filledCount,
+          amount: this.formatSAR(externalSum),
+        }), 'success');
+      } else {
+        this.showToast(this.t('dailyOps.posOcr.commitSuccess', '', { count: filledCount }), 'success');
+      }
+    },
+
     toggleOffDayReturn(staffId) {
       if (this.isDayClosed) {
         this.showToast(this.t('dayClose.toast.locked'), 'warning');
@@ -10554,6 +11195,8 @@ const appInstance = createApp({
               copy.heroesTarget = Number(cRec.heroesTarget) || 0;
               copy.championsTarget = Number(cRec.championsTarget) || 0;
               copy.manualExtra = Number(cRec.manualExtra) || 0;
+              copy.externalReturn = (Number(cRec.externalReturn) || 0) < 0 ? Number(cRec.externalReturn) : 0;
+              copy.externalReturnNote = typeof cRec.externalReturnNote === 'string' ? cRec.externalReturnNote.slice(0, 80) : '';
               copy.invoices = Number(cRec.invoices) || 0;
               copy.pieces = Number(cRec.pieces) || 0;
               copy.monthlyTarget = cRec.monthlyTarget !== undefined ? (Number(cRec.monthlyTarget) || 0) : (copy.monthlyTarget || 0);
@@ -11527,9 +12170,12 @@ const appInstance = createApp({
       }
       if (d) {
         d.manualExtra = 0;
+        d.externalReturn = 0;
+        d.externalReturnNote = '';
         d.invoices = 0;
         d.pieces = 0;
         d.updatedAt = Date.now();
+        this.showExternalReturnRow = false;
         this.markSyncPending(`${normDate}|${String(this.selectedBranchId).trim()}`);
       }
       this.logActivity('⚠️ مسح جميع المبيعات', `${this.selectedBranch?.name || ''} • تاريخ: ${this.selectedDate}`);
@@ -11856,6 +12502,8 @@ const appInstance = createApp({
       }
       let total = staffSales + (Number(rec.manualExtra) || 0);
       if (total === 0 && Number(rec.sales) > 0) total = Number(rec.sales);
+      const extRet = Number(rec.externalReturn) || 0;
+      if (extRet < 0) total += extRet;
       return total;
     },
 
@@ -11930,6 +12578,7 @@ const appInstance = createApp({
       if (!this.daily[key]) {
         this.daily[key] = {
           baseTarget: 0, heroesTarget: 0, championsTarget: 0, manualExtra: 0,
+          externalReturn: 0, externalReturnNote: '',
           staffData: {}, invoices: 0, pieces: 0,
         };
         return this.daily[key];
@@ -11940,6 +12589,9 @@ const appInstance = createApp({
       if (typeof rec.heroesTarget    !== 'number') rec.heroesTarget    = Number(rec.heroesTarget)    || 0;
       if (typeof rec.championsTarget !== 'number') rec.championsTarget = Number(rec.championsTarget) || 0;
       if (typeof rec.manualExtra     !== 'number') rec.manualExtra     = Number(rec.manualExtra)     || 0;
+      const extRetNum = Number(rec.externalReturn) || 0;
+      rec.externalReturn = extRetNum < 0 ? extRetNum : 0;
+      if (typeof rec.externalReturnNote !== 'string') rec.externalReturnNote = '';
       if (typeof rec.invoices        !== 'number') rec.invoices        = Number(rec.invoices)        || 0;
       if (typeof rec.pieces          !== 'number') rec.pieces          = Number(rec.pieces)          || 0;
       if (typeof rec.isClosed        !== 'boolean') rec.isClosed       = !!rec.isClosed;

@@ -3,6 +3,7 @@ import path from 'path';
 import fs from 'fs';
 import { fileURLToPath } from 'url';
 import { webcrypto } from 'node:crypto';
+import { GoogleGenAI } from '@google/genai';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -19,7 +20,7 @@ const readCliArg = (flag) => {
 };
 const PORT = Number(readCliArg('--port') || process.env.PORT) || 3000;
 const HOST = readCliArg('--host') || process.env.HOST || '0.0.0.0';
-const SERVER_VERSION = '25.4.16';
+const SERVER_VERSION = '25.4.18';
 const SESSION_TTL_DEFAULT_MS = 24 * 60 * 60 * 1000;
 const SESSION_TTL_REMEMBER_MS = 30 * 24 * 60 * 60 * 1000;
 const PBKDF2_ITERATIONS = 100000;
@@ -27,6 +28,8 @@ const MAX_AUDIT_RECORDS = 1000;
 const AUDIT_CHUNK_SIZE = 250;
 const MAX_PARTITION_BYTES = 950000;
 const MAX_EXPORT_IMAGE_DATA_CHARS = 4500000;
+const MAX_POS_OCR_BASE64_CHARS = 4000000;
+const POS_OCR_ALLOWED_MIMES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 
 const LOCAL_DATA_DIR = path.join(__dirname, '.samx-data');
 const LOCAL_PARTITIONS_DIR = path.join(LOCAL_DATA_DIR, 'partitions');
@@ -348,6 +351,7 @@ function scoreDailyRecordRichness(rec) {
     (Number(rec.invoices) > 0 ? 5 : 0) +
     (Number(rec.pieces) > 0 ? 5 : 0) +
     (Number(rec.baseTarget) > 0 ? 2 : 0) +
+    (Number(rec.externalReturn) < 0 ? 3 : 0) +
     (rec.isClosed === true ? 3 : 0)
   );
 }
@@ -362,6 +366,8 @@ function getDailySalesSum(rec) {
   }
   total += Number(rec.manualExtra) || 0;
   if (total === 0 && Number(rec.sales) > 0) total = Number(rec.sales);
+  const extRet = Number(rec.externalReturn) || 0;
+  if (extRet < 0) total += extRet;
   return total;
 }
 
@@ -378,6 +384,7 @@ function isPlaceholderDailyRecord(rec) {
   if (!rec || typeof rec !== 'object') return true;
   if (rec.isClosed === true || Number(rec.closedAt) > 0 || Number(rec.reopenedAt) > 0) return false;
   if (getDailySalesSum(rec) > 0) return false;
+  if ((Number(rec.externalReturn) || 0) < 0) return false;
   if (Number(rec.invoices) > 0 || Number(rec.pieces) > 0) return false;
   return true;
 }
@@ -1652,6 +1659,203 @@ app.post('/api/export-image', async (req, res) => {
   } catch (e) {
     console.error('[SAMX Export Image Error]:', e);
     return res.status(500).json({ success: false, error: 'Image export failed' });
+  }
+});
+
+const POS_OCR_SYSTEM_INSTRUCTION = [
+  'You are a strict POS retail report OCR extractor.',
+  'Extract ONLY visible numbers and names from the uploaded POS screenshot.',
+  'Convert Arabic-Indic digits to Western digits.',
+  'Preserve negative signs for returns (e.g. -250 or (250) becomes -250).',
+  'Normalize reportDate to YYYY-MM-DD when visible, otherwise null.',
+  'Extract branchNetSales (total branch/store net sales) when visible, otherwise null.',
+  'Extract each row in the performers table into performers: { name, upt, atv, netSales }.',
+  'Never invent missing figures; use null for missing upt, atv, reportDate, or branchNetSales.',
+  'Return strictly valid JSON matching the requested schema.',
+].join(' ');
+
+const POS_OCR_USER_PROMPT = 'Extract reportDate, branchNetSales, and the performers rows (name, upt, atv, netSales) from this POS report screenshot.';
+
+const POS_OCR_RESPONSE_SCHEMA = {
+  type: 'object',
+  properties: {
+    reportDate: { type: ['string', 'null'] },
+    branchNetSales: { type: ['number', 'null'] },
+    performers: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          name: { type: 'string' },
+          upt: { type: ['number', 'null'] },
+          atv: { type: ['number', 'null'] },
+          netSales: { type: 'number' },
+        },
+        required: ['name', 'netSales'],
+      },
+    },
+  },
+  required: ['performers'],
+};
+
+function sanitizePosOcrNumber(val, allowNegative = true) {
+  if (val === null || val === undefined || val === '') return null;
+  if (typeof val === 'number') {
+    if (!Number.isFinite(val)) return null;
+    return allowNegative ? val : Math.max(0, val);
+  }
+  let s = normalizeDigits(String(val)).trim();
+  const isParenNeg = /^\(.*\)$/.test(s);
+  s = s.replace(/[(),\s]/g, '').replace(/[^\d.-]/g, '');
+  if (!s) return null;
+  const num = Number(s);
+  if (!Number.isFinite(num)) return null;
+  const signed = isParenNeg ? -Math.abs(num) : num;
+  return allowNegative ? signed : Math.max(0, signed);
+}
+
+function sanitizePosOcrResult(raw) {
+  const obj = (raw && typeof raw === 'object') ? raw : {};
+  const reportDate = obj.reportDate ? normalizeDateStr(obj.reportDate) : null;
+  const rawBranchNet = sanitizePosOcrNumber(obj.branchNetSales, true);
+  const branchNetSales = rawBranchNet !== null ? Math.round(rawBranchNet * 100) / 100 : null;
+  const rawPerformers = Array.isArray(obj.performers) ? obj.performers : [];
+  const performers = [];
+  for (const row of rawPerformers.slice(0, 40)) {
+    if (!row || typeof row !== 'object') continue;
+    const name = String(row.name || '').trim().slice(0, 120);
+    if (!name) continue;
+    const netSalesRaw = sanitizePosOcrNumber(row.netSales, true);
+    if (netSalesRaw === null) continue;
+    const uptRaw = sanitizePosOcrNumber(row.upt, false);
+    const atvRaw = sanitizePosOcrNumber(row.atv, false);
+    performers.push({
+      name,
+      upt: uptRaw !== null ? Math.round(uptRaw * 100) / 100 : null,
+      atv: atvRaw !== null ? Math.round(atvRaw * 100) / 100 : null,
+      netSales: Math.round(netSalesRaw * 100) / 100,
+    });
+  }
+  return { reportDate, branchNetSales, performers };
+}
+
+app.post('/api/pos-ocr', async (req, res) => {
+  try {
+    const secret = getAuthSecret();
+    const tokenPayload = await verifySessionToken(String(req.headers.authorization || ''), secret);
+    if (!tokenPayload) {
+      return res.status(401).json({ success: false, code: 'UNAUTHORIZED', error: 'Authentication required' });
+    }
+
+    const role = String(tokenPayload.role || 'viewer');
+    if (role === 'viewer') {
+      return res.status(403).json({ success: false, code: 'FORBIDDEN', error: 'Daily sales entry permission required' });
+    }
+    if (role !== 'admin') {
+      try {
+        const usersPart = readUsersPartition();
+        const userRec = (usersPart.users || []).find(u => u && (
+          (tokenPayload.sub && String(u.id || '') === String(tokenPayload.sub)) ||
+          (tokenPayload.username && String(u.username || '').toLowerCase() === String(tokenPayload.username).toLowerCase())
+        ));
+        if (userRec && userRec.permissions && userRec.permissions.enterDailySales === false) {
+          return res.status(403).json({ success: false, code: 'FORBIDDEN', error: 'Daily sales entry permission required' });
+        }
+      } catch (e) {
+        // Token role already checked as non-viewer
+      }
+    }
+
+    const body = (req.body && typeof req.body === 'object') ? req.body : {};
+    const rawBase64 = typeof body.imageBase64 === 'string' ? body.imageBase64.trim() : '';
+    let mimeType = typeof body.mimeType === 'string' ? body.mimeType.trim().toLowerCase() : '';
+    let cleanBase64 = rawBase64;
+    const dataUrlMatch = rawBase64.match(/^data:(image\/(?:jpeg|png|webp));base64,(.+)$/s);
+    if (dataUrlMatch) {
+      mimeType = dataUrlMatch[1].toLowerCase();
+      cleanBase64 = dataUrlMatch[2];
+    }
+    cleanBase64 = cleanBase64.replace(/[\r\n\s]/g, '');
+
+    if (!POS_OCR_ALLOWED_MIMES.has(mimeType)) {
+      return res.status(400).json({ success: false, code: 'INVALID_MIME', error: 'Unsupported image MIME type' });
+    }
+    if (!cleanBase64) {
+      return res.status(400).json({ success: false, code: 'MISSING_IMAGE', error: 'Missing image payload' });
+    }
+    if (cleanBase64.length > MAX_POS_OCR_BASE64_CHARS) {
+      return res.status(413).json({ success: false, code: 'PAYLOAD_TOO_LARGE', error: 'Image is too large' });
+    }
+    if (!/^[A-Za-z0-9+/]+={0,2}$/.test(cleanBase64) || (cleanBase64.length % 4) !== 0) {
+      return res.status(400).json({ success: false, code: 'INVALID_BASE64', error: 'Invalid base64 image data' });
+    }
+
+    const apiKey = String(process.env.GEMINI_API_KEY || '').trim();
+    if (!apiKey) {
+      return res.status(503).json({
+        success: false,
+        code: 'OCR_UNAVAILABLE',
+        error: 'POS OCR service is not configured',
+      });
+    }
+
+    const ai = new GoogleGenAI({
+      apiKey,
+      httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
+    });
+
+    const interaction = await ai.interactions.create({
+      model: String(process.env.GEMINI_POS_MODEL || 'gemini-helium').trim(),
+      system_instruction: POS_OCR_SYSTEM_INSTRUCTION,
+      input: [
+        { type: 'image', mime_type: mimeType, data: cleanBase64 },
+        { type: 'text', text: POS_OCR_USER_PROMPT },
+      ],
+      response_format: {
+        type: 'text',
+        mime_type: 'application/json',
+        schema: POS_OCR_RESPONSE_SCHEMA,
+      },
+      store: false,
+    });
+
+    const outText = String(interaction?.output_text || '').trim();
+    if (!outText) {
+      return res.status(422).json({
+        success: false,
+        code: 'OCR_EMPTY_RESULT',
+        error: 'Could not extract data from the image',
+      });
+    }
+
+    let parsed;
+    try {
+      parsed = JSON.parse(outText);
+    } catch (e) {
+      return res.status(422).json({
+        success: false,
+        code: 'OCR_PARSE_ERROR',
+        error: 'Could not parse OCR response',
+      });
+    }
+
+    const data = sanitizePosOcrResult(parsed);
+    return res.status(200).json({ success: true, data });
+  } catch (e) {
+    const statusNum = Number(e?.status || e?.statusCode || e?.code || 0);
+    const msg = String(e?.message || '');
+    if (statusNum === 429 || /quota|rate.?limit|resource_exhausted/i.test(msg)) {
+      return res.status(429).json({
+        success: false,
+        code: 'OCR_QUOTA_EXCEEDED',
+        error: 'POS OCR quota exceeded',
+      });
+    }
+    return res.status(503).json({
+      success: false,
+      code: 'OCR_UNAVAILABLE',
+      error: 'POS OCR service temporarily unavailable',
+    });
   }
 });
 

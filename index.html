@@ -73,8 +73,8 @@
 <!-- ⭐ v23.13: خط رمز الريال السعودي مضمّن كـ base64 — يعمل بدون إنترنت وعلى كافة الهواتف (iOS / Android) -->
 <link rel="stylesheet" href="libs/saudi-riyal-font.css">
 
-<!-- ⭐ v25.4.16: أنماط التطبيق المحدثة -->
-<link href="styles.css?v=25.4.16" rel="stylesheet">
+<!-- ⭐ v25.4.18: أنماط التطبيق المحدثة -->
+<link href="styles.css?v=25.4.18" rel="stylesheet">
 <!-- Vue 3 -->
 <script src="libs/vue.global.prod.js"></script>
 <!-- Chart.js -->
@@ -1737,6 +1737,29 @@
                   </span>
                 </div>
                 <div class="staff-ops-actions">
+                  <button
+                    type="button"
+                    @click="openPosOcrFilePicker"
+                    :disabled="!canEnterDailySales || isDayClosed || isPastDateLocked"
+                    class="btn-pos-ocr btn-sm"
+                    :title="!canEnterDailySales || isDayClosed || isPastDateLocked ? t('dailyOps.posOcr.disabledHint') : t('dailyOps.posOcr.openBtn')"
+                    data-testid="pos-ocr-open-btn"
+                  >
+                    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
+                      <circle cx="12" cy="13" r="4" />
+                    </svg>
+                    <span class="pos-ocr-btn-label-full">{{ t('dailyOps.posOcr.openBtn') }}</span>
+                    <span class="pos-ocr-btn-label-short">{{ t('dailyOps.posOcr.openShort') }}</span>
+                  </button>
+                  <input
+                    id="pos-ocr-file-input"
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    style="display:none"
+                    @change="onPosOcrFileSelected"
+                    data-testid="pos-ocr-file-input"
+                  >
                   <button type="button" @click="markAllPresent" :disabled="!canManageAttendance" class="btn-ghost btn-sm">{{ t('dashboard.staff.actions.markAllPresent') }}</button>
                   <button type="button" @click="exportDailyExcel" :disabled="!selectedBranch || !canExport" class="btn-success-subtle btn-sm">{{ t('dashboard.staff.actions.excel') }}</button>
                   <button type="button" @click="showCompareModal=true" class="btn-ghost btn-sm">{{ t('dashboard.staff.actions.compare') }}</button>
@@ -2179,6 +2202,68 @@
                 </div>
               </div>
             </template>
+
+            <!-- ⭐ v25.4.18: زر وحقل مرتجع فروع أخرى / بدون موظف (اختياري ومضغوط) -->
+            <div class="external-return-bar" data-testid="external-return-bar">
+              <button
+                v-if="!showExternalReturnRow && branchExternalReturn === 0"
+                type="button"
+                class="external-return-toggle-btn"
+                :disabled="!canEnterDailySales || isDayClosed || isPastDateLocked"
+                @click="toggleExternalReturnRow"
+                data-testid="external-return-toggle-btn"
+              >
+                {{ t('dailyOps.externalReturn.addBtn') }}
+              </button>
+
+              <div v-else class="external-return-panel" data-testid="external-return-panel">
+                <div class="external-return-head">
+                  <div class="external-return-title-wrap">
+                    <span class="external-return-badge">{{ t('dailyOps.externalReturn.badge') }}</span>
+                    <strong class="external-return-title">{{ t('dailyOps.externalReturn.title') }}</strong>
+                  </div>
+                  <button
+                    type="button"
+                    class="external-return-clear-btn"
+                    :disabled="!canEnterDailySales || isDayClosed || isPastDateLocked"
+                    @click="clearExternalReturn"
+                    data-testid="external-return-clear-btn"
+                  >
+                    {{ t('dailyOps.externalReturn.clearBtn') }}
+                  </button>
+                </div>
+                <div class="external-return-inputs">
+                  <div class="external-return-amount-wrap">
+                    <input
+                      type="text"
+                      inputmode="decimal"
+                      lang="en"
+                      dir="ltr"
+                      :value="branchExternalReturn < 0 ? branchExternalReturn : ''"
+                      @input="setExternalReturn($event.target.value)"
+                      @focus="$event.target.select()"
+                      :disabled="!canEnterDailySales || isDayClosed || isPastDateLocked"
+                      class="staff-formal-input is-return-mode external-return-amount-input tabular-num"
+                      :placeholder="t('dailyOps.externalReturn.amountPlaceholder')"
+                      :aria-label="t('dailyOps.externalReturn.title')"
+                      data-testid="external-return-amount"
+                    >
+                  </div>
+                  <input
+                    type="text"
+                    maxlength="80"
+                    :value="branchExternalReturnNote"
+                    @input="setExternalReturnNote($event.target.value)"
+                    :disabled="!canEnterDailySales || isDayClosed || isPastDateLocked"
+                    class="staff-formal-input external-return-note-input"
+                    :placeholder="t('dailyOps.externalReturn.notePlaceholder')"
+                    :aria-label="t('dailyOps.externalReturn.notePlaceholder')"
+                    data-testid="external-return-note"
+                  >
+                </div>
+                <p class="external-return-hint">{{ t('dailyOps.externalReturn.hint') }}</p>
+              </div>
+            </div>
           </section>
 
           <!-- ============================================================
@@ -2779,6 +2864,13 @@
                     {{ summaryTargetsData.basic.hasTarget ? t('summary.label.ofBasicTarget') : t('summary.label.noTargetShort') }}
                   </span>
                 </div>
+                <div
+                  v-if="branchExternalReturn < 0"
+                  class="summary-external-return-chip tabular-num"
+                  data-testid="daily-card-external-return-chip"
+                >
+                  {{ t('summary.externalReturnChip', '', { amount: formatSAR(branchExternalReturn) }) }}
+                </div>
               </div>
 
               <!-- 3. Daily Target Levels (3 Equal Wide Columns — Arabic-only labels in AR) -->
@@ -2837,8 +2929,8 @@
                 </div>
               </div>
 
-              <!-- 5. Sales Quality Strip (v25.4.16: Today full KPIs + Monthly Avg, high contrast) -->
-              <div v-if="shareOptions.showATV || shareOptions.showUPT || shareOptions.showInvoices || shareOptions.showPieces"
+              <!-- 5. Sales Quality Strip (v25.4.17: Today full KPIs + Monthly Avg, high contrast) -->
+              <div v-if="shareOptions.showATV || shareOptions.showUPT || (shareOptions.showInvoices && branchInvoices > 0) || (shareOptions.showPieces && branchPieces > 0)"
                    class="summary-panel summary-quality-strip">
                 <div class="quality-strip-today">
                   <span class="quality-row-label">{{ t('summary.quality.today') }}:</span>
@@ -2853,12 +2945,12 @@
                       <span class="quality-lbl">{{ t('summary.stat.upt') }}</span>
                       <strong class="quality-val">{{ summaryMonthlyQuality.dailyUPT !== null ? summaryMonthlyQuality.dailyUPT.toFixed(2) : '—' }}</strong>
                     </span>
-                    <span v-if="(shareOptions.showATV || shareOptions.showUPT) && (shareOptions.showInvoices || shareOptions.showPieces)" class="quality-dot-sep" aria-hidden="true">•</span>
-                    <span v-if="shareOptions.showInvoices" class="quality-extra-chip">
+                    <span v-if="(shareOptions.showATV || shareOptions.showUPT) && ((shareOptions.showInvoices && branchInvoices > 0) || (shareOptions.showPieces && branchPieces > 0))" class="quality-dot-sep" aria-hidden="true">•</span>
+                    <span v-if="shareOptions.showInvoices && branchInvoices > 0" class="quality-extra-chip">
                       <strong dir="ltr">{{ formatNum(branchInvoices) }}</strong> {{ t('summary.stat.invoicesUnit') }}
                     </span>
-                    <span v-if="shareOptions.showInvoices && shareOptions.showPieces" class="quality-dot-sep" aria-hidden="true">•</span>
-                    <span v-if="shareOptions.showPieces" class="quality-extra-chip">
+                    <span v-if="(shareOptions.showInvoices && branchInvoices > 0) && (shareOptions.showPieces && branchPieces > 0)" class="quality-dot-sep" aria-hidden="true">•</span>
+                    <span v-if="shareOptions.showPieces && branchPieces > 0" class="quality-extra-chip">
                       <strong dir="ltr">{{ formatNum(branchPieces) }}</strong> {{ t('summary.stat.piecesUnit') }}
                     </span>
                   </div>
@@ -3183,7 +3275,7 @@
                 <div class="sic-title-text">
                   <div class="sic-title-row">
                     <h3 class="sic-heading">{{ t('sic.title') }}</h3>
-                    <span class="sic-version-tag tabular-num">v25.4.16</span>
+                    <span class="sic-version-tag tabular-num">v25.4.18</span>
                   </div>
                   <p class="sic-subtitle">{{ t('sic.subtitle') }}</p>
                 </div>
@@ -5649,6 +5741,13 @@
                     {{ t('pr.hero.avgDaily') }}:
                     <strong>{{ formatNum(periodReportAnalysis.summary.avgDailySales) }} {{ currencySymbol }}</strong>
                   </span>
+                  <span
+                    v-if="periodReportExternalReturnTotal < 0"
+                    class="pr-external-return-chip tabular-num"
+                    data-testid="pr-live-external-return-chip"
+                  >
+                    {{ t('pr.externalReturnChip', '', { amount: formatSAR(periodReportExternalReturnTotal) }) }}
+                  </span>
                 </div>
                 <!-- ملاحظة مرجعية خفيفة عند وقوع النطاق ضمن شهر واحد فقط -->
                 <p
@@ -6197,6 +6296,13 @@
                   <div class="ped-hero-value-line">
                     <span class="ped-hero-amount tabular-num">{{ formatNum(periodReportAnalysis.summary.sales) }}</span>
                     <span class="ped-hero-currency">{{ currencySymbol }}</span>
+                  </div>
+                  <div
+                    v-if="periodReportExternalReturnTotal < 0"
+                    class="ped-external-return-chip tabular-num"
+                    data-testid="pr-export-external-return-chip"
+                  >
+                    {{ t('pr.externalReturnChip', '', { amount: formatSAR(periodReportExternalReturnTotal) }) }}
                   </div>
                 </div>
 
@@ -8445,6 +8551,13 @@
                         {{ summaryTargetsData.basic.hasTarget ? t('summary.label.ofBasicTarget') : t('summary.label.noTargetShort') }}
                       </span>
                     </div>
+                    <div
+                      v-if="branchExternalReturn < 0"
+                      class="summary-external-return-chip tabular-num"
+                      data-testid="daily-modal-external-return-chip"
+                    >
+                      {{ t('summary.externalReturnChip', '', { amount: formatSAR(branchExternalReturn) }) }}
+                    </div>
                   </div>
 
                   <!-- 3. Daily Target Levels (3 Equal Wide Columns — Arabic-only labels in AR) -->
@@ -8503,8 +8616,8 @@
                     </div>
                   </div>
 
-                  <!-- 5. Sales Quality Strip (v25.4.16: Today full KPIs + Monthly Avg, high contrast) -->
-                  <div v-if="shareOptions.showATV || shareOptions.showUPT || shareOptions.showInvoices || shareOptions.showPieces"
+                  <!-- 5. Sales Quality Strip (v25.4.17: Today full KPIs + Monthly Avg, high contrast) -->
+                  <div v-if="shareOptions.showATV || shareOptions.showUPT || (shareOptions.showInvoices && branchInvoices > 0) || (shareOptions.showPieces && branchPieces > 0)"
                        class="summary-panel summary-quality-strip">
                     <div class="quality-strip-today">
                       <span class="quality-row-label">{{ t('summary.quality.today') }}:</span>
@@ -8519,12 +8632,12 @@
                           <span class="quality-lbl">{{ t('summary.stat.upt') }}</span>
                           <strong class="quality-val">{{ summaryMonthlyQuality.dailyUPT !== null ? summaryMonthlyQuality.dailyUPT.toFixed(2) : '—' }}</strong>
                         </span>
-                        <span v-if="(shareOptions.showATV || shareOptions.showUPT) && (shareOptions.showInvoices || shareOptions.showPieces)" class="quality-dot-sep" aria-hidden="true">•</span>
-                        <span v-if="shareOptions.showInvoices" class="quality-extra-chip">
+                        <span v-if="(shareOptions.showATV || shareOptions.showUPT) && ((shareOptions.showInvoices && branchInvoices > 0) || (shareOptions.showPieces && branchPieces > 0))" class="quality-dot-sep" aria-hidden="true">•</span>
+                        <span v-if="shareOptions.showInvoices && branchInvoices > 0" class="quality-extra-chip">
                           <strong dir="ltr">{{ formatNum(branchInvoices) }}</strong> {{ t('summary.stat.invoicesUnit') }}
                         </span>
-                        <span v-if="shareOptions.showInvoices && shareOptions.showPieces" class="quality-dot-sep" aria-hidden="true">•</span>
-                        <span v-if="shareOptions.showPieces" class="quality-extra-chip">
+                        <span v-if="(shareOptions.showInvoices && branchInvoices > 0) && (shareOptions.showPieces && branchPieces > 0)" class="quality-dot-sep" aria-hidden="true">•</span>
+                        <span v-if="shareOptions.showPieces && branchPieces > 0" class="quality-extra-chip">
                           <strong dir="ltr">{{ formatNum(branchPieces) }}</strong> {{ t('summary.stat.piecesUnit') }}
                         </span>
                       </div>
@@ -10050,6 +10163,216 @@
   </transition>
 
   <!-- ============================================================
+       ⭐ v25.4.18: نافذة قصّ ومراجعة الاستيراد الذكي من صورة الكاشير (POS OCR)
+       ============================================================ -->
+  <div
+    v-if="posOcrModalOpen"
+    class="samx-modal-backdrop pos-ocr-backdrop"
+    role="dialog"
+    aria-modal="true"
+    :aria-label="t('dailyOps.posOcr.modalTitle')"
+    @click.self="closePosOcrModal"
+    data-testid="pos-ocr-modal"
+  >
+    <div class="pos-ocr-modal" :dir="langDir">
+      <div class="pos-ocr-header">
+        <div class="pos-ocr-title-group">
+          <h3 class="pos-ocr-title">{{ t('dailyOps.posOcr.modalTitle') }}</h3>
+          <div class="pos-ocr-steps">
+            <span class="pos-ocr-step" :class="{ 'is-active': posOcrStep === 'crop', 'is-done': posOcrStep === 'review' }">{{ t('dailyOps.posOcr.stepCrop') }}</span>
+            <span class="pos-ocr-step-sep" aria-hidden="true">›</span>
+            <span class="pos-ocr-step" :class="{ 'is-active': posOcrStep === 'review' }">{{ t('dailyOps.posOcr.stepReview') }}</span>
+          </div>
+        </div>
+        <button type="button" class="samx-sheet-close" @click="closePosOcrModal" :aria-label="t('common.close')">✕</button>
+      </div>
+
+      <!-- الخطوة 1: إطار القصّ التفاعلي -->
+      <div v-if="posOcrStep === 'crop'" class="pos-ocr-body" data-testid="pos-ocr-crop-step">
+        <p class="pos-ocr-desc">{{ t('dailyOps.posOcr.cropInstructions') }}</p>
+
+        <div v-if="posOcrError" class="pos-ocr-alert is-warning" role="alert" data-testid="pos-ocr-fallback-alert">
+          <span aria-hidden="true">⚠️</span>
+          <span>{{ posOcrError }}</span>
+        </div>
+
+        <div class="pos-crop-stage-wrap">
+          <div class="pos-crop-stage" data-testid="pos-crop-stage">
+            <img :src="posOcrImageDataUrl" alt="POS screenshot" class="pos-crop-img" draggable="false">
+            <div
+              class="pos-crop-box"
+              :style="{
+                left: (posOcrCrop.x * 100) + '%',
+                top: (posOcrCrop.y * 100) + '%',
+                width: (posOcrCrop.w * 100) + '%',
+                height: (posOcrCrop.h * 100) + '%',
+              }"
+              @pointerdown="startPosOcrCropDrag($event, 'move')"
+              data-testid="pos-crop-box"
+            >
+              <span class="pos-crop-handle is-nw" @pointerdown="startPosOcrCropDrag($event, 'nw')"></span>
+              <span class="pos-crop-handle is-ne" @pointerdown="startPosOcrCropDrag($event, 'ne')"></span>
+              <span class="pos-crop-handle is-sw" @pointerdown="startPosOcrCropDrag($event, 'sw')"></span>
+              <span class="pos-crop-handle is-se" @pointerdown="startPosOcrCropDrag($event, 'se')"></span>
+            </div>
+          </div>
+        </div>
+
+        <div class="pos-ocr-footer">
+          <div class="pos-ocr-footer-secondary">
+            <button type="button" class="btn-ghost btn-sm" @click="openPosOcrFilePicker" :disabled="posOcrLoading">{{ t('dailyOps.posOcr.changeImageBtn') }}</button>
+            <button type="button" class="btn-ghost btn-sm" @click="resetPosOcrCrop" :disabled="posOcrLoading">{{ t('dailyOps.posOcr.resetCropBtn') }}</button>
+          </div>
+          <div class="pos-ocr-footer-primary">
+            <button type="button" class="btn-ghost btn-md" @click="closePosOcrModal">{{ t('dailyOps.posOcr.cancelBtn') }}</button>
+            <button
+              type="button"
+              class="btn-primary btn-md"
+              :disabled="posOcrLoading"
+              @click="compressAndSendPosOcr"
+              data-testid="pos-ocr-analyze-btn"
+            >
+              {{ posOcrLoading ? t('dailyOps.posOcr.analyzing') : t('dailyOps.posOcr.analyzeBtn') }}
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- الخطوة 2: شاشة المراجعة والمطابقة قبل التعبئة -->
+      <div v-else class="pos-ocr-body" data-testid="pos-ocr-review-step">
+        <!-- حارس التاريخ -->
+        <div v-if="posOcrDateMismatch" class="pos-ocr-alert is-danger" role="alert" data-testid="pos-ocr-date-warning">
+          <span aria-hidden="true">📅</span>
+          <div>
+            <strong>{{ t('dailyOps.posOcr.dateMismatchTitle') }}</strong>
+            <div class="pos-ocr-alert-sub">
+              {{ t('dailyOps.posOcr.dateMismatchDesc', '', { ocrDate: posOcrResult?.reportDate, selectedDate: selectedDate }) }}
+            </div>
+          </div>
+        </div>
+        <div v-else-if="posOcrResult?.reportDate" class="pos-ocr-date-ok tabular-num">
+          {{ t('dailyOps.posOcr.dateMatchLabel', '', { date: posOcrResult.reportDate }) }}
+        </div>
+
+        <!-- ملخص صافي الفرع ومجموع البائعين والفرق -->
+        <div class="pos-ocr-summary-grid tabular-num">
+          <div class="pos-ocr-sum-card">
+            <span class="pos-ocr-sum-label">{{ t('dailyOps.posOcr.summaryBranchNet') }}</span>
+            <strong class="pos-ocr-sum-val">
+              {{ posOcrDiffInfo.branchNetSales !== null ? formatSAR(posOcrDiffInfo.branchNetSales) : t('dailyOps.posOcr.summaryNotShown') }}
+            </strong>
+          </div>
+          <div class="pos-ocr-sum-card">
+            <span class="pos-ocr-sum-label">{{ t('dailyOps.posOcr.summaryPerformersSum') }}</span>
+            <strong class="pos-ocr-sum-val">{{ formatSAR(posOcrDiffInfo.performersSum) }}</strong>
+          </div>
+          <div class="pos-ocr-sum-card" :class="'is-' + posOcrDiffInfo.status">
+            <span class="pos-ocr-sum-label">{{ t('dailyOps.posOcr.summaryDiff') }}</span>
+            <strong class="pos-ocr-sum-val" dir="ltr">
+              {{ posOcrDiffInfo.diff !== null ? formatSAR(posOcrDiffInfo.diff) : '—' }}
+            </strong>
+          </div>
+        </div>
+
+        <!-- كاشف الفروقات التلقائي -->
+        <div v-if="posOcrDiffAssignSummary" class="pos-ocr-alert is-success" data-testid="pos-ocr-diff-applied">
+          <span aria-hidden="true">✓</span>
+          <span>{{ posOcrDiffAssignSummary }}</span>
+        </div>
+        <div v-else-if="posOcrDiffInfo.status === 'negative'" class="pos-ocr-alert is-warning is-column" data-testid="pos-ocr-diff-negative">
+          <div class="pos-ocr-alert-row">
+            <strong>{{ t('dailyOps.posOcr.diffNegTitle', '', { diff: formatSAR(posOcrDiffInfo.diff) }) }}</strong>
+            <div class="pos-ocr-alert-sub">{{ t('dailyOps.posOcr.diffNegDesc') }}</div>
+          </div>
+          <div class="pos-ocr-diff-actions">
+            <button
+              type="button"
+              class="btn-danger-subtle btn-sm"
+              @click="applyPosOcrDiffToExternal"
+              data-testid="pos-ocr-diff-to-external-btn"
+            >
+              {{ t('dailyOps.posOcr.diffNegExternalBtn', '', { diff: formatSAR(posOcrDiffInfo.diff) }) }}
+            </button>
+            <div v-if="posOcrOffDayStaffOptions.length > 0" class="pos-ocr-diff-staff-assign">
+              <span class="pos-ocr-diff-or">{{ t('dailyOps.posOcr.diffNegStaffLabel') }}</span>
+              <select v-model="posOcrDiffStaffId" class="pos-ocr-select">
+                <option v-for="st in posOcrOffDayStaffOptions" :key="'off-' + st.id" :value="st.id">{{ st.name }}</option>
+              </select>
+              <button type="button" class="btn-ghost btn-sm" @click="applyPosOcrDiffToStaffReturn">{{ t('dailyOps.posOcr.diffNegAssignBtn') }}</button>
+            </div>
+          </div>
+        </div>
+        <div v-else-if="posOcrDiffInfo.status === 'positive'" class="pos-ocr-alert is-info" data-testid="pos-ocr-diff-positive">
+          <span aria-hidden="true">ℹ️</span>
+          <div>
+            <strong>{{ t('dailyOps.posOcr.diffPosTitle', '', { diff: formatSAR(posOcrDiffInfo.diff) }) }}</strong>
+            <div class="pos-ocr-alert-sub">{{ t('dailyOps.posOcr.diffPosDesc') }}</div>
+          </div>
+        </div>
+        <div v-else-if="posOcrDiffInfo.status === 'match'" class="pos-ocr-alert is-success">
+          <span aria-hidden="true">✓</span>
+          <span>{{ t('dailyOps.posOcr.diffZeroOk') }}</span>
+        </div>
+
+        <!-- جدول المطابقة -->
+        <div v-if="posOcrRows.length === 0" class="pos-ocr-empty">{{ t('dailyOps.posOcr.noRowsHint') }}</div>
+        <div v-else class="pos-review-table-wrap">
+          <table class="pos-review-table">
+            <thead>
+              <tr>
+                <th>{{ t('dailyOps.posOcr.col.ocrName') }}</th>
+                <th>{{ t('dailyOps.posOcr.col.sales') }}</th>
+                <th>{{ t('dailyOps.posOcr.col.atv') }}</th>
+                <th>{{ t('dailyOps.posOcr.col.upt') }}</th>
+                <th>{{ t('dailyOps.posOcr.col.mapping') }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="row in posOcrRows" :key="row.key" :class="{ 'is-return': row.netSales < 0, 'is-ignored': row.mapping === 'ignore' }">
+                <td>
+                  <div class="pos-review-name">{{ row.ocrName }}</div>
+                  <span v-if="row.autoTag === 'matched'" class="pos-review-tag is-matched">{{ t('dailyOps.posOcr.tag.matched') }}</span>
+                  <span v-else-if="row.autoTag === 'off_day_return'" class="pos-review-tag is-return">{{ t('dailyOps.posOcr.tag.offDayReturn') }}</span>
+                  <span v-else-if="row.autoTag === 'external_auto'" class="pos-review-tag is-external">{{ t('dailyOps.posOcr.tag.externalAuto') }}</span>
+                  <span v-else class="pos-review-tag is-unmatched">{{ t('dailyOps.posOcr.tag.unmatched') }}</span>
+                </td>
+                <td class="tabular-num" dir="ltr" :class="row.netSales < 0 ? 'tone-deficit' : ''">{{ formatSAR(row.netSales) }}</td>
+                <td class="tabular-num" dir="ltr">{{ row.netSales < 0 ? '—' : (row.atv !== null ? row.atv : '—') }}</td>
+                <td class="tabular-num" dir="ltr">{{ row.netSales < 0 ? '—' : (row.upt !== null ? row.upt : '—') }}</td>
+                <td>
+                  <select v-model="row.mapping" class="pos-ocr-select" data-testid="pos-ocr-mapping-select">
+                    <option v-for="st in branchStaff" :key="'map-' + st.id" :value="st.id">{{ st.name }}</option>
+                    <option value="external_return">{{ t('dailyOps.posOcr.map.externalReturn') }}</option>
+                    <option value="ignore">{{ t('dailyOps.posOcr.map.ignore') }}</option>
+                  </select>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="pos-ocr-footer">
+          <div class="pos-ocr-footer-secondary">
+            <button type="button" class="btn-ghost btn-sm" @click="posOcrStep = 'crop'">{{ t('dailyOps.posOcr.backToCropBtn') }}</button>
+          </div>
+          <div class="pos-ocr-footer-primary">
+            <button type="button" class="btn-ghost btn-md" @click="closePosOcrModal">{{ t('dailyOps.posOcr.cancelBtn') }}</button>
+            <button
+              type="button"
+              class="btn-primary btn-md"
+              :disabled="posOcrRows.length === 0 && posOcrQueuedExternalDiff === 0"
+              @click="commitPosOcrToDaily"
+              data-testid="pos-ocr-commit-btn"
+            >
+              {{ t('dailyOps.posOcr.commitBtn') }}
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============================================================
        ⭐ v25.3.20: ورقة طباعة PDF رسمية معزولة (A4 Portrait — صفحة واحدة)
        مخفية تماماً على الشاشة وتظهر حصرياً داخل @media print مع body.printing-period-report
        تستخدم جداول HTML قياسية وأيقونة SVG متجهة للريال السعودي بلا أي محرف خط (U+20C1)
@@ -10443,8 +10766,8 @@
   </section>
 </div>
 
-<script src="libs/stats-engine.js?v=25.4.16"></script>
-<script src="app.js?v=25.4.16"></script>
+<script src="libs/stats-engine.js?v=25.4.18"></script>
+<script src="app.js?v=25.4.18"></script>
 <script>
 // v19: تحديث شاشة التحميل بالهوية المخصصة
 (function() {
