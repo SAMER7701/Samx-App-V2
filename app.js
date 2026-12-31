@@ -1,10 +1,10 @@
 // ================================================================
-//  SAMX v25.4.22 — app.js
+//  SAMX v25.5.0 — app.js
 //  المالك: Smeer.S.A | المطور: SAMX Team
 //  © 2026 SAMX - جميع الحقوق محفوظة
 // ================================================================
 
-const APP_VERSION = '25.4.22';
+const APP_VERSION = '25.5.0';
 const APP_NAME = 'SAMX';
 
 // ⭐ v25.4.13: دالة حسابية نقية لخطة إقفال التارجت الشهري (تمنع القسمة على صفر)
@@ -238,375 +238,359 @@ function reconcilePosOcrDiff(branchNetSales, performers) {
 }
 
 // ================================================================
-//  ⭐ v25.3.0: مركز المساعدة والدليل الحي القابل للتحديث المستمر
-//  (In-App Interactive Living Documentation Schema)
+//  ⭐ v25.5.0: مركز المساعدة والدليل التشغيلي الحي (White-Label Dynamic)
+//  (In-App Interactive Living Operations Guide — 4 Tabs + Contextual Help)
 // ================================================================
 const SAMX_HELP_CENTER = Object.freeze({
-  version: '25.4.22',
+  version: '25.5.0',
+  quickKeywords: Object.freeze({
+    ar: ['كاشير', 'صورة', 'قص', 'مرتجع', 'راحة', 'فروع أخرى', 'واتساب', 'ATV', 'UPT', 'تارجت', 'صلاحية', 'تحديث'],
+    en: ['POS', 'crop', 'return', 'off day', 'other branch', 'WhatsApp', 'ATV', 'UPT', 'target', 'role', 'update']
+  }),
   categories: [
     {
       id: 'routine',
-      icon: '🚀',
-      title: { ar: 'الروتين اليومي السريع', en: 'Daily Quick Routine' },
-      desc: { ar: 'خطوات العمل اليومية الموصى بها لضمان دقة السجلات وسرعة الإدخال', en: 'Standard operating daily flow for managers & cashiers' },
+      icon: '⚡',
+      title: { ar: 'روتين الـ 3 دقائق', en: '3-Min Routine' },
+      subtitle: { ar: 'إغلاق اليوم في 4 خطوات عملية واضحة', en: 'Close the day in 4 clear steps' },
+      desc: { ar: 'مسار سريع وموحد لرفع تقرير الكاشير، المطابقة، ومشاركة بطاقة اليوم', en: 'Fast workflow to import POS data, verify totals, and share the daily card' },
       topics: [
         {
-          id: 'step-attendance',
+          id: 'routine-capture',
           badge: '1',
-          title: { ar: 'تثبيت حضور وغياب الفريق الصباحي', en: '1. Morning Attendance Check' },
-          tags: ['حضور', 'غياب', 'بائعين', 'موظف', 'attendance', 'staff'],
+          requiresEntry: true,
+          title: { ar: 'التقاط أو رفع صورة شاشة الكاشير', en: 'Capture or upload the POS screenshot' },
+          tags: ['كاشير', 'صورة', 'رفع', 'التقاط', 'استيراد', 'ocr', 'pos', 'capture', 'upload', 'top 5'],
           content: {
-            ar: 'قبل بدء تسجيل المبيعات، افتح لوحة المتابعة وتأكد من حالة الحضور لكافة البائعين عبر مفاتيح التبديل (حاضر / غائب). يؤثر الحضور مباشرة على مؤشرات القوة البيعية وحساب تفاوت الأداء في التشخيص الذكي.',
-            en: 'Before logging sales, toggle attendance switches for each seller. Staff presence directly impacts store operational capacity and the AI diagnostic evaluation.'
+            ar: 'من شاشة التشغيل اليومي، اضغط زر «استيراد من صورة الكاشير» واختر لقطة واضحة لقسم Today\'s Top 5 Performers بحيث تكون الأرقام وأسماء الموظفين والتاريخ مقروءة دون ضبابية أو انعكاس شاشة.',
+            en: 'From Daily Ops, tap "Import from POS Screenshot" and select a clear capture of the Today\'s Top 5 Performers section with readable dates, names, and numbers.'
           },
           tips: {
-            ar: '💡 إذا كان موظف في إجازة، فقم بتعطيل الحضور حتى لا يتم احتسابه في توزيع تارجت اليومية.',
-            en: '💡 If an employee is on leave, keep them marked absent so target allocations adjust fairly.'
+            ar: 'تجنب تصوير الشاشة بزاوية مائلة حادة أو مع إضاءة عاكسة مباشرة حتى تُقرأ القيم بدقة من أول محاولة.',
+            en: 'Avoid steep angles or strong glare so values are extracted accurately on the first pass.'
           }
         },
         {
-          id: 'step-sales-entry',
+          id: 'routine-crop',
           badge: '2',
-          title: { ar: 'الإدخال السريع للمبيعات والفواتير والقطع', en: '2. Rapid Sales, Invoices & Pieces Entry' },
-          tags: ['مبيعات', 'فواتير', 'قطع', 'إدخال', 'sales', 'invoices', 'pieces'],
+          hasVisualCropCard: true,
+          title: { ar: 'ضبط إطار القصّ والمطابقة البصرية', en: 'Adjust the crop frame accurately' },
+          tags: ['قص', 'إطار', 'صورة', 'كاشير', 'مطابقة', 'تاريخ', 'صافي', 'crop', 'frame', 'pos', 'ocr'],
           content: {
-            ar: 'أدخل المبيعات الفردية لكل بائع (أو استخدم مبيعات المعرض العامة). يمكنك الضغط على زر Enter للانتقال الفوري للبائع التالي دون لمس الشاشة. احرص على إدخال إجمالي الفواتير والقطع لاحتساب ATV و UPT فوراً.',
-            en: 'Input individual seller sales or extra store sales. Press Enter to jump to the next seller. Log total invoices and pieces to calculate ATV and UPT instantly.'
+            ar: 'حرّك حدود القصّ ليشمل التاريخ + إجمالي صافي مبيعات الفرع + جدول أفضل البائعين فقط. استبعاد القوائم الجانبية والرسوم البيانية يرفع سرعة القراءة ويقلل أخطاء المطابقة.',
+            en: 'Trim the frame to include only the report date, branch net sales, and the top performers table. Excluding sidebars and charts improves speed and accuracy.'
           },
           tips: {
-            ar: '💡 يدعم النظام الأرقام العربية (١٢٣) واللاتينية (123) تلقائياً.',
-            en: '💡 The input engine normalizes both Arabic and Western numerals seamlessly.'
+            ar: 'كلما كان الإطار مركزاً على الأرقام فقط، كانت الاستجابة أسرع والنتائج أدق دون حاجة لتعديل يدوي.',
+            en: 'Tighter framing focused strictly on the numbers yields faster, cleaner extraction.'
           }
         },
         {
-          id: 'step-review',
+          id: 'routine-review',
           badge: '3',
-          title: { ar: 'المراجعة ومطابقة التارجت ونسب الإنجاز', en: '3. Real-Time Target & KPI Review' },
-          tags: ['تارجت', 'مراجعة', 'هيروز', 'نسبة', 'target', 'review'],
+          requiresEntry: true,
+          title: { ar: 'مراجعة الفروقات والاعتماد', en: 'Review differences and commit' },
+          tags: ['مراجعة', 'فروقات', 'اعتماد', 'مطابقة', 'تارجت', 'صلاحية', 'review', 'diff', 'commit', 'target'],
           content: {
-            ar: 'راقب شريط التقدم الفوري ونسبة الإنجاز لتارجت الأساس وتارجت الأبطال (Heroes Target). تحقق من مؤشرات الخريطة الحرارية (🟢 ممتاز 90%+، 🟡 جيد 70-89%، 🔴 يحتاج تسريع <70%).',
-            en: 'Monitor real-time progress bars for Base and Heroes targets. Check branch heatmap badges (🟢 >=90%, 🟡 70-89%, 🔴 <70%).'
+            ar: 'قبل الضغط على اعتماد، راجع ثلاث نقاط: مطابقة التاريخ، ربط كل اسم موظف بسجله الصحيح، وقيمة الفرق بين صافي الفرع ومجموع الموظفين. عند وجود فرق سالب، وجّهه كمرتجع فروع أخرى أو مرتجع يوم راحة لموظف.',
+            en: 'Before committing, verify three items: matching report date, accurate staff name mapping, and any variance between branch net sales and staff sum. Assign negative diffs as other-branch or off-day returns.'
           },
           tips: {
-            ar: '💡 استخدم تبويب "توقعات المبيعات" لمعرفة المبيعات المتوقعة لنهاية الشهر والمعدل اليومي المطلوب.',
-            en: '💡 Use the Sales Forecast tab to see projected month-end sales and required daily pace.'
+            ar: 'يمكنك تعديل أي رقم يدوياً بعد الاعتماد مباشرة قبل إغلاق اليومية.',
+            en: 'You can still fine-tune any figure manually after committing and before closing the day.'
           }
         },
         {
-          id: 'step-close-day',
+          id: 'routine-share',
           badge: '4',
-          title: { ar: 'إغلاق اليومية والترحيل النهائي', en: '4. Daily Register Close & Seal' },
-          tags: ['إغلاق', 'ترحيل', 'قفل', 'أمان', 'close', 'lock'],
+          title: { ar: 'تصدير بطاقة مشاركة اليوم (4:5) للواتساب', en: 'Export the 4:5 daily card for WhatsApp' },
+          tags: ['واتساب', 'بطاقة', 'مشاركة', 'تصدير', '4:5', 'إغلاق', 'whatsapp', 'share', 'export', 'card'],
           content: {
-            ar: 'في نهاية ساعات العمل، اضغط على زر "🔒 إغلاق اليومية" لتأكيد المبيعات وتجميد السجل. يسجل النظام اسم المستخدم ووقت الإغلاق في سجل العمليات (Audit Trail) لمنع التعديل غير المصرح به.',
-            en: 'At shift end, tap "🔒 Close Day" to seal the daily register. The system stamps the timestamp and user identity in the indelible Audit Trail.'
+            ar: 'بعد التأكد من صحة الأرقام وإغلاق اليومية، افتح نافذة المشاركة لتوليد بطاقة اليوم عالية الوضوح بمقاس (4:5) الملائم لحالة وقروبات الواتساب، مع ملخص الأداء الصافي ونسب تحقيق التارجت.',
+            en: 'Once totals are verified, open the Share modal to generate a crisp 4:5 summary card optimized for WhatsApp groups and status updates.'
           },
           tips: {
-            ar: '💡 لا يمكن إعادة فتح اليومية المغلقة إلا للمدير المصرح له مع توثيق سبب الفتح أمنياً.',
-            en: '💡 Reopening a closed day requires supervisor permissions with mandatory audited rationale.'
-          }
-        },
-        {
-          id: 'step-biometrics',
-          badge: '👆',
-          title: { ar: 'الدخول السريع بالبصمة أو الوجه (Biometrics Passkey)', en: 'Biometrics & Passkey Quick Sign-In' },
-          tags: ['بصمة', 'وجه', 'passkey', 'biometrics', 'faceid', 'touchid'],
-          content: {
-            ar: 'يتيح SAMX للمديرين والمشرفين ربط أجهزتهم الشخصية (FaceID أو TouchID أو بصمة أندرويد و Windows Hello) لتسجيل الدخول وإلغاء قفل التطبيق بلمسة واحدة بدون كتابة كلمة المرور في كل مرة. يتم تشفير وحفظ بيانات الربط محلياً على الجهاز ولا تنتقل أبداً للسحابة لحماية خصوصيتك.',
-            en: 'SAMX enables managers to bind personal devices (FaceID, TouchID, Android Biometrics, Windows Hello) for instant passwordless sign-in and unlocking. Biometric bindings are stored locally on the device and never leave to the cloud.'
-          },
-          tips: {
-            ar: '💡 مخصص لجوالك الشخصي فقط — تجنب تفعيله على الشاشات أو الأجهزة اللوحية المشتركة في المعرض.',
-            en: '💡 For personal devices only — avoid enabling on shared floor tablets or point-of-sale terminals.'
-          }
-        },
-        {
-          id: 'step-faq-offline',
-          badge: '⚡',
-          title: { ar: 'إرشادات الطوارئ والأسئلة الشائعة (Offline Mode & FAQ)', en: 'Emergency Guide & FAQ (Offline Mode)' },
-          tags: ['طوارئ', 'انقطاع', 'إنترنت', 'تعديل', 'تحديث', 'offline', 'faq', 'sync', 'internet'],
-          content: {
-            ar: '• العمل عند انقطاع الإنترنت: جميع المبيعات وسجلات الحضور تُحفظ فورياً في ذاكرة الجهاز الآمنة (IndexedDB)، وتتم المزامنة تلقائياً بمجرد عودة الاتصال دون فقدان أي بيانات.\n• نسيان إغلاق اليومية أو تعديل يوم سابق: يُظهر النظام تنبيهاً ذكياً في مركز الإشعارات؛ يمكن إغلاق اليومية السابقة بأثر رجعي، أو طلب إعادة فتحها من المشرف المصرح له مع توثيق السبب أمنياً في سجل العمليات.\n• تحديث النظام على الجوال: يجري التحديث في الخلفية تلقائياً دون مقاطعة العمل، وتظهر نقطة تنبيه على أيقونة الدليل 📘 للاطلاع على الميزات والتحسينات الجديدة فوراً.',
-            en: '• Working Offline: All sales and attendance records are stored instantly in secure local storage (IndexedDB) and sync automatically when connection restores.\n• Missed Register Close or Past Edits: Automatic alerts highlight pending unclosed registers. Reopening or past edits require supervisor permission and are audited in the Activity Log.\n• Mobile App Updates: PWA service worker updates run smoothly in the background; new feature notifications appear on the guide icon 📘.'
-          },
-          tips: {
-            ar: '💡 التطبيق مصمم للعمل في أصعب ظروف المعارض بدون إنترنت، فلا تقلق بشأن انقطاع الشبكة أثناء ذروة المبيعات.',
-            en: '💡 The app is engineered for zero-latency offline performance; peak sales traffic is never interrupted by network dropouts.'
+            ar: 'تظهر شارة «مرتجع فروع أخرى» في البطاقة تلقائياً فقط عندما توجد قيمة سالبة مسجلة لليوم.',
+            en: 'The other-branch return chip appears on the card automatically only when a negative value is logged.'
           }
         }
       ]
     },
     {
-      id: 'metrics',
-      icon: '📊',
-      title: { ar: 'قاموس ومؤشرات التجزئة', en: 'Retail KPIs Dictionary' },
-      desc: { ar: 'المعادلات الرياضية والمفاهيم القياسية المعتمدة في إدارة المتاجر والمعارض', en: 'Core retail metrics formulas, definitions, and operational interpretations' },
+      id: 'exceptions',
+      icon: '🛟',
+      title: { ar: 'ماذا أفعل لو...؟', en: 'What if...?' },
+      subtitle: { ar: 'دليل الاستثناءات والحلول السريعة', en: 'Practical playbook for daily exceptions' },
+      desc: { ar: 'إجابات عملية مباشرة لأكثر الحالات اليومية تكراراً أثناء المطابقة والإغلاق', en: 'Step-by-step answers for common reconciliation edge cases' },
       topics: [
         {
-          id: 'kpi-atv',
-          badge: 'ATV',
-          title: { ar: 'متوسط قيمة الفاتورة (Average Transaction Value)', en: 'Average Transaction Value (ATV)' },
-          formula: 'ATV = Total Sales ÷ Invoices Count',
-          formulaAr: 'إجمالي المبيعات (ر.س) ÷ عدد الفواتير',
-          tags: ['atv', 'متوسط', 'فاتورة', 'سلة', 'average', 'basket'],
+          id: 'exc-return-diff',
+          badge: '؟',
+          title: {
+            ar: 'صافي الكاشير أقل من مجموع الموظفين: مرتجع فروع أخرى أم مرتجع يوم راحة؟',
+            en: 'POS net sales is lower than staff sum: Other-branch or off-day return?'
+          },
+          tags: ['مرتجع', 'فروع أخرى', 'راحة', 'فرق', 'سالب', 'كاشير', 'بدون موظف', 'صلاحية', 'return', 'other branch', 'off day', 'diff'],
           content: {
-            ar: 'يقيس متوسط المبلغ الذي يدفعه العميل في كل زيارة شرائية. ارتفاع هذا المؤشر يعكس قدرة البائعين على ترقية الشراء (Upselling) أو تقديم أصناف ذات قيمة أعلى.',
-            en: 'Measures the average amount spent per customer transaction. Higher ATV reflects successful upselling or premium item positioning.'
+            ar: 'عندما يكون صافي مبيعات الفرع في الكاشير أقل من مجموع مبيعات الموظفين، فهذا يعني وجود قيمة مرتجع لم تظهر تحت موظف حاضر اليوم. اختر الخيار الصحيح حسب أصل الفاتورة حتى تبقى نسب التقييم عادلة.',
+            en: 'When branch net sales in the POS report is below the sum of active sellers, an unassigned return occurred. Pick the right option based on the original invoice owner.'
+          },
+          comparison: {
+            rightTitle: { ar: 'مرتجع فروع أخرى / بدون موظف', en: 'Other-branch / unassigned return' },
+            rightPoints: {
+              ar: [
+                'الفاتورة الأصلية صدرت من فرع آخر أو بدون اسم بائع.',
+                'يُخصم من صافي مبيعات الفرع لليوم والشهر فقط.',
+                'لا يؤثر على مبيعات أو تارجت أو ATV الموظفين.'
+              ],
+              en: [
+                'Original invoice came from another branch or had no seller.',
+                'Deducted from branch daily & monthly net sales only.',
+                'Does not affect individual targets or team ATV.'
+              ]
+            },
+            altTitle: { ar: 'مرتجع يوم راحة لموظف', en: 'Staff off-day return' },
+            altPoints: {
+              ar: [
+                'الفاتورة الأصلية تخص موظفاً في هذا الفرع لكنه في يوم راحة/غياب اليوم.',
+                'يُسجّل بقيمة سالبة في سجل ذلك الموظف مباشرة.',
+                'ينعكس على صافي الفرع وصافي مبيعات الموظف معاً.'
+              ],
+              en: [
+                'Original invoice belongs to a branch employee who is off today.',
+                'Recorded as a negative entry on that employee row.',
+                'Reflects on both branch net sales and the employee total.'
+              ]
+            }
           },
           tips: {
-            ar: '💡 مثال: مبيعات 12,000 ر.س على 60 فاتورة تعطي ATV = 200 ر.س لكل عميل.',
-            en: '💡 Example: 12,000 SAR sales across 60 invoices yields ATV = 200 SAR.'
+            ar: 'تظهر الخانة تلقائياً في شاشة التشغيل اليومي عبر زر «+ مرتجع فرع آخر»، ويمكنك إزالتها في أي وقت بزر «إزالة».',
+            en: 'Use "+ Other Branch Return" in Daily Ops to add it, or "Remove" anytime to reset it to zero.'
           }
         },
         {
-          id: 'kpi-upt',
-          badge: 'UPT',
-          title: { ar: 'معدل القطع لكل فاتورة (Units Per Transaction)', en: 'Units Per Transaction (UPT)' },
-          formula: 'UPT = Total Pieces Sold ÷ Invoices Count',
-          formulaAr: 'إجمالي القطع المباعة ÷ عدد الفواتير',
-          tags: ['upt', 'قطع', 'سلة', 'تكميلي', 'units', 'cross-selling'],
+          id: 'exc-reversed-name',
+          badge: '↔',
+          title: {
+            ar: 'ظهور اسم موظف معكوس في صورة الكاشير (العائلة قبل الاسم الأول)',
+            en: 'Reversed employee name detected in the POS screenshot'
+          },
+          tags: ['معكوس', 'اسم', 'موظف', 'مطابقة', 'عائلة', 'كاشير', 'صورة', 'reversed', 'name', 'mapping', 'staff'],
           content: {
-            ar: 'يعبر عن عمق السلة الشرائية ومتوسط عدد المنتجات في كل فاتورة. إذا كان UPT أقل من 1.35، فذلك يشير إلى انتشار الفواتير أحادية السلعة وضعف عروض البيع المتقاطع (Cross-selling).',
-            en: 'Reflects basket depth and multi-item purchase frequency. UPT below 1.35 indicates single-item dominance and missed add-on selling opportunities.'
+            ar: 'بعض تقارير الكاشير تعرض الاسم بترتيب مقلوب (مثل: «العتيبي أحمد» بدلاً من «أحمد العتيبي»). يحاول النظام مطابقة الكلمات تلقائياً بغض النظر عن الترتيب وتطبيع الهمزات والتاء المربوطة.',
+            en: 'Some POS reports reverse name order (last name before first). The matcher automatically compares normalized tokens regardless of word order.'
           },
           tips: {
-            ar: '💡 مثال: بيع 150 قطعة في 75 فاتورة يعني UPT = 2.0 قطعة لكل عميل (أداء ممتاز).',
-            en: '💡 Example: 150 pieces sold in 75 invoices yields UPT = 2.0 units per customer.'
+            ar: 'إذا بقيت صفّة غير مطابقة أو رُبطت بموظف خاطئ، اختر الموظف الصحيح من القائمة المنسدلة بجانب الصف قبل الضغط على اعتماد.',
+            en: 'If any row stays unmatched or mis-mapped, simply pick the right staff member from the dropdown before committing.'
+          }
+        },
+        {
+          id: 'exc-date-mismatch',
+          badge: '!',
+          title: {
+            ar: 'ظهور تنبيه اختلاف تاريخ صورة الكاشير عن تاريخ اليوم المحدد',
+            en: 'POS screenshot date does not match selected date'
+          },
+          tags: ['تاريخ', 'اختلاف', 'تنبيه', 'صورة', 'كاشير', 'يوم', 'date', 'mismatch', 'warning', 'pos'],
+          content: {
+            ar: 'يظهر هذا التنبيه الأحمر لحمايتك من ترحيل أرقام أمس أو يوم آخر بالخطأ داخل سجل اليوم المفتوح. تحقق من التاريخ الظاهر في أعلى صورة التقرير مقارنة بالتاريخ المحدد في الشاشة.',
+            en: 'This alert prevents accidentally saving yesterday\'s numbers into today\'s register. Compare the date printed on the screenshot with the date selected in the screen.'
+          },
+          tips: {
+            ar: 'أغلق نافذة الاستيراد، غيّر التاريخ من شريط التاريخ إلى اليوم الصحيح ثم أعد الرفع — أو ألغِ الرفع إذا كانت الصورة ليوم خاطئ.',
+            en: 'Close the modal, switch to the matching date in the date bar, and re-import — or discard if the screenshot is from the wrong day.'
+          }
+        },
+        {
+          id: 'exc-ocr-unavailable',
+          badge: '✎',
+          title: {
+            ar: 'ظهور رسالة «الاستيراد بالصورة غير متاح حالياً»',
+            en: '"Image import is currently unavailable" message'
+          },
+          tags: ['غير متاح', 'خطأ', 'صورة', 'يدوي', 'انقطاع', 'كاشير', 'ocr', 'unavailable', 'manual', 'fallback', 'timeout'],
+          content: {
+            ar: 'قد يحدث ذلك عند بطء شبكة المعرض أو ضغط مؤقت على خدمة القراءة الآلية. لا تتعطل عن الإغلاق ولا تقلق على بياناتك: أغلق النافذة وأدخل مبيعات الموظفين وعدد الفواتير والقطع مباشرة في شاشة التشغيل اليومي.',
+            en: 'This can happen during slow connectivity or temporary service congestion. Close the modal and enter sales, invoices, and pieces directly in Daily Ops — no data is lost.'
+          },
+          tips: {
+            ar: 'الإدخال اليدوي يحفظ تلقائياً في ذاكرة الجهاز حتى بدون إنترنت، ويُزامَن مع الخادم فور عودة الاتصال.',
+            en: 'Manual entries save immediately on-device (even offline) and sync automatically once connection resumes.'
+          }
+        },
+        {
+          id: 'exc-wa-badge',
+          badge: '4:5',
+          title: {
+            ar: 'اختفاء شارة «مرتجع فروع أخرى» من بطاقة الواتساب',
+            en: 'Other-branch return badge is hidden on the WhatsApp card'
+          },
+          tags: ['واتساب', 'شارة', 'اختفاء', 'مرتجع', 'فروع أخرى', 'صفر', 'بطاقة', 'whatsapp', 'badge', 'zero', 'hidden'],
+          content: {
+            ar: 'هذا سلوك مقصود لتبقى البطاقة نظيفة وسريعة القراءة. تظهر شارة «مرتجع فروع أخرى» فقط عندما توجد قيمة سالبة مسجّلة لليوم (أقل من 0)، وتُخفى تلقائياً عندما تكون القيمة صفراً.',
+            en: 'This is intentional to keep the summary card clean. The badge only displays when a negative other-branch return (< 0) is recorded, and hides automatically when it is zero.'
+          },
+          tips: {
+            ar: 'لإظهارها، تأكد من إدخال المبلغ السالب في خانة «مرتجع فروع أخرى / بدون موظف» ثم أعد فتح معاينة بطاقة المشاركة.',
+            en: 'To display it, make sure a negative return amount is entered, then reopen the share card preview.'
+          }
+        },
+        {
+          id: 'exc-permissions',
+          badge: '🔑',
+          title: {
+            ar: 'لماذا لا تظهر بعض خطوات الإدخال أو أزرار التعديل في حسابي؟',
+            en: 'Why are some entry or edit controls hidden on my account?'
+          },
+          tags: ['صلاحية', 'صلاحيات', 'مشاهد', 'دور', 'viewer', 'تعديل', 'إخفاء', 'permission', 'role', 'access'],
+          content: {
+            ar: 'يُكيّف النظام الشاشة والدليل التشغيلي تلقائياً مع دورك. حساب «مشاهد» أو من لديه صلاحية إدخال المبيعات متوقفة يرى المؤشرات والتقارير والشروحات التوضيحية فقط، دون خطوات التعديل أو الإغلاق.',
+            en: 'The interface and Help Center adapt automatically to your role. Viewer accounts or users without daily sales entry permission see KPIs, reports, and explanations only.'
+          },
+          tips: {
+            ar: 'إذا كان عملك يتطلب إدخال المبيعات اليومية، تواصل مع مدير النظام لتحديث صلاحية «إدخال المبيعات اليومية».',
+            en: 'If your role requires entering daily sales, ask your administrator to enable daily sales entry permission.'
+          }
+        }
+      ]
+    },
+    {
+      id: 'kpis',
+      icon: '📊',
+      title: { ar: 'معجم المؤشرات بشفافية', en: 'Transparent KPIs' },
+      subtitle: { ar: 'تعريف مبسّط + معادلة + مثال رقمي', en: 'Clear formulas with real examples' },
+      desc: { ar: 'شرح صريح لكل مؤشر وطريقة حسابه العادلة داخل التقارير اليومية والشهرية', en: 'How every core retail KPI is calculated fairly across daily and monthly views' },
+      hasAtvFairnessCallout: true,
+      topics: [
+        {
+          id: 'kpi-branch-net',
+          badge: 'NET',
+          title: { ar: 'صافي مبيعات الفرع', en: 'Branch Net Sales' },
+          formula: 'Net Sales = Staff Sales + Manual Extra + Negative Returns',
+          formulaAr: 'مبيعات الموظفين + الإضافات اليدوية + المرتجعات السالبة',
+          tags: ['صافي', 'مبيعات', 'فرع', 'مرتجع', 'فروع أخرى', 'تارجت', 'net sales', 'branch', 'return'],
+          content: {
+            ar: 'إجمالي المبيعات الفعلية للفرع بعد احتساب كافة الموظفين وأي مبيعات عامة وخصم مرتجعات يوم الراحة ومرتجعات الفروع الأخرى، ليتطابق مع الرقم النهائي في تقرير الكاشير.',
+            en: 'Actual total branch sales after combining sellers, general extra sales, off-day returns, and other-branch returns so it reconciles with the POS report.'
+          },
+          example: {
+            ar: 'مبيعات الموظفين 10,000 ر.س + مبيعات عامة 0 + مرتجع فروع أخرى (−500 ر.س) = صافي مبيعات الفرع 9,500 ر.س.',
+            en: 'Staff sales 10,000 SAR + extra 0 + other-branch return (−500 SAR) = Branch Net Sales 9,500 SAR.'
           }
         },
         {
           id: 'kpi-achievement',
           badge: '%',
-          title: { ar: 'نسبة الإنجاز والتارجت (Achievement Rate)', en: 'Achievement Rate (Base & Heroes %)' },
-          formula: 'Base Pct = (Actual Sales ÷ Target) × 100',
-          formulaAr: '(المبيعات الفعلية ÷ التارجت المستهدف) × 100',
-          tags: ['إنجاز', 'تارجت', 'أبطال', 'percentage', 'achievement'],
+          title: { ar: 'نسبة تحقيق التارجت', en: 'Target Achievement %' },
+          formula: 'Achievement % = (Branch Net Sales ÷ Target) × 100',
+          formulaAr: '(صافي المبيعات الفعلية ÷ التارجت المستهدف) × 100',
+          tags: ['تارجت', 'نسبة', 'تحقيق', 'إنجاز', 'أبطال', 'target', 'achievement', 'heroes', 'base'],
           content: {
-            ar: 'النسبة المئوية لما تم تحقيقه فعلياً مقارنة بالتارجت الأساسي (Base Target)، وتارجت الأبطال (Heroes Target) الذي يمثل +15% لتشجيع التفوق وتحفيز مكافآت التميز.',
-            en: 'Percentage of actual sales against the planned Base Target and the aspirational Heroes Target (+15% stretch goal for bonus incentives).'
+            ar: 'توضح مدى اقتراب الفرع أو الموظف من التارجت الأساسي المخطط، وكذلك تارجت الأبطال (+15%) الذي يقيس التفوق التشغيلي.',
+            en: 'Shows progress toward the planned Base Target as well as the Heroes stretch target (+15%).'
           },
-          tips: {
-            ar: '💡 تحقيق 100% من الأساسي يؤهل الفرع للمكافأة الأساسية، وتحقيق تارجت الأبطال يمنح أعلى درجات التقييم.',
-            en: '💡 Hitting 100% Base achieves baseline bonus; reaching Heroes unlocks top tier recognition.'
+          example: {
+            ar: 'إذا كان تارجت اليوم 10,000 ر.س وصافي المبيعات 9,500 ر.س فإن نسبة التحقيق = (9,500 ÷ 10,000) × 100 = 95%.',
+            en: 'With a 10,000 SAR target and 9,500 SAR net sales, achievement = (9,500 ÷ 10,000) × 100 = 95%.'
           }
         },
         {
-          id: 'kpi-run-rate',
-          badge: '⚡',
-          title: { ar: 'المعدل اليومي المطلوب (Required Daily Run-Rate)', en: 'Required Daily Run-Rate' },
-          formula: 'Required Rate = (Month Target - Actual Sales) ÷ Remaining Days',
-          formulaAr: '(تارجت الشهر - المبيعات المحققة) ÷ الأيام المتبقية',
-          tags: ['معدل', 'رن ريت', 'عجز', 'أيام', 'run-rate', 'pace'],
+          id: 'kpi-atv',
+          badge: 'ATV',
+          title: { ar: 'متوسط الفاتورة (ATV)', en: 'Average Transaction Value (ATV)' },
+          formula: 'ATV = Eligible Sales (excl. other-branch returns) ÷ Invoices',
+          formulaAr: 'المبيعات المؤهلة (بدون مرتجع فروع أخرى) ÷ عدد الفواتير',
+          tags: ['atv', 'متوسط', 'فاتورة', 'سلة', 'مرتجع', 'فروع أخرى', 'عادل', 'average', 'transaction', 'basket'],
           content: {
-            ar: 'القيمة المالية التي يجب على الفرع تحقيقها يومياً فيما تبقى من أيام الشهر لضمان إغلاق الشهر عند 100% تارجت. مقارنة هذا الرقم بالمتوسط اليومي الفعلي توضح ما إذا كان الفرع متقدماً أو بحاجة لتدخل.',
-            en: 'The average sales volume needed per remaining day in the month to reach 100% target. Comparing this against current average highlights pacing gaps.'
+            ar: 'يقيس متوسط قيمة السلة الشرائية لكل عميل. كلما ارتفع، دل ذلك على نجاح الفريق في ترقية البيع واختيار الأصناف الأعلى قيمة.',
+            en: 'Measures the average spend per customer invoice. Higher ATV reflects stronger upselling and basket value.'
           },
-          tips: {
-            ar: '💡 إذا كان المعدل المطلوب أعلى من المتوسط الفعلي، استهدف ساعات الذروة في عطلة نهاية الأسبوع لتعويض الفارق.',
-            en: '💡 If required rate exceeds current average, run tactical weekend promotions to bridge the gap.'
+          example: {
+            ar: 'مبيعات مؤهلة 10,000 ر.س ÷ 50 فاتورة = ATV مقداره 200 ر.س للفاتورة الواحدة.',
+            en: '10,000 SAR eligible sales ÷ 50 invoices = 200 SAR ATV per invoice.'
+          }
+        },
+        {
+          id: 'kpi-upt',
+          badge: 'UPT',
+          title: { ar: 'متوسط القطع للفاتورة (UPT)', en: 'Units Per Transaction (UPT)' },
+          formula: 'UPT = Total Pieces Sold ÷ Invoices Count',
+          formulaAr: 'إجمالي القطع المباعة ÷ عدد الفواتير',
+          tags: ['upt', 'قطع', 'فاتورة', 'سلة', 'متوسط', 'units', 'pieces', 'cross-selling'],
+          content: {
+            ar: 'يقيس عدد القطع التي يشتريها العميل في كل فاتورة. انخفاضه عن 1.35 يشير إلى فرص ضائعة في عرض الأصناف التكميلية والبيع الإضافي.',
+            en: 'Tracks average items bought per invoice. Below 1.35 signals missed cross-selling and add-on opportunities.'
+          },
+          example: {
+            ar: 'بيع 90 قطعة خلال 50 فاتورة يعطي UPT = 90 ÷ 50 = 1.80 قطعة لكل فاتورة.',
+            en: '90 pieces sold across 50 invoices yields UPT = 90 ÷ 50 = 1.80 units per invoice.'
           }
         }
       ]
     },
     {
-      id: 'intelligence',
-      icon: '🧠',
-      title: { ar: 'الذكاء الإحصائي والخريطة الحرارية', en: 'Statistical AI & Heatmap' },
-      desc: { ar: 'شرح مؤشرات التنبؤ الذاتي، بطاقة التشخيص، ومصفوفة تصنيف البائعين', en: 'AI predictive modeling, operational diagnostics, and staff categorization' },
-      topics: [
-        {
-          id: 'intel-heatmap',
-          badge: '🚦',
-          title: { ar: 'دلالات ألوان الخريطة الحرارية (Branch Heatmap)', en: 'Heatmap Status Indicators' },
-          tags: ['خريطة', 'حرارية', 'ألوان', 'heatmap', 'status'],
-          content: {
-            ar: 'مؤشرات لونية فورية تعكس صحة أداء كل فرع:\n• 🟢 ممتاز (نسبة إنجاز 90% فأعلى): الفرع في مسار سليم ومستقر.\n• 🟡 جيد (نسبة إنجاز 70% إلى 89%): الفرع قريب من الهدف وبحاجة إلى دفعة خفيفة.\n• 🔴 يحتاج تدخل سريع (نسبة إنجاز أقل من 70%): عجز بيعي ملحوظ يستوجب مراجعة المعرض فوراً.',
-            en: 'Visual health indicators for branches:\n• 🟢 Excellent (>=90%): Branch is solidly on track.\n• 🟡 Good (70% - 89%): Branch needs modest momentum.\n• 🔴 Needs Action (<70%): Performance deficit requires quick operational intervention.'
-          },
-          tips: {
-            ar: '💡 يمكنك النقر على بطاقة أي فرع في الشريط الحراري العلوي للانتقال الفوري إليه ومراجعته.',
-            en: '💡 Click any branch chip in the executive heatmap strip to inspect its details immediately.'
-          }
-        },
-        {
-          id: 'intel-forecasting',
-          badge: '📈',
-          title: { ar: 'محرك التوقعات الموزون (Sales Forecasting)', en: 'Weighted Sales Forecasting' },
-          tags: ['توقعات', 'نهاية الشهر', 'سعودية', 'forecasting', 'weekend'],
-          content: {
-            ar: 'لا يعتمد SAMX على المتوسط الحسابي البسيط، بل يطبق مصفوفة أوزان دورة التجزئة السعودية:\n• الخميس: وزن 1.35x\n• الجمعة: وزن 1.45x\n• السبت: وزن 1.30x\n• الأحد إلى الأربعاء: وزن 0.85x\nهذا يمنح الإدارة تنبؤاً دقيقاً للغاية بالمبيعات المتوقعة بنهاية الشهر بناءً على أيام العطلات المتبقية.',
-            en: 'Instead of linear averages, SAMX weights remaining days based on Saudi retail traffic patterns:\n• Thursday: 1.35x\n• Friday: 1.45x\n• Saturday: 1.30x\n• Sunday - Wednesday: 0.85x\nThis produces high-accuracy month-end revenue forecasts.'
-          },
-          tips: {
-            ar: '💡 يوضح المؤشر نسبة احتمالية تحقيق التارجت (مثلاً 85% على المسار الصحيح، أو 95% متفوق).',
-            en: '💡 The probability gauge highlights target confidence (e.g. 85% On Track, 95% Exceeding).'
-          }
-        },
-        {
-          id: 'intel-diagnostics',
-          badge: '🔍',
-          title: { ar: 'المساعد التشخيصي الذكي (AI Diagnostics)', en: 'Automated AI Diagnostics' },
-          tags: ['تشخيص', 'مساعد', 'ذكاء', 'توصيات', 'diagnostics', 'recommendations'],
-          content: {
-            ar: 'يقوم المحرك الإحصائي بفحص ثلاث ركائز تشغيلية فوراً:\n1. القوة العاملة: أثر غياب أي بائع على التغطية التشغيلية للمعرض.\n2. عمق السلة: مقارنة ATV و UPT لكشف ضعف البيع الإضافي.\n3. تفاوت الفريق: التنبيه عند تركز أكثر من 50% من مبيعات المعرض على بائع واحد (Disparity Risk).\nويختم التشخيص بتوصيات إدارية عملية قابلة للتطبيق الفوري.',
-            en: 'Instantly audits 3 core operational pillars:\n1. Workforce: Impact of absenteeism on floor coverage.\n2. Basket Dynamics: ATV & UPT comparison identifying cross-selling gaps.\n3. Team Disparity: Alerts when one seller accounts for >50% of volume.\nConcludes with direct managerial recommendations.'
-          },
-          tips: {
-            ar: '💡 استخدم التوصيات في الاجتماع الصباحي (Briefing) مع فريق المعرض لتحسين النتائج فوراً.',
-            en: '💡 Reference the recommendations during morning team huddles to align sales focus.'
-          }
-        },
-        {
-          id: 'intel-matrix',
-          badge: '👥',
-          title: { ar: 'مصفوفة أداء البائعين العادلة (Staff Matrix)', en: 'Staff Performance Matrix' },
-          tags: ['مصفوفة', 'بائعين', 'تصنيف', 'تقييم', 'matrix', 'sellers'],
-          content: {
-            ar: 'تصنيف عادل للبائعين يعتمد على نسبة الإنجاز والنشاط للشهر واليوم:\n• 🏆 المتصدرون (90%+): قادة المبيعات والقدوة في الأداء.\n• 📈 الأكثر تطوراً (70-89%): بائعون واعدون في مسار تصاعدي.\n• ⚠️ بحاجة لتوجيه (<70%): يحتاجون إلى توجيه وتدريب في مهارات الإقناع وإنهاء الصفقات.',
-            en: 'Fair staff categorization based on monthly & daily metrics:\n• 🏆 Top Performers (>=90%): Sales drivers and pace setters.\n• 📈 Most Improved (70-89%): Rising talent with strong potential.\n• ⚠️ Needs Coaching (<70%): Team members needing closing & objection mentorship.'
-          },
-          tips: {
-            ar: '💡 شارك مهارات وتقنيات المتصدر مع البائعين الأقل أداءً لتقليص فجوة الفريق.',
-            en: '💡 Pair coaching candidates with top sellers to mentor objection handling.'
-          }
-        }
-      ]
-    },
-    {
-      id: 'admin',
-      icon: '🛡️',
-      title: { ar: 'دليل المشرفين والإدارة', en: 'Supervisors & Admin Guide' },
-      roleRequired: 'admin',
-      desc: { ar: 'أدوات الإدارة المتقدمة، توزيع التارجت، حوكمة الصلاحيات، والنسخ الاحتياطي', en: 'Advanced management tools, smart target distribution, RBAC, and backups' },
-      topics: [
-        {
-          id: 'admin-smart-targets',
-          badge: '🎯',
-          title: { ar: 'مولد وتوزيع التارجت الذكي (Smart Target Generator)', en: 'Smart Target Generator & Distributor' },
-          tags: ['تارجت', 'توزيع', 'نمو', 'أساس', 'smart targets', 'allocation'],
-          content: {
-            ar: 'تتيح هذه الميزة للإدارة اختيار شهر أساس تاريخي وتحديد نسبة النمو المطلوبة (مثلاً +10%). يقوم المحرك باحتساب الوزن النسبي التاريخي لمبيعات كل فرع، وتوزيع التارجت المقترح بعدالة تامة، مع إمكانية التعديل اليدوي قبل الاعتماد.',
-            en: 'Selects a baseline historical month and a target growth percentage (e.g. +10%). Proportional weights are calculated per branch to suggest equitable targets, allowing manual overrides before final commitment.'
-          },
-          tips: {
-            ar: '💡 يقوم النظام تلقائياً باحتساب تارجت الأبطال بزيادة +15% عن الأساسي فور اعتماده.',
-            en: '💡 Heroes targets are automatically established at +15% above base target.'
-          }
-        },
-        {
-          id: 'admin-branches-staff',
-          badge: '🏬',
-          title: { ar: 'إدارة الفروع والموظفين والمستخدمين', en: 'Branch, Staff & User Management' },
-          tags: ['فروع', 'موظفين', 'مستخدمين', 'صلاحيات', 'branches', 'staff', 'users'],
-          content: {
-            ar: 'يمكن للمدير العام إضافة وتعديل الفروع وربط الموظفين بها. كما يتيح قسم المستخدمين تخصيص الأدوار بدقة (مدير عام، مشرف، مدير فرع، كاشير، مشاهد) مع تحكم كامل في الصلاحيات الحساسة مثل تعديل التارجت أو رؤية التقارير المالية.',
-            en: 'Manage physical branches and assign team members. The User Management console configures granular RBAC permissions (Admin, Manager, Branch Manager, Cashier, Viewer) protecting sensitive operations.'
-          },
-          tips: {
-            ar: '💡 ينصح بتعيين مدراء الفروع بصلاحية إدخال المبيعات وإدارة موظفي فرعهم فقط.',
-            en: '💡 Best practice: Grant store managers access limited to daily sales and local staff.'
-          }
-        },
-        {
-          id: 'admin-backups',
-          badge: '💾',
-          title: { ar: 'النسخ الاحتياطي السحابي والمحلي (Backups & Data Protection)', en: 'Cloud & Local Backups' },
-          tags: ['نسخ', 'احتياطي', 'سحابي', 'تصدير', 'استرجاع', 'backups', 'sync'],
-          content: {
-            ar: 'يعمل SAMX بدون إنترنت (Offline-First) ويحفظ كافة البيانات محلياً في IndexedDB مع تشفير الجلسة. كما يتيح التطبيق المزامنة السحابية الخلفية والتصدير اليدوي لملفات JSON الآمنة لتوفير نسخ احتياطية خارجية دائمة.',
-            en: 'SAMX is offline-first, persisting state in IndexedDB. It offers automatic background cloud sync and manual encrypted JSON export for off-site backups.'
-          },
-          tips: {
-            ar: '💡 قم بتحميل نسخة احتياطية محلية (JSON) مرة أسبوعياً لحفظ سجلات الشركة للأرشفة.',
-            en: '💡 Download a local JSON backup weekly for archival redundancy.'
-          }
-        },
-        {
-          id: 'admin-audit',
-          badge: '📜',
-          title: { ar: 'سجل العمليات والتدقيق الأمني (Audit Trail)', en: 'Security & Activity Audit Trail' },
-          tags: ['سجل', 'تدقيق', 'أمان', 'تعديلات', 'audit', 'activity log'],
-          content: {
-            ar: 'يتم تسجيل وتوثيق كل عملية حساسة داخل النظام مع الطابع الزمني واسم المستخدم ورقم العملية (مثل: تعديل المبيعات، إغلاق اليومية، إعادة فتح اليومية، تغيير التارجت، ومحاولات الدخول).',
-            en: 'Every sensitive operation is permanently logged with timestamp, user ID, action type, and branch reference (e.g. sales edits, register closes, reopenings, target updates).'
-          },
-          tips: {
-            ar: '💡 يمكن تصدير سجل العمليات بصيغة CSV في أي وقت للمراجعة الداخلية والتدقيق.',
-            en: '💡 Export the audit trail to CSV anytime for internal compliance review.'
-          }
-        }
-      ]
-    },
-    {
-      id: 'changelog',
+      id: 'system',
       icon: '✨',
-      title: { ar: 'ما الجديد في هذا الإصدار؟', en: "What's New (Changelog)" },
-      desc: { ar: 'سجل التحديثات والإصدارات والميزات المضافة تباعاً في نظام SAMX', en: 'Release history, milestones, and new feature changelogs' },
+      title: { ar: 'ما الجديد وحالة النظام', en: "What's New & Status" },
+      subtitle: { ar: 'ملخص الميزات + فحص الاتصال والكاش', en: 'Release highlights & live health check' },
+      desc: { ar: 'نظرة تشغيلية على أحدث التحسينات مع أدوات التحقق من الاتصال وتحديث النسخة', en: 'Operational overview of recent upgrades with live health and cache tools' },
+      hasSystemHealthCard: true,
       topics: [
         {
-          id: 'ver-25-3',
-          badge: 'v25.3.0',
+          id: 'rel-25-5',
+          badge: 'v25.5.0',
           badgeType: 'latest',
-          title: { ar: 'إصدار v25.3.0 — الدخول السريع بالبصمة والوجه (Passkey)', en: 'v25.3.0 — Biometrics Passkey Authentication' },
-          tags: ['25.3.0', 'بصمة', 'وجه', 'passkey', 'webauthn', 'biometrics', 'offline'],
+          title: { ar: 'مركز المساعدة والدليل التشغيلي الحي المحدّث', en: 'Upgraded Living Help Center' },
+          tags: ['25.5.0', 'دليل', 'مساعدة', 'بحث', 'تبويبات', 'صلاحية', 'تحديث', 'كاش', 'help', 'guide', 'status', 'cache'],
           content: {
-            ar: '• دعم الدخول السريع بالبصمة أو الوجه (WebAuthn / Biometrics Passkey) لأجهزة iOS (FaceID/TouchID) وأندرويد و Windows Hello.\n• تخزين أمني محلي معزول على نفس الجهاز (Device-Bound Storage) بدون مزامنة سحابية لحماية خصوصية المدير.\n• زر الدخول الفوري بلمسة واحدة في شاشة تسجيل الدخول وشاشة قفل التطبيق.\n• بطاقة إدارة وتفعيل وإلغاء ربط البصمة في نافذة الإعدادات مع إشعارات الأمان وسجل العمليات.\n• عمل كامل بدون إنترنت (Offline-First) بأعلى معايير التشفير القياسية W3C.',
-            en: '• Native Biometrics Passkey authentication (FaceID, TouchID, Android Biometrics, Windows Hello).\n• Device-bound local storage strictly isolated from cloud sync for privacy.\n• 1-tap quick sign-in & unlock on login screen and app lock overlay.\n• Dedicated biometrics management card in settings with audit logging.\n• 100% Offline-First operation adhering to W3C WebAuthn standards.'
+            ar: 'إعادة بناء مركز المساعدة في 4 تبويبات عملية مع بحث فوري يبرز الكلمات المطابقة، توجيه ذكي حسب الصلاحية، بطاقة مقارنة بصرية لقصّ صورة الكاشير، أزرار مساعدة سياقية (؟)، وبطاقة حالة النظام الحيّة مع فحص الاتصال وتنظيف الكاش.',
+            en: 'Rebuilt into 4 focused tabs with instant highlighted search, role-aware guidance, a visual crop guide, contextual (?) triggers, and a live system health & cache refresh card.'
           }
         },
         {
-          id: 'ver-25-2',
-          badge: 'v25.2.0',
-          badgeType: 'feature',
-          title: { ar: 'إصدار v25.2.0 — ترقية وتأمين الخادم السحابي والمزامنة', en: 'v25.2.0 — Server Security & Audit Sync' },
-          tags: ['25.2.0', 'أمان', 'خادم', 'سحابة', 'تدقيق', 'security', 'server', 'sync'],
-          content: {
-            ar: '• التحقق من الصلاحيات وحوكمة الأمان على مستوى الخادم (Server-Side RBAC Enforcement).\n• منع الحذف العرضي أو المسح الصفري (Zero-Size Wipe Protection) لقاعدة البيانات السحابية.\n• حماية بيانات الاعتماد وتشفير كلمات المرور ومنع تسريبها عبر ترويسات API.\n• دمج تراكمي آمن ومستمر لسجل العمليات والتدقيق (Cumulative Cloud Audit Trail Merge).\n• تطبيق ترويسات الأمان الصارمة وسياسات مشاركة الموارد (CORS & Security Headers).',
-            en: '• Server-Side RBAC Enforcement on Cloudflare Worker & Node server.\n• Zero-size wipe and accidental deletion protection on cloud state.\n• Credential sanitization & password hash protection on API payloads.\n• Cumulative cloud audit trail merge without truncation.\n• Strict CORS and enterprise security headers.'
-          }
-        },
-        {
-          id: 'ver-25-1',
-          badge: 'v25.1.0',
-          badgeType: 'feature',
-          title: { ar: 'إصدار v25.1.0 — مركز المساعدة والدليل الحي التفاعلي', en: 'v25.1.0 — In-App Living Help Center' },
-          tags: ['25.1.0', 'دليل', 'مساعدة', 'طباعة', 'help', 'print'],
-          content: {
-            ar: '• إطلاق مركز المساعدة والدليل التشغيلي الحي التفاعلي (In-App Interactive Help Center).\n• قاموس مؤشرات التجزئة المعتمدة (ATV, UPT, Run-Rate) مع الأمثلة الحسابية.\n• شريط بحث فوري لتصفية الشروحات بالكلمات المفتاحية.\n• جاهزية الطباعة وتصدير الدليل PDF (Print / PDF Ready).\n• نظام شارات التنبيه (Unread Update Badge) للإصدارات الجديدة.',
-            en: '• In-App Interactive Living Help Center with modular architecture.\n• Retail KPIs operational dictionary (ATV, UPT, Achievement, Run-Rate).\n• Real-time keyword search across all guide sections.\n• Print / PDF export ready formatting.\n• Unread version badge indicator.'
-          }
-        },
-        {
-          id: 'ver-25-0',
-          badge: 'v25.0.0',
+          id: 'rel-pos-ocr',
+          badge: 'OCR',
           badgeType: 'major',
-          title: { ar: 'إصدار v25.0.0 — مركز الذكاء الإحصائي ومحرك التوقعات', en: 'v25.0.0 — Statistical Intelligence Center & Forecasting' },
-          tags: ['25.0.0', 'توقعات', 'ذكاء', 'تشخيص', 'مصفوفة', 'insights', 'forecasting'],
+          title: { ar: 'الاستيراد الذكي من صورة الكاشير (POS OCR)', en: 'Smart POS Screenshot Import (OCR)' },
+          tags: ['كاشير', 'صورة', 'قص', 'استيراد', 'ocr', 'pos', 'تحديث', 'مهلة', 'import'],
           content: {
-            ar: '• محرك توقع المبيعات بنهاية الشهر المبني على أوزان التجزئة الأسبوعية.\n• مركز الذكاء الإحصائي لتحليل السلة والقوى العاملة وتفاوت البائعين وتوصيات الإدارة.\n• مصفوفة تصنيف أداء البائعين العادلة (المتصدرون 🏆، الأكثر تطوراً 📈، بحاجة لتوجيه ⚠️).\n• مولد وتوزيع التارجت الذكي للنمو المقترح بنسب مبيعات الأساس.',
-            en: '• Weighted Month-End sales forecasting engine.\n• Statistical Intelligence Center with basket & staffing diagnostics.\n• Fair Staff Performance Matrix categorization.\n• Proportional Smart Target Generator with baseline growth rates.'
+            ar: 'استخراج تلقائي للتاريخ وصافي الفرع وصفوف البائعين من لقطة شاشة الكاشير مع إطار قصّ تفاعلي، مطابقة الأسماء العربية المعكوسة، واكتشاف فروقات المجاميع قبل الاعتماد، ومهلة معالجة محسّنة حتى 25 ثانية.',
+            en: 'Extracts report date, branch net sales, and seller rows from POS screenshots with interactive cropping, reversed Arabic name matching, diff detection, and an extended 25-second timeout.'
           }
         },
         {
-          id: 'ver-24-5',
-          badge: 'v24.5.0',
+          id: 'rel-ext-return',
+          badge: '−',
           badgeType: 'feature',
-          title: { ar: 'إصدار v24.5.0 — لوحة التحكم التنفيذية والخريطة الحرارية', en: 'v24.5.0 — Executive Dashboard & Heatmaps' },
-          tags: ['24.5.0', 'لوحة', 'تنفيذية', 'حرارية', 'executive', 'heatmap'],
+          title: { ar: 'خانة مرتجع الفروع الأخرى / بدون موظف', en: 'Other-branch / unassigned return field' },
+          tags: ['مرتجع', 'فروع أخرى', 'بدون موظف', 'راحة', 'atv', 'return', 'other branch'],
           content: {
-            ar: '• لوحة التحكم التنفيذية الشاملة للمنشأة (Executive Dashboard Summary).\n• شريط الخريطة الحرارية الفوري للفروع (🟢 ممتاز، 🟡 جيد، 🔴 يحتاج تدخل).\n• مؤشرات مقارنة الفرع الأعلى والفرع الأقل أداءً.\n• مركز التنبيهات الإدارية الذكية لانخفاض المبيعات وغياب الحضور.',
-            en: '• Company-wide Executive Dashboard Summary.\n• Branch heatmap color indicators (🟢 >=90%, 🟡 70-89%, 🔴 <70%).\n• Top vs Lowest branch comparative metrics.\n• Executive alert center for sales drop and attendance warnings.'
+            ar: 'تتيح مطابقة صافي الفرع مع الكاشير عند وجود مرتجع خارجي أو بدون موظف، مع خصمه من صافي الفرع فقط وإبقاء مؤشرات وتارجت الموظفين وATV عادلة تماماً.',
+            en: 'Reconciles branch net sales with external returns while keeping individual targets and team ATV fair.'
           }
         },
         {
-          id: 'ver-24-0',
-          badge: 'v24.0.0',
-          badgeType: 'security',
-          title: { ar: 'إصدار v24.0.0 — الأمان والتحميل الكسول', en: 'v24.0.0 — Security Hardening & Lazy Loading' },
-          tags: ['24.0.0', 'أمان', 'تشفير', 'تحميل كسول', 'security', 'lazy'],
+          id: 'rel-wa-card',
+          badge: '4:5',
+          badgeType: 'feature',
+          title: { ar: 'بطاقة مشاركة اليوم المحسّنة للواتساب', en: 'Enhanced 4:5 WhatsApp daily card' },
+          tags: ['واتساب', 'بطاقة', 'مشاركة', '4:5', 'شارة', 'whatsapp', 'share', 'card'],
           content: {
-            ar: '• تشفير كلمات المرور باستخدام SHA-256 مع Salt ديناميكي وتطبيع الأرقام.\n• حوكمة الصلاحيات وإدارة الجلسات عبر IndexedDB.\n• فصل وتحميل المكتبات الثقيلة (jsPDF, XLSX, html2canvas) بأسلوب Lazy Loading لتحقيق سرعة إقلاع فائقة.',
-            en: '• Secure SHA-256 password hashing with per-user salt and digit normalization.\n• Role-based session security via IndexedDB.\n• Dynamic Lazy Loading for heavy libraries (PDF, Excel, Canvas) boosting startup speed.'
+            ar: 'تنسيق أنيق ومتوازن بنسبة 4:5 مناسبة لقروبات الواتساب، مع إظهار شارة مرتجع الفروع الأخرى شرطياً عند وجود قيمة سالبة فقط وإخفائها تلقائياً عند الصفر.',
+            en: 'Balanced 4:5 layout tailored for WhatsApp groups, conditionally displaying the other-branch return badge only when negative.'
+          }
+        },
+        {
+          id: 'rel-archive',
+          badge: 'سابق',
+          badgeType: 'default',
+          isArchive: true,
+          title: { ar: 'ملخص الإصدارات السابقة', en: 'Previous releases summary' },
+          tags: ['25.3.0', '25.2.0', '25.1.0', '25.0.0', 'بصمة', 'أمان', 'سحابة', 'توقعات', 'archive', 'passkey', 'security', 'forecasting'],
+          content: {
+            ar: '• v25.3.0: الدخول السريع بالبصمة والوجه (Passkey) مع حفظ محلي آمن.\n• v25.2.0: حوكمة الصلاحيات على مستوى الخادم وحماية البيانات السحابية من المسح.\n• v25.1.0: إطلاق الدليل التشغيلي القابل للطباعة PDF وشارة التحديثات.\n• v25.0.0: مركز الذكاء الإحصائي ومحرك التوقعات الموزون لأيام الأسبوع.',
+            en: '• v25.3.0: Device-bound Biometrics / Passkey quick sign-in.\n• v25.2.0: Server-side RBAC hardening and zero-wipe cloud protection.\n• v25.1.0: Printable PDF guide and unread update indicator.\n• v25.0.0: Statistical Intelligence Center and weighted forecasting engine.'
           }
         }
       ]
@@ -1639,10 +1623,16 @@ const appInstance = createApp({
         branchProposals: []
       },
 
-      // ⭐ v25.1.0: مركز المساعدة والدليل الحي التفاعلي
+      // ⭐ v25.5.0: مركز المساعدة والدليل التشغيلي الحي التفاعلي
       showHelpCenter: false,
       helpCenterTab: 'routine',
       helpCenterSearch: '',
+      helpExpandedIds: [],
+      helpHighlightId: '',
+      helpHealthStatus: 'idle', // 'idle' | 'checking' | 'online' | 'offline' | 'error'
+      helpHealthCheckedAt: '',
+      helpHealthLatencyMs: null,
+      helpRefreshingCache: false,
       lastReadHelpVersion: (typeof localStorage !== 'undefined' && localStorage.getItem('samx_last_read_help_version')) || '',
 
       // ============ Drawer ============
@@ -4832,19 +4822,43 @@ const appInstance = createApp({
       return !this.lastReadHelpVersion || this.lastReadHelpVersion !== APP_VERSION;
     },
 
+    isHelpRestrictedUser() {
+      if (!this.currentUser) return true;
+      if (this.currentUser.role === 'admin') return false;
+      if (this.currentUser.role === 'viewer') return true;
+      const u = Array.isArray(this.users) ? this.users.find(x => x.id === this.currentUser.id) : null;
+      if (u && u.permissions && u.permissions.enterDailySales === false) return true;
+      return false;
+    },
+
+    helpUserRoleLabel() {
+      if (!this.currentUser) return '';
+      return this.roleLabel(this.currentUser.role);
+    },
+
+    helpQuickKeywords() {
+      return this.currentLang === 'ar'
+        ? SAMX_HELP_CENTER.quickKeywords.ar
+        : SAMX_HELP_CENTER.quickKeywords.en;
+    },
+
     helpCenterCategories() {
       const isAr = this.currentLang === 'ar';
-      const isAdminUser = this.currentUser && (this.currentUser.role === 'admin' || this.isManagement);
-      return SAMX_HELP_CENTER.categories.filter(cat => {
-        if (cat.roleRequired === 'admin' && !isAdminUser) return false;
-        return true;
-      }).map(cat => ({
-        id: cat.id,
-        icon: cat.icon,
-        title: isAr ? cat.title.ar : cat.title.en,
-        desc: isAr ? cat.desc.ar : cat.desc.en,
-        topicsCount: (cat.topics || []).length
-      }));
+      const restricted = this.isHelpRestrictedUser;
+      return SAMX_HELP_CENTER.categories.map(cat => {
+        const visibleTopics = (cat.topics || []).filter(t => !(t.requiresEntry && restricted));
+        return {
+          id: cat.id,
+          icon: cat.icon,
+          title: isAr ? cat.title.ar : cat.title.en,
+          subtitle: cat.subtitle ? (isAr ? cat.subtitle.ar : cat.subtitle.en) : '',
+          desc: isAr ? cat.desc.ar : cat.desc.en,
+          topicsCount: visibleTopics.length,
+          hasVisualCropCard: cat.id === 'routine',
+          hasAtvFairnessCallout: Boolean(cat.hasAtvFairnessCallout),
+          hasSystemHealthCard: Boolean(cat.hasSystemHealthCard),
+        };
+      });
     },
 
     activeHelpCategory() {
@@ -4854,44 +4868,60 @@ const appInstance = createApp({
     filteredHelpTopics() {
       const isAr = this.currentLang === 'ar';
       const q = (this.helpCenterSearch || '').trim().toLowerCase();
-      const isAdminUser = this.currentUser && (this.currentUser.role === 'admin' || this.isManagement);
+      const restricted = this.isHelpRestrictedUser;
+      const mapTopic = (cat, t) => ({
+        ...t,
+        categoryId: cat.id,
+        categoryTitle: isAr ? cat.title.ar : cat.title.en,
+        categoryIcon: cat.icon,
+        displayTitle: isAr ? t.title.ar : t.title.en,
+        displayContent: isAr ? t.content.ar : t.content.en,
+        displayFormula: t.formula || t.formulaAr ? (isAr ? (t.formulaAr || t.formula) : (t.formula || t.formulaAr)) : '',
+        displayExample: t.example ? (isAr ? t.example.ar : t.example.en) : '',
+        displayTip: t.tips ? (isAr ? t.tips.ar : t.tips.en) : '',
+        displayComparison: t.comparison ? {
+          rightTitle: isAr ? t.comparison.rightTitle.ar : t.comparison.rightTitle.en,
+          rightPoints: isAr ? t.comparison.rightPoints.ar : t.comparison.rightPoints.en,
+          altTitle: isAr ? t.comparison.altTitle.ar : t.comparison.altTitle.en,
+          altPoints: isAr ? t.comparison.altPoints.ar : t.comparison.altPoints.en,
+        } : null,
+      });
 
       if (!q) {
         const cat = this.activeHelpCategory;
-        if (!cat || (cat.roleRequired === 'admin' && !isAdminUser)) return [];
-        return (cat.topics || []).map(t => ({
-          ...t,
-          categoryTitle: isAr ? cat.title.ar : cat.title.en,
-          categoryIcon: cat.icon,
-          displayTitle: isAr ? t.title.ar : t.title.en,
-          displayContent: isAr ? t.content.ar : t.content.en,
-          displayFormula: isAr ? (t.formulaAr || t.formula) : (t.formula || t.formulaAr),
-          displayTip: t.tips ? (isAr ? t.tips.ar : t.tips.en) : ''
-        }));
+        if (!cat) return [];
+        return (cat.topics || [])
+          .filter(t => !(t.requiresEntry && restricted))
+          .map(t => mapTopic(cat, t));
       }
 
       const results = [];
       SAMX_HELP_CENTER.categories.forEach(cat => {
-        if (cat.roleRequired === 'admin' && !isAdminUser) return;
         (cat.topics || []).forEach(t => {
-          const title = isAr ? t.title.ar : t.title.en;
-          const content = isAr ? t.content.ar : t.content.en;
+          if (t.requiresEntry && restricted) return;
+          const mapped = mapTopic(cat, t);
+          const compText = mapped.displayComparison
+            ? `${mapped.displayComparison.rightTitle} ${mapped.displayComparison.rightPoints.join(' ')} ${mapped.displayComparison.altTitle} ${mapped.displayComparison.altPoints.join(' ')}`
+            : '';
           const tags = Array.isArray(t.tags) ? t.tags.join(' ') : '';
-          const fullSearchText = `${title} ${content} ${tags} ${t.badge || ''}`.toLowerCase();
+          const fullSearchText = `${mapped.displayTitle} ${mapped.displayContent} ${mapped.displayExample} ${mapped.displayTip} ${mapped.displayFormula} ${compText} ${tags} ${t.badge || ''} ${mapped.categoryTitle}`.toLowerCase();
           if (fullSearchText.includes(q)) {
-            results.push({
-              ...t,
-              categoryTitle: isAr ? cat.title.ar : cat.title.en,
-              categoryIcon: cat.icon,
-              displayTitle: title,
-              displayContent: content,
-              displayFormula: isAr ? (t.formulaAr || t.formula) : (t.formula || t.formulaAr),
-              displayTip: t.tips ? (isAr ? t.tips.ar : t.tips.en) : ''
-            });
+            results.push(mapped);
           }
         });
       });
       return results;
+    },
+
+    helpHealthStatusLabel() {
+      const map = {
+        idle: this.t('helpUi.health.statusIdle'),
+        checking: this.t('helpUi.health.statusChecking'),
+        online: this.t('helpUi.health.statusOnline'),
+        offline: this.t('helpUi.health.statusOffline'),
+        error: this.t('helpUi.health.statusError'),
+      };
+      return map[this.helpHealthStatus] || map.idle;
     },
 
     monthlyTargetKeyBase() {
@@ -5989,11 +6019,14 @@ const appInstance = createApp({
     },
 
     // ================================================================
-    //  ⭐ v25.1.0: مركز المساعدة والدليل الحي التفاعلي (Methods)
+    //  ⭐ v25.5.0: مركز المساعدة والدليل التشغيلي الحي (Methods)
     // ================================================================
-    openHelpCenter(tab = null) {
-      if (tab && typeof tab === 'string') {
+    openHelpCenter(tab = null, targetId = null) {
+      const validIds = SAMX_HELP_CENTER.categories.map(c => c.id);
+      if (tab && typeof tab === 'string' && validIds.includes(tab)) {
         this.helpCenterTab = tab;
+      } else if (!validIds.includes(this.helpCenterTab)) {
+        this.helpCenterTab = 'routine';
       }
       this.showHelpCenter = true;
       this.helpCenterSearch = '';
@@ -6001,60 +6034,206 @@ const appInstance = createApp({
       try {
         localStorage.setItem('samx_last_read_help_version', APP_VERSION);
       } catch (e) {}
+
+      if (targetId && typeof targetId === 'string') {
+        if (!this.helpExpandedIds.includes(targetId)) {
+          this.helpExpandedIds = [...this.helpExpandedIds, targetId];
+        }
+        this.helpHighlightId = targetId;
+        nextTick(() => {
+          setTimeout(() => {
+            const el = document.getElementById(`help-topic-${targetId}`);
+            if (el && typeof el.scrollIntoView === 'function') {
+              el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }
+          }, 90);
+        });
+        setTimeout(() => {
+          if (this.helpHighlightId === targetId) this.helpHighlightId = '';
+        }, 2600);
+      } else {
+        this.helpHighlightId = '';
+      }
+
+      if (this.helpCenterTab === 'system') {
+        this.checkHelpSystemHealth(true);
+      }
+    },
+
+    setHelpCenterTab(tabId) {
+      const validIds = SAMX_HELP_CENTER.categories.map(c => c.id);
+      if (!validIds.includes(tabId)) return;
+      this.helpCenterTab = tabId;
+      if (tabId === 'system' && this.helpHealthStatus === 'idle') {
+        this.checkHelpSystemHealth(true);
+      }
     },
 
     closeHelpCenter() {
       this.showHelpCenter = false;
       this.helpCenterSearch = '';
+      this.helpHighlightId = '';
+    },
+
+    toggleHelpAccordion(topicId) {
+      if (!topicId) return;
+      if (this.helpExpandedIds.includes(topicId)) {
+        this.helpExpandedIds = this.helpExpandedIds.filter(id => id !== topicId);
+      } else {
+        this.helpExpandedIds = [...this.helpExpandedIds, topicId];
+      }
+    },
+
+    isHelpAccordionOpen(topicId) {
+      if ((this.helpCenterSearch || '').trim().length > 0) return true;
+      return this.helpExpandedIds.includes(topicId);
+    },
+
+    applyHelpQuickSearch(term) {
+      this.helpCenterSearch = String(term || '');
+    },
+
+    splitHelpHighlight(text, query) {
+      const source = String(text || '');
+      const q = String(query || '').trim();
+      if (!q) return [{ text: source, match: false }];
+      const escaped = q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const regex = new RegExp(`(${escaped})`, 'gi');
+      const parts = source.split(regex);
+      return parts.filter(p => p.length > 0).map(p => ({
+        text: p,
+        match: p.toLowerCase() === q.toLowerCase(),
+      }));
+    },
+
+    goToDailyOpsFromHelp() {
+      this.closeHelpCenter();
+      if (typeof this.openDashboardTab === 'function') {
+        this.openDashboardTab('daily');
+      } else {
+        this.currentView = 'dashboard';
+        this.dashboardTab = 'daily';
+      }
+    },
+
+    async checkHelpSystemHealth(silent = false) {
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        this.helpHealthStatus = 'offline';
+        this.helpHealthLatencyMs = null;
+        this.helpHealthCheckedAt = new Date().toLocaleTimeString(this.currentLang === 'ar' ? 'ar-SA' : 'en-US', {
+          hour: '2-digit', minute: '2-digit', second: '2-digit'
+        });
+        if (!silent) this.showToast(this.t('helpUi.health.toastOffline'), 'warning');
+        return false;
+      }
+
+      this.helpHealthStatus = 'checking';
+      const startedAt = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+      try {
+        const res = await fetch(`/api/health?t=${Date.now()}`, {
+          method: 'GET',
+          cache: 'no-store',
+        });
+        const elapsed = Math.max(1, Math.round(((typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now()) - startedAt));
+        this.helpHealthCheckedAt = new Date().toLocaleTimeString(this.currentLang === 'ar' ? 'ar-SA' : 'en-US', {
+          hour: '2-digit', minute: '2-digit', second: '2-digit'
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        this.helpHealthStatus = 'online';
+        this.helpHealthLatencyMs = elapsed;
+        if (!silent) this.showToast(this.t('helpUi.health.toastOnline'), 'success');
+        return true;
+      } catch (e) {
+        this.helpHealthStatus = 'error';
+        this.helpHealthLatencyMs = null;
+        this.helpHealthCheckedAt = new Date().toLocaleTimeString(this.currentLang === 'ar' ? 'ar-SA' : 'en-US', {
+          hour: '2-digit', minute: '2-digit', second: '2-digit'
+        });
+        if (!silent) this.showToast(this.t('helpUi.health.toastError'), 'warning');
+        return false;
+      }
+    },
+
+    async refreshVersionAndClearCache() {
+      if (this.helpRefreshingCache) return;
+      this.helpRefreshingCache = true;
+      this.showToast(this.t('helpUi.health.toastRefreshing'), 'info');
+      try {
+        if ('serviceWorker' in navigator) {
+          const regs = await navigator.serviceWorker.getRegistrations();
+          for (const reg of regs) {
+            try { await reg.update(); } catch (e) {}
+            if (reg.waiting) {
+              reg.waiting.postMessage({ type: 'SKIP_WAITING' });
+              reg.waiting.postMessage({ type: 'CLEAR_ALL_CACHES' });
+            }
+            if (reg.active) {
+              reg.active.postMessage({ type: 'CLEAR_ALL_CACHES' });
+            }
+          }
+        }
+      } catch (e) {
+        console.warn('[PWA] help refresh cache error:', e);
+      }
+      if (typeof caches !== 'undefined' && caches && typeof caches.keys === 'function') {
+        try {
+          const keys = await caches.keys();
+          await Promise.all(keys.map(k => caches.delete(k)));
+        } catch (e) {}
+      }
+      setTimeout(() => {
+        this._isReloading = true;
+        const url = new URL(window.location.href);
+        url.searchParams.set('reload', Date.now().toString());
+        window.location.replace(url.toString());
+      }, 450);
     },
 
     printHelpCenter() {
       const isAr = this.currentLang === 'ar';
-      const isAdminUser = this.currentUser && (this.currentUser.role === 'admin' || this.isManagement);
+      const restricted = this.isHelpRestrictedUser;
       const companyName = this.activeCompanyName || 'SAMX';
       const versionStr = APP_VERSION;
       const printDate = new Date().toLocaleString(isAr ? 'ar-SA' : 'en-US', {
         year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit'
       });
-      const printedBy = this.currentUser ? (this.currentUser.fullName || this.currentUser.username) : 'SAMX User';
+      const printedBy = this.currentUser ? (this.currentUser.fullName || this.currentUser.username) : companyName;
 
       // 1. تجميع كافة الأقسام والمواضيع المصرح بها لدور المستخدم الحالي
       const categoriesHtml = SAMX_HELP_CENTER.categories
-        .filter(cat => !(cat.roleRequired === 'admin' && !isAdminUser))
         .map(cat => {
           const catTitle = isAr ? cat.title.ar : cat.title.en;
           const catDesc = isAr ? cat.desc.ar : cat.desc.en;
-          const topicsHtml = (cat.topics || []).map(t => {
-            const title = isAr ? t.title.ar : t.title.en;
-            const content = isAr ? t.content.ar : t.content.en;
-            const formula = t.formula || t.formulaAr ? (isAr ? (t.formulaAr || t.formula) : (t.formula || t.formulaAr)) : '';
-            const tip = t.tips ? (isAr ? t.tips.ar : t.tips.en) : '';
-            const tags = Array.isArray(t.tags) ? t.tags.map(tag => `<span class="tag">#${tag}</span>`).join(' ') : '';
+          const topicsHtml = (cat.topics || [])
+            .filter(t => !(t.requiresEntry && restricted))
+            .map(t => {
+              const title = isAr ? t.title.ar : t.title.en;
+              const content = isAr ? t.content.ar : t.content.en;
+              const formula = t.formula || t.formulaAr ? (isAr ? (t.formulaAr || t.formula) : (t.formula || t.formulaAr)) : '';
+              const example = t.example ? (isAr ? t.example.ar : t.example.en) : '';
+              const tip = t.tips ? (isAr ? t.tips.ar : t.tips.en) : '';
 
-            return `
-              <div class="topic-card">
-                <div class="topic-header">
-                  <span class="topic-badge">${t.badge || '•'}</span>
-                  <h3 class="topic-title">${title}</h3>
-                </div>
-                <div class="topic-body">${content.replace(/\n/g, '<br>')}</div>
-                ${formula ? `
-                  <div class="formula-box">
-                    <span class="formula-icon">📐</span>
-                    <div>
-                      <strong class="formula-label">${this.t('helpUi.formulaLabelOfficial')}</strong>
-                      <span class="formula-code">${formula}</span>
+              return `
+                <div class="topic-card">
+                  <div class="topic-header">
+                    <span class="topic-badge">${t.badge || '•'}</span>
+                    <h3 class="topic-title">${title}</h3>
+                  </div>
+                  <div class="topic-body">${content.replace(/\n/g, '<br>')}</div>
+                  ${formula ? `
+                    <div class="formula-box">
+                      <span class="formula-icon">📐</span>
+                      <div>
+                        <strong class="formula-label">${this.t('helpUi.formulaLabelOfficial')}</strong>
+                        <span class="formula-code">${formula}</span>
+                      </div>
                     </div>
-                  </div>
-                ` : ''}
-                ${tip ? `
-                  <div class="tip-box">
-                    ${tip}
-                  </div>
-                ` : ''}
-              </div>
-            `;
-          }).join('');
+                  ` : ''}
+                  ${example ? `<div class="tip-box"><strong>${this.t('helpUi.exampleLabel')}</strong> ${example}</div>` : ''}
+                  ${tip ? `<div class="tip-box">${tip}</div>` : ''}
+                </div>
+              `;
+            }).join('');
 
           return `
             <section class="guide-section">
@@ -6077,7 +6256,7 @@ const appInstance = createApp({
 <html lang="${isAr ? 'ar' : 'en'}" dir="${isAr ? 'rtl' : 'ltr'}">
 <head>
   <meta charset="UTF-8">
-  <title>SAMX — ${this.t('helpUi.printDocTitle')} (v${versionStr})</title>
+  <title>${companyName} — ${this.t('helpUi.printDocTitle')} (v${versionStr})</title>
   <style>
     @page {
       size: A4 portrait;
@@ -6281,7 +6460,7 @@ const appInstance = createApp({
     <div class="header-branding">
       <div class="header-logo-badge">SX</div>
       <div class="header-titles">
-        <h1>${companyName} — SAMX</h1>
+        <h1>${companyName}</h1>
         <p>${this.t('helpUi.printDocTitle')}</p>
       </div>
     </div>
@@ -6297,8 +6476,8 @@ const appInstance = createApp({
   </main>
 
   <footer class="print-footer">
-    <span>${companyName} • SAMX Intelligent Retail Management Platform</span>
-    <span>© ${new Date().getFullYear()} SAMX — ${this.t('helpUi.printOfficialRef')}</span>
+    <span>${companyName} • v${versionStr}</span>
+    <span>© ${new Date().getFullYear()} ${companyName} — ${this.t('helpUi.printOfficialRef')}</span>
   </footer>
 </body>
 </html>`;

@@ -73,8 +73,8 @@
 <!-- ⭐ v23.13: خط رمز الريال السعودي مضمّن كـ base64 — يعمل بدون إنترنت وعلى كافة الهواتف (iOS / Android) -->
 <link rel="stylesheet" href="libs/saudi-riyal-font.css">
 
-<!-- ⭐ v25.4.22: أنماط التطبيق المحدثة -->
-<link href="styles.css?v=25.4.22" rel="stylesheet">
+<!-- ⭐ v25.5.0: أنماط التطبيق المحدثة -->
+<link href="styles.css?v=25.5.0" rel="stylesheet">
 <!-- Vue 3 -->
 <script src="libs/vue.global.prod.js"></script>
 <!-- Chart.js -->
@@ -2205,22 +2205,39 @@
 
             <!-- ⭐ v25.4.18: زر وحقل مرتجع فروع أخرى / بدون موظف (اختياري ومضغوط) -->
             <div class="external-return-bar" data-testid="external-return-bar">
-              <button
-                v-if="!showExternalReturnRow && branchExternalReturn === 0"
-                type="button"
-                class="external-return-toggle-btn"
-                :disabled="!canEnterDailySales || isDayClosed || isPastDateLocked"
-                @click="toggleExternalReturnRow"
-                data-testid="external-return-toggle-btn"
-              >
-                {{ t('dailyOps.externalReturn.addBtn') }}
-              </button>
+              <div v-if="!showExternalReturnRow && branchExternalReturn === 0" class="external-return-collapsed-row">
+                <button
+                  type="button"
+                  class="external-return-toggle-btn"
+                  :disabled="!canEnterDailySales || isDayClosed || isPastDateLocked"
+                  @click="toggleExternalReturnRow"
+                  data-testid="external-return-toggle-btn"
+                >
+                  {{ t('dailyOps.externalReturn.addBtn') }}
+                </button>
+                <button
+                  type="button"
+                  class="help-ctx-btn"
+                  @click="openHelpCenter('exceptions', 'exc-return-diff')"
+                  :title="t('helpUi.ctx.extReturnTitle')"
+                  :aria-label="t('helpUi.ctx.extReturnTitle')"
+                  data-testid="ctx-help-ext-return-btn"
+                >؟</button>
+              </div>
 
               <div v-else class="external-return-panel" data-testid="external-return-panel">
                 <div class="external-return-head">
                   <div class="external-return-title-wrap">
                     <span class="external-return-badge">{{ t('dailyOps.externalReturn.badge') }}</span>
                     <strong class="external-return-title">{{ t('dailyOps.externalReturn.title') }}</strong>
+                    <button
+                      type="button"
+                      class="help-ctx-btn"
+                      @click="openHelpCenter('exceptions', 'exc-return-diff')"
+                      :title="t('helpUi.ctx.extReturnTitle')"
+                      :aria-label="t('helpUi.ctx.extReturnTitle')"
+                      data-testid="ctx-help-ext-return-btn"
+                    >؟</button>
                   </div>
                   <button
                     type="button"
@@ -3275,7 +3292,7 @@
                 <div class="sic-title-text">
                   <div class="sic-title-row">
                     <h3 class="sic-heading">{{ t('sic.title') }}</h3>
-                    <span class="sic-version-tag tabular-num">v25.4.22</span>
+                    <span class="sic-version-tag tabular-num">v25.5.0</span>
                   </div>
                   <p class="sic-subtitle">{{ t('sic.subtitle') }}</p>
                 </div>
@@ -8307,30 +8324,48 @@
     </transition>
 
     <!-- ============================================================
-         ⭐ v25.1.0: IN-APP INTERACTIVE HELP CENTER & LIVING DOCUMENTATION
+         ⭐ v25.5.0: مركز المساعدة والدليل التشغيلي الحي (White-Label Dynamic)
          ============================================================ -->
     <transition name="fade">
-      <div v-if="showHelpCenter" class="samx-sheet-modal bottom-sheet-overlay" role="dialog" aria-modal="true" :aria-label="t('helpUi.title')" @click.self="closeHelpCenter">
-        <div class="samx-sheet-panel samx-sheet-panel--wide bottom-sheet help-center-modal">
+      <div
+        v-if="showHelpCenter"
+        class="samx-sheet-modal bottom-sheet-overlay help-center-overlay"
+        role="dialog"
+        aria-modal="true"
+        :aria-label="t('helpUi.title')"
+        @click.self="closeHelpCenter"
+        data-testid="help-center-modal"
+      >
+        <div class="samx-sheet-panel samx-sheet-panel--wide bottom-sheet help-center-modal" :dir="langDir">
           <div class="samx-sheet-handle bottom-sheet-handle"></div>
 
           <!-- Header -->
-          <div class="samx-sheet-header modal-header-pro">
-            <div style="display:flex;align-items:center;gap:10px;min-width:0;">
-              <span style="font-size:22px;flex-shrink:0;">📘</span>
-              <div style="min-width:0;">
-                <h3 class="modal-title-pro" style="margin:0;display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-                  <span>{{ t('helpUi.title') }}</span>
-                  <span class="version-badge-large" style="display:inline-block;padding:2px 8px;font-size:11px;">v{{ appVersion }}</span>
-                </h3>
-                <p style="margin:2px 0 0;font-size:11px;color:var(--text-muted);">
-                  {{ t('helpUi.subtitle') }}
-                </p>
+          <div class="samx-sheet-header help-header">
+            <div class="help-header-main">
+              <div class="help-header-title-row">
+                <h3 class="help-header-title">{{ t('helpUi.title') }}</h3>
+                <span class="help-version-meta tabular-num">v{{ appVersion }}</span>
+              </div>
+              <div class="help-header-sub-row">
+                <span>{{ t('helpUi.subtitle', '', { company: activeCompanyName }) }}</span>
+                <span v-if="helpUserRoleLabel" class="help-role-inline" data-testid="help-role-badge">
+                  {{ t('helpUi.roleBadgeLabel') }} <strong>{{ helpUserRoleLabel }}</strong>
+                </span>
               </div>
             </div>
-            <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
-              <button type="button" @click="printHelpCenter" class="btn-ghost btn-sm" :title="t('helpUi.printTitle')" style="display:flex;align-items:center;gap:4px;font-size:12px;padding:6px 10px;">
-                <span>🖨️</span>
+            <div class="help-header-actions">
+              <button
+                type="button"
+                @click="printHelpCenter"
+                class="help-icon-action"
+                :title="t('helpUi.printTitle')"
+                :aria-label="t('helpUi.printTitle')"
+              >
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polyline points="6 9 6 2 18 2 18 9" />
+                  <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" />
+                  <rect x="6" y="14" width="12" height="8" />
+                </svg>
                 <span class="hide-mobile">{{ t('helpUi.printBtnShort') }}</span>
               </button>
               <button type="button" @click="closeHelpCenter" class="samx-sheet-close modal-close-btn" :aria-label="t('common.close')">✕</button>
@@ -8338,107 +8373,365 @@
           </div>
 
           <!-- Body -->
-          <div class="modal-body-pro help-center-print-area">
-            <!-- Search Bar -->
-            <div class="help-search-container">
-              <span class="help-search-icon">🔍</span>
-              <input type="text"
-                     v-model="helpCenterSearch"
-                     :placeholder="t('helpUi.searchPlaceholder')"
-                     class="help-search-input">
-              <button v-if="helpCenterSearch"
-                      @click="helpCenterSearch = ''"
-                      style="position:absolute;top:50%;background:none;border:none;color:#94a3b8;font-size:14px;cursor:pointer;"
-                      :style="{ right: currentLang === 'ar' ? 'auto' : '14px', left: currentLang === 'ar' ? '14px' : 'auto', transform: 'translateY(-50%)' }">
-                ✕
-              </button>
-            </div>
-
-            <!-- Tab Navigation (hidden when searching) -->
-            <div v-if="!helpCenterSearch.trim()" class="help-tabs-nav">
-              <button v-for="cat in helpCenterCategories"
-                      :key="cat.id"
-                      @click="helpCenterTab = cat.id"
-                      class="help-tab-btn"
-                      :class="{ active: helpCenterTab === cat.id }">
-                <span>{{ cat.icon }}</span>
-                <span>{{ cat.title }}</span>
-                <span style="font-size:10px;opacity:0.8;padding:1px 6px;background:rgba(255,255,255,0.1);border-radius:10px;">{{ cat.topicsCount }}</span>
-              </button>
-            </div>
-
-            <!-- Search Mode Header -->
-            <div v-else style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;padding:8px 12px;background:rgba(59,130,246,0.1);border:1px solid rgba(59,130,246,0.25);border-radius:8px;font-size:12px;color:#93c5fd;">
-              <span>
-                {{ t('helpUi.searchResultsFor') }} "<strong>{{ helpCenterSearch }}</strong>"
-              </span>
-              <span>{{ filteredHelpTopics.length }} {{ t('helpUi.topicsFound') }}</span>
-            </div>
-
-            <!-- Topics List -->
-            <div v-if="filteredHelpTopics.length > 0" class="help-topics-list">
-              <div v-for="topic in filteredHelpTopics" :key="topic.id" class="help-topic-card">
-                <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:8px;">
-                  <div style="display:flex;align-items:center;gap:8px;">
-                    <span class="help-topic-badge" :class="'badge-' + (topic.badgeType || 'default')">
-                      {{ topic.badge }}
-                    </span>
-                    <h4 style="margin:0;font-size:14px;font-weight:800;color:#fff;">
-                      {{ topic.displayTitle }}
-                    </h4>
-                  </div>
-                  <span v-if="helpCenterSearch" style="font-size:10px;padding:2px 8px;border-radius:6px;background:rgba(212,168,75,0.15);color:#f5cf7a;font-weight:700;white-space:nowrap;">
-                    {{ topic.categoryIcon }} {{ topic.categoryTitle }}
-                  </span>
-                </div>
-
-                <!-- Topic Content -->
-                <p style="margin:0;font-size:12px;color:#cbd5e1;line-height:1.6;white-space:pre-line;">
-                  {{ topic.displayContent }}
-                </p>
-
-                <!-- Formula Highlight Box (for Retail KPIs) -->
-                <div v-if="topic.displayFormula" class="help-formula-box">
-                  <span style="font-size:16px;">📐</span>
-                  <div style="flex:1;">
-                    <strong style="color:#e2e8f0;display:block;font-size:11px;margin-bottom:2px;">{{ t('helpUi.formulaLabel') }}</strong>
-                    <span>{{ topic.displayFormula }}</span>
-                  </div>
-                </div>
-
-                <!-- Practical Tip Callout -->
-                <div v-if="topic.displayTip" class="help-tip-box">
-                  {{ topic.displayTip }}
-                </div>
-
-                <!-- Keyword Tags -->
-                <div v-if="topic.tags && topic.tags.length > 0" class="help-tags-row">
-                  <span v-for="(tag, tagIdx) in topic.tags" :key="tagIdx" class="help-tag-pill">
-                    #{{ tag }}
-                  </span>
-                </div>
+          <div class="modal-body-pro help-body help-center-print-area">
+            <!-- Instant Operational Search -->
+            <div class="help-search-block">
+              <div class="help-search-container">
+                <svg class="help-search-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="11" cy="11" r="8" />
+                  <line x1="21" y1="21" x2="16.65" y2="16.65" />
+                </svg>
+                <input
+                  type="text"
+                  v-model="helpCenterSearch"
+                  :placeholder="t('helpUi.searchPlaceholder')"
+                  class="help-search-input"
+                  data-testid="help-search-input"
+                >
+                <button
+                  v-if="helpCenterSearch"
+                  type="button"
+                  class="help-search-clear"
+                  @click="helpCenterSearch = ''"
+                  :aria-label="t('helpUi.clearSearch')"
+                  :title="t('helpUi.clearSearch')"
+                >✕</button>
+              </div>
+              <div v-if="!helpCenterSearch.trim()" class="help-quick-keywords">
+                <span class="help-quick-label">{{ t('helpUi.quickKeywords') }}</span>
+                <button
+                  v-for="kw in helpQuickKeywords"
+                  :key="kw"
+                  type="button"
+                  class="help-quick-btn"
+                  @click="applyHelpQuickSearch(kw)"
+                >{{ kw }}</button>
               </div>
             </div>
 
+            <!-- Role-Aware Gentle Notice for Viewer / No Daily Entry -->
+            <div v-if="isHelpRestrictedUser" class="help-readonly-notice" role="status" data-testid="help-readonly-notice">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="10" />
+                <line x1="12" y1="8" x2="12" y2="12" />
+                <line x1="12" y1="16" x2="12.01" y2="16" />
+              </svg>
+              <div>
+                <strong>{{ t('helpUi.readOnlyNoticeTitle') }}</strong>
+                <p>{{ t('helpUi.readOnlyNoticeBody') }}</p>
+              </div>
+            </div>
+
+            <!-- 4-Tab Navigation (hidden during live search) -->
+            <div v-if="!helpCenterSearch.trim()" class="help-tabs-nav" role="tablist" :aria-label="t('helpUi.title')">
+              <button
+                v-for="cat in helpCenterCategories"
+                :key="cat.id"
+                type="button"
+                role="tab"
+                :aria-selected="helpCenterTab === cat.id"
+                @click="setHelpCenterTab(cat.id)"
+                class="help-tab-btn"
+                :class="{ active: helpCenterTab === cat.id }"
+                :data-testid="'help-tab-' + cat.id"
+              >
+                <span class="help-tab-title">{{ cat.title }}</span>
+                <span class="help-tab-count tabular-num">{{ cat.topicsCount }}</span>
+              </button>
+            </div>
+
+            <!-- Search Results Counter Header -->
+            <div v-else class="help-search-meta" data-testid="help-search-counter">
+              <span>
+                {{ t('helpUi.searchResultsFor') }}
+                <strong>"{{ helpCenterSearch.trim() }}"</strong>
+              </span>
+              <span class="tabular-num"><strong>{{ filteredHelpTopics.length }}</strong> {{ t('helpUi.topicsFound') }}</span>
+            </div>
+
+            <!-- Tab 4 Live System Health Card -->
+            <section
+              v-if="!helpCenterSearch.trim() && helpCenterTab === 'system'"
+              class="help-health-card"
+              data-testid="help-system-health-card"
+            >
+              <div class="help-health-top">
+                <div>
+                  <h4 class="help-health-title">{{ t('helpUi.health.cardTitle') }}</h4>
+                  <p class="help-health-meta tabular-num">
+                    <span>{{ t('helpUi.health.facility') }} <strong>{{ activeCompanyName }}</strong></span>
+                    <span aria-hidden="true">·</span>
+                    <span>{{ t('helpUi.health.version') }} <strong>v{{ appVersion }}</strong></span>
+                  </p>
+                </div>
+                <span class="help-health-status" :class="'is-' + helpHealthStatus" data-testid="help-health-status">
+                  {{ helpHealthStatusLabel }}<template v-if="helpHealthLatencyMs && helpHealthStatus === 'online'"> · {{ helpHealthLatencyMs }}ms</template>
+                </span>
+              </div>
+              <div class="help-health-subrow tabular-num">
+                <span>{{ t('helpUi.health.connection') }} <code class="help-health-endpoint" dir="ltr">/api/health</code></span>
+                <span>{{ t('helpUi.health.lastCheck') }} {{ helpHealthCheckedAt || t('helpUi.health.neverChecked') }}</span>
+              </div>
+              <div class="help-health-actions">
+                <button
+                  type="button"
+                  class="help-btn-secondary"
+                  :disabled="helpHealthStatus === 'checking'"
+                  @click="checkHelpSystemHealth(false)"
+                  data-testid="help-check-health-btn"
+                >
+                  <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M22 12h-4l-3 9L9 3l-3 9H2" />
+                  </svg>
+                  <span>{{ helpHealthStatus === 'checking' ? t('helpUi.health.statusChecking') : t('helpUi.health.checkBtn') }}</span>
+                </button>
+                <button
+                  type="button"
+                  class="help-btn-primary"
+                  :disabled="helpRefreshingCache"
+                  @click="refreshVersionAndClearCache"
+                  data-testid="help-refresh-cache-btn"
+                >
+                  <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <polyline points="23 4 23 10 17 10" />
+                    <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" />
+                  </svg>
+                  <span>{{ helpRefreshingCache ? t('helpUi.health.refreshing') : t('helpUi.health.refreshCacheBtn') }}</span>
+                </button>
+              </div>
+            </section>
+
+            <!-- Tab 3 Prominent ATV Fairness Callout -->
+            <section
+              v-if="!helpCenterSearch.trim() && helpCenterTab === 'kpis'"
+              class="help-callout-box"
+              data-testid="help-atv-callout"
+            >
+              <h4 class="help-callout-title">{{ t('helpUi.atvCalloutTitle') }}</h4>
+              <p class="help-callout-body">{{ t('helpUi.atvCalloutBody') }}</p>
+              <p class="help-callout-example tabular-num">{{ t('helpUi.atvCalloutExample') }}</p>
+            </section>
+
+            <!-- Topics Rendering -->
+            <div v-if="filteredHelpTopics.length > 0" class="help-topics-list">
+              <template v-for="topic in filteredHelpTopics" :key="topic.id">
+                <!-- Accordion card for Exceptions tab (and matching exceptions in search) -->
+                <article
+                  v-if="topic.categoryId === 'exceptions'"
+                  :id="'help-topic-' + topic.id"
+                  class="help-topic-card help-accordion-card"
+                  :class="{ 'is-open': isHelpAccordionOpen(topic.id), 'is-highlighted': helpHighlightId === topic.id }"
+                  :data-testid="'help-topic-' + topic.id"
+                >
+                  <button
+                    type="button"
+                    class="help-accordion-trigger"
+                    :aria-expanded="isHelpAccordionOpen(topic.id)"
+                    @click="toggleHelpAccordion(topic.id)"
+                  >
+                    <span class="help-topic-badge tabular-num">{{ topic.badge }}</span>
+                    <span class="help-accordion-title-wrap">
+                      <span class="help-topic-title">
+                        <template v-for="(part, pIdx) in splitHelpHighlight(topic.displayTitle, helpCenterSearch)" :key="pIdx">
+                          <mark v-if="part.match" class="help-hl">{{ part.text }}</mark><template v-else>{{ part.text }}</template>
+                        </template>
+                      </span>
+                      <span v-if="helpCenterSearch.trim()" class="help-topic-cat-meta">{{ topic.categoryTitle }}</span>
+                    </span>
+                    <svg class="help-accordion-chevron" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <polyline points="6 9 12 15 18 9" />
+                    </svg>
+                  </button>
+
+                  <div v-show="isHelpAccordionOpen(topic.id)" class="help-accordion-body">
+                    <p class="help-topic-text">
+                      <template v-for="(part, pIdx) in splitHelpHighlight(topic.displayContent, helpCenterSearch)" :key="pIdx">
+                        <mark v-if="part.match" class="help-hl">{{ part.text }}</mark><template v-else>{{ part.text }}</template>
+                      </template>
+                    </p>
+
+                    <!-- Two-column comparison for external return vs off-day return -->
+                    <div v-if="topic.displayComparison" class="help-compare-grid">
+                      <div class="help-compare-col is-primary">
+                        <h5>{{ topic.displayComparison.rightTitle }}</h5>
+                        <ul>
+                          <li v-for="(pt, idx) in topic.displayComparison.rightPoints" :key="idx">{{ pt }}</li>
+                        </ul>
+                      </div>
+                      <div class="help-compare-col is-alt">
+                        <h5>{{ topic.displayComparison.altTitle }}</h5>
+                        <ul>
+                          <li v-for="(pt, idx) in topic.displayComparison.altPoints" :key="idx">{{ pt }}</li>
+                        </ul>
+                      </div>
+                    </div>
+
+                    <div v-if="topic.displayTip" class="help-tip-box">
+                      <template v-for="(part, pIdx) in splitHelpHighlight(topic.displayTip, helpCenterSearch)" :key="pIdx">
+                        <mark v-if="part.match" class="help-hl">{{ part.text }}</mark><template v-else>{{ part.text }}</template>
+                      </template>
+                    </div>
+                  </div>
+                </article>
+
+                <!-- Standard card for Routine, KPIs, and System/Release topics -->
+                <article
+                  v-else
+                  :id="'help-topic-' + topic.id"
+                  class="help-topic-card"
+                  :class="{ 'is-highlighted': helpHighlightId === topic.id, 'is-archive': topic.isArchive }"
+                  :data-testid="'help-topic-' + topic.id"
+                >
+                  <div class="help-topic-head">
+                    <div class="help-topic-head-start">
+                      <span class="help-topic-badge tabular-num" :class="'badge-' + (topic.badgeType || 'default')">
+                        {{ topic.badge }}
+                      </span>
+                      <h4 class="help-topic-title">
+                        <template v-for="(part, pIdx) in splitHelpHighlight(topic.displayTitle, helpCenterSearch)" :key="pIdx">
+                          <mark v-if="part.match" class="help-hl">{{ part.text }}</mark><template v-else>{{ part.text }}</template>
+                        </template>
+                      </h4>
+                    </div>
+                    <span v-if="helpCenterSearch.trim()" class="help-topic-cat-meta">{{ topic.categoryTitle }}</span>
+                  </div>
+
+                  <p class="help-topic-text">
+                    <template v-for="(part, pIdx) in splitHelpHighlight(topic.displayContent, helpCenterSearch)" :key="pIdx">
+                      <mark v-if="part.match" class="help-hl">{{ part.text }}</mark><template v-else>{{ part.text }}</template>
+                    </template>
+                  </p>
+
+                  <!-- Lightweight CSS/SVG Mini Visual Crop Comparison Card (Zero external images) -->
+                  <div v-if="topic.hasVisualCropCard" class="help-crop-compare" data-testid="help-crop-compare-card">
+                    <div class="help-crop-compare-heading">{{ t('helpUi.cropCompareTitle') }}</div>
+                    <div class="help-crop-grid">
+                      <!-- Right Crop -->
+                      <div class="help-crop-card is-right">
+                        <div class="help-crop-card-head">
+                          <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <polyline points="4 10.5 8 14.5 16 6" />
+                          </svg>
+                          <strong>{{ t('helpUi.cropRightTitle') }}</strong>
+                        </div>
+                        <div class="help-crop-wireframe is-right" aria-hidden="true">
+                          <div class="wf-crop-frame">
+                            <div class="wf-row-top">
+                              <span class="wf-date-bar">{{ t('helpUi.cropRightTagDate') }}</span>
+                              <span class="wf-net-bar">{{ t('helpUi.cropRightTagNet') }}</span>
+                            </div>
+                            <div class="wf-table-box">
+                              <div class="wf-table-head">{{ t('helpUi.cropRightTagTable') }}</div>
+                              <div class="wf-line"></div>
+                              <div class="wf-line is-short"></div>
+                              <div class="wf-line"></div>
+                            </div>
+                          </div>
+                        </div>
+                        <p class="help-crop-caption">{{ t('helpUi.cropRightDesc') }}</p>
+                      </div>
+
+                      <!-- Wrong Crop -->
+                      <div class="help-crop-card is-wrong">
+                        <div class="help-crop-card-head">
+                          <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <line x1="5" y1="5" x2="15" y2="15" />
+                            <line x1="15" y1="5" x2="5" y2="15" />
+                          </svg>
+                          <strong>{{ t('helpUi.cropWrongTitle') }}</strong>
+                        </div>
+                        <div class="help-crop-wireframe is-wrong" aria-hidden="true">
+                          <div class="wf-clutter-shell">
+                            <div class="wf-sidebar">{{ t('helpUi.cropWrongTagMenu') }}</div>
+                            <div class="wf-main-clutter">
+                              <div class="wf-chart-blob">
+                                <span class="wf-bar b1"></span>
+                                <span class="wf-bar b2"></span>
+                                <span class="wf-bar b3"></span>
+                                <span class="wf-bar b4"></span>
+                              </div>
+                              <div class="wf-chart-label">{{ t('helpUi.cropWrongTagChart') }}</div>
+                              <div class="wf-line"></div>
+                              <div class="wf-line is-short"></div>
+                            </div>
+                          </div>
+                          <svg class="wf-cross-overlay" viewBox="0 0 100 60" preserveAspectRatio="none">
+                            <line x1="6" y1="6" x2="94" y2="54" stroke="currentColor" stroke-width="2.2" stroke-dasharray="4 3" />
+                          </svg>
+                        </div>
+                        <p class="help-crop-caption">{{ t('helpUi.cropWrongDesc') }}</p>
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- Formula Box -->
+                  <div v-if="topic.displayFormula" class="help-formula-box">
+                    <span class="help-formula-label">{{ t('helpUi.formulaLabel') }}</span>
+                    <span class="help-formula-code tabular-num">{{ topic.displayFormula }}</span>
+                  </div>
+
+                  <!-- Numeric Example Box -->
+                  <div v-if="topic.displayExample" class="help-example-box tabular-num">
+                    <strong>{{ t('helpUi.exampleLabel') }}</strong>
+                    <span>
+                      <template v-for="(part, pIdx) in splitHelpHighlight(topic.displayExample, helpCenterSearch)" :key="pIdx">
+                        <mark v-if="part.match" class="help-hl">{{ part.text }}</mark><template v-else>{{ part.text }}</template>
+                      </template>
+                    </span>
+                  </div>
+
+                  <!-- Practical Tip -->
+                  <div v-if="topic.displayTip" class="help-tip-box">
+                    <template v-for="(part, pIdx) in splitHelpHighlight(topic.displayTip, helpCenterSearch)" :key="pIdx">
+                      <mark v-if="part.match" class="help-hl">{{ part.text }}</mark><template v-else>{{ part.text }}</template>
+                    </template>
+                  </div>
+                </article>
+              </template>
+            </div>
+
             <!-- Empty Search State -->
-            <div v-else style="text-align:center;padding:40px 20px;color:#94a3b8;">
-              <span style="font-size:36px;display:block;margin-bottom:8px;">🔍</span>
-              <p style="margin:0 0 4px;font-size:14px;font-weight:700;color:#fff;">
-                {{ t('helpUi.noResultsTitle') }}
-              </p>
-              <p style="margin:0;font-size:12px;">
-                {{ t('helpUi.noResultsSub') }}
-              </p>
+            <div v-else class="help-empty-state" data-testid="help-empty-state">
+              <p class="help-empty-title">{{ t('helpUi.noResultsTitle') }}</p>
+              <p class="help-empty-sub">{{ t('helpUi.noResultsSub') }}</p>
+              <div class="help-quick-keywords is-centered">
+                <button
+                  v-for="kw in helpQuickKeywords.slice(0, 6)"
+                  :key="'e-' + kw"
+                  type="button"
+                  class="help-quick-btn"
+                  @click="applyHelpQuickSearch(kw)"
+                >{{ kw }}</button>
+              </div>
+            </div>
+
+            <!-- Direct CTA for 3-Minute Routine -->
+            <div
+              v-if="!helpCenterSearch.trim() && helpCenterTab === 'routine' && !isHelpRestrictedUser"
+              class="help-routine-cta-row"
+            >
+              <button
+                type="button"
+                class="help-btn-primary help-routine-cta"
+                @click="goToDailyOpsFromHelp"
+                data-testid="help-open-daily-ops-btn"
+              >
+                <span>{{ t('helpUi.openDailyOpsBtn') }}</span>
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <line x1="19" y1="12" x2="5" y2="12" />
+                  <polyline points="12 19 5 12 12 5" />
+                </svg>
+              </button>
+              <span class="help-routine-cta-hint">{{ t('helpUi.openDailyOpsHint') }}</span>
             </div>
           </div>
 
           <!-- Footer -->
-          <div class="modal-footer-pro">
-            <button @click="printHelpCenter" class="btn-ghost btn-md btn-print-only" style="gap:6px;display:flex;align-items:center;">
-              <span>🖨️</span>
+          <div class="modal-footer-pro help-footer">
+            <button type="button" @click="printHelpCenter" class="btn-ghost btn-md btn-print-only">
               <span>{{ t('helpUi.printBtnFull') }}</span>
             </button>
-            <button @click="closeHelpCenter" class="btn-gold btn-md" style="font-weight:700;">
+            <button type="button" @click="closeHelpCenter" class="btn-gold btn-md">
               {{ t('common.close') }}
             </button>
           </div>
@@ -10184,7 +10477,17 @@
             <span class="pos-ocr-step" :class="{ 'is-active': posOcrStep === 'review' }">{{ t('dailyOps.posOcr.stepReview') }}</span>
           </div>
         </div>
-        <button type="button" class="samx-sheet-close" @click="closePosOcrModal" :aria-label="t('common.close')">✕</button>
+        <div class="pos-ocr-header-actions">
+          <button
+            type="button"
+            class="help-ctx-btn"
+            @click="openHelpCenter('routine', 'routine-crop')"
+            :title="t('helpUi.ctx.posOcrTitle')"
+            :aria-label="t('helpUi.ctx.posOcrTitle')"
+            data-testid="ctx-help-pos-ocr-btn"
+          >؟</button>
+          <button type="button" class="samx-sheet-close" @click="closePosOcrModal" :aria-label="t('common.close')">✕</button>
+        </div>
       </div>
 
       <!-- الخطوة 1: إطار القصّ التفاعلي -->
@@ -10766,8 +11069,8 @@
   </section>
 </div>
 
-<script src="libs/stats-engine.js?v=25.4.22"></script>
-<script src="app.js?v=25.4.22"></script>
+<script src="libs/stats-engine.js?v=25.5.0"></script>
+<script src="app.js?v=25.5.0"></script>
 <script>
 // v19: تحديث شاشة التحميل بالهوية المخصصة
 (function() {

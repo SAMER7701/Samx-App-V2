@@ -119,24 +119,25 @@ async function login(env, username, password) {
   return res.data.token;
 }
 
-test('all 6 files share unified version 25.4.22', () => {
+test('all 6 files share unified version 25.5.0', () => {
   const root = path.resolve(import.meta.dirname, '..');
   const read = (f) => fs.readFileSync(path.join(root, f), 'utf8');
 
-  assert.equal(JSON.parse(read('package.json')).version, '25.4.22');
-  assert.match(read('app.js'), /const APP_VERSION = '25\.4\.22';/);
-  assert.match(read('worker.js'), /const WORKER_VERSION = '25\.4\.22';/);
-  assert.match(read('server.js'), /const SERVER_VERSION = '25\.4\.22';/);
-  assert.match(read('service-worker.js'), /const CACHE_VERSION = 'samx-v25\.4\.22';/);
+  assert.equal(JSON.parse(read('package.json')).version, '25.5.0');
+  assert.match(read('app.js'), /const APP_VERSION = '25\.5\.0';/);
+  assert.match(read('worker.js'), /const WORKER_VERSION = '25\.5\.0';/);
+  assert.match(read('server.js'), /const SERVER_VERSION = '25\.5\.0';/);
+  assert.match(read('service-worker.js'), /const CACHE_VERSION = 'samx-v25\.5\.0';/);
   assert.doesNotMatch(read('worker.js'), /gemini-2\.(0|5)-/);
   assert.doesNotMatch(read('worker.js'), /thinkingConfig/);
   assert.match(read('worker.js'), /const POS_OCR_TIMEOUT_MS = 25000;/);
   assert.match(read('server.js'), /const POS_OCR_TIMEOUT_MS = 25000;/);
   assert.doesNotMatch(read('server.js'), /gemini-2\.0-flash/);
   const html = read('index.html');
-  assert.match(html, /styles\.css\?v=25\.4\.22/);
-  assert.match(html, /stats-engine\.js\?v=25\.4\.22/);
-  assert.match(html, /app\.js\?v=25\.4\.22/);
+  assert.match(html, /styles\.css\?v=25\.5\.0/);
+  assert.match(html, /stats-engine\.js\?v=25\.5\.0/);
+  assert.match(html, /app\.js\?v=25\.5\.0/);
+  assert.doesNotMatch(html, /\?v=25\.4\.22\b/);
   assert.doesNotMatch(html, /\?v=25\.4\.21\b/);
   assert.doesNotMatch(html, /\?v=25\.4\.20\b/);
   assert.doesNotMatch(html, /\?v=25\.4\.19\b/);
@@ -341,6 +342,22 @@ test('ar.js and en.js have 100% key parity including v25.4.10 manager weight key
     'dailyOps.posOcr.diffNegTitle',
     'dailyOps.posOcr.diffPosTitle',
     'dailyOps.posOcr.commitBtn',
+    // v25.5.0 Living Help Center keys
+    'helpUi.title',
+    'helpUi.subtitle',
+    'helpUi.roleBadgeLabel',
+    'helpUi.readOnlyNoticeTitle',
+    'helpUi.openDailyOpsBtn',
+    'helpUi.cropCompareTitle',
+    'helpUi.cropRightTitle',
+    'helpUi.cropWrongTitle',
+    'helpUi.atvCalloutTitle',
+    'helpUi.atvCalloutBody',
+    'helpUi.health.cardTitle',
+    'helpUi.health.checkBtn',
+    'helpUi.health.refreshCacheBtn',
+    'helpUi.ctx.posOcrTitle',
+    'helpUi.ctx.extReturnTitle',
   ]) {
     assert.ok(ar[k], `Missing ar key: ${k}`);
     assert.ok(en[k], `Missing en key: ${k}`);
@@ -1517,3 +1534,66 @@ test('v25.4.22 worker /api/pos-ocr uses active flash-latest models with 25s time
   }
 });
 
+test('v25.5.0 Living Help Center schema, role-aware filtering, white-label safety, and contextual triggers', () => {
+  const root = path.resolve(import.meta.dirname, '..');
+  const appCode = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
+  const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+
+  const start = appCode.indexOf('const SAMX_HELP_CENTER = Object.freeze(');
+  const end = appCode.indexOf('// ⭐ v23.3:', start);
+  assert.ok(start !== -1 && end > start, 'SAMX_HELP_CENTER must exist in app.js');
+
+  const helpCenter = new Function(`${appCode.slice(start, end)}; return SAMX_HELP_CENTER;`)();
+  assert.equal(helpCenter.version, '25.5.0');
+  assert.deepEqual(helpCenter.categories.map(c => c.id), ['routine', 'exceptions', 'kpis', 'system']);
+
+  // Tab 1: 4 routine steps, visual crop card, role-aware entry steps
+  const routine = helpCenter.categories.find(c => c.id === 'routine');
+  assert.equal(routine.topics.length, 4);
+  assert.equal(routine.topics.find(t => t.id === 'routine-crop').hasVisualCropCard, true);
+  assert.equal(routine.topics.find(t => t.id === 'routine-capture').requiresEntry, true);
+  assert.equal(routine.topics.find(t => t.id === 'routine-review').requiresEntry, true);
+
+  // Tab 2: Exceptions accordion + 2-column return comparison
+  const exceptions = helpCenter.categories.find(c => c.id === 'exceptions');
+  const returnDiff = exceptions.topics.find(t => t.id === 'exc-return-diff');
+  assert.ok(returnDiff && returnDiff.comparison);
+  assert.ok(returnDiff.comparison.rightPoints.ar.length >= 2);
+  assert.ok(returnDiff.comparison.altPoints.ar.length >= 2);
+  for (const id of ['exc-reversed-name', 'exc-date-mismatch', 'exc-ocr-unavailable', 'exc-wa-badge', 'exc-permissions']) {
+    assert.ok(exceptions.topics.find(t => t.id === id), `Missing exception topic: ${id}`);
+  }
+
+  // Tab 3: KPIs + ATV fairness callout
+  const kpis = helpCenter.categories.find(c => c.id === 'kpis');
+  assert.equal(kpis.hasAtvFairnessCallout, true);
+  for (const id of ['kpi-branch-net', 'kpi-achievement', 'kpi-atv', 'kpi-upt']) {
+    const t = kpis.topics.find(x => x.id === id);
+    assert.ok(t && t.formula && t.example && t.example.ar, `Missing KPI formula/example: ${id}`);
+  }
+
+  // Tab 4: What's New & live system health card
+  const system = helpCenter.categories.find(c => c.id === 'system');
+  assert.equal(system.hasSystemHealthCard, true);
+  assert.ok(system.topics.find(t => t.id === 'rel-25-5'));
+
+  // Required quick search keywords
+  for (const kw of ['كاشير', 'صورة', 'قص', 'مرتجع', 'راحة', 'فروع أخرى', 'واتساب', 'ATV', 'UPT', 'تارجت', 'صلاحية', 'تحديث']) {
+    assert.ok(helpCenter.quickKeywords.ar.includes(kw), `Missing quick keyword: ${kw}`);
+  }
+
+  // Dynamic White-Label check (no hardcoded SAMX in printable header/title template)
+  const helpJson = JSON.stringify(helpCenter);
+  assert.doesNotMatch(helpJson, /شركة\s|مؤسسة\s|سليمان/);
+
+  // Contextual (?) triggers and key interactive hooks present in index.html
+  assert.match(html, /data-testid="help-center-modal"/);
+  assert.match(html, /data-testid="ctx-help-pos-ocr-btn"/);
+  assert.match(html, /data-testid="ctx-help-ext-return-btn"/);
+  assert.match(html, /data-testid="help-crop-compare-card"/);
+  assert.match(html, /data-testid="help-atv-callout"/);
+  assert.match(html, /data-testid="help-system-health-card"/);
+  assert.match(html, /data-testid="help-open-daily-ops-btn"/);
+  assert.match(html, /openHelpCenter\('routine',\s*'routine-crop'\)/);
+  assert.match(html, /openHelpCenter\('exceptions',\s*'exc-return-diff'\)/);
+});

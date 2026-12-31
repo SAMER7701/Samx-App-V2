@@ -3,10 +3,10 @@
 //  المالك: Smeer.S.A | المطور: SAMX Team
 //  © 2026 SAMX - جميع الحقوق محفوظة
 //  يدمج تقديم الأصول الثابتة (Static Assets) مع نقاط المصادقة والمزامنة وتصدير الصور والاستيراد الذكي (/api/auth/login, /api/auth/refresh, /api/sync, /api/health, /api/export-image, /api/pos-ocr)
-//  إصدار: v25.4.22 — اعتماد النماذج النشطة (gemini-flash-latest / gemini-flash-lite-latest) ومهلة 25s وتبسيط generationConfig
+//  إصدار: v25.5.0 — مركز المساعدة والدليل التشغيلي الحي (تحديث الإصدار الموحّد)
 // ================================================================
 
-const WORKER_VERSION = '25.4.22';
+const WORKER_VERSION = '25.5.0';
 const MAX_POS_OCR_BASE64_CHARS = 4000000;
 const POS_OCR_ALLOWED_MIMES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 const MAX_EXPORT_IMAGE_DATA_CHARS = 4500000;
