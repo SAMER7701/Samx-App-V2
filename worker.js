@@ -3,10 +3,10 @@
 //  المالك: Smeer.S.A | المطور: SAMX Team
 //  © 2026 SAMX - جميع الحقوق محفوظة
 //  يدمج تقديم الأصول الثابتة (Static Assets) مع نقاط المصادقة والمزامنة وتصدير الصور والاستيراد الذكي (/api/auth/login, /api/auth/refresh, /api/sync, /api/health, /api/export-image, /api/pos-ocr)
-//  إصدار: v25.4.21 — تحديث قائمة نماذج POS OCR النشطة وإعادة محاولة 503 وإضافة مصفوفة attempts
+//  إصدار: v25.4.22 — اعتماد النماذج النشطة (gemini-flash-latest / gemini-flash-lite-latest) ومهلة 25s وتبسيط generationConfig
 // ================================================================
 
-const WORKER_VERSION = '25.4.21';
+const WORKER_VERSION = '25.4.22';
 const MAX_POS_OCR_BASE64_CHARS = 4000000;
 const POS_OCR_ALLOWED_MIMES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 const MAX_EXPORT_IMAGE_DATA_CHARS = 4500000;
@@ -740,8 +740,8 @@ const POS_OCR_SYSTEM_INSTRUCTION = [
 
 const POS_OCR_USER_PROMPT = 'Extract reportDate, branchNetSales, and the performers rows (name, upt, atv, netSales) from this POS report screenshot.';
 
-const POS_OCR_DEFAULT_MODELS = ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-flash-latest', 'gemini-2.5-pro'];
-const POS_OCR_TIMEOUT_MS = 12000;
+const POS_OCR_DEFAULT_MODELS = ['gemini-flash-latest', 'gemini-flash-lite-latest'];
+const POS_OCR_TIMEOUT_MS = 25000;
 const POS_OCR_503_RETRY_DELAY_MS = 1000;
 const POS_OCR_RETRYABLE_STATUSES = new Set([400, 404, 429, 500, 502, 503, 504]);
 
@@ -924,7 +924,7 @@ async function handlePosOcr(request, env) {
   for (let i = 0; i < modelCandidates.length; i++) {
     const model = modelCandidates[i];
     const hasNext = i < modelCandidates.length - 1;
-    const maxTries = model === 'gemini-2.5-flash' ? 2 : 1;
+    const maxTries = i === 0 ? 2 : 1;
 
     for (let tryIdx = 0; tryIdx < maxTries; tryIdx++) {
       const controller = new AbortController();
@@ -935,10 +935,6 @@ async function handlePosOcr(request, env) {
           responseMimeType: 'application/json',
           temperature: 0.1,
         };
-        // Only disable thinking budget on 2.5 Flash family (2.5 Pro rejects thinkingBudget: 0)
-        if (/^gemini-2\.5-flash/i.test(model)) {
-          generationConfig.thinkingConfig = { thinkingBudget: 0 };
-        }
         const apiRes = await fetch(endpoint, {
           method: 'POST',
           headers: {
@@ -968,8 +964,8 @@ async function handlePosOcr(request, env) {
           attempts.push(`${model}:${apiRes.status}`);
           console.error('[pos-ocr]', { model, status: apiRes.status, message: safeMsg, attempt: tryIdx + 1 });
 
-          // Quick single retry on gemini-2.5-flash 503 congestion before falling back
-          if (apiRes.status === 503 && model === 'gemini-2.5-flash' && tryIdx === 0) {
+          // Quick single retry on primary model 503 congestion before falling back
+          if (apiRes.status === 503 && i === 0 && tryIdx === 0) {
             await new Promise(resolve => setTimeout(resolve, POS_OCR_503_RETRY_DELAY_MS));
             continue;
           }

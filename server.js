@@ -20,7 +20,7 @@ const readCliArg = (flag) => {
 };
 const PORT = Number(readCliArg('--port') || process.env.PORT) || 3000;
 const HOST = readCliArg('--host') || process.env.HOST || '0.0.0.0';
-const SERVER_VERSION = '25.4.21';
+const SERVER_VERSION = '25.4.22';
 const SESSION_TTL_DEFAULT_MS = 24 * 60 * 60 * 1000;
 const SESSION_TTL_REMEMBER_MS = 30 * 24 * 60 * 60 * 1000;
 const PBKDF2_ITERATIONS = 100000;
@@ -1677,7 +1677,7 @@ const POS_OCR_SYSTEM_INSTRUCTION = [
 const POS_OCR_USER_PROMPT = 'Extract reportDate, branchNetSales, and the performers rows (name, upt, atv, netSales) from this POS report screenshot.';
 
 const POS_OCR_DEFAULT_MODELS = ['gemini-helium', 'gemini-3.5-flash-lite'];
-const POS_OCR_TIMEOUT_MS = 12000;
+const POS_OCR_TIMEOUT_MS = 25000;
 const POS_OCR_503_RETRY_DELAY_MS = 1000;
 const POS_OCR_RETRYABLE_STATUSES = new Set([400, 404, 429, 500, 502, 503, 504]);
 
