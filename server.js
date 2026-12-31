@@ -20,7 +20,7 @@ const readCliArg = (flag) => {
 };
 const PORT = Number(readCliArg('--port') || process.env.PORT) || 3000;
 const HOST = readCliArg('--host') || process.env.HOST || '0.0.0.0';
-const SERVER_VERSION = '25.4.18';
+const SERVER_VERSION = '25.4.19';
 const SESSION_TTL_DEFAULT_MS = 24 * 60 * 60 * 1000;
 const SESSION_TTL_REMEMBER_MS = 30 * 24 * 60 * 60 * 1000;
 const PBKDF2_ITERATIONS = 100000;
@@ -1671,32 +1671,51 @@ const POS_OCR_SYSTEM_INSTRUCTION = [
   'Extract branchNetSales (total branch/store net sales) when visible, otherwise null.',
   'Extract each row in the performers table into performers: { name, upt, atv, netSales }.',
   'Never invent missing figures; use null for missing upt, atv, reportDate, or branchNetSales.',
-  'Return strictly valid JSON matching the requested schema.',
+  'Return strictly valid JSON with keys: {"reportDate": string|null, "branchNetSales": number|null, "performers": [{"name": string, "upt": number|null, "atv": number|null, "netSales": number}]}.',
 ].join(' ');
 
 const POS_OCR_USER_PROMPT = 'Extract reportDate, branchNetSales, and the performers rows (name, upt, atv, netSales) from this POS report screenshot.';
 
-const POS_OCR_RESPONSE_SCHEMA = {
-  type: 'object',
-  properties: {
-    reportDate: { type: ['string', 'null'] },
-    branchNetSales: { type: ['number', 'null'] },
-    performers: {
-      type: 'array',
-      items: {
-        type: 'object',
-        properties: {
-          name: { type: 'string' },
-          upt: { type: ['number', 'null'] },
-          atv: { type: ['number', 'null'] },
-          netSales: { type: 'number' },
-        },
-        required: ['name', 'netSales'],
-      },
-    },
-  },
-  required: ['performers'],
-};
+const POS_OCR_DEFAULT_MODELS = ['gemini-helium', 'gemini-3.5-flash-lite'];
+
+function scrubPosOcrSecret(msg, apiKey) {
+  let out = String(msg || '').replace(/[\r\n]+/g, ' ').trim();
+  if (apiKey && apiKey.length >= 4) {
+    out = out.split(apiKey).join('[REDACTED]');
+  }
+  out = out.replace(/AIza[A-Za-z0-9_-]{10,}/g, '[REDACTED]');
+  return out.slice(0, 220);
+}
+
+function toPosOcrErrorReason(status) {
+  const code = Number(status) || 0;
+  if (code === 400) return 'UPSTREAM_400';
+  if (code === 401) return 'UPSTREAM_401';
+  if (code === 403) return 'UPSTREAM_403';
+  if (code === 404) return 'UPSTREAM_404';
+  if (code === 429) return 'UPSTREAM_429';
+  if (code >= 400 && code <= 599) return `UPSTREAM_${code}`;
+  return 'UPSTREAM_ERROR';
+}
+
+function shouldFallbackPosOcrModel(status, safeMessage) {
+  if (status === 404) return true;
+  if (status === 400) {
+    if (/api[_\s-]?key|key[_\s-]?invalid|invalid.*key|permission/i.test(safeMessage)) {
+      return false;
+    }
+    return true;
+  }
+  return false;
+}
+
+function stripJsonCodeFences(text) {
+  return String(text || '')
+    .trim()
+    .replace(/^```(?:json)?\s*/i, '')
+    .replace(/\s*```$/i, '')
+    .trim();
+}
 
 function sanitizePosOcrNumber(val, allowNegative = true) {
   if (val === null || val === undefined || val === '') return null;
@@ -1770,24 +1789,28 @@ app.post('/api/pos-ocr', async (req, res) => {
     const rawBase64 = typeof body.imageBase64 === 'string' ? body.imageBase64.trim() : '';
     let mimeType = typeof body.mimeType === 'string' ? body.mimeType.trim().toLowerCase() : '';
     let cleanBase64 = rawBase64;
-    const dataUrlMatch = rawBase64.match(/^data:(image\/(?:jpeg|png|webp));base64,(.+)$/s);
+    const dataUrlMatch = rawBase64.match(/^data:(image\/[^;]+);base64,(.+)$/si);
     if (dataUrlMatch) {
-      mimeType = dataUrlMatch[1].toLowerCase();
+      const detectedMime = dataUrlMatch[1].toLowerCase();
+      mimeType = detectedMime === 'image/jpg' ? 'image/jpeg' : detectedMime;
       cleanBase64 = dataUrlMatch[2];
+    } else {
+      cleanBase64 = rawBase64.replace(/^data:image\/[^;]+;base64,/i, '');
     }
+    if (mimeType === 'image/jpg') mimeType = 'image/jpeg';
     cleanBase64 = cleanBase64.replace(/[\r\n\s]/g, '');
 
     if (!POS_OCR_ALLOWED_MIMES.has(mimeType)) {
-      return res.status(400).json({ success: false, code: 'INVALID_MIME', error: 'Unsupported image MIME type' });
+      return res.status(400).json({ success: false, code: 'INVALID_MIME', reason: 'INVALID_MIME', error: 'Unsupported image MIME type' });
     }
     if (!cleanBase64) {
-      return res.status(400).json({ success: false, code: 'MISSING_IMAGE', error: 'Missing image payload' });
+      return res.status(400).json({ success: false, code: 'MISSING_IMAGE', reason: 'MISSING_IMAGE', error: 'Missing image payload' });
     }
     if (cleanBase64.length > MAX_POS_OCR_BASE64_CHARS) {
-      return res.status(413).json({ success: false, code: 'PAYLOAD_TOO_LARGE', error: 'Image is too large' });
+      return res.status(413).json({ success: false, code: 'PAYLOAD_TOO_LARGE', reason: 'PAYLOAD_TOO_LARGE', error: 'Image is too large' });
     }
     if (!/^[A-Za-z0-9+/]+={0,2}$/.test(cleanBase64) || (cleanBase64.length % 4) !== 0) {
-      return res.status(400).json({ success: false, code: 'INVALID_BASE64', error: 'Invalid base64 image data' });
+      return res.status(400).json({ success: false, code: 'INVALID_BASE64', reason: 'INVALID_BASE64', error: 'Invalid base64 image data' });
     }
 
     const apiKey = String(process.env.GEMINI_API_KEY || '').trim();
@@ -1795,6 +1818,7 @@ app.post('/api/pos-ocr', async (req, res) => {
       return res.status(503).json({
         success: false,
         code: 'OCR_UNAVAILABLE',
+        reason: 'MISSING_KEY',
         error: 'POS OCR service is not configured',
       });
     }
@@ -1804,56 +1828,101 @@ app.post('/api/pos-ocr', async (req, res) => {
       httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
     });
 
-    const interaction = await ai.interactions.create({
-      model: String(process.env.GEMINI_POS_MODEL || 'gemini-helium').trim(),
-      system_instruction: POS_OCR_SYSTEM_INSTRUCTION,
-      input: [
-        { type: 'image', mime_type: mimeType, data: cleanBase64 },
-        { type: 'text', text: POS_OCR_USER_PROMPT },
-      ],
-      response_format: {
-        type: 'text',
-        mime_type: 'application/json',
-        schema: POS_OCR_RESPONSE_SCHEMA,
-      },
-      store: false,
+    const envModel = String(process.env.GEMINI_POS_MODEL || '').trim();
+    const modelCandidates = Array.from(new Set(
+      envModel ? [envModel, ...POS_OCR_DEFAULT_MODELS] : POS_OCR_DEFAULT_MODELS
+    ));
+
+    let lastReason = 'UPSTREAM_ERROR';
+    let lastStatus = 503;
+
+    for (let i = 0; i < modelCandidates.length; i++) {
+      const model = modelCandidates[i];
+      const hasNext = i < modelCandidates.length - 1;
+      try {
+        const interaction = await ai.interactions.create({
+          model,
+          system_instruction: POS_OCR_SYSTEM_INSTRUCTION,
+          input: [
+            { type: 'image', mime_type: mimeType, data: cleanBase64 },
+            { type: 'text', text: POS_OCR_USER_PROMPT },
+          ],
+          response_format: {
+            type: 'text',
+            mime_type: 'application/json',
+          },
+          store: false,
+        });
+
+        const outText = stripJsonCodeFences(interaction?.output_text || '');
+        if (!outText) {
+          console.error('[pos-ocr]', { model, status: 200, message: 'Empty output_text' });
+          return res.status(422).json({
+            success: false,
+            code: 'OCR_EMPTY_RESULT',
+            reason: 'EMPTY_RESULT',
+            error: 'Could not extract data from the image',
+          });
+        }
+
+        let parsed;
+        try {
+          parsed = JSON.parse(outText);
+        } catch (parseErr) {
+          console.error('[pos-ocr]', { model, status: 200, message: 'JSON parse error' });
+          return res.status(422).json({
+            success: false,
+            code: 'OCR_PARSE_ERROR',
+            reason: 'PARSE_ERROR',
+            error: 'Could not parse OCR response',
+          });
+        }
+
+        const data = sanitizePosOcrResult(parsed);
+        return res.status(200).json({ success: true, data });
+      } catch (err) {
+        const statusNum = Number(err?.status || err?.statusCode || err?.code || 0);
+        const safeMsg = scrubPosOcrSecret(err?.message || 'Upstream request failed', apiKey);
+        const reason = statusNum === 429 || /quota|rate.?limit|resource_exhausted/i.test(safeMsg)
+          ? 'UPSTREAM_429'
+          : (statusNum > 0 ? toPosOcrErrorReason(statusNum) : 'NETWORK_ERROR');
+        lastReason = reason;
+        lastStatus = reason === 'UPSTREAM_429' ? 429 : (statusNum || 503);
+        console.error('[pos-ocr]', { model, status: statusNum || 0, message: safeMsg });
+
+        if (reason === 'UPSTREAM_429') {
+          return res.status(429).json({
+            success: false,
+            code: 'OCR_QUOTA_EXCEEDED',
+            reason: 'UPSTREAM_429',
+            error: 'POS OCR quota exceeded',
+          });
+        }
+        if (hasNext && shouldFallbackPosOcrModel(statusNum, safeMsg)) {
+          continue;
+        }
+        return res.status(503).json({
+          success: false,
+          code: 'OCR_UNAVAILABLE',
+          reason,
+          error: 'POS OCR service temporarily unavailable',
+        });
+      }
+    }
+
+    return res.status(lastStatus === 429 ? 429 : 503).json({
+      success: false,
+      code: 'OCR_UNAVAILABLE',
+      reason: lastReason,
+      error: 'POS OCR service temporarily unavailable',
     });
-
-    const outText = String(interaction?.output_text || '').trim();
-    if (!outText) {
-      return res.status(422).json({
-        success: false,
-        code: 'OCR_EMPTY_RESULT',
-        error: 'Could not extract data from the image',
-      });
-    }
-
-    let parsed;
-    try {
-      parsed = JSON.parse(outText);
-    } catch (e) {
-      return res.status(422).json({
-        success: false,
-        code: 'OCR_PARSE_ERROR',
-        error: 'Could not parse OCR response',
-      });
-    }
-
-    const data = sanitizePosOcrResult(parsed);
-    return res.status(200).json({ success: true, data });
   } catch (e) {
-    const statusNum = Number(e?.status || e?.statusCode || e?.code || 0);
-    const msg = String(e?.message || '');
-    if (statusNum === 429 || /quota|rate.?limit|resource_exhausted/i.test(msg)) {
-      return res.status(429).json({
-        success: false,
-        code: 'OCR_QUOTA_EXCEEDED',
-        error: 'POS OCR quota exceeded',
-      });
-    }
+    const safeMsg = scrubPosOcrSecret(e?.message || 'Unexpected error', process.env.GEMINI_API_KEY || '');
+    console.error('[pos-ocr]', { model: 'init', status: 0, message: safeMsg });
     return res.status(503).json({
       success: false,
       code: 'OCR_UNAVAILABLE',
+      reason: 'NETWORK_ERROR',
       error: 'POS OCR service temporarily unavailable',
     });
   }

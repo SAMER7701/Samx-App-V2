@@ -1,10 +1,10 @@
 // ================================================================
-//  SAMX v25.4.18 — app.js
+//  SAMX v25.4.19 — app.js
 //  المالك: Smeer.S.A | المطور: SAMX Team
 //  © 2026 SAMX - جميع الحقوق محفوظة
 // ================================================================
 
-const APP_VERSION = '25.4.18';
+const APP_VERSION = '25.4.19';
 const APP_NAME = 'SAMX';
 
 // ⭐ v25.4.13: دالة حسابية نقية لخطة إقفال التارجت الشهري (تمنع القسمة على صفر)
@@ -242,7 +242,7 @@ function reconcilePosOcrDiff(branchNetSales, performers) {
 //  (In-App Interactive Living Documentation Schema)
 // ================================================================
 const SAMX_HELP_CENTER = Object.freeze({
-  version: '25.4.18',
+  version: '25.4.19',
   categories: [
     {
       id: 'routine',

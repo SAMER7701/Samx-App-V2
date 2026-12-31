@@ -119,19 +119,20 @@ async function login(env, username, password) {
   return res.data.token;
 }
 
-test('all 6 files share unified version 25.4.18', () => {
+test('all 6 files share unified version 25.4.19', () => {
   const root = path.resolve(import.meta.dirname, '..');
   const read = (f) => fs.readFileSync(path.join(root, f), 'utf8');
 
-  assert.equal(JSON.parse(read('package.json')).version, '25.4.18');
-  assert.match(read('app.js'), /const APP_VERSION = '25\.4\.18';/);
-  assert.match(read('worker.js'), /const WORKER_VERSION = '25\.4\.18';/);
-  assert.match(read('server.js'), /const SERVER_VERSION = '25\.4\.18';/);
-  assert.match(read('service-worker.js'), /const CACHE_VERSION = 'samx-v25\.4\.18';/);
+  assert.equal(JSON.parse(read('package.json')).version, '25.4.19');
+  assert.match(read('app.js'), /const APP_VERSION = '25\.4\.19';/);
+  assert.match(read('worker.js'), /const WORKER_VERSION = '25\.4\.19';/);
+  assert.match(read('server.js'), /const SERVER_VERSION = '25\.4\.19';/);
+  assert.match(read('service-worker.js'), /const CACHE_VERSION = 'samx-v25\.4\.19';/);
   const html = read('index.html');
-  assert.match(html, /styles\.css\?v=25\.4\.18/);
-  assert.match(html, /stats-engine\.js\?v=25\.4\.18/);
-  assert.match(html, /app\.js\?v=25\.4\.18/);
+  assert.match(html, /styles\.css\?v=25\.4\.19/);
+  assert.match(html, /stats-engine\.js\?v=25\.4\.19/);
+  assert.match(html, /app\.js\?v=25\.4\.19/);
+  assert.doesNotMatch(html, /\?v=25\.4\.18\b/);
   assert.doesNotMatch(html, /\?v=25\.4\.17\b/);
   assert.doesNotMatch(html, /\?v=25\.4\.16\b/);
   assert.doesNotMatch(html, /\?v=25\.4\.15\b/);
@@ -1267,6 +1268,7 @@ test('v25.4.18 /api/pos-ocr enforces auth, RBAC, MIME validation, graceful 503, 
   assert.equal(missingKey.status, 503);
   assert.equal(missingKey.data.success, false);
   assert.equal(missingKey.data.code, 'OCR_UNAVAILABLE');
+  assert.equal(missingKey.data.reason, 'MISSING_KEY');
 
   // 3) Viewer role => 403 forbidden
   const pull = await reqJson(env, '/api/sync', { method: 'GET', token: adminToken });
@@ -1327,5 +1329,119 @@ test('v25.4.18 /api/pos-ocr enforces auth, RBAC, MIME validation, graceful 503, 
   const afterPull = await reqJson(env, '/api/sync', { method: 'GET', token: adminToken });
   assert.equal(afterPull.data.data.daily['2026-12-28|br_1'].externalReturn, -350);
   assert.equal(afterPull.data.data.daily['2026-12-28|br_1'].externalReturnNote, 'مرتجع فرع جدة');
+});
+
+test('v25.4.19 worker /api/pos-ocr strips data URL prefix, omits responseSchema, falls back across models, scrubs secrets, and returns reason codes', async () => {
+  const fakeKey = 'AIzaSyFakeTestSecretKey1234567890';
+  const env = createEnv();
+  env.GEMINI_API_KEY = fakeKey;
+  const adminToken = await login(env, 'admin', 'AdminPass123!');
+  const tinyJpegB64 = '/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/wAALCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAACf/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AVN//2Q==';
+  const dataUrl = `data:image/jpeg;base64,${tinyJpegB64}`;
+
+  const origFetch = globalThis.fetch;
+  const origConsoleError = console.error;
+  const calls = [];
+  const logs = [];
+  console.error = (...args) => logs.push(args);
+
+  try {
+    // A) Fallback chain: 404 -> 400 (model error) -> 200 (fenced JSON)
+    globalThis.fetch = async (url, opts) => {
+      const payload = JSON.parse(opts.body);
+      calls.push({ url: String(url), payload });
+      if (calls.length === 1) {
+        return new Response(JSON.stringify({ error: { message: 'models/gemini-2.5-flash is not found' } }), { status: 404 });
+      }
+      if (calls.length === 2) {
+        return new Response(JSON.stringify({ error: { message: 'Unsupported model configuration' } }), { status: 400 });
+      }
+      return new Response(JSON.stringify({
+        candidates: [{
+          content: {
+            parts: [{
+              text: '```json\n{"reportDate":"2026-12-28","branchNetSales":1500,"performers":[{"name":"أحمد","upt":2.1,"atv":300,"netSales":1500}]}\n```',
+            }],
+          },
+        }],
+      }), { status: 200 });
+    };
+
+    const okRes = await reqJson(env, '/api/pos-ocr', {
+      method: 'POST',
+      token: adminToken,
+      body: { imageBase64: dataUrl, mimeType: 'image/jpeg' },
+    });
+    assert.equal(okRes.status, 200);
+    assert.equal(okRes.data.success, true);
+    assert.equal(okRes.data.data.branchNetSales, 1500);
+    assert.equal(okRes.data.data.performers.length, 1);
+    assert.equal(calls.length, 3);
+    assert.match(calls[0].url, /models\/gemini-2\.5-flash:generateContent/);
+    assert.match(calls[1].url, /models\/gemini-2\.0-flash:generateContent/);
+    assert.match(calls[2].url, /models\/gemini-flash-latest:generateContent/);
+    for (const c of calls) {
+      assert.equal(c.payload.contents[0].parts[0].inlineData.data, tinyJpegB64);
+      assert.ok(!c.payload.contents[0].parts[0].inlineData.data.startsWith('data:'));
+      assert.equal(c.payload.generationConfig.responseMimeType, 'application/json');
+      assert.equal(c.payload.generationConfig.temperature, 0.1);
+      assert.equal('responseSchema' in c.payload.generationConfig, false);
+    }
+
+    // B) 400 API_KEY_INVALID stops immediately without retrying all 3 models, and scrubs key
+    calls.length = 0;
+    logs.length = 0;
+    globalThis.fetch = async (url, opts) => {
+      calls.push({ url: String(url), payload: JSON.parse(opts.body) });
+      return new Response(JSON.stringify({ error: { message: `API key not valid: ${fakeKey}` } }), { status: 400 });
+    };
+    const badKeyRes = await reqJson(env, '/api/pos-ocr', {
+      method: 'POST',
+      token: adminToken,
+      body: { imageBase64: dataUrl, mimeType: 'image/jpeg' },
+    });
+    assert.equal(badKeyRes.status, 503);
+    assert.equal(badKeyRes.data.reason, 'UPSTREAM_400');
+    assert.equal(calls.length, 1);
+    assert.ok(!JSON.stringify(badKeyRes.data).includes(fakeKey));
+    assert.ok(!JSON.stringify(logs).includes(fakeKey));
+
+    // C) 403 => 503 UPSTREAM_403
+    logs.length = 0;
+    globalThis.fetch = async () => new Response(JSON.stringify({ error: { message: `Permission denied for ${fakeKey}` } }), { status: 403 });
+    const forbiddenRes = await reqJson(env, '/api/pos-ocr', {
+      method: 'POST',
+      token: adminToken,
+      body: { imageBase64: dataUrl, mimeType: 'image/jpeg' },
+    });
+    assert.equal(forbiddenRes.status, 503);
+    assert.equal(forbiddenRes.data.reason, 'UPSTREAM_403');
+    assert.ok(!JSON.stringify(logs).includes(fakeKey));
+
+    // D) 429 => 429 UPSTREAM_429
+    globalThis.fetch = async () => new Response(JSON.stringify({ error: { message: 'Quota exceeded' } }), { status: 429 });
+    const quotaRes = await reqJson(env, '/api/pos-ocr', {
+      method: 'POST',
+      token: adminToken,
+      body: { imageBase64: dataUrl, mimeType: 'image/jpeg' },
+    });
+    assert.equal(quotaRes.status, 429);
+    assert.equal(quotaRes.data.reason, 'UPSTREAM_429');
+
+    // E) Invalid JSON => 422 PARSE_ERROR
+    globalThis.fetch = async () => new Response(JSON.stringify({
+      candidates: [{ content: { parts: [{ text: 'not valid json {' }] } }],
+    }), { status: 200 });
+    const parseRes = await reqJson(env, '/api/pos-ocr', {
+      method: 'POST',
+      token: adminToken,
+      body: { imageBase64: dataUrl, mimeType: 'image/jpeg' },
+    });
+    assert.equal(parseRes.status, 422);
+    assert.equal(parseRes.data.reason, 'PARSE_ERROR');
+  } finally {
+    globalThis.fetch = origFetch;
+    console.error = origConsoleError;
+  }
 });
 
