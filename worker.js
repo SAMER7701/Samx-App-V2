@@ -3,10 +3,10 @@
 //  المالك: Smeer.S.A | المطور: SAMX Team
 //  © 2026 SAMX - جميع الحقوق محفوظة
 //  يدمج تقديم الأصول الثابتة (Static Assets) مع نقاط المصادقة والمزامنة وتصدير الصور والاستيراد الذكي (/api/auth/login, /api/auth/refresh, /api/sync, /api/health, /api/export-image, /api/pos-ocr)
-//  إصدار: v25.5.0 — مركز المساعدة والدليل التشغيلي الحي (تحديث الإصدار الموحّد)
+//  إصدار: v25.5.1 — إصلاح المقارنة السنوية ومزامنة حذف القيم اليدوية
 // ================================================================
 
-const WORKER_VERSION = '25.5.0';
+const WORKER_VERSION = '25.5.1';
 const MAX_POS_OCR_BASE64_CHARS = 4000000;
 const POS_OCR_ALLOWED_MIMES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 const MAX_EXPORT_IMAGE_DATA_CHARS = 4500000;
@@ -619,6 +619,28 @@ function mergeDailyRecords(oldDaily = {}, incomingDaily = {}) {
     merged[key] = mergeTwoDailyRecords(oldRec, incRec, true);
   });
 
+  return merged;
+}
+
+function mergeYoYManualTotals(existingMap = {}, incomingMap = null) {
+  const merged = {};
+  if (existingMap && typeof existingMap === 'object') {
+    for (const [k, v] of Object.entries(existingMap)) {
+      if (v === null || v === undefined || v === '') continue;
+      const num = Number(v);
+      if (Number.isFinite(num) && num >= 0) merged[k] = num;
+    }
+  }
+  if (incomingMap && typeof incomingMap === 'object') {
+    for (const [k, v] of Object.entries(incomingMap)) {
+      if (v === null) {
+        delete merged[k];
+      } else if (v !== undefined && v !== '') {
+        const num = Number(v);
+        if (Number.isFinite(num) && num >= 0) merged[k] = num;
+      }
+    }
+  }
   return merged;
 }
 
@@ -1247,7 +1269,7 @@ function splitStateToPartitions(fullState) {
         monthlyTargets: (safeData.monthlyTargets && typeof safeData.monthlyTargets === 'object') ? safeData.monthlyTargets : {},
         monthlyHeroesTargets: (safeData.monthlyHeroesTargets && typeof safeData.monthlyHeroesTargets === 'object') ? safeData.monthlyHeroesTargets : {},
         monthlyChampionsTargets: (safeData.monthlyChampionsTargets && typeof safeData.monthlyChampionsTargets === 'object') ? safeData.monthlyChampionsTargets : {},
-        yoyManualTotals: (safeData.yoyManualTotals && typeof safeData.yoyManualTotals === 'object') ? safeData.yoyManualTotals : {},
+        yoyManualTotals: mergeYoYManualTotals(safeData.yoyManualTotals, null),
       }),
     },
     {
@@ -2067,8 +2089,8 @@ async function handleSync(request, env) {
         if (oldData.monthlyChampionsTargets && typeof oldData.monthlyChampionsTargets === 'object') {
           mergedPayload.monthlyChampionsTargets = { ...oldData.monthlyChampionsTargets, ...(incomingPayload.monthlyChampionsTargets || {}) };
         }
-        if (oldData.yoyManualTotals && typeof oldData.yoyManualTotals === 'object') {
-          mergedPayload.yoyManualTotals = { ...oldData.yoyManualTotals, ...(incomingPayload.yoyManualTotals || {}) };
+        if ((oldData.yoyManualTotals && typeof oldData.yoyManualTotals === 'object') || (incomingPayload.yoyManualTotals && typeof incomingPayload.yoyManualTotals === 'object')) {
+          mergedPayload.yoyManualTotals = mergeYoYManualTotals(oldData.yoyManualTotals, incomingPayload.yoyManualTotals);
         }
       } else {
         // branch_manager & cashier: الحفاظ على التارجت العام وإعدادات الشركة والهوية من السحابة

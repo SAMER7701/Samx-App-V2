@@ -1,10 +1,10 @@
 // ================================================================
-//  SAMX v25.5.0 — app.js
+//  SAMX v25.5.1 — app.js
 //  المالك: Smeer.S.A | المطور: SAMX Team
 //  © 2026 SAMX - جميع الحقوق محفوظة
 // ================================================================
 
-const APP_VERSION = '25.5.0';
+const APP_VERSION = '25.5.1';
 const APP_NAME = 'SAMX';
 
 // ⭐ v25.4.13: دالة حسابية نقية لخطة إقفال التارجت الشهري (تمنع القسمة على صفر)
@@ -242,7 +242,7 @@ function reconcilePosOcrDiff(branchNetSales, performers) {
 //  (In-App Interactive Living Operations Guide — 4 Tabs + Contextual Help)
 // ================================================================
 const SAMX_HELP_CENTER = Object.freeze({
-  version: '25.5.0',
+  version: '25.5.1',
   quickKeywords: Object.freeze({
     ar: ['كاشير', 'صورة', 'قص', 'مرتجع', 'راحة', 'فروع أخرى', 'واتساب', 'ATV', 'UPT', 'تارجت', 'صلاحية', 'تحديث'],
     en: ['POS', 'crop', 'return', 'off day', 'other branch', 'WhatsApp', 'ATV', 'UPT', 'target', 'role', 'update']
@@ -5197,15 +5197,21 @@ const appInstance = createApp({
     yoyMonthlyComparison() {
       if (!this.yoyBranchId) return [];
       return [1,2,3,4,5,6,7,8,9,10,11,12].map((m) => {
-        const curr = this.getMonthSales(this.yoyYear, m, this.yoyBranchId);
-        const prev = this.getMonthSales(this.yoyYear - 1, m, this.yoyBranchId);
+        const currCalc = this.getMonthCalculatedSales(this.yoyYear, m, this.yoyBranchId);
+        const prevCalc = this.getMonthCalculatedSales(this.yoyYear - 1, m, this.yoyBranchId);
+        const currManualVal = this.getYoYManualValue(this.yoyYear, m, this.yoyBranchId);
+        const prevManualVal = this.getYoYManualValue(this.yoyYear - 1, m, this.yoyBranchId);
+        const curr = (currManualVal !== null && (currManualVal > 0 || currCalc <= 0)) ? currManualVal : currCalc;
+        const prev = (prevManualVal !== null && (prevManualVal > 0 || prevCalc <= 0)) ? prevManualVal : prevCalc;
         const diff = curr - prev;
         return {
           monthNum: m, monthName: this.t('months.' + m),
           current: curr, previous: prev, diff,
           growth: prev > 0 ? (diff / prev) * 100 : 0,
-          currentManual: this.hasYoYManualTotal(this.yoyYear, m, this.yoyBranchId),
-          previousManual: this.hasYoYManualTotal(this.yoyYear - 1, m, this.yoyBranchId),
+          currentManual: currManualVal !== null && currManualVal > 0,
+          previousManual: prevManualVal !== null && prevManualVal > 0,
+          currentCalc: currCalc,
+          previousCalc: prevCalc,
         };
       });
     },
@@ -7699,6 +7705,9 @@ const appInstance = createApp({
           this.reportStartDate = def.startDate;
           this.reportEndDate = def.endDate;
         }
+      }
+      if (viewName === 'yoy') {
+        this.ensureYoYBranchSelected();
       }
       this.previousView = this.currentView;
       this.currentView = viewName;
@@ -11084,6 +11093,9 @@ const appInstance = createApp({
             branding: this.branding || null,
             updated_at: Date.now(),
           };
+          const yoyTombstones = Object.entries(payload.yoyManualTotals || {})
+            .filter(([, v]) => v === null)
+            .map(([k]) => k);
 
           const bodyStr = JSON.stringify({ payload, version: APP_VERSION });
           const fetchOpts = {
@@ -11133,6 +11145,21 @@ const appInstance = createApp({
           }
 
           if (data.success) {
+            if (yoyTombstones.length > 0 && this.yoyManualTotals && typeof this.yoyManualTotals === 'object') {
+              const cleanedManual = { ...this.yoyManualTotals };
+              let manualChanged = false;
+              for (const tk of yoyTombstones) {
+                if (cleanedManual[tk] === null) {
+                  delete cleanedManual[tk];
+                  manualChanged = true;
+                }
+              }
+              if (manualChanged) {
+                this.yoyManualTotals = cleanedManual;
+                try { localStorage.setItem('samx_yoyManualTotals', JSON.stringify(this.yoyManualTotals || {})); } catch (e) {}
+                this.persistToIndexedDB();
+              }
+            }
             this.clearPendingSyncKeys(keysSnapshot);
             this.cloudSyncStatus = this.pendingSyncCount > 0 ? 'pending' : 'synced';
             this.cloudSyncError = '';
@@ -11439,7 +11466,27 @@ const appInstance = createApp({
           this.monthlyChampionsTargets = Object.assign({}, this.monthlyChampionsTargets || {}, cloud.monthlyChampionsTargets);
         }
         if (cloud.yoyManualTotals && typeof cloud.yoyManualTotals === 'object') {
-          this.yoyManualTotals = Object.assign({}, this.yoyManualTotals || {}, cloud.yoyManualTotals);
+          const mergedManual = {};
+          Object.entries(this.yoyManualTotals || {}).forEach(([k, v]) => {
+            if (v === null) {
+              mergedManual[k] = null;
+            } else if (v !== undefined && v !== '' && Number.isFinite(Number(v)) && Number(v) >= 0) {
+              mergedManual[k] = Number(v);
+            }
+          });
+          Object.entries(cloud.yoyManualTotals).forEach(([k, v]) => {
+            if (v === null) {
+              delete mergedManual[k];
+            } else if (mergedManual[k] === null) {
+              // الإبقاء على إشارة المسح المحلية المعلّقة لحين تأكيد رفعها إلى السحابة
+            } else if (v !== undefined && v !== '' && Number.isFinite(Number(v)) && Number(v) >= 0) {
+              mergedManual[k] = Number(v);
+            }
+          });
+          this.yoyManualTotals = mergedManual;
+        }
+        if (this.currentView === 'yoy') {
+          this.ensureYoYBranchSelected();
         }
 
         // 5. مزامنة الحضور والهوية
@@ -12872,7 +12919,7 @@ const appInstance = createApp({
       try {
         const keys = [
           'branches', 'staff', 'daily', 'monthlyTargets',
-          'monthlyHeroesTargets', 'monthlyChampionsTargets', 'attendance', 'users',
+          'monthlyHeroesTargets', 'monthlyChampionsTargets', 'yoyManualTotals', 'attendance', 'users',
           'notifications', 'activity_log', 'auto_backups',
           'staff_photos', 'settings_v14', 'theme',
           'last_morning_alert', 'session'
@@ -15530,33 +15577,80 @@ const appInstance = createApp({
         console.error('[Chart] renderYoYChart failed:', e);
       }
     },
+    ensureYoYBranchSelected() {
+      const allowed = this.allowedBranches || [];
+      if (!allowed.length) return;
+      if (!this.yoyBranchId || !allowed.some(b => b.id === this.yoyBranchId)) {
+        this.yoyBranchId = (this.selectedBranchId && allowed.some(b => b.id === this.selectedBranchId))
+          ? this.selectedBranchId
+          : allowed[0].id;
+      }
+    },
     getYoYMonthKey(year, month, branchId) {
       return `${Number(year)}-${String(Number(month)).padStart(2, '0')}|${String(branchId || '').trim()}`;
     },
-    hasYoYManualTotal(year, month, branchId) {
-      if (!branchId) return false;
+    getYoYManualValue(year, month, branchId) {
+      if (!branchId || !this.yoyManualTotals) return null;
       const key = this.getYoYMonthKey(year, month, branchId);
-      if (!this.yoyManualTotals || !Object.prototype.hasOwnProperty.call(this.yoyManualTotals, key)) return false;
+      if (!Object.prototype.hasOwnProperty.call(this.yoyManualTotals, key)) return null;
       const val = this.yoyManualTotals[key];
-      return val !== null && val !== undefined && val !== '' && Number.isFinite(Number(val)) && Number(val) >= 0;
+      if (val === null || val === undefined || val === '') return null;
+      const num = Number(val);
+      return (Number.isFinite(num) && num >= 0) ? num : null;
+    },
+    hasYoYManualTotal(year, month, branchId) {
+      const val = this.getYoYManualValue(year, month, branchId);
+      return val !== null && val > 0;
     },
     getMonthCalculatedSales(year, month, branchId) {
-      const daysInMonth = new Date(year, month, 0).getDate();
+      const targetYear = Number(year);
+      const targetMonth = Number(month);
+      const targetBranch = String(branchId || '').trim();
+      if (!targetYear || !targetMonth || !targetBranch || !this.daily || typeof this.daily !== 'object') return 0;
+      const prefix = `${targetYear}-${String(targetMonth).padStart(2, '0')}-`;
+      const byDate = Object.create(null);
+      for (const [k, rec] of Object.entries(this.daily)) {
+        if (!rec || typeof rec !== 'object') continue;
+        const parsed = parseDailyKey(k);
+        if (!parsed) continue;
+        if (parsed.branchId !== targetBranch) continue;
+        if (!parsed.normDate.startsWith(prefix)) continue;
+        byDate[parsed.normDate] = byDate[parsed.normDate]
+          ? _mergeTwoDailyRecords(byDate[parsed.normDate], rec)
+          : rec;
+      }
       let total = 0;
-      for (let day = 1; day <= daysInMonth; day++) {
-        const dateStr = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-        const d = (typeof this.getDayRecord === 'function' ? this.getDayRecord(dateStr, branchId, false) : null) || this.daily?.[`${dateStr}|${branchId}`];
-        if (d) total += this.calcDayRecordSales(d);
+      for (const rec of Object.values(byDate)) {
+        total += this.calcDayRecordSales(rec);
       }
       return total;
     },
     getMonthSales(year, month, branchId) {
       if (!branchId) return 0;
-      const key = this.getYoYMonthKey(year, month, branchId);
-      if (this.hasYoYManualTotal(year, month, branchId)) {
-        return Number(this.yoyManualTotals[key]);
+      const calculated = this.getMonthCalculatedSales(year, month, branchId);
+      const manual = this.getYoYManualValue(year, month, branchId);
+      if (manual !== null) {
+        if (manual === 0 && calculated > 0) return calculated;
+        return manual;
       }
-      return this.getMonthCalculatedSales(year, month, branchId);
+      return calculated;
+    },
+    resetYoYManualTotal(year, monthNum) {
+      this.cancelYoYEdit();
+      if (!this.canEditYoY || !this.yoyBranchId) return;
+      const y = Number(year);
+      const m = Number(monthNum);
+      const branchId = this.yoyBranchId;
+      const key = this.getYoYMonthKey(y, m, branchId);
+      if (!this.yoyManualTotals || !Object.prototype.hasOwnProperty.call(this.yoyManualTotals, key)) return;
+      this.yoyManualTotals = { ...(this.yoyManualTotals || {}), [key]: null };
+      this.persist();
+      nextTick(() => this.renderYoYChart());
+      const branchObj = (this.branches || []).find(b => b.id === branchId);
+      const branchName = branchObj ? branchObj.name : branchId;
+      const monthLabel = `${y}-${String(m).padStart(2, '0')}`;
+      this.logActivity(this.t('log.yoy.edit'), `${branchName} | ${monthLabel} (reset)`);
+      this.showToast(this.t('yoy.compare.cleared'), 'info');
     },
     parseYoYInputNumber(rawVal) {
       const normalized = normalizeDigits(String(rawVal ?? ''))
@@ -15635,10 +15729,8 @@ const appInstance = createApp({
       const monthLabel = `${year}-${String(monthNum).padStart(2, '0')}`;
 
       if (parsed.empty) {
-        if (this.hasYoYManualTotal(year, monthNum, branchId)) {
-          const nextMap = { ...(this.yoyManualTotals || {}) };
-          delete nextMap[key];
-          this.yoyManualTotals = nextMap;
+        if (this.getYoYManualValue(year, monthNum, branchId) !== null) {
+          this.yoyManualTotals = { ...(this.yoyManualTotals || {}), [key]: null };
           this.persist();
           nextTick(() => this.renderYoYChart());
           this.logActivity(this.t('log.yoy.edit'), `${branchName} | ${monthLabel} (reset)`);
@@ -17241,6 +17333,9 @@ const appInstance = createApp({
       if (hash && ['dashboard', 'kpi', 'admin', 'monthly', 'yoy', 'analytics', 'leaderboard', 'periodReport', 'branches', 'staff', 'users'].includes(hash)) {
         if (this.canAccessView(hash)) {
           this.currentView = hash;
+          if (hash === 'yoy') {
+            this.ensureYoYBranchSelected();
+          }
         } else {
           try { history.replaceState(null, '', '#'); } catch (e) {}
         }

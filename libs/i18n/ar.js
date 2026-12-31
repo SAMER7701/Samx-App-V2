@@ -592,6 +592,7 @@
     'yoy.compare.editHint': 'اضغط على أي رقم في عمودي السنوات للتعديل اليدوي المباشر',
     'yoy.compare.clickToEdit': 'اضغط للتعديل اليدوي',
     'yoy.compare.manualBadge': 'معدل يدوياً',
+    'yoy.compare.restoreDaily': 'استعادة من اليوميات',
     'yoy.compare.saved': 'تم حفظ قيمة الشهر وتحديث المقارنة ✅',
     'yoy.compare.cleared': 'تمت استعادة قيمة الشهر من المبيعات اليومية ↩️',
     'yoy.compare.invalidNumber': 'يرجى إدخال رقم صحيح غير سالب ⚠️',

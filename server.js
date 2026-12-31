@@ -20,7 +20,7 @@ const readCliArg = (flag) => {
 };
 const PORT = Number(readCliArg('--port') || process.env.PORT) || 3000;
 const HOST = readCliArg('--host') || process.env.HOST || '0.0.0.0';
-const SERVER_VERSION = '25.5.0';
+const SERVER_VERSION = '25.5.1';
 const SESSION_TTL_DEFAULT_MS = 24 * 60 * 60 * 1000;
 const SESSION_TTL_REMEMBER_MS = 30 * 24 * 60 * 60 * 1000;
 const PBKDF2_ITERATIONS = 100000;
@@ -693,6 +693,28 @@ app.use((err, req, res, next) => {
   return next(err);
 });
 
+function mergeYoYManualTotals(existingMap = {}, incomingMap = null) {
+  const merged = {};
+  if (existingMap && typeof existingMap === 'object') {
+    for (const [k, v] of Object.entries(existingMap)) {
+      if (v === null || v === undefined || v === '') continue;
+      const num = Number(v);
+      if (Number.isFinite(num) && num >= 0) merged[k] = num;
+    }
+  }
+  if (incomingMap && typeof incomingMap === 'object') {
+    for (const [k, v] of Object.entries(incomingMap)) {
+      if (v === null) {
+        delete merged[k];
+      } else if (v !== undefined && v !== '') {
+        const num = Number(v);
+        if (Number.isFinite(num) && num >= 0) merged[k] = num;
+      }
+    }
+  }
+  return merged;
+}
+
 function extractPartitionMonth(key, rec) {
   const parsed = parseDailyKey(key);
   if (parsed && parsed.date && parsed.date.length >= 7) {
@@ -752,7 +774,7 @@ function splitStateToPartitions(fullState) {
         monthlyTargets: (safeData.monthlyTargets && typeof safeData.monthlyTargets === 'object') ? safeData.monthlyTargets : {},
         monthlyHeroesTargets: (safeData.monthlyHeroesTargets && typeof safeData.monthlyHeroesTargets === 'object') ? safeData.monthlyHeroesTargets : {},
         monthlyChampionsTargets: (safeData.monthlyChampionsTargets && typeof safeData.monthlyChampionsTargets === 'object') ? safeData.monthlyChampionsTargets : {},
-        yoyManualTotals: (safeData.yoyManualTotals && typeof safeData.yoyManualTotals === 'object') ? safeData.yoyManualTotals : {},
+        yoyManualTotals: mergeYoYManualTotals(safeData.yoyManualTotals, null),
       }),
     },
     {
@@ -1525,8 +1547,8 @@ app.post('/api/sync', async (req, res) => {
       if (existingData.monthlyChampionsTargets && typeof existingData.monthlyChampionsTargets === 'object') {
         mergedPayload.monthlyChampionsTargets = { ...existingData.monthlyChampionsTargets, ...(incomingPayload.monthlyChampionsTargets || {}) };
       }
-      if (existingData.yoyManualTotals && typeof existingData.yoyManualTotals === 'object') {
-        mergedPayload.yoyManualTotals = { ...existingData.yoyManualTotals, ...(incomingPayload.yoyManualTotals || {}) };
+      if ((existingData.yoyManualTotals && typeof existingData.yoyManualTotals === 'object') || (incomingPayload.yoyManualTotals && typeof incomingPayload.yoyManualTotals === 'object')) {
+        mergedPayload.yoyManualTotals = mergeYoYManualTotals(existingData.yoyManualTotals, incomingPayload.yoyManualTotals);
       }
     } else {
       if (existingData.monthlyTargets) mergedPayload.monthlyTargets = existingData.monthlyTargets;

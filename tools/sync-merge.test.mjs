@@ -119,24 +119,25 @@ async function login(env, username, password) {
   return res.data.token;
 }
 
-test('all 6 files share unified version 25.5.0', () => {
+test('all 6 files share unified version 25.5.1', () => {
   const root = path.resolve(import.meta.dirname, '..');
   const read = (f) => fs.readFileSync(path.join(root, f), 'utf8');
 
-  assert.equal(JSON.parse(read('package.json')).version, '25.5.0');
-  assert.match(read('app.js'), /const APP_VERSION = '25\.5\.0';/);
-  assert.match(read('worker.js'), /const WORKER_VERSION = '25\.5\.0';/);
-  assert.match(read('server.js'), /const SERVER_VERSION = '25\.5\.0';/);
-  assert.match(read('service-worker.js'), /const CACHE_VERSION = 'samx-v25\.5\.0';/);
+  assert.equal(JSON.parse(read('package.json')).version, '25.5.1');
+  assert.match(read('app.js'), /const APP_VERSION = '25\.5\.1';/);
+  assert.match(read('worker.js'), /const WORKER_VERSION = '25\.5\.1';/);
+  assert.match(read('server.js'), /const SERVER_VERSION = '25\.5\.1';/);
+  assert.match(read('service-worker.js'), /const CACHE_VERSION = 'samx-v25\.5\.1';/);
   assert.doesNotMatch(read('worker.js'), /gemini-2\.(0|5)-/);
   assert.doesNotMatch(read('worker.js'), /thinkingConfig/);
   assert.match(read('worker.js'), /const POS_OCR_TIMEOUT_MS = 25000;/);
   assert.match(read('server.js'), /const POS_OCR_TIMEOUT_MS = 25000;/);
   assert.doesNotMatch(read('server.js'), /gemini-2\.0-flash/);
   const html = read('index.html');
-  assert.match(html, /styles\.css\?v=25\.5\.0/);
-  assert.match(html, /stats-engine\.js\?v=25\.5\.0/);
-  assert.match(html, /app\.js\?v=25\.5\.0/);
+  assert.match(html, /styles\.css\?v=25\.5\.1/);
+  assert.match(html, /stats-engine\.js\?v=25\.5\.1/);
+  assert.match(html, /app\.js\?v=25\.5\.1/);
+  assert.doesNotMatch(html, /\?v=25\.5\.0\b/);
   assert.doesNotMatch(html, /\?v=25\.4\.22\b/);
   assert.doesNotMatch(html, /\?v=25\.4\.21\b/);
   assert.doesNotMatch(html, /\?v=25\.4\.20\b/);
@@ -1544,7 +1545,7 @@ test('v25.5.0 Living Help Center schema, role-aware filtering, white-label safet
   assert.ok(start !== -1 && end > start, 'SAMX_HELP_CENTER must exist in app.js');
 
   const helpCenter = new Function(`${appCode.slice(start, end)}; return SAMX_HELP_CENTER;`)();
-  assert.equal(helpCenter.version, '25.5.0');
+  assert.equal(helpCenter.version, '25.5.1');
   assert.deepEqual(helpCenter.categories.map(c => c.id), ['routine', 'exceptions', 'kpis', 'system']);
 
   // Tab 1: 4 routine steps, visual crop card, role-aware entry steps
@@ -1596,4 +1597,149 @@ test('v25.5.0 Living Help Center schema, role-aware filtering, white-label safet
   assert.match(html, /data-testid="help-open-daily-ops-btn"/);
   assert.match(html, /openHelpCenter\('routine',\s*'routine-crop'\)/);
   assert.match(html, /openHelpCenter\('exceptions',\s*'exc-return-diff'\)/);
+});
+
+test('v25.5.1 YoY 2027 vs 2026 read-only aggregation, dedupe, 0 manual override fallback, and restore UI', () => {
+  const root = path.resolve(import.meta.dirname, '..');
+  const appCode = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
+  const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  const serverCode = fs.readFileSync(path.join(root, 'server.js'), 'utf8');
+  const arDict = new Function('window', fs.readFileSync(path.join(root, 'libs/i18n/ar.js'), 'utf8') + '; return window.SAMX_i18n_ar;')({});
+  const enDict = new Function('window', fs.readFileSync(path.join(root, 'libs/i18n/en.js'), 'utf8') + '; return window.SAMX_i18n_en;')({});
+
+  assert.equal(arDict['yoy.compare.restoreDaily'], 'استعادة من اليوميات');
+  assert.ok(enDict['yoy.compare.restoreDaily']);
+  assert.match(html, /data-testid="'yoy-restore-curr-' \+ m\.monthNum"/);
+  assert.match(html, /data-testid="'yoy-restore-prev-' \+ m\.monthNum"/);
+
+  // Check migration & direct #yoy branch selection & zero side-effects in getMonthCalculatedSales
+  const migStart = appCode.indexOf('migrateFromShaka() {');
+  const migEnd = appCode.indexOf('formatNum(n) {', migStart);
+  assert.match(appCode.slice(migStart, migEnd), /'yoyManualTotals'/);
+  assert.match(appCode, /if \(hash === 'yoy'\) \{\s*this\.ensureYoYBranchSelected\(\);/);
+
+  const calcStart = appCode.indexOf('getMonthCalculatedSales(year, month, branchId) {');
+  const calcEnd = appCode.indexOf('getMonthSales(year, month, branchId) {', calcStart);
+  const calcSrc = appCode.slice(calcStart, calcEnd);
+  assert.doesNotMatch(calcSrc, /getDayRecord/);
+  assert.doesNotMatch(calcSrc, /ensureDailyRecordFromMonthly/);
+  assert.match(calcSrc, /parseDailyKey/);
+
+  // Extract pure date/key/merge helpers and YoY methods from app.js
+  const dateHelpers = appCode.slice(
+    appCode.indexOf('function normalizeDateStr(val) {'),
+    appCode.indexOf('// ⭐ v25.3.3: استخراج الشهر القياسي')
+  );
+  const yoyMethodsStart = appCode.indexOf('getYoYMonthKey(year, month, branchId) {');
+  const yoyMethodsEnd = appCode.indexOf('parseYoYInputNumber(rawVal) {', yoyMethodsStart);
+  const yoyMethodsSrc = appCode.slice(yoyMethodsStart, yoyMethodsEnd);
+  const calcDayStart = appCode.indexOf('calcDayRecordSales(rec) {');
+  const calcDayEnd = appCode.indexOf('isDateBranchClosed(date, branchId) {', calcDayStart);
+  const calcDaySrc = appCode.slice(calcDayStart, calcDayEnd);
+
+  const vm = new Function(`
+    ${dateHelpers}
+    const methods = {
+      ${calcDaySrc}
+      ${yoyMethodsSrc}
+    };
+    return methods;
+  `)();
+
+  const daily = {
+    '2026-01-10|br_1': { staffData: { s1: { sales: 3000 } }, manualExtra: 200, externalReturn: -100, updatedAt: 100 },
+    '2026-01-10_br_1': { staffData: { s1: { sales: 3000 } }, manualExtra: 200, externalReturn: -100, updatedAt: 90 }, // duplicate legacy key!
+    '2026-01-20_br_1': { staffData: { s1: { sales: 1900 } }, manualExtra: 0, externalReturn: 0 },
+    '2026-02-05|br_1': { staffData: { s1: { sales: 4000 } }, manualExtra: 0, externalReturn: 0 },
+    '2026-12-31|br_1': { staffData: { s1: { sales: 8000 } }, manualExtra: 0, externalReturn: 0 },
+    '2027-01-01|br_1': { staffData: { s1: { sales: 6000 } }, manualExtra: 0, externalReturn: 0 },
+  };
+  const beforeKeys = Object.keys(daily).sort();
+  const ctx = {
+    ...vm,
+    daily,
+    branches: [{ id: 'br_1', name: 'Main' }],
+    allowedBranches: [{ id: 'br_1', name: 'Main' }],
+    yoyBranchId: 'br_1',
+    yoyManualTotals: {
+      '2026-01|br_1': 0,       // accidental 0 MUST NOT hide real 2026-01 sales (3100 + 1900 = 5000)
+      '2026-02|br_1': 9500,    // intentional >0 manual total MUST keep priority
+      '2026-12|br_1': null,    // tombstone MUST be treated as cleared
+    },
+    getDayRecord() { throw new Error('getDayRecord MUST NOT be called by getMonthCalculatedSales!'); },
+  };
+
+  assert.equal(ctx.getMonthCalculatedSales(2026, 1, 'br_1'), 5000);
+  assert.deepEqual(Object.keys(daily).sort(), beforeKeys, 'this.daily must not be mutated or bloated');
+  assert.equal(ctx.getMonthSales(2026, 1, 'br_1'), 5000, 'stray 0 must yield to calculated sales > 0');
+  assert.equal(ctx.hasYoYManualTotal(2026, 1, 'br_1'), false);
+  assert.equal(ctx.getMonthSales(2026, 2, 'br_1'), 9500, 'manual total > 0 keeps priority');
+  assert.equal(ctx.hasYoYManualTotal(2026, 2, 'br_1'), true);
+  assert.equal(ctx.getMonthSales(2026, 12, 'br_1'), 8000, 'null tombstone yields to calculated sales');
+  assert.equal(ctx.getMonthSales(2027, 1, 'br_1'), 6000);
+
+  // Verify server.js mergeYoYManualTotals deletes keys on null tombstone
+  const smStart = serverCode.indexOf('function mergeYoYManualTotals(');
+  const smEnd = serverCode.indexOf('function extractPartitionMonth(', smStart);
+  const serverMerge = new Function(`${serverCode.slice(smStart, smEnd)}; return mergeYoYManualTotals;`)();
+  assert.deepEqual(
+    serverMerge({ '2026-01|br_1': 0, '2026-02|br_1': 9500 }, { '2026-01|br_1': null, '2026-03|br_1': 4200 }),
+    { '2026-02|br_1': 9500, '2026-03|br_1': 4200 }
+  );
+});
+
+test('v25.5.1 worker /api/sync keeps 2026 daily partitions in 2027 and permanently deletes yoyManualTotals keys on null tombstone', async () => {
+  const env = createEnv();
+  const adminToken = await login(env, 'admin', 'AdminPass123!');
+
+  // 1) Push 2026 + 2027 daily sales and manual totals
+  const push1 = await reqJson(env, '/api/sync', {
+    method: 'POST',
+    token: adminToken,
+    body: {
+      payload: {
+        branches: [{ id: 'br_1', name: 'الرياض' }],
+        staff: [{ id: 'st_1', name: 'سالم', branchId: 'br_1' }],
+        daily: {
+          '2026-01-15|br_1': { date: '2026-01-15', branchId: 'br_1', staffData: { st_1: { sales: 5000 } }, updatedAt: 1000 },
+          '2026-12-31|br_1': { date: '2026-12-31', branchId: 'br_1', staffData: { st_1: { sales: 8000 } }, updatedAt: 2000 },
+          '2027-01-02|br_1': { date: '2027-01-02', branchId: 'br_1', staffData: { st_1: { sales: 6500 } }, updatedAt: 3000 },
+        },
+        yoyManualTotals: {
+          '2026-01|br_1': 0,
+          '2026-02|br_1': 9500,
+        },
+      },
+    },
+  });
+  assert.equal(push1.status, 200);
+  assert.ok(env.DB._partitions.has('month:2026-01'));
+  assert.ok(env.DB._partitions.has('month:2026-12'));
+  assert.ok(env.DB._partitions.has('month:2027-01'));
+
+  // 2) Send null tombstone for 2026-01|br_1
+  const push2 = await reqJson(env, '/api/sync', {
+    method: 'POST',
+    token: adminToken,
+    body: {
+      payload: {
+        branches: [{ id: 'br_1', name: 'الرياض' }],
+        staff: [{ id: 'st_1', name: 'سالم', branchId: 'br_1' }],
+        yoyManualTotals: {
+          '2026-01|br_1': null,
+          '2026-02|br_1': 9500,
+        },
+      },
+    },
+  });
+  assert.equal(push2.status, 200);
+
+  // 3) Pull full state — all 2026 + 2027 daily records present, deleted key GONE forever
+  const pull = await reqJson(env, '/api/sync', { method: 'GET', token: adminToken });
+  assert.equal(pull.status, 200);
+  assert.equal(pull.data.data.daily['2026-01-15|br_1'].staffData.st_1.sales, 5000);
+  assert.equal(pull.data.data.daily['2026-12-31|br_1'].staffData.st_1.sales, 8000);
+  assert.equal(pull.data.data.daily['2027-01-02|br_1'].staffData.st_1.sales, 6500);
+  assert.equal(Object.prototype.hasOwnProperty.call(pull.data.data.yoyManualTotals, '2026-01|br_1'), false);
+  assert.equal(pull.data.data.yoyManualTotals['2026-02|br_1'], 9500);
 });

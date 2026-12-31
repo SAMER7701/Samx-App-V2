@@ -8832,6 +8832,67 @@ html.light .yoy-inline-input {
   color: #0f172a;
 }
 
+.yoy-cell-wrap {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+}
+
+.yoy-cell-wrap .yoy-cell-btn {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.yoy-restore-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 5px;
+  border-radius: 6px;
+  border: 1px solid rgba(212, 168, 75, 0.35);
+  background: rgba(212, 168, 75, 0.08);
+  color: #e6c074;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.yoy-restore-btn:hover,
+.yoy-restore-btn:focus-visible {
+  background: rgba(212, 168, 75, 0.2);
+  border-color: rgba(212, 168, 75, 0.65);
+  outline: none;
+}
+
+.yoy-restore-btn.is-mobile {
+  margin-top: 4px;
+  width: auto;
+  height: 24px;
+  padding: 0 8px;
+  gap: 4px;
+  font-size: 10.5px;
+}
+
+html.light .yoy-restore-btn {
+  border-color: rgba(180, 132, 36, 0.4);
+  background: rgba(212, 168, 75, 0.12);
+  color: #926311;
+}
+
+html.light .yoy-restore-btn:hover,
+html.light .yoy-restore-btn:focus-visible {
+  background: rgba(212, 168, 75, 0.24);
+  border-color: rgba(180, 132, 36, 0.7);
+}
+
 /* ========================================================================
    ⭐ v25.3.12: نافذة التنبيه الداخلية للرسائل الطويلة ومتعددة الأسطر
    ======================================================================== */

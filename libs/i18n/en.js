@@ -592,6 +592,7 @@
     'yoy.compare.editHint': 'Tap any number in the year columns to edit inline',
     'yoy.compare.clickToEdit': 'Click to edit inline',
     'yoy.compare.manualBadge': 'Edited',
+    'yoy.compare.restoreDaily': 'Restore from daily',
     'yoy.compare.saved': 'Monthly value saved & comparison updated ✅',
     'yoy.compare.cleared': 'Monthly value restored from daily sales ↩️',
     'yoy.compare.invalidNumber': 'Please enter a valid non-negative number ⚠️',

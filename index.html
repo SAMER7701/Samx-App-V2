@@ -73,8 +73,8 @@
 <!-- ⭐ v23.13: خط رمز الريال السعودي مضمّن كـ base64 — يعمل بدون إنترنت وعلى كافة الهواتف (iOS / Android) -->
 <link rel="stylesheet" href="libs/saudi-riyal-font.css">
 
-<!-- ⭐ v25.5.0: أنماط التطبيق المحدثة -->
-<link href="styles.css?v=25.5.0" rel="stylesheet">
+<!-- ⭐ v25.5.1: أنماط التطبيق المحدثة -->
+<link href="styles.css?v=25.5.1" rel="stylesheet">
 <!-- Vue 3 -->
 <script src="libs/vue.global.prod.js"></script>
 <!-- Chart.js -->
@@ -3292,7 +3292,7 @@
                 <div class="sic-title-text">
                   <div class="sic-title-row">
                     <h3 class="sic-heading">{{ t('sic.title') }}</h3>
-                    <span class="sic-version-tag tabular-num">v25.5.0</span>
+                    <span class="sic-version-tag tabular-num">v25.5.1</span>
                   </div>
                   <p class="sic-subtitle">{{ t('sic.subtitle') }}</p>
                 </div>
@@ -5201,7 +5201,7 @@
                 <tbody>
                   <tr v-for="m in yoyMonthlyComparison" :key="m.monthNum">
                     <td class="samx-cell-strong">{{ m.monthName }}</td>
-                    <td class="yoy-editable-td">
+                    <td class="yoy-editable-td" :data-testid="'yoy-cell-curr-' + m.monthNum">
                       <input
                         v-if="canEditYoY && isYoYEditing(yoyYear, m.monthNum)"
                         ref="yoyInlineInput"
@@ -5216,21 +5216,31 @@
                         @keydown.esc.prevent="cancelYoYEdit"
                         @blur="commitYoYEdit"
                       >
-                      <button
-                        v-else-if="canEditYoY"
-                        type="button"
-                        class="yoy-cell-btn yoy-cell-btn-current"
-                        :class="{ 'is-manual': m.currentManual }"
-                        :title="m.currentManual ? t('yoy.compare.manualBadge') + ' — ' + t('yoy.compare.clickToEdit') : t('yoy.compare.clickToEdit')"
-                        @click="startYoYEdit(yoyYear, m.monthNum, m.current)"
-                      >
-                        <span class="yoy-cell-val tabular-num">{{ formatSAR(m.current) }}</span>
-                        <span v-if="m.currentManual" class="yoy-manual-dot" aria-hidden="true"></span>
-                        <span class="yoy-edit-icon" aria-hidden="true">✎</span>
-                      </button>
+                      <div v-else-if="canEditYoY" class="yoy-cell-wrap">
+                        <button
+                          type="button"
+                          class="yoy-cell-btn yoy-cell-btn-current"
+                          :class="{ 'is-manual': m.currentManual }"
+                          :title="m.currentManual ? t('yoy.compare.manualBadge') + ' — ' + t('yoy.compare.clickToEdit') : t('yoy.compare.clickToEdit')"
+                          @click="startYoYEdit(yoyYear, m.monthNum, m.current)"
+                        >
+                          <span class="yoy-cell-val tabular-num">{{ formatSAR(m.current) }}</span>
+                          <span v-if="m.currentManual" class="yoy-manual-dot" aria-hidden="true"></span>
+                          <span class="yoy-edit-icon" aria-hidden="true">✎</span>
+                        </button>
+                        <button
+                          v-if="m.currentManual"
+                          type="button"
+                          class="yoy-restore-btn"
+                          :data-testid="'yoy-restore-curr-' + m.monthNum"
+                          :title="t('yoy.compare.restoreDaily')"
+                          :aria-label="t('yoy.compare.restoreDaily') + ' - ' + m.monthName + ' ' + yoyYear"
+                          @click.stop="resetYoYManualTotal(yoyYear, m.monthNum)"
+                        >↩</button>
+                      </div>
                       <span v-else class="yoy-cell-readonly tabular-num">{{ formatSAR(m.current) }}</span>
                     </td>
-                    <td class="yoy-editable-td">
+                    <td class="yoy-editable-td" :data-testid="'yoy-cell-prev-' + m.monthNum">
                       <input
                         v-if="canEditYoY && isYoYEditing(yoyYear - 1, m.monthNum)"
                         ref="yoyInlineInput"
@@ -5245,18 +5255,28 @@
                         @keydown.esc.prevent="cancelYoYEdit"
                         @blur="commitYoYEdit"
                       >
-                      <button
-                        v-else-if="canEditYoY"
-                        type="button"
-                        class="yoy-cell-btn yoy-cell-btn-previous"
-                        :class="{ 'is-manual': m.previousManual }"
-                        :title="m.previousManual ? t('yoy.compare.manualBadge') + ' — ' + t('yoy.compare.clickToEdit') : t('yoy.compare.clickToEdit')"
-                        @click="startYoYEdit(yoyYear - 1, m.monthNum, m.previous)"
-                      >
-                        <span class="yoy-cell-val tabular-num">{{ formatSAR(m.previous) }}</span>
-                        <span v-if="m.previousManual" class="yoy-manual-dot" aria-hidden="true"></span>
-                        <span class="yoy-edit-icon" aria-hidden="true">✎</span>
-                      </button>
+                      <div v-else-if="canEditYoY" class="yoy-cell-wrap">
+                        <button
+                          type="button"
+                          class="yoy-cell-btn yoy-cell-btn-previous"
+                          :class="{ 'is-manual': m.previousManual }"
+                          :title="m.previousManual ? t('yoy.compare.manualBadge') + ' — ' + t('yoy.compare.clickToEdit') : t('yoy.compare.clickToEdit')"
+                          @click="startYoYEdit(yoyYear - 1, m.monthNum, m.previous)"
+                        >
+                          <span class="yoy-cell-val tabular-num">{{ formatSAR(m.previous) }}</span>
+                          <span v-if="m.previousManual" class="yoy-manual-dot" aria-hidden="true"></span>
+                          <span class="yoy-edit-icon" aria-hidden="true">✎</span>
+                        </button>
+                        <button
+                          v-if="m.previousManual"
+                          type="button"
+                          class="yoy-restore-btn"
+                          :data-testid="'yoy-restore-prev-' + m.monthNum"
+                          :title="t('yoy.compare.restoreDaily')"
+                          :aria-label="t('yoy.compare.restoreDaily') + ' - ' + m.monthName + ' ' + (yoyYear - 1)"
+                          @click.stop="resetYoYManualTotal(yoyYear - 1, m.monthNum)"
+                        >↩</button>
+                      </div>
                       <span v-else class="yoy-cell-readonly text-muted tabular-num">{{ formatSAR(m.previous) }}</span>
                     </td>
                     <td class="signed-num samx-cell-bold" :class="m.diff >= 0 ? 'text-ok' : 'text-danger'">{{ m.diff >= 0 ? '+' : '' }}{{ formatSAR(m.diff) }}</td>
@@ -5294,11 +5314,19 @@
                       @keydown.esc.prevent="cancelYoYEdit"
                       @blur="commitYoYEdit"
                     >
-                    <button v-else-if="canEditYoY" type="button" class="yoy-cell-btn yoy-cell-btn-current" @click="startYoYEdit(yoyYear, m.monthNum, m.current)">
+                    <button v-else-if="canEditYoY" type="button" class="yoy-cell-btn yoy-cell-btn-current" :class="{ 'is-manual': m.currentManual }" @click="startYoYEdit(yoyYear, m.monthNum, m.current)">
                       <span class="tabular-num">{{ formatSAR(m.current) }}</span>
+                      <span v-if="m.currentManual" class="yoy-manual-dot" aria-hidden="true"></span>
                       <span class="yoy-edit-icon" aria-hidden="true">✎</span>
                     </button>
                     <strong v-else class="samx-mc-val tabular-num">{{ formatSAR(m.current) }}</strong>
+                    <button
+                      v-if="canEditYoY && m.currentManual && !isYoYEditing(yoyYear, m.monthNum)"
+                      type="button"
+                      class="yoy-restore-btn is-mobile"
+                      :aria-label="t('yoy.compare.restoreDaily') + ' - ' + m.monthName + ' ' + yoyYear"
+                      @click.stop="resetYoYManualTotal(yoyYear, m.monthNum)"
+                    >↩ {{ t('yoy.compare.restoreDaily') }}</button>
                   </div>
                   <div class="samx-mc-stat">
                     <span class="samx-mc-lbl">{{ yoyYear - 1 }}</span>
@@ -5314,11 +5342,19 @@
                       @keydown.esc.prevent="cancelYoYEdit"
                       @blur="commitYoYEdit"
                     >
-                    <button v-else-if="canEditYoY" type="button" class="yoy-cell-btn yoy-cell-btn-previous" @click="startYoYEdit(yoyYear - 1, m.monthNum, m.previous)">
+                    <button v-else-if="canEditYoY" type="button" class="yoy-cell-btn yoy-cell-btn-previous" :class="{ 'is-manual': m.previousManual }" @click="startYoYEdit(yoyYear - 1, m.monthNum, m.previous)">
                       <span class="tabular-num">{{ formatSAR(m.previous) }}</span>
+                      <span v-if="m.previousManual" class="yoy-manual-dot" aria-hidden="true"></span>
                       <span class="yoy-edit-icon" aria-hidden="true">✎</span>
                     </button>
                     <strong v-else class="samx-mc-val text-muted tabular-num">{{ formatSAR(m.previous) }}</strong>
+                    <button
+                      v-if="canEditYoY && m.previousManual && !isYoYEditing(yoyYear - 1, m.monthNum)"
+                      type="button"
+                      class="yoy-restore-btn is-mobile"
+                      :aria-label="t('yoy.compare.restoreDaily') + ' - ' + m.monthName + ' ' + (yoyYear - 1)"
+                      @click.stop="resetYoYManualTotal(yoyYear - 1, m.monthNum)"
+                    >↩ {{ t('yoy.compare.restoreDaily') }}</button>
                   </div>
                 </div>
                 <div class="samx-mc-foot">
@@ -11069,8 +11105,8 @@
   </section>
 </div>
 
-<script src="libs/stats-engine.js?v=25.5.0"></script>
-<script src="app.js?v=25.5.0"></script>
+<script src="libs/stats-engine.js?v=25.5.1"></script>
+<script src="app.js?v=25.5.1"></script>
 <script>
 // v19: تحديث شاشة التحميل بالهوية المخصصة
 (function() {
