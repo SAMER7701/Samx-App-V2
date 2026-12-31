@@ -20,7 +20,7 @@ const readCliArg = (flag) => {
 };
 const PORT = Number(readCliArg('--port') || process.env.PORT) || 3000;
 const HOST = readCliArg('--host') || process.env.HOST || '0.0.0.0';
-const SERVER_VERSION = '25.4.19';
+const SERVER_VERSION = '25.4.20';
 const SESSION_TTL_DEFAULT_MS = 24 * 60 * 60 * 1000;
 const SESSION_TTL_REMEMBER_MS = 30 * 24 * 60 * 60 * 1000;
 const PBKDF2_ITERATIONS = 100000;
@@ -1677,6 +1677,8 @@ const POS_OCR_SYSTEM_INSTRUCTION = [
 const POS_OCR_USER_PROMPT = 'Extract reportDate, branchNetSales, and the performers rows (name, upt, atv, netSales) from this POS report screenshot.';
 
 const POS_OCR_DEFAULT_MODELS = ['gemini-helium', 'gemini-3.5-flash-lite'];
+const POS_OCR_TIMEOUT_MS = 12000;
+const POS_OCR_RETRYABLE_STATUSES = new Set([400, 404, 429, 500, 502, 503, 504]);
 
 function scrubPosOcrSecret(msg, apiKey) {
   let out = String(msg || '').replace(/[\r\n]+/g, ' ').trim();
@@ -1699,14 +1701,10 @@ function toPosOcrErrorReason(status) {
 }
 
 function shouldFallbackPosOcrModel(status, safeMessage) {
-  if (status === 404) return true;
-  if (status === 400) {
-    if (/api[_\s-]?key|key[_\s-]?invalid|invalid.*key|permission/i.test(safeMessage)) {
-      return false;
-    }
-    return true;
+  if (status === 400 && /api[_\s-]?key|key[_\s-]?invalid|invalid.*key|permission/i.test(safeMessage)) {
+    return false;
   }
-  return false;
+  return POS_OCR_RETRYABLE_STATUSES.has(Number(status));
 }
 
 function stripJsonCodeFences(text) {
@@ -1839,8 +1837,9 @@ app.post('/api/pos-ocr', async (req, res) => {
     for (let i = 0; i < modelCandidates.length; i++) {
       const model = modelCandidates[i];
       const hasNext = i < modelCandidates.length - 1;
+      let timer = null;
       try {
-        const interaction = await ai.interactions.create({
+        const reqParams = {
           model,
           system_instruction: POS_OCR_SYSTEM_INSTRUCTION,
           input: [
@@ -1852,7 +1851,21 @@ app.post('/api/pos-ocr', async (req, res) => {
             mime_type: 'application/json',
           },
           store: false,
-        });
+        };
+        if (model === 'gemini-helium' || model === 'gemini-3.5-flash-lite') {
+          reqParams.generation_config = { thinking_level: 'minimal' };
+        }
+        const interaction = await Promise.race([
+          ai.interactions.create(reqParams),
+          new Promise((_, reject) => {
+            timer = setTimeout(() => {
+              const timeoutErr = new Error(`Request timed out after ${POS_OCR_TIMEOUT_MS}ms`);
+              timeoutErr.name = 'TimeoutError';
+              timeoutErr.status = 504;
+              reject(timeoutErr);
+            }, POS_OCR_TIMEOUT_MS);
+          }),
+        ]);
 
         const outText = stripJsonCodeFences(interaction?.output_text || '');
         if (!outText) {
@@ -1881,15 +1894,23 @@ app.post('/api/pos-ocr', async (req, res) => {
         const data = sanitizePosOcrResult(parsed);
         return res.status(200).json({ success: true, data });
       } catch (err) {
-        const statusNum = Number(err?.status || err?.statusCode || err?.code || 0);
-        const safeMsg = scrubPosOcrSecret(err?.message || 'Upstream request failed', apiKey);
-        const reason = statusNum === 429 || /quota|rate.?limit|resource_exhausted/i.test(safeMsg)
-          ? 'UPSTREAM_429'
-          : (statusNum > 0 ? toPosOcrErrorReason(statusNum) : 'NETWORK_ERROR');
+        const isTimeout = Boolean(err?.name === 'AbortError' || err?.name === 'TimeoutError');
+        const statusNum = isTimeout ? 504 : Number(err?.status || err?.statusCode || err?.code || 0);
+        const safeMsg = isTimeout
+          ? `Request timed out after ${POS_OCR_TIMEOUT_MS}ms`
+          : scrubPosOcrSecret(err?.message || 'Upstream request failed', apiKey);
+        const isQuota = !isTimeout && (statusNum === 429 || /quota|rate.?limit|resource_exhausted/i.test(safeMsg));
+        const reason = isTimeout
+          ? 'UPSTREAM_TIMEOUT'
+          : (isQuota ? 'UPSTREAM_429' : (statusNum > 0 ? toPosOcrErrorReason(statusNum) : 'NETWORK_ERROR'));
+        const effectiveStatus = isQuota ? 429 : statusNum;
         lastReason = reason;
-        lastStatus = reason === 'UPSTREAM_429' ? 429 : (statusNum || 503);
-        console.error('[pos-ocr]', { model, status: statusNum || 0, message: safeMsg });
+        lastStatus = effectiveStatus || 503;
+        console.error('[pos-ocr]', { model, status: effectiveStatus || 0, message: safeMsg });
 
+        if (hasNext && (isTimeout || shouldFallbackPosOcrModel(effectiveStatus, safeMsg))) {
+          continue;
+        }
         if (reason === 'UPSTREAM_429') {
           return res.status(429).json({
             success: false,
@@ -1898,23 +1919,22 @@ app.post('/api/pos-ocr', async (req, res) => {
             error: 'POS OCR quota exceeded',
           });
         }
-        if (hasNext && shouldFallbackPosOcrModel(statusNum, safeMsg)) {
-          continue;
-        }
         return res.status(503).json({
           success: false,
           code: 'OCR_UNAVAILABLE',
           reason,
           error: 'POS OCR service temporarily unavailable',
         });
+      } finally {
+        if (timer) clearTimeout(timer);
       }
     }
 
     return res.status(lastStatus === 429 ? 429 : 503).json({
       success: false,
-      code: 'OCR_UNAVAILABLE',
-      reason: lastReason,
-      error: 'POS OCR service temporarily unavailable',
+      code: lastStatus === 429 ? 'OCR_QUOTA_EXCEEDED' : 'OCR_UNAVAILABLE',
+      reason: lastStatus === 429 ? 'UPSTREAM_429' : lastReason,
+      error: lastStatus === 429 ? 'POS OCR quota exceeded' : 'POS OCR service temporarily unavailable',
     });
   } catch (e) {
     const safeMsg = scrubPosOcrSecret(e?.message || 'Unexpected error', process.env.GEMINI_API_KEY || '');

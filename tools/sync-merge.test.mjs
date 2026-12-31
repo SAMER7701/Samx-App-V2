@@ -119,19 +119,20 @@ async function login(env, username, password) {
   return res.data.token;
 }
 
-test('all 6 files share unified version 25.4.19', () => {
+test('all 6 files share unified version 25.4.20', () => {
   const root = path.resolve(import.meta.dirname, '..');
   const read = (f) => fs.readFileSync(path.join(root, f), 'utf8');
 
-  assert.equal(JSON.parse(read('package.json')).version, '25.4.19');
-  assert.match(read('app.js'), /const APP_VERSION = '25\.4\.19';/);
-  assert.match(read('worker.js'), /const WORKER_VERSION = '25\.4\.19';/);
-  assert.match(read('server.js'), /const SERVER_VERSION = '25\.4\.19';/);
-  assert.match(read('service-worker.js'), /const CACHE_VERSION = 'samx-v25\.4\.19';/);
+  assert.equal(JSON.parse(read('package.json')).version, '25.4.20');
+  assert.match(read('app.js'), /const APP_VERSION = '25\.4\.20';/);
+  assert.match(read('worker.js'), /const WORKER_VERSION = '25\.4\.20';/);
+  assert.match(read('server.js'), /const SERVER_VERSION = '25\.4\.20';/);
+  assert.match(read('service-worker.js'), /const CACHE_VERSION = 'samx-v25\.4\.20';/);
   const html = read('index.html');
-  assert.match(html, /styles\.css\?v=25\.4\.19/);
-  assert.match(html, /stats-engine\.js\?v=25\.4\.19/);
-  assert.match(html, /app\.js\?v=25\.4\.19/);
+  assert.match(html, /styles\.css\?v=25\.4\.20/);
+  assert.match(html, /stats-engine\.js\?v=25\.4\.20/);
+  assert.match(html, /app\.js\?v=25\.4\.20/);
+  assert.doesNotMatch(html, /\?v=25\.4\.19\b/);
   assert.doesNotMatch(html, /\?v=25\.4\.18\b/);
   assert.doesNotMatch(html, /\?v=25\.4\.17\b/);
   assert.doesNotMatch(html, /\?v=25\.4\.16\b/);
@@ -1331,7 +1332,7 @@ test('v25.4.18 /api/pos-ocr enforces auth, RBAC, MIME validation, graceful 503, 
   assert.equal(afterPull.data.data.daily['2026-12-28|br_1'].externalReturnNote, 'مرتجع فرع جدة');
 });
 
-test('v25.4.19 worker /api/pos-ocr strips data URL prefix, omits responseSchema, falls back across models, scrubs secrets, and returns reason codes', async () => {
+test('v25.4.20 worker /api/pos-ocr strips data URL prefix, disables thinking on 2.5 models, falls back on 404/400/429/5xx/timeout, scrubs secrets, and returns reason codes', async () => {
   const fakeKey = 'AIzaSyFakeTestSecretKey1234567890';
   const env = createEnv();
   env.GEMINI_API_KEY = fakeKey;
@@ -1346,15 +1347,15 @@ test('v25.4.19 worker /api/pos-ocr strips data URL prefix, omits responseSchema,
   console.error = (...args) => logs.push(args);
 
   try {
-    // A) Fallback chain: 404 -> 400 (model error) -> 200 (fenced JSON)
+    // A) Fallback chain: gemini-2.5-flash (503) -> gemini-2.5-flash-lite (429) -> gemini-2.0-flash (200 fenced JSON)
     globalThis.fetch = async (url, opts) => {
       const payload = JSON.parse(opts.body);
-      calls.push({ url: String(url), payload });
+      calls.push({ url: String(url), payload, hasSignal: opts.signal instanceof AbortSignal });
       if (calls.length === 1) {
-        return new Response(JSON.stringify({ error: { message: 'models/gemini-2.5-flash is not found' } }), { status: 404 });
+        return new Response(JSON.stringify({ error: { message: 'Model overloaded' } }), { status: 503 });
       }
       if (calls.length === 2) {
-        return new Response(JSON.stringify({ error: { message: 'Unsupported model configuration' } }), { status: 400 });
+        return new Response(JSON.stringify({ error: { message: 'Quota exceeded' } }), { status: 429 });
       }
       return new Response(JSON.stringify({
         candidates: [{
@@ -1378,9 +1379,13 @@ test('v25.4.19 worker /api/pos-ocr strips data URL prefix, omits responseSchema,
     assert.equal(okRes.data.data.performers.length, 1);
     assert.equal(calls.length, 3);
     assert.match(calls[0].url, /models\/gemini-2\.5-flash:generateContent/);
-    assert.match(calls[1].url, /models\/gemini-2\.0-flash:generateContent/);
-    assert.match(calls[2].url, /models\/gemini-flash-latest:generateContent/);
+    assert.match(calls[1].url, /models\/gemini-2\.5-flash-lite:generateContent/);
+    assert.match(calls[2].url, /models\/gemini-2\.0-flash:generateContent/);
+    assert.deepEqual(calls[0].payload.generationConfig.thinkingConfig, { thinkingBudget: 0 });
+    assert.deepEqual(calls[1].payload.generationConfig.thinkingConfig, { thinkingBudget: 0 });
+    assert.equal('thinkingConfig' in calls[2].payload.generationConfig, false);
     for (const c of calls) {
+      assert.equal(c.hasSignal, true);
       assert.equal(c.payload.contents[0].parts[0].inlineData.data, tinyJpegB64);
       assert.ok(!c.payload.contents[0].parts[0].inlineData.data.startsWith('data:'));
       assert.equal(c.payload.generationConfig.responseMimeType, 'application/json');
@@ -1388,11 +1393,28 @@ test('v25.4.19 worker /api/pos-ocr strips data URL prefix, omits responseSchema,
       assert.equal('responseSchema' in c.payload.generationConfig, false);
     }
 
-    // B) 400 API_KEY_INVALID stops immediately without retrying all 3 models, and scrubs key
+    // B) AbortError timeout falls back across models and returns 503 UPSTREAM_TIMEOUT when all time out
+    calls.length = 0;
+    globalThis.fetch = async (url) => {
+      calls.push(String(url));
+      const err = new Error('The operation was aborted');
+      err.name = 'AbortError';
+      throw err;
+    };
+    const timeoutRes = await reqJson(env, '/api/pos-ocr', {
+      method: 'POST',
+      token: adminToken,
+      body: { imageBase64: dataUrl, mimeType: 'image/jpeg' },
+    });
+    assert.equal(timeoutRes.status, 503);
+    assert.equal(timeoutRes.data.reason, 'UPSTREAM_TIMEOUT');
+    assert.equal(calls.length, 3);
+
+    // C) 400 API_KEY_INVALID stops immediately without retrying all 3 models, and scrubs key
     calls.length = 0;
     logs.length = 0;
-    globalThis.fetch = async (url, opts) => {
-      calls.push({ url: String(url), payload: JSON.parse(opts.body) });
+    globalThis.fetch = async (url) => {
+      calls.push(String(url));
       return new Response(JSON.stringify({ error: { message: `API key not valid: ${fakeKey}` } }), { status: 400 });
     };
     const badKeyRes = await reqJson(env, '/api/pos-ocr', {
@@ -1406,9 +1428,13 @@ test('v25.4.19 worker /api/pos-ocr strips data URL prefix, omits responseSchema,
     assert.ok(!JSON.stringify(badKeyRes.data).includes(fakeKey));
     assert.ok(!JSON.stringify(logs).includes(fakeKey));
 
-    // C) 403 => 503 UPSTREAM_403
+    // D) 403 => 503 UPSTREAM_403 (no fallback)
+    calls.length = 0;
     logs.length = 0;
-    globalThis.fetch = async () => new Response(JSON.stringify({ error: { message: `Permission denied for ${fakeKey}` } }), { status: 403 });
+    globalThis.fetch = async (url) => {
+      calls.push(String(url));
+      return new Response(JSON.stringify({ error: { message: `Permission denied for ${fakeKey}` } }), { status: 403 });
+    };
     const forbiddenRes = await reqJson(env, '/api/pos-ocr', {
       method: 'POST',
       token: adminToken,
@@ -1416,10 +1442,15 @@ test('v25.4.19 worker /api/pos-ocr strips data URL prefix, omits responseSchema,
     });
     assert.equal(forbiddenRes.status, 503);
     assert.equal(forbiddenRes.data.reason, 'UPSTREAM_403');
+    assert.equal(calls.length, 1);
     assert.ok(!JSON.stringify(logs).includes(fakeKey));
 
-    // D) 429 => 429 UPSTREAM_429
-    globalThis.fetch = async () => new Response(JSON.stringify({ error: { message: 'Quota exceeded' } }), { status: 429 });
+    // E) All 429 => tries all 3 models and returns 429 UPSTREAM_429
+    calls.length = 0;
+    globalThis.fetch = async (url) => {
+      calls.push(String(url));
+      return new Response(JSON.stringify({ error: { message: 'Quota exceeded' } }), { status: 429 });
+    };
     const quotaRes = await reqJson(env, '/api/pos-ocr', {
       method: 'POST',
       token: adminToken,
@@ -1427,8 +1458,25 @@ test('v25.4.19 worker /api/pos-ocr strips data URL prefix, omits responseSchema,
     });
     assert.equal(quotaRes.status, 429);
     assert.equal(quotaRes.data.reason, 'UPSTREAM_429');
+    assert.equal(calls.length, 3);
 
-    // E) Invalid JSON => 422 PARSE_ERROR
+    // F) Transient 500 -> 502 -> 504 returns 503 UPSTREAM_504 after trying all 3 models
+    calls.length = 0;
+    globalThis.fetch = async (url) => {
+      calls.push(String(url));
+      const statuses = [500, 502, 504];
+      return new Response(JSON.stringify({ error: { message: 'Transient upstream error' } }), { status: statuses[calls.length - 1] });
+    };
+    const transientRes = await reqJson(env, '/api/pos-ocr', {
+      method: 'POST',
+      token: adminToken,
+      body: { imageBase64: dataUrl, mimeType: 'image/jpeg' },
+    });
+    assert.equal(transientRes.status, 503);
+    assert.equal(transientRes.data.reason, 'UPSTREAM_504');
+    assert.equal(calls.length, 3);
+
+    // G) Invalid JSON => 422 PARSE_ERROR
     globalThis.fetch = async () => new Response(JSON.stringify({
       candidates: [{ content: { parts: [{ text: 'not valid json {' }] } }],
     }), { status: 200 });
