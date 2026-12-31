@@ -119,21 +119,23 @@ async function login(env, username, password) {
   return res.data.token;
 }
 
-test('all 6 files share unified version 25.4.20', () => {
+test('all 6 files share unified version 25.4.21', () => {
   const root = path.resolve(import.meta.dirname, '..');
   const read = (f) => fs.readFileSync(path.join(root, f), 'utf8');
 
-  assert.equal(JSON.parse(read('package.json')).version, '25.4.20');
-  assert.match(read('app.js'), /const APP_VERSION = '25\.4\.20';/);
-  assert.match(read('worker.js'), /const WORKER_VERSION = '25\.4\.20';/);
-  assert.match(read('server.js'), /const SERVER_VERSION = '25\.4\.20';/);
-  assert.match(read('service-worker.js'), /const CACHE_VERSION = 'samx-v25\.4\.20';/);
+  assert.equal(JSON.parse(read('package.json')).version, '25.4.21');
+  assert.match(read('app.js'), /const APP_VERSION = '25\.4\.21';/);
+  assert.match(read('worker.js'), /const WORKER_VERSION = '25\.4\.21';/);
+  assert.match(read('server.js'), /const SERVER_VERSION = '25\.4\.21';/);
+  assert.match(read('service-worker.js'), /const CACHE_VERSION = 'samx-v25\.4\.21';/);
+  assert.doesNotMatch(read('worker.js'), /gemini-2\.0-flash/);
+  assert.doesNotMatch(read('server.js'), /gemini-2\.0-flash/);
   const html = read('index.html');
-  assert.match(html, /styles\.css\?v=25\.4\.20/);
-  assert.match(html, /stats-engine\.js\?v=25\.4\.20/);
-  assert.match(html, /app\.js\?v=25\.4\.20/);
+  assert.match(html, /styles\.css\?v=25\.4\.21/);
+  assert.match(html, /stats-engine\.js\?v=25\.4\.21/);
+  assert.match(html, /app\.js\?v=25\.4\.21/);
+  assert.doesNotMatch(html, /\?v=25\.4\.20\b/);
   assert.doesNotMatch(html, /\?v=25\.4\.19\b/);
-  assert.doesNotMatch(html, /\?v=25\.4\.18\b/);
   assert.doesNotMatch(html, /\?v=25\.4\.17\b/);
   assert.doesNotMatch(html, /\?v=25\.4\.16\b/);
   assert.doesNotMatch(html, /\?v=25\.4\.15\b/);
@@ -1332,7 +1334,7 @@ test('v25.4.18 /api/pos-ocr enforces auth, RBAC, MIME validation, graceful 503, 
   assert.equal(afterPull.data.data.daily['2026-12-28|br_1'].externalReturnNote, 'مرتجع فرع جدة');
 });
 
-test('v25.4.20 worker /api/pos-ocr strips data URL prefix, disables thinking on 2.5 models, falls back on 404/400/429/5xx/timeout, scrubs secrets, and returns reason codes', async () => {
+test('v25.4.21 worker /api/pos-ocr retries 2.5-flash once on 503, falls back across active v1beta models without 2.0-flash, scopes thinkingBudget:0 to 2.5-flash*, scrubs secrets, and returns safe attempts on error', async () => {
   const fakeKey = 'AIzaSyFakeTestSecretKey1234567890';
   const env = createEnv();
   env.GEMINI_API_KEY = fakeKey;
@@ -1342,20 +1344,26 @@ test('v25.4.20 worker /api/pos-ocr strips data URL prefix, disables thinking on 
 
   const origFetch = globalThis.fetch;
   const origConsoleError = console.error;
+  const origSetTimeout = globalThis.setTimeout;
   const calls = [];
   const logs = [];
   console.error = (...args) => logs.push(args);
+  // Skip real 1000ms wait while preserving abort timer semantics for unit test speed
+  globalThis.setTimeout = (fn, ms, ...args) => origSetTimeout(fn, ms === 1000 ? 1 : ms, ...args);
 
   try {
-    // A) Fallback chain: gemini-2.5-flash (503) -> gemini-2.5-flash-lite (429) -> gemini-2.0-flash (200 fenced JSON)
+    // A) 2.5-flash (503) -> retry 2.5-flash (503) -> 2.5-flash-lite (429) -> flash-latest (404) -> 2.5-pro (200 fenced JSON)
     globalThis.fetch = async (url, opts) => {
       const payload = JSON.parse(opts.body);
       calls.push({ url: String(url), payload, hasSignal: opts.signal instanceof AbortSignal });
-      if (calls.length === 1) {
+      if (calls.length === 1 || calls.length === 2) {
         return new Response(JSON.stringify({ error: { message: 'Model overloaded' } }), { status: 503 });
       }
-      if (calls.length === 2) {
+      if (calls.length === 3) {
         return new Response(JSON.stringify({ error: { message: 'Quota exceeded' } }), { status: 429 });
+      }
+      if (calls.length === 4) {
+        return new Response(JSON.stringify({ error: { message: 'Not found' } }), { status: 404 });
       }
       return new Response(JSON.stringify({
         candidates: [{
@@ -1375,15 +1383,20 @@ test('v25.4.20 worker /api/pos-ocr strips data URL prefix, disables thinking on 
     });
     assert.equal(okRes.status, 200);
     assert.equal(okRes.data.success, true);
+    assert.equal('attempts' in okRes.data, false);
     assert.equal(okRes.data.data.branchNetSales, 1500);
     assert.equal(okRes.data.data.performers.length, 1);
-    assert.equal(calls.length, 3);
+    assert.equal(calls.length, 5);
     assert.match(calls[0].url, /models\/gemini-2\.5-flash:generateContent/);
-    assert.match(calls[1].url, /models\/gemini-2\.5-flash-lite:generateContent/);
-    assert.match(calls[2].url, /models\/gemini-2\.0-flash:generateContent/);
+    assert.match(calls[1].url, /models\/gemini-2\.5-flash:generateContent/);
+    assert.match(calls[2].url, /models\/gemini-2\.5-flash-lite:generateContent/);
+    assert.match(calls[3].url, /models\/gemini-flash-latest:generateContent/);
+    assert.match(calls[4].url, /models\/gemini-2\.5-pro:generateContent/);
     assert.deepEqual(calls[0].payload.generationConfig.thinkingConfig, { thinkingBudget: 0 });
     assert.deepEqual(calls[1].payload.generationConfig.thinkingConfig, { thinkingBudget: 0 });
-    assert.equal('thinkingConfig' in calls[2].payload.generationConfig, false);
+    assert.deepEqual(calls[2].payload.generationConfig.thinkingConfig, { thinkingBudget: 0 });
+    assert.equal('thinkingConfig' in calls[3].payload.generationConfig, false);
+    assert.equal('thinkingConfig' in calls[4].payload.generationConfig, false);
     for (const c of calls) {
       assert.equal(c.hasSignal, true);
       assert.equal(c.payload.contents[0].parts[0].inlineData.data, tinyJpegB64);
@@ -1393,7 +1406,7 @@ test('v25.4.20 worker /api/pos-ocr strips data URL prefix, disables thinking on 
       assert.equal('responseSchema' in c.payload.generationConfig, false);
     }
 
-    // B) AbortError timeout falls back across models and returns 503 UPSTREAM_TIMEOUT when all time out
+    // B) AbortError timeout falls back across all 4 models and returns safe attempts
     calls.length = 0;
     globalThis.fetch = async (url) => {
       calls.push(String(url));
@@ -1408,9 +1421,15 @@ test('v25.4.20 worker /api/pos-ocr strips data URL prefix, disables thinking on 
     });
     assert.equal(timeoutRes.status, 503);
     assert.equal(timeoutRes.data.reason, 'UPSTREAM_TIMEOUT');
-    assert.equal(calls.length, 3);
+    assert.deepEqual(timeoutRes.data.attempts, [
+      'gemini-2.5-flash:timeout',
+      'gemini-2.5-flash-lite:timeout',
+      'gemini-flash-latest:timeout',
+      'gemini-2.5-pro:timeout',
+    ]);
+    assert.equal(calls.length, 4);
 
-    // C) 400 API_KEY_INVALID stops immediately without retrying all 3 models, and scrubs key
+    // C) 400 API_KEY_INVALID stops immediately without retrying, scrubs key, and includes attempts
     calls.length = 0;
     logs.length = 0;
     globalThis.fetch = async (url) => {
@@ -1424,6 +1443,7 @@ test('v25.4.20 worker /api/pos-ocr strips data URL prefix, disables thinking on 
     });
     assert.equal(badKeyRes.status, 503);
     assert.equal(badKeyRes.data.reason, 'UPSTREAM_400');
+    assert.deepEqual(badKeyRes.data.attempts, ['gemini-2.5-flash:400']);
     assert.equal(calls.length, 1);
     assert.ok(!JSON.stringify(badKeyRes.data).includes(fakeKey));
     assert.ok(!JSON.stringify(logs).includes(fakeKey));
@@ -1442,10 +1462,32 @@ test('v25.4.20 worker /api/pos-ocr strips data URL prefix, disables thinking on 
     });
     assert.equal(forbiddenRes.status, 503);
     assert.equal(forbiddenRes.data.reason, 'UPSTREAM_403');
+    assert.deepEqual(forbiddenRes.data.attempts, ['gemini-2.5-flash:403']);
     assert.equal(calls.length, 1);
     assert.ok(!JSON.stringify(logs).includes(fakeKey));
 
-    // E) All 429 => tries all 3 models and returns 429 UPSTREAM_429
+    // E) All 503 -> retries 2.5-flash once, then tries remaining 3 models, returns exact attempts
+    calls.length = 0;
+    globalThis.fetch = async (url) => {
+      calls.push(String(url));
+      return new Response(JSON.stringify({ error: { message: 'Overloaded' } }), { status: 503 });
+    };
+    const busyRes = await reqJson(env, '/api/pos-ocr', {
+      method: 'POST',
+      token: adminToken,
+      body: { imageBase64: dataUrl, mimeType: 'image/jpeg' },
+    });
+    assert.equal(busyRes.status, 503);
+    assert.equal(busyRes.data.reason, 'UPSTREAM_503');
+    assert.deepEqual(busyRes.data.attempts, [
+      'gemini-2.5-flash:503',
+      'gemini-2.5-flash:503',
+      'gemini-2.5-flash-lite:503',
+      'gemini-flash-latest:503',
+      'gemini-2.5-pro:503',
+    ]);
+
+    // F) All 429 => tries all 4 models and returns 429 UPSTREAM_429
     calls.length = 0;
     globalThis.fetch = async (url) => {
       calls.push(String(url));
@@ -1458,25 +1500,14 @@ test('v25.4.20 worker /api/pos-ocr strips data URL prefix, disables thinking on 
     });
     assert.equal(quotaRes.status, 429);
     assert.equal(quotaRes.data.reason, 'UPSTREAM_429');
-    assert.equal(calls.length, 3);
+    assert.deepEqual(quotaRes.data.attempts, [
+      'gemini-2.5-flash:429',
+      'gemini-2.5-flash-lite:429',
+      'gemini-flash-latest:429',
+      'gemini-2.5-pro:429',
+    ]);
 
-    // F) Transient 500 -> 502 -> 504 returns 503 UPSTREAM_504 after trying all 3 models
-    calls.length = 0;
-    globalThis.fetch = async (url) => {
-      calls.push(String(url));
-      const statuses = [500, 502, 504];
-      return new Response(JSON.stringify({ error: { message: 'Transient upstream error' } }), { status: statuses[calls.length - 1] });
-    };
-    const transientRes = await reqJson(env, '/api/pos-ocr', {
-      method: 'POST',
-      token: adminToken,
-      body: { imageBase64: dataUrl, mimeType: 'image/jpeg' },
-    });
-    assert.equal(transientRes.status, 503);
-    assert.equal(transientRes.data.reason, 'UPSTREAM_504');
-    assert.equal(calls.length, 3);
-
-    // G) Invalid JSON => 422 PARSE_ERROR
+    // G) Invalid JSON => 422 PARSE_ERROR with attempts
     globalThis.fetch = async () => new Response(JSON.stringify({
       candidates: [{ content: { parts: [{ text: 'not valid json {' }] } }],
     }), { status: 200 });
@@ -1487,9 +1518,11 @@ test('v25.4.20 worker /api/pos-ocr strips data URL prefix, disables thinking on 
     });
     assert.equal(parseRes.status, 422);
     assert.equal(parseRes.data.reason, 'PARSE_ERROR');
+    assert.deepEqual(parseRes.data.attempts, ['gemini-2.5-flash:parse_error']);
   } finally {
     globalThis.fetch = origFetch;
     console.error = origConsoleError;
+    globalThis.setTimeout = origSetTimeout;
   }
 });
 

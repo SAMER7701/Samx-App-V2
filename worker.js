@@ -3,10 +3,10 @@
 //  المالك: Smeer.S.A | المطور: SAMX Team
 //  © 2026 SAMX - جميع الحقوق محفوظة
 //  يدمج تقديم الأصول الثابتة (Static Assets) مع نقاط المصادقة والمزامنة وتصدير الصور والاستيراد الذكي (/api/auth/login, /api/auth/refresh, /api/sync, /api/health, /api/export-image, /api/pos-ocr)
-//  إصدار: v25.4.20 — توسيع سلسلة بدائل نماذج POS OCR وإضافة مهلة 12ث وتعطيل التفكير لنماذج 2.5
+//  إصدار: v25.4.21 — تحديث قائمة نماذج POS OCR النشطة وإعادة محاولة 503 وإضافة مصفوفة attempts
 // ================================================================
 
-const WORKER_VERSION = '25.4.20';
+const WORKER_VERSION = '25.4.21';
 const MAX_POS_OCR_BASE64_CHARS = 4000000;
 const POS_OCR_ALLOWED_MIMES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 const MAX_EXPORT_IMAGE_DATA_CHARS = 4500000;
@@ -740,8 +740,9 @@ const POS_OCR_SYSTEM_INSTRUCTION = [
 
 const POS_OCR_USER_PROMPT = 'Extract reportDate, branchNetSales, and the performers rows (name, upt, atv, netSales) from this POS report screenshot.';
 
-const POS_OCR_DEFAULT_MODELS = ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash'];
+const POS_OCR_DEFAULT_MODELS = ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-flash-latest', 'gemini-2.5-pro'];
 const POS_OCR_TIMEOUT_MS = 12000;
+const POS_OCR_503_RETRY_DELAY_MS = 1000;
 const POS_OCR_RETRYABLE_STATUSES = new Set([400, 404, 429, 500, 502, 503, 504]);
 
 function scrubPosOcrSecret(msg, apiKey) {
@@ -918,115 +919,136 @@ async function handlePosOcr(request, env) {
 
   let lastReason = 'UPSTREAM_ERROR';
   let lastStatus = 503;
+  const attempts = [];
 
   for (let i = 0; i < modelCandidates.length; i++) {
     const model = modelCandidates[i];
     const hasNext = i < modelCandidates.length - 1;
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), POS_OCR_TIMEOUT_MS);
-    try {
-      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
-      const generationConfig = {
-        responseMimeType: 'application/json',
-        temperature: 0.1,
-      };
-      if (/^gemini-2\.5-/i.test(model)) {
-        generationConfig.thinkingConfig = { thinkingBudget: 0 };
-      }
-      const apiRes = await fetch(endpoint, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-goog-api-key': apiKey,
-        },
-        signal: controller.signal,
-        body: JSON.stringify({
-          systemInstruction: { parts: [{ text: POS_OCR_SYSTEM_INSTRUCTION }] },
-          contents: [{
-            role: 'user',
-            parts: [
-              { inlineData: { mimeType, data: cleanBase64 } },
-              { text: POS_OCR_USER_PROMPT },
-            ],
-          }],
-          generationConfig,
-        }),
-      });
+    const maxTries = model === 'gemini-2.5-flash' ? 2 : 1;
 
-      if (!apiRes.ok) {
-        const rawErr = await apiRes.text().catch(() => '');
-        const safeMsg = extractUpstreamErrorMessage(rawErr, apiKey);
-        const reason = toPosOcrErrorReason(apiRes.status);
-        lastReason = reason;
-        lastStatus = apiRes.status;
-        console.error('[pos-ocr]', { model, status: apiRes.status, message: safeMsg });
-
-        if (hasNext && shouldFallbackPosOcrModel(apiRes.status, safeMsg)) {
-          continue;
+    for (let tryIdx = 0; tryIdx < maxTries; tryIdx++) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), POS_OCR_TIMEOUT_MS);
+      try {
+        const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+        const generationConfig = {
+          responseMimeType: 'application/json',
+          temperature: 0.1,
+        };
+        // Only disable thinking budget on 2.5 Flash family (2.5 Pro rejects thinkingBudget: 0)
+        if (/^gemini-2\.5-flash/i.test(model)) {
+          generationConfig.thinkingConfig = { thinkingBudget: 0 };
         }
-        if (apiRes.status === 429) {
+        const apiRes = await fetch(endpoint, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-goog-api-key': apiKey,
+          },
+          signal: controller.signal,
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: POS_OCR_SYSTEM_INSTRUCTION }] },
+            contents: [{
+              role: 'user',
+              parts: [
+                { inlineData: { mimeType, data: cleanBase64 } },
+                { text: POS_OCR_USER_PROMPT },
+              ],
+            }],
+            generationConfig,
+          }),
+        });
+
+        if (!apiRes.ok) {
+          const rawErr = await apiRes.text().catch(() => '');
+          const safeMsg = extractUpstreamErrorMessage(rawErr, apiKey);
+          const reason = toPosOcrErrorReason(apiRes.status);
+          lastReason = reason;
+          lastStatus = apiRes.status;
+          attempts.push(`${model}:${apiRes.status}`);
+          console.error('[pos-ocr]', { model, status: apiRes.status, message: safeMsg, attempt: tryIdx + 1 });
+
+          // Quick single retry on gemini-2.5-flash 503 congestion before falling back
+          if (apiRes.status === 503 && model === 'gemini-2.5-flash' && tryIdx === 0) {
+            await new Promise(resolve => setTimeout(resolve, POS_OCR_503_RETRY_DELAY_MS));
+            continue;
+          }
+          if (hasNext && shouldFallbackPosOcrModel(apiRes.status, safeMsg)) {
+            break;
+          }
+          if (apiRes.status === 429) {
+            return new Response(JSON.stringify({
+              success: false,
+              code: 'OCR_QUOTA_EXCEEDED',
+              reason: 'UPSTREAM_429',
+              attempts,
+              error: 'POS OCR quota exceeded',
+            }), { status: 429, headers });
+          }
           return new Response(JSON.stringify({
             success: false,
-            code: 'OCR_QUOTA_EXCEEDED',
-            reason: 'UPSTREAM_429',
-            error: 'POS OCR quota exceeded',
-          }), { status: 429, headers });
+            code: 'OCR_UNAVAILABLE',
+            reason,
+            attempts,
+            error: 'POS OCR service temporarily unavailable',
+          }), { status: 503, headers });
+        }
+
+        const apiJson = await apiRes.json();
+        const rawOutText = apiJson?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+        const outText = stripJsonCodeFences(rawOutText);
+        if (!outText) {
+          attempts.push(`${model}:empty`);
+          console.error('[pos-ocr]', { model, status: apiRes.status, message: 'Empty candidate text' });
+          return new Response(JSON.stringify({
+            success: false,
+            code: 'OCR_EMPTY_RESULT',
+            reason: 'EMPTY_RESULT',
+            attempts,
+            error: 'Could not extract data from the image',
+          }), { status: 422, headers });
+        }
+
+        let parsed;
+        try {
+          parsed = JSON.parse(outText);
+        } catch (e) {
+          attempts.push(`${model}:parse_error`);
+          console.error('[pos-ocr]', { model, status: apiRes.status, message: 'JSON parse error' });
+          return new Response(JSON.stringify({
+            success: false,
+            code: 'OCR_PARSE_ERROR',
+            reason: 'PARSE_ERROR',
+            attempts,
+            error: 'Could not parse OCR response',
+          }), { status: 422, headers });
+        }
+
+        attempts.push(`${model}:200`);
+        const data = sanitizePosOcrResult(parsed);
+        return new Response(JSON.stringify({ success: true, data }), { status: 200, headers });
+      } catch (e) {
+        const isTimeout = Boolean(controller.signal.aborted || e?.name === 'AbortError' || e?.name === 'TimeoutError');
+        const safeMsg = isTimeout
+          ? `Request timed out after ${POS_OCR_TIMEOUT_MS}ms`
+          : scrubPosOcrSecret(e?.message || 'Network error', apiKey);
+        lastReason = isTimeout ? 'UPSTREAM_TIMEOUT' : 'NETWORK_ERROR';
+        lastStatus = isTimeout ? 504 : 0;
+        attempts.push(`${model}:${isTimeout ? 'timeout' : 'network_error'}`);
+        console.error('[pos-ocr]', { model, status: lastStatus, message: safeMsg, attempt: tryIdx + 1 });
+        if (isTimeout && hasNext) {
+          break;
         }
         return new Response(JSON.stringify({
           success: false,
           code: 'OCR_UNAVAILABLE',
-          reason,
+          reason: lastReason,
+          attempts,
           error: 'POS OCR service temporarily unavailable',
         }), { status: 503, headers });
+      } finally {
+        clearTimeout(timer);
       }
-
-      const apiJson = await apiRes.json();
-      const rawOutText = apiJson?.candidates?.[0]?.content?.parts?.[0]?.text || '';
-      const outText = stripJsonCodeFences(rawOutText);
-      if (!outText) {
-        console.error('[pos-ocr]', { model, status: apiRes.status, message: 'Empty candidate text' });
-        return new Response(JSON.stringify({
-          success: false,
-          code: 'OCR_EMPTY_RESULT',
-          reason: 'EMPTY_RESULT',
-          error: 'Could not extract data from the image',
-        }), { status: 422, headers });
-      }
-
-      let parsed;
-      try {
-        parsed = JSON.parse(outText);
-      } catch (e) {
-        console.error('[pos-ocr]', { model, status: apiRes.status, message: 'JSON parse error' });
-        return new Response(JSON.stringify({
-          success: false,
-          code: 'OCR_PARSE_ERROR',
-          reason: 'PARSE_ERROR',
-          error: 'Could not parse OCR response',
-        }), { status: 422, headers });
-      }
-
-      const data = sanitizePosOcrResult(parsed);
-      return new Response(JSON.stringify({ success: true, data }), { status: 200, headers });
-    } catch (e) {
-      const isTimeout = Boolean(controller.signal.aborted || e?.name === 'AbortError' || e?.name === 'TimeoutError');
-      const safeMsg = isTimeout
-        ? `Request timed out after ${POS_OCR_TIMEOUT_MS}ms`
-        : scrubPosOcrSecret(e?.message || 'Network error', apiKey);
-      lastReason = isTimeout ? 'UPSTREAM_TIMEOUT' : 'NETWORK_ERROR';
-      lastStatus = isTimeout ? 504 : 0;
-      console.error('[pos-ocr]', { model, status: lastStatus, message: safeMsg });
-      if (isTimeout && hasNext) {
-        continue;
-      }
-      return new Response(JSON.stringify({
-        success: false,
-        code: 'OCR_UNAVAILABLE',
-        reason: lastReason,
-        error: 'POS OCR service temporarily unavailable',
-      }), { status: 503, headers });
-    } finally {
-      clearTimeout(timer);
     }
   }
 
@@ -1034,6 +1056,7 @@ async function handlePosOcr(request, env) {
     success: false,
     code: lastStatus === 429 ? 'OCR_QUOTA_EXCEEDED' : 'OCR_UNAVAILABLE',
     reason: lastStatus === 429 ? 'UPSTREAM_429' : lastReason,
+    attempts,
     error: lastStatus === 429 ? 'POS OCR quota exceeded' : 'POS OCR service temporarily unavailable',
   }), { status: lastStatus === 429 ? 429 : 503, headers });
 }
