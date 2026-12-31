@@ -1,10 +1,10 @@
 // ================================================================
-//  SAMX v25.6.0 — app.js
+//  SAMX v25.7.0 — app.js
 //  المالك: Smeer.S.A | المطور: SAMX Team
 //  © 2026 SAMX - جميع الحقوق محفوظة
 // ================================================================
 
-const APP_VERSION = '25.6.0';
+const APP_VERSION = '25.7.0';
 const APP_NAME = 'SAMX';
 
 // ⭐ v25.4.13: دالة حسابية نقية لخطة إقفال التارجت الشهري (تمنع القسمة على صفر)
@@ -242,7 +242,7 @@ function reconcilePosOcrDiff(branchNetSales, performers) {
 //  (In-App Interactive Living Operations Guide — 4 Tabs + Contextual Help)
 // ================================================================
 const SAMX_HELP_CENTER = Object.freeze({
-  version: '25.6.0',
+  version: '25.7.0',
   quickKeywords: Object.freeze({
     ar: ['كاشير', 'صورة', 'قص', 'مرتجع', 'راحة', 'فروع أخرى', 'واتساب', 'ATV', 'UPT', 'تارجت', 'صلاحية', 'تحديث'],
     en: ['POS', 'crop', 'return', 'off day', 'other branch', 'WhatsApp', 'ATV', 'UPT', 'target', 'role', 'update']
@@ -1104,6 +1104,538 @@ function buildYoYSparklineMeta(values, width = 76, height = 22, pad = 3) {
   };
 }
 
+// ================================================================
+//  ⭐ v25.7.0: محرك الذكاء الإحصائي الفوري (#yoy — المرحلة الثانية)
+//  دوال نقية 100% محلية (0ms) بدون أي استدعاء API خارجي أو تعديل لقاعدة البيانات
+// ================================================================
+const YOY_NOTE_MAX_LEN = 120;
+const YOY_ANOMALY_THRESHOLD_PCT = 20;
+const YOY_WHATIF_MIN = -20;
+const YOY_WHATIF_MAX = 30;
+
+function sanitizeYoYNoteText(val) {
+  if (val === null || val === undefined) return '';
+  return String(val).replace(/\s+/g, ' ').trim().slice(0, YOY_NOTE_MAX_LEN);
+}
+
+function mergeYoYNotesWithTombstones(localMap, cloudMap) {
+  const merged = {};
+  if (localMap && typeof localMap === 'object') {
+    for (const [k, v] of Object.entries(localMap)) {
+      if (v === null) {
+        merged[k] = null;
+      } else if (v !== undefined) {
+        const clean = sanitizeYoYNoteText(v);
+        if (clean) merged[k] = clean;
+      }
+    }
+  }
+  if (cloudMap && typeof cloudMap === 'object') {
+    for (const [k, v] of Object.entries(cloudMap)) {
+      if (v === null) {
+        delete merged[k];
+      } else if (merged[k] === null) {
+        // الإبقاء على إشارة المسح المحلية المعلّقة لحين تأكيد رفعها إلى السحابة
+      } else if (v !== undefined) {
+        const clean = sanitizeYoYNoteText(v);
+        if (clean) merged[k] = clean;
+      }
+    }
+  }
+  return merged;
+}
+
+function computeYoYSeasonalityForecast(monthlyRows, opts = {}) {
+  const rows = Array.isArray(monthlyRows) ? monthlyRows : [];
+  const currentYear = Number(opts.currentCalYear) || new Date().getFullYear();
+  const baseYear = Number(opts.baseYear) || (currentYear - 1);
+  const cutoffMonth = Math.min(12, Math.max(1, Number(opts.cutoffMonth) || 1));
+  const cutoffDay = Math.max(1, Number(opts.cutoffDay) || 1);
+  const ytdCurrent = Math.max(0, Number(opts.ytdCurrent) || 0);
+  const ytdBase = Math.max(0, Number(opts.ytdBase) || 0);
+  const rawWhatIf = Number(opts.whatIfPct) || 0;
+  const whatIfPct = Math.min(YOY_WHATIF_MAX, Math.max(YOY_WHATIF_MIN, rawWhatIf));
+  const selectedYears = Array.isArray(opts.selectedYears) ? opts.selectedYears.map(Number) : [currentYear, baseYear];
+
+  const histYears = Array.from(new Set(selectedYears.filter(y => Number.isInteger(y) && y < currentYear)))
+    .sort((a, b) => b - a);
+  const validHistYears = [];
+  const weightSumByMonth = {};
+  for (let m = 1; m <= 12; m++) weightSumByMonth[m] = 0;
+
+  for (const y of histYears) {
+    const yearTotal = rows.reduce((s, r) => s + Math.max(0, Number(r.valuesByYear?.[y]) || 0), 0);
+    if (yearTotal <= 0) continue;
+    validHistYears.push(y);
+    for (let m = 1; m <= 12; m++) {
+      const row = rows.find(r => r.monthNum === m);
+      const val = Math.max(0, Number(row?.valuesByYear?.[y]) || 0);
+      weightSumByMonth[m] += val / yearTotal;
+    }
+  }
+
+  const weights = {};
+  const histCount = validHistYears.length;
+  for (let m = 1; m <= 12; m++) {
+    weights[m] = histCount > 0 ? (weightSumByMonth[m] / histCount) : (1 / 12);
+  }
+
+  const baseFullTotal = rows.reduce((s, r) => s + Math.max(0, Number(r.valuesByYear?.[baseYear]) || 0), 0);
+  const daysInCutoffMonth = getYoYDaysInMonth(currentYear, cutoffMonth);
+  const cutoffMonthElapsedFrac = Math.min(1, cutoffDay / daysInCutoffMonth);
+
+  let completedWeight = 0;
+  for (let m = 1; m < cutoffMonth; m++) completedWeight += weights[m];
+  completedWeight += weights[cutoffMonth] * cutoffMonthElapsedFrac;
+  const remainingWeight = Math.max(0, 1 - completedWeight);
+
+  // ربط الأثر الموسمي بتاريخ السنة الأساسية مع احترام متوسط أوزان السنوات التاريخية المتاحة
+  const baseCompletedApprox = ytdBase > 0
+    ? Math.min(baseFullTotal, ytdBase)
+    : baseFullTotal * completedWeight;
+  const baseRemaining = Math.max(0, baseFullTotal - baseCompletedApprox);
+
+  let histAnnualAvg = baseFullTotal;
+  if (histCount > 1) {
+    const sumAnnual = validHistYears.reduce((acc, y) => acc + rows.reduce((s, r) => s + Math.max(0, Number(r.valuesByYear?.[y]) || 0), 0), 0);
+    histAnnualAvg = sumAnnual / histCount;
+  }
+
+  let paceRatio = 1;
+  if (ytdBase > 0) {
+    paceRatio = ytdCurrent / ytdBase;
+  } else if (completedWeight > 0 && histAnnualAvg > 0 && ytdCurrent > 0) {
+    paceRatio = ytdCurrent / (histAnnualAvg * completedWeight);
+  }
+
+  const seasonalBaselineRemaining = histCount > 1
+    ? (baseRemaining * 0.65 + (histAnnualAvg * remainingWeight) * 0.35)
+    : baseRemaining;
+
+  const hasForecast = (baseFullTotal > 0 || ytdCurrent > 0) && (validHistYears.length > 0 || ytdCurrent > 0);
+  const whatIfFactor = 1 + (whatIfPct / 100);
+  const projectedRemaining = hasForecast
+    ? Math.max(0, seasonalBaselineRemaining * paceRatio * whatIfFactor)
+    : 0;
+  const projectedTotal = ytdCurrent + projectedRemaining;
+  const projectedDiff = projectedTotal - baseFullTotal;
+  const projectedGrowth = baseFullTotal > 0 ? (projectedDiff / baseFullTotal) * 100 : 0;
+
+  return {
+    currentYear,
+    baseYear,
+    ytdCurrent,
+    ytdBase,
+    baseFullTotal,
+    baseRemaining,
+    historicalYearsUsed: validHistYears,
+    completedWeight,
+    remainingWeight,
+    weights,
+    paceRatio,
+    whatIfPct,
+    projectedRemaining,
+    projectedTotal,
+    projectedDiff,
+    projectedGrowth,
+    hasForecast,
+  };
+}
+
+function computeYoYRunRateToBeat(opts = {}) {
+  const refDate = opts.refDate instanceof Date && !isNaN(opts.refDate.getTime()) ? opts.refDate : new Date();
+  const year = refDate.getFullYear();
+  const month = refDate.getMonth() + 1;
+  const day = refDate.getDate();
+
+  const daysInMonth = getYoYDaysInMonth(year, month);
+  const monthRemDays = Math.max(0, daysInMonth - day);
+  const baseMonthTotal = Math.max(0, Number(opts.baseMonthTotal) || 0);
+  const currMonthSoFar = Math.max(0, Number(opts.currMonthSoFar) || 0);
+  const mTarget0 = baseMonthTotal;
+  const mTarget10 = baseMonthTotal * 1.1;
+
+  const endOfYear = new Date(year, 11, 31);
+  const startOfToday = new Date(year, refDate.getMonth(), day);
+  const yearRemDays = Math.max(0, Math.round((endOfYear - startOfToday) / 86400000));
+  const baseYearTotal = Math.max(0, Number(opts.baseYearTotal) || 0);
+  const ytdCurrent = Math.max(0, Number(opts.ytdCurrent) || 0);
+  const yTarget0 = baseYearTotal;
+  const yTarget10 = baseYearTotal * 1.1;
+
+  const calcPace = (target, soFar, remDays) => {
+    const gap = Math.max(0, target - soFar);
+    if (gap <= 0) return { needed: 0, achieved: target > 0 };
+    if (remDays <= 0) return { needed: gap, achieved: false };
+    return { needed: gap / remDays, achieved: false };
+  };
+
+  const m0 = calcPace(mTarget0, currMonthSoFar, monthRemDays);
+  const m10 = calcPace(mTarget10, currMonthSoFar, monthRemDays);
+  const y0 = calcPace(yTarget0, ytdCurrent, yearRemDays);
+  const y10 = calcPace(yTarget10, ytdCurrent, yearRemDays);
+
+  return {
+    month: {
+      remainingDays: monthRemDays,
+      baseTarget: baseMonthTotal,
+      currentSoFar: currMonthSoFar,
+      target0: mTarget0,
+      target10: mTarget10,
+      needed0: m0.needed,
+      needed10: m10.needed,
+      alreadyBeat0: m0.achieved,
+      alreadyBeat10: m10.achieved,
+      hasBase: baseMonthTotal > 0,
+    },
+    year: {
+      remainingDays: yearRemDays,
+      baseTarget: baseYearTotal,
+      currentSoFar: ytdCurrent,
+      target0: yTarget0,
+      target10: yTarget10,
+      needed0: y0.needed,
+      needed10: y10.needed,
+      alreadyBeat0: y0.achieved,
+      alreadyBeat10: y10.achieved,
+      hasBase: baseYearTotal > 0,
+    },
+  };
+}
+
+function computeYoYMomentum(monthlyRows, currentCalYear, primaryYear, baseYear, refDate) {
+  const rows = Array.isArray(monthlyRows) ? monthlyRows : [];
+  const ref = refDate instanceof Date && !isNaN(refDate.getTime()) ? refDate : new Date();
+  const isCurrentPrimary = Number(primaryYear) === Number(currentCalYear);
+  const cutoffMonth = ref.getMonth() + 1;
+
+  // استبعاد الأشهر المستقبلية في السنة الجارية حتى لا تُشوّه متوسط الزخم
+  let eligible = rows.filter(r => {
+    const curr = Number(r.valuesByYear?.[primaryYear]) || 0;
+    const prev = Number(r.valuesByYear?.[baseYear]) || 0;
+    if (isCurrentPrimary && r.monthNum > cutoffMonth) return false;
+    if (isCurrentPrimary && r.monthNum === cutoffMonth && curr <= 0) return false;
+    return prev > 0 && curr > 0;
+  });
+
+  if (isCurrentPrimary) {
+    const completedOnly = eligible.filter(r => r.monthNum < cutoffMonth);
+    if (completedOnly.length >= 3) eligible = completedOnly;
+  }
+
+  if (eligible.length < 2) {
+    return { status: 'insufficient', recentGrowth: 0, overallGrowth: 0, delta: 0, monthsCount: eligible.length, recentMonths: [] };
+  }
+
+  const allCurr = eligible.reduce((s, r) => s + (Number(r.valuesByYear?.[primaryYear]) || 0), 0);
+  const allBase = eligible.reduce((s, r) => s + (Number(r.valuesByYear?.[baseYear]) || 0), 0);
+  const overallGrowth = allBase > 0 ? ((allCurr - allBase) / allBase) * 100 : 0;
+
+  const recentSlice = eligible.slice(-Math.min(3, eligible.length));
+  const recCurr = recentSlice.reduce((s, r) => s + (Number(r.valuesByYear?.[primaryYear]) || 0), 0);
+  const recBase = recentSlice.reduce((s, r) => s + (Number(r.valuesByYear?.[baseYear]) || 0), 0);
+  const recentGrowth = recBase > 0 ? ((recCurr - recBase) / recBase) * 100 : 0;
+  const delta = recentGrowth - overallGrowth;
+
+  let status = 'stable';
+  if (delta >= 3) status = 'accelerating';
+  else if (delta <= -3) status = 'slowing';
+
+  return {
+    status,
+    recentGrowth,
+    overallGrowth,
+    delta,
+    monthsCount: eligible.length,
+    recentMonths: recentSlice.map(r => r.monthNum),
+  };
+}
+
+function computeYoYCAGR(yearTotalsMap, selectedYears, currentCalYear) {
+  const years = Array.isArray(selectedYears) ? selectedYears.map(Number).filter(Number.isInteger) : [];
+  if (years.length < 3 || !yearTotalsMap || typeof yearTotalsMap !== 'object') {
+    return { available: false, reason: 'need3', value: 0, fromYear: null, toYear: null, span: 0, isFullYearsOnly: false };
+  }
+  const positiveYears = Array.from(new Set(years))
+    .filter(y => (Number(yearTotalsMap[y]) || 0) > 0)
+    .sort((a, b) => a - b);
+
+  if (positiveYears.length < 2) {
+    return { available: false, reason: 'insufficient', value: 0, fromYear: null, toYear: null, span: 0, isFullYearsOnly: false };
+  }
+
+  // تفضيل السنوات المكتملة عند وجود سنتين مكتملتين فأكثر لتجنّب تشويه التقدير بسبب السنة الجارية
+  const completedPositive = positiveYears.filter(y => y < Number(currentCalYear));
+  const useCompleted = completedPositive.length >= 2;
+  const pool = useCompleted ? completedPositive : positiveYears;
+  const fromYear = pool[0];
+  const toYear = pool[pool.length - 1];
+  const span = toYear - fromYear;
+  const startVal = Number(yearTotalsMap[fromYear]) || 0;
+  const endVal = Number(yearTotalsMap[toYear]) || 0;
+
+  if (span <= 0 || startVal <= 0 || endVal <= 0) {
+    return { available: false, reason: 'insufficient', value: 0, fromYear, toYear, span, isFullYearsOnly: useCompleted };
+  }
+
+  const value = (Math.pow(endVal / startVal, 1 / span) - 1) * 100;
+  return {
+    available: Number.isFinite(value),
+    reason: '',
+    value: Number.isFinite(value) ? value : 0,
+    fromYear,
+    toYear,
+    span,
+    startVal,
+    endVal,
+    isFullYearsOnly: useCompleted,
+  };
+}
+
+function computeYoYDriversAndAnomalies(monthlyRows, primaryYear, baseYear, currentCalYear, refDate, anomalyThreshold = YOY_ANOMALY_THRESHOLD_PCT) {
+  const rows = Array.isArray(monthlyRows) ? monthlyRows : [];
+  const ref = refDate instanceof Date && !isNaN(refDate.getTime()) ? refDate : new Date();
+  const isCurrentPrimary = Number(primaryYear) === Number(currentCalYear);
+  const cutoffMonth = ref.getMonth() + 1;
+
+  // استبعاد الأشهر المستقبلية الصفرية للسنة الجارية من محركات التراجع والتنبيهات
+  const comparable = rows.filter(r => {
+    const prev = Number(r.valuesByYear?.[baseYear]) || 0;
+    const curr = Number(r.valuesByYear?.[primaryYear]) || 0;
+    if (prev <= 0) return false;
+    if (isCurrentPrimary && r.monthNum > cutoffMonth && curr <= 0) return false;
+    if (isCurrentPrimary && r.monthNum === cutoffMonth && curr <= 0) return false;
+    return true;
+  }).map(r => {
+    const curr = Number(r.valuesByYear?.[primaryYear]) || 0;
+    const prev = Number(r.valuesByYear?.[baseYear]) || 0;
+    const diff = curr - prev;
+    const growth = prev > 0 ? (diff / prev) * 100 : 0;
+    return {
+      monthNum: r.monthNum,
+      monthName: r.monthName || String(r.monthNum),
+      current: curr,
+      previous: prev,
+      diff,
+      growth,
+    };
+  });
+
+  const completedComparable = isCurrentPrimary
+    ? comparable.filter(x => x.monthNum < cutoffMonth)
+    : comparable;
+  const topGrowth = comparable.filter(x => x.diff > 0).sort((a, b) => b.diff - a.diff).slice(0, 2);
+  const topDrop = completedComparable.filter(x => x.diff < 0).sort((a, b) => a.diff - b.diff).slice(0, 2);
+  const anomalyMonthSet = new Set(
+    completedComparable
+      .filter(x => Math.abs(x.growth) >= anomalyThreshold)
+      .map(x => x.monthNum)
+  );
+  const anomalies = completedComparable.filter(x => anomalyMonthSet.has(x.monthNum)).sort((a, b) => Math.abs(b.growth) - Math.abs(a.growth));
+
+  // الأشهر الذهبية من سنة الأساس المكتملة (أو سنة المقارنة إن لم تتوفر أساس)
+  const baseTotal = rows.reduce((s, r) => s + Math.max(0, Number(r.valuesByYear?.[baseYear]) || 0), 0);
+  const goldenYear = baseTotal > 0 ? Number(baseYear) : Number(primaryYear);
+  const goldenTotal = rows.reduce((s, r) => s + Math.max(0, Number(r.valuesByYear?.[goldenYear]) || 0), 0);
+  let goldenMonths = [];
+  let goldenSharePct = 0;
+  if (goldenTotal > 0) {
+    goldenMonths = rows
+      .map(r => ({
+        monthNum: r.monthNum,
+        monthName: r.monthName || String(r.monthNum),
+        value: Math.max(0, Number(r.valuesByYear?.[goldenYear]) || 0),
+        sharePct: (Math.max(0, Number(r.valuesByYear?.[goldenYear]) || 0) / goldenTotal) * 100,
+      }))
+      .filter(x => x.value > 0)
+      .sort((a, b) => b.value - a.value)
+      .slice(0, 3);
+    goldenSharePct = goldenMonths.reduce((s, x) => s + x.sharePct, 0);
+  }
+
+  return {
+    topGrowth,
+    topDrop,
+    anomalies,
+    anomalyMonthNums: Array.from(anomalyMonthSet),
+    goldenYear,
+    goldenMonths,
+    goldenSharePct,
+  };
+}
+
+function buildYoYExecutiveBrief(ctx) {
+  const {
+    lang = 'ar',
+    primaryYear,
+    baseYear,
+    ytd,
+    totalPrimary,
+    totalBase,
+    overallGrowth,
+    forecast,
+    momentum,
+    cagr,
+    drivers,
+    notesCount = 0,
+    fmt = (n) => Math.round(Number(n) || 0).toLocaleString('en-US'),
+  } = ctx || {};
+
+  const isEn = lang === 'en';
+  const lines = [];
+  const ltr = (s) => `\u200E${s}\u200E`;
+
+  if (ytd && ytd.hasBase) {
+    const absG = Math.abs(ytd.growth).toFixed(1);
+    const sign = ytd.diff >= 0 ? '+' : '-';
+    const absD = fmt(Math.abs(ytd.diff));
+    lines.push(
+      isEn
+        ? `YTD through ${ytd.dateLabel}: ${ytd.currentYear} stands at ${fmt(ytd.currentTotal)} vs ${fmt(ytd.baseTotal)} in ${ytd.baseYear} (${sign}${absD}, ${ytd.growth >= 0 ? 'up' : 'down'} ${absG}%).`
+        : `أداء نفس الفترة المنقضية حتى ${ytd.dateLabel}: سجّلت ${ytd.currentYear} نحو ${fmt(ytd.currentTotal)} مقابل ${fmt(ytd.baseTotal)} في ${ytd.baseYear} (${ytd.growth >= 0 ? 'نمو' : 'تراجع'} ${ltr(absG + '%')} بفارق ${ltr(sign + absD)}).`
+    );
+  } else if (totalBase > 0) {
+    const absG = Math.abs(overallGrowth).toFixed(1);
+    const diff = totalPrimary - totalBase;
+    lines.push(
+      isEn
+        ? `Full-year ${primaryYear} vs ${baseYear}: ${fmt(totalPrimary)} vs ${fmt(totalBase)} (${overallGrowth >= 0 ? 'up' : 'down'} ${absG}%, ${diff >= 0 ? '+' : '-'}${fmt(Math.abs(diff))}).`
+        : `إجمالي ${primaryYear} مقابل ${baseYear}: ${fmt(totalPrimary)} مقابل ${fmt(totalBase)} (${overallGrowth >= 0 ? 'نمو' : 'تراجع'} ${ltr(absG + '%')} بفارق ${ltr((diff >= 0 ? '+' : '-') + fmt(Math.abs(diff)))}).`
+    );
+  }
+
+  if (drivers) {
+    const g0 = drivers.topGrowth && drivers.topGrowth[0];
+    const d0 = drivers.topDrop && drivers.topDrop[0];
+    if (g0 && d0) {
+      lines.push(
+        isEn
+          ? `Key drivers: ${g0.monthName} led growth (+${fmt(g0.diff)}, +${g0.growth.toFixed(1)}%), while ${d0.monthName} caused the largest drag (-${fmt(Math.abs(d0.diff))}, ${d0.growth.toFixed(1)}%).`
+          : `أبرز المحرّكات: قاد ${g0.monthName} النمو (${ltr('+' + fmt(g0.diff))}، ${ltr('+' + g0.growth.toFixed(1) + '%')})، بينما مثّل ${d0.monthName} الفجوة الأكبر (${ltr('-' + fmt(Math.abs(d0.diff)))}، ${ltr(d0.growth.toFixed(1) + '%')}).`
+      );
+    } else if (g0) {
+      lines.push(
+        isEn
+          ? `Top growth driver: ${g0.monthName} contributed +${fmt(g0.diff)} (+${g0.growth.toFixed(1)}%) vs ${baseYear}.`
+          : `أكبر محرّك للنمو: شهر ${g0.monthName} بأثر ${ltr('+' + fmt(g0.diff))} (${ltr('+' + g0.growth.toFixed(1) + '%')}) مقارنة بسنة ${baseYear}.`
+      );
+    } else if (d0) {
+      lines.push(
+        isEn
+          ? `Largest gap: ${d0.monthName} dropped -${fmt(Math.abs(d0.diff))} (${d0.growth.toFixed(1)}%) vs ${baseYear}.`
+          : `أكبر فجوة تراجع: شهر ${d0.monthName} بانخفاض ${ltr('-' + fmt(Math.abs(d0.diff)))} (${ltr(d0.growth.toFixed(1) + '%')}) مقارنة بسنة ${baseYear}.`
+      );
+    }
+  }
+
+  if (forecast && forecast.hasForecast) {
+    const fSign = forecast.projectedGrowth >= 0 ? '+' : '-';
+    const wfNote = forecast.whatIfPct !== 0
+      ? (isEn ? ` (What-If ${forecast.whatIfPct > 0 ? '+' : ''}${forecast.whatIfPct}%)` : ` (محاكاة ${ltr((forecast.whatIfPct > 0 ? '+' : '') + forecast.whatIfPct + '%')})`)
+      : '';
+    lines.push(
+      isEn
+        ? `Seasonality-weighted forecast${wfNote}: projected close for ${forecast.currentYear} is ${fmt(forecast.projectedTotal)} (${fSign}${Math.abs(forecast.projectedGrowth).toFixed(1)}% vs ${forecast.baseYear}).`
+        : `التوقع الموسمي لنهاية ${forecast.currentYear}${wfNote}: إغلاق متوقع عند ${fmt(forecast.projectedTotal)} (${forecast.projectedGrowth >= 0 ? 'نمو' : 'تراجع'} ${ltr(Math.abs(forecast.projectedGrowth).toFixed(1) + '%')} مقابل ${forecast.baseYear}).`
+    );
+  } else if (cagr && cagr.available) {
+    lines.push(
+      isEn
+        ? `Multi-year pace (${cagr.fromYear}–${cagr.toYear}): CAGR stands at ${cagr.value >= 0 ? '+' : ''}${cagr.value.toFixed(1)}% per year.`
+        : `المسار متعدد السنوات (${ltr(cagr.fromYear + '–' + cagr.toYear)}): معدل النمو السنوي المركّب ${ltr((cagr.value >= 0 ? '+' : '') + cagr.value.toFixed(1) + '%')}.`
+    );
+  }
+
+  if (momentum && momentum.status !== 'insufficient') {
+    const statusMapAr = { accelerating: 'تسارع إيجابي', stable: 'مستقر', slowing: 'تباطؤ يحتاج تنشيط' };
+    const statusMapEn = { accelerating: 'Accelerating', stable: 'Stable', slowing: 'Slowing — Needs Push' };
+    const goldenBit = (drivers && drivers.goldenMonths && drivers.goldenMonths.length > 0)
+      ? (isEn
+        ? ` Top seasonal months (${drivers.goldenMonths.map(x => x.monthName).join(', ')}) generate ${drivers.goldenSharePct.toFixed(0)}% of ${drivers.goldenYear}.`
+        : ` وتشكّل الأشهر الذهبية (${drivers.goldenMonths.map(x => x.monthName).join('، ')}) نحو ${ltr(drivers.goldenSharePct.toFixed(0) + '%')} من مبيعات ${drivers.goldenYear}.`)
+      : '';
+    const noteBit = notesCount > 0
+      ? (isEn ? ` (${notesCount} operational note(s) attached).` : ` (${notesCount} ملاحظة تشغيلية موثّقة).`)
+      : '';
+    lines.push(
+      isEn
+        ? `Momentum is ${statusMapEn[momentum.status]} (last 3 active months ${momentum.recentGrowth >= 0 ? '+' : ''}${momentum.recentGrowth.toFixed(1)}% vs ${momentum.overallGrowth >= 0 ? '+' : ''}${momentum.overallGrowth.toFixed(1)}% avg).${goldenBit}${noteBit}`
+        : `مؤشر الزخم: ${statusMapAr[momentum.status]} (آخر 3 أشهر نشطة ${ltr((momentum.recentGrowth >= 0 ? '+' : '') + momentum.recentGrowth.toFixed(1) + '%')} مقابل متوسط ${ltr((momentum.overallGrowth >= 0 ? '+' : '') + momentum.overallGrowth.toFixed(1) + '%')}).${goldenBit}${noteBit}`
+    );
+  }
+
+  return lines.slice(0, 4);
+}
+
+function buildYoYWhatsAppSummary(meta) {
+  const {
+    lang = 'ar',
+    companyName = '',
+    appVersion = '',
+    branchName = '',
+    years = [],
+    primaryYear,
+    baseYear,
+    ytd,
+    totalPrimary,
+    totalBase,
+    overallGrowth,
+    briefLines = [],
+    notesList = [],
+    whatIfPct = 0,
+    fmt = (n) => Math.round(Number(n) || 0).toLocaleString('en-US'),
+    currencyLabel = 'ر.س',
+  } = meta || {};
+
+  const isEn = lang === 'en';
+  const lines = [];
+  lines.push(isEn ? `📊 *${companyName} — Executive YoY Report*` : `📊 *${companyName} — التقرير التنفيذي للمقارنة السنوية*`);
+  lines.push(isEn ? `Branch: ${branchName}` : `الفرع: ${branchName}`);
+  lines.push(isEn ? `Years: ${years.join(' · ')} (Base: ${baseYear})` : `السنوات: ${years.join(' · ')} (الأساس: ${baseYear})`);
+  if (whatIfPct !== 0) {
+    lines.push(isEn ? `What-If Scenario: ${whatIfPct > 0 ? '+' : ''}${whatIfPct}%` : `محاكاة الأشهر المتبقية: ${whatIfPct > 0 ? '+' : ''}${whatIfPct}%`);
+  }
+  lines.push('━━━━━━━━━━━━━━');
+
+  if (ytd && ytd.hasBase) {
+    lines.push(
+      isEn
+        ? `• *YTD (${ytd.dateLabel}):* ${fmt(ytd.currentTotal)} vs ${fmt(ytd.baseTotal)} ${currencyLabel} (${ytd.growth >= 0 ? '↑' : '↓'} ${Math.abs(ytd.growth).toFixed(1)}%)`
+        : `• *نفس الفترة (حتى ${ytd.dateLabel}):* ${fmt(ytd.currentTotal)} مقابل ${fmt(ytd.baseTotal)} ${currencyLabel} (${ytd.growth >= 0 ? '↑' : '↓'} ${Math.abs(ytd.growth).toFixed(1)}%)`
+    );
+  }
+  lines.push(
+    isEn
+      ? `• *${primaryYear} Total:* ${fmt(totalPrimary)} ${currencyLabel}`
+      : `• *إجمالي ${primaryYear}:* ${fmt(totalPrimary)} ${currencyLabel}`
+  );
+  lines.push(
+    isEn
+      ? `• *${baseYear} Base:* ${fmt(totalBase)} ${currencyLabel} (${overallGrowth >= 0 ? '↑' : '↓'} ${Math.abs(overallGrowth).toFixed(1)}%)`
+      : `• *إجمالي الأساس ${baseYear}:* ${fmt(totalBase)} ${currencyLabel} (${overallGrowth >= 0 ? '↑' : '↓'} ${Math.abs(overallGrowth).toFixed(1)}%)`
+  );
+
+  if (briefLines.length > 0) {
+    lines.push('');
+    lines.push(isEn ? '*Reading Between the Lines:*' : '*قراءة ما بين السطور:*');
+    briefLines.forEach(line => lines.push(`- ${line}`));
+  }
+
+  if (notesList.length > 0) {
+    lines.push('');
+    lines.push(isEn ? '*Operational Notes:*' : '*ملاحظات تشغيلية موثّقة:*');
+    notesList.slice(0, 8).forEach(item => {
+      lines.push(`- ${item.label}: ${item.text}`);
+    });
+  }
+
+  if (appVersion) {
+    lines.push('');
+    lines.push(`${companyName} · v${appVersion}`);
+  }
+  return lines.join('\n');
+}
+
 // ⭐ v25.3.3: استخراج الشهر القياسي (YYYY-MM) بدقة من أي صيغة تاريخ أو مفتاح
 function extractYearMonth(val) {
   if (val === null || val === undefined || val === '') return '';
@@ -1704,6 +2236,9 @@ const appInstance = createApp({
       yoyViewMode: 'monthly', // 'monthly' | 'quarterly'
       yoyBranchId: '',
       yoyManualTotals: {},
+      yoyNotes: {},
+      yoyAnalyticsExpanded: true,
+      yoyWhatIfPct: 0,
       yoyEditingCell: { year: null, monthNum: null },
       yoyEditingValue: '',
       yoyEditOriginalValue: 0,
@@ -1711,6 +2246,12 @@ const appInstance = createApp({
       showYoYAdjustModal: false,
       yoyAdjustYear: new Date().getFullYear() - 1,
       yoyAdjustDraft: {},
+      showYoYNoteModal: false,
+      yoyNoteMonthNum: 1,
+      yoyNoteYear: new Date().getFullYear(),
+      yoyNoteDraft: '',
+      showYoYReportModal: false,
+      isPrintingYoYReport: false,
       analyticsBranchId: '',
       analyticsRange: 7,
 
@@ -5498,6 +6039,28 @@ const appInstance = createApp({
         const sparkValues = chronologicalYears.map(y => valuesByYear[y] || 0);
         const sparkline = buildYoYSparklineMeta(sparkValues);
 
+        const isCurrentPrimary = Number(primaryYear) === refDate.getFullYear();
+        const cutoffMonth = refDate.getMonth() + 1;
+        const isFutureZeroMonth = isCurrentPrimary && m > cutoffMonth && curr <= 0;
+        const isAnomaly = hasBase && !isFutureZeroMonth && !(isCurrentPrimary && m === cutoffMonth && curr <= 0) && Math.abs(growth) >= YOY_ANOMALY_THRESHOLD_PCT;
+
+        const notesList = [];
+        for (const y of years) {
+          for (const bId of branchIds) {
+            const nt = this.getYoYNote(y, m, bId);
+            if (nt) {
+              const bObj = this.isYoYAllBranches ? (this.branches || []).find(b => b.id === bId) : null;
+              notesList.push({
+                year: y,
+                branchId: bId,
+                branchName: bObj ? bObj.name : '',
+                text: nt,
+              });
+            }
+          }
+        }
+        const primaryNote = notesList.length > 0 ? notesList[0].text : '';
+
         return {
           key: `m-${m}`,
           monthNum: m,
@@ -5515,8 +6078,12 @@ const appInstance = createApp({
           diff,
           growth,
           hasBase,
+          isAnomaly,
           heat,
           sparkline,
+          notesList,
+          primaryNote,
+          hasNote: notesList.length > 0,
           currentManual: !!manualByYear[primaryYear],
           previousManual: !!manualByYear[baseYear],
           currentCalc: calcByYear[primaryYear] || 0,
@@ -5703,6 +6270,127 @@ const appInstance = createApp({
           hasManual,
           effectiveVal: (manualVal !== null && (manualVal > 0 || snap.total <= 0)) ? manualVal : snap.total,
         };
+      });
+    },
+    yoyNotesSummaryList() {
+      const list = [];
+      const rows = this.yoyMonthlyComparison || [];
+      for (const r of rows) {
+        if (!Array.isArray(r.notesList) || !r.notesList.length) continue;
+        for (const n of r.notesList) {
+          const bSuffix = n.branchName ? ` · ${n.branchName}` : '';
+          list.push({
+            key: `${n.year}-${r.monthNum}-${n.branchId}`,
+            year: n.year,
+            monthNum: r.monthNum,
+            monthName: r.monthName,
+            branchName: n.branchName,
+            label: `${r.monthName} ${n.year}${bSuffix}`,
+            text: n.text,
+          });
+        }
+      }
+      return list;
+    },
+    yoyAnalytics() {
+      const rows = this.yoyMonthlyComparison || [];
+      if (!rows.length || !this.yoyTargetBranchIds.length) {
+        return {
+          forecast: null,
+          runRate: null,
+          momentum: { status: 'insufficient', recentGrowth: 0, overallGrowth: 0, delta: 0, monthsCount: 0, recentMonths: [] },
+          cagr: { available: false, reason: 'need3', value: 0, fromYear: null, toYear: null, span: 0, isFullYearsOnly: false },
+          drivers: { topGrowth: [], topDrop: [], anomalies: [], anomalyMonthNums: [], goldenYear: this.yoyEffectiveBaseYear, goldenMonths: [], goldenSharePct: 0 },
+          briefLines: [],
+        };
+      }
+      const refDate = new Date();
+      const currentCalYear = refDate.getFullYear();
+      const cutoffMonth = refDate.getMonth() + 1;
+      const cutoffDay = refDate.getDate();
+      const primaryYear = this.yoyPrimaryYear;
+      const baseYear = this.yoyEffectiveBaseYear;
+      const ytd = this.yoyYtdComparison;
+
+      const forecast = this.yoyHasCurrentCalendarYear
+        ? computeYoYSeasonalityForecast(rows, {
+            currentCalYear,
+            baseYear: (baseYear === currentCalYear) ? (this.yoyNormalizedYears.find(y => y !== currentCalYear) || baseYear) : baseYear,
+            selectedYears: this.yoyNormalizedYears,
+            cutoffMonth,
+            cutoffDay,
+            ytdCurrent: ytd ? ytd.currentTotal : 0,
+            ytdBase: ytd ? ytd.baseTotal : 0,
+            whatIfPct: this.yoyWhatIfPct,
+          })
+        : null;
+
+      let runRate = null;
+      if (this.yoyHasCurrentCalendarYear && ytd) {
+        const currMonthRow = rows.find(r => r.monthNum === cutoffMonth);
+        const baseMonthTotal = currMonthRow ? (currMonthRow.valuesByYear[ytd.baseYear] || 0) : 0;
+        const currMonthSoFar = currMonthRow ? (currMonthRow.valuesByYear[currentCalYear] || 0) : 0;
+        const baseYearTotal = this.yoyYearTotals[ytd.baseYear] || 0;
+        runRate = computeYoYRunRateToBeat({
+          refDate,
+          baseMonthTotal,
+          currMonthSoFar,
+          baseYearTotal,
+          ytdCurrent: ytd.currentTotal,
+        });
+      }
+
+      const momentum = computeYoYMomentum(rows, currentCalYear, primaryYear, baseYear, refDate);
+      const cagr = computeYoYCAGR(this.yoyYearTotals, this.yoyNormalizedYears, currentCalYear);
+      const drivers = computeYoYDriversAndAnomalies(rows, primaryYear, baseYear, currentCalYear, refDate, YOY_ANOMALY_THRESHOLD_PCT);
+      const notesCount = (this.yoyNotesSummaryList || []).length;
+
+      const briefLines = buildYoYExecutiveBrief({
+        lang: this.settings?.language === 'en' ? 'en' : 'ar',
+        primaryYear,
+        baseYear,
+        ytd,
+        totalPrimary: this.yoyTotalCurrent,
+        totalBase: this.yoyTotalPrevious,
+        overallGrowth: this.yoyGrowth,
+        forecast,
+        momentum,
+        cagr,
+        drivers,
+        notesCount,
+        fmt: (n) => this.formatNum(n),
+      });
+
+      return {
+        forecast,
+        runRate,
+        momentum,
+        cagr,
+        drivers,
+        briefLines,
+        generatedDate: localDateStr(refDate),
+      };
+    },
+    yoyWhatsAppText() {
+      const lang = this.settings?.language === 'en' ? 'en' : 'ar';
+      const currencyLabel = lang === 'en' ? 'SAR' : 'ر.س';
+      return buildYoYWhatsAppSummary({
+        lang,
+        companyName: this.activeCompanyName || APP_NAME,
+        appVersion: APP_VERSION,
+        branchName: this.yoyBranchDisplayName || '—',
+        years: this.yoyNormalizedYears,
+        primaryYear: this.yoyPrimaryYear,
+        baseYear: this.yoyEffectiveBaseYear,
+        ytd: this.yoyYtdComparison,
+        totalPrimary: this.yoyTotalCurrent,
+        totalBase: this.yoyTotalPrevious,
+        overallGrowth: this.yoyGrowth,
+        briefLines: this.yoyAnalytics?.briefLines || [],
+        notesList: this.yoyNotesSummaryList || [],
+        whatIfPct: this.yoyHasCurrentCalendarYear ? this.yoyWhatIfPct : 0,
+        fmt: (n) => this.formatNum(n),
+        currencyLabel,
       });
     },
 
@@ -6343,7 +7031,7 @@ const appInstance = createApp({
     monthlyMonth() { nextTick(() => this.renderMonthlyChart()); },
     monthlyDays: { handler() { nextTick(() => this.renderMonthlyChart()); }, deep: true },
     staffRowsComputed: { handler() { nextTick(() => this.renderStaffChart()); }, deep: true },
-    yoyBranchId() { this.cancelYoYEdit(); this.showYoYAdjustModal = false; nextTick(() => this.renderYoYChart()); },
+    yoyBranchId() { this.cancelYoYEdit(); this.showYoYAdjustModal = false; this.showYoYNoteModal = false; nextTick(() => this.renderYoYChart()); },
     yoyYear(val) {
       const y = Number(val) || new Date().getFullYear();
       this.yoySelectedYears = [y, y - 1];
@@ -8217,6 +8905,8 @@ const appInstance = createApp({
       if (viewName !== 'yoy') {
         this.cancelYoYEdit();
         this.showYoYAdjustModal = false;
+        this.showYoYNoteModal = false;
+        this.showYoYReportModal = false;
         this.safeDestroyChart('yoyChartInstance');
       }
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -8475,6 +9165,7 @@ const appInstance = createApp({
         const userData = {
           daily: this.daily,
           yoyManualTotals: this.yoyManualTotals,
+          yoyNotes: this.yoyNotes,
           attendance: this.attendance,
           activityLog: this.activityLog,
           notifications: this.notifications,
@@ -8487,6 +9178,7 @@ const appInstance = createApp({
         // 3. استعد بيانات المستخدم
         this.daily = userData.daily || {};
         this.yoyManualTotals = userData.yoyManualTotals || {};
+        this.yoyNotes = userData.yoyNotes || {};
         this.attendance = userData.attendance || {};
         this.activityLog = userData.activityLog || [];
         this.notifications = userData.notifications || [];
@@ -9110,6 +9802,7 @@ const appInstance = createApp({
           monthlyHeroesTargets: this.monthlyHeroesTargets,
           monthlyChampionsTargets: this.monthlyChampionsTargets,
           yoyManualTotals: this.yoyManualTotals,
+          yoyNotes: this.yoyNotes,
           attendance: this.attendance,
         };
         const dataStr = JSON.stringify(data);
@@ -9191,6 +9884,7 @@ const appInstance = createApp({
       this.monthlyHeroesTargets = bk.data.monthlyHeroesTargets || {};
       this.monthlyChampionsTargets = bk.data.monthlyChampionsTargets || {};
       this.yoyManualTotals = bk.data.yoyManualTotals || {};
+      this.yoyNotes = bk.data.yoyNotes || {};
       this.attendance = bk.data.attendance || {};
       this.normalizeAllDailyRecords();
       // ⭐ v23.3: تحديث hash حتى لا يُنشئ حفظاً مكرراً
@@ -10799,6 +11493,7 @@ const appInstance = createApp({
           localStorage.setItem('samx_monthlyHeroesTargets', JSON.stringify(this.monthlyHeroesTargets || {}));
           localStorage.setItem('samx_monthlyChampionsTargets', JSON.stringify(this.monthlyChampionsTargets || {}));
           localStorage.setItem('samx_yoyManualTotals', JSON.stringify(this.yoyManualTotals || {}));
+          localStorage.setItem('samx_yoyNotes', JSON.stringify(this.yoyNotes || {}));
           localStorage.setItem('samx_attendance', JSON.stringify(this.attendance || {}));
           localStorage.setItem('samx_closed_days', JSON.stringify(this.closedDays || {}));
           localStorage.setItem('samx_theme', this.darkMode ? 'dark' : 'light');
@@ -10843,6 +11538,7 @@ const appInstance = createApp({
         this.monthlyHeroesTargets = JSON.parse(localStorage.getItem('samx_monthlyHeroesTargets')) || {};
         this.monthlyChampionsTargets = JSON.parse(localStorage.getItem('samx_monthlyChampionsTargets')) || {};
         this.yoyManualTotals = JSON.parse(localStorage.getItem('samx_yoyManualTotals')) || {};
+        this.yoyNotes = JSON.parse(localStorage.getItem('samx_yoyNotes')) || {};
         this.attendance = JSON.parse(localStorage.getItem('samx_attendance')) || {};
         this.autoBackups = JSON.parse(localStorage.getItem('samx_auto_backups')) || [];
         const savedTheme = localStorage.getItem('samx_theme');
@@ -10947,6 +11643,8 @@ const appInstance = createApp({
         if (sdb.saveSettings) {
           const rawYoyTotals = JSON.parse(JSON.stringify(this.yoyManualTotals || {}));
           await sdb.saveSettings({ data: rawYoyTotals }, 'yoy_manual_totals');
+          const rawYoyNotes = JSON.parse(JSON.stringify(this.yoyNotes || {}));
+          await sdb.saveSettings({ data: rawYoyNotes }, 'yoy_notes');
         }
       } catch (err) {
         console.warn('[SamxDB] Async persistToIndexedDB error (non-fatal):', err);
@@ -10961,13 +11659,14 @@ const appInstance = createApp({
         await sdb.initDatabase();
 
         const rawDb = sdb.samxDbInstance ? await sdb.samxDbInstance.getDb() : null;
-        const [idbBranches, idbStaff, idbDaily, idbMonthlyTargets, idbSettings, idbYoyManualTotals] = await Promise.all([
+        const [idbBranches, idbStaff, idbDaily, idbMonthlyTargets, idbSettings, idbYoyManualTotals, idbYoyNotes] = await Promise.all([
           sdb.getAllBranches ? sdb.getAllBranches().catch(() => []) : Promise.resolve([]),
           sdb.getAllStaff ? sdb.getAllStaff().catch(() => []) : Promise.resolve([]),
           rawDb ? rawDb.daily.toArray().catch(() => []) : Promise.resolve([]),
           sdb.getAllMonthlyTargets ? sdb.getAllMonthlyTargets().catch(() => []) : Promise.resolve([]),
           sdb.getSettings ? sdb.getSettings().catch(() => null) : Promise.resolve(null),
           sdb.getSettings ? sdb.getSettings('yoy_manual_totals').catch(() => null) : Promise.resolve(null),
+          sdb.getSettings ? sdb.getSettings('yoy_notes').catch(() => null) : Promise.resolve(null),
         ]);
 
         const hasIdbData = (idbBranches && idbBranches.length > 0) || (idbStaff && idbStaff.length > 0) || (idbDaily && idbDaily.length > 0);
@@ -11017,6 +11716,9 @@ const appInstance = createApp({
           }
           if (idbYoyManualTotals && idbYoyManualTotals.data && typeof idbYoyManualTotals.data === 'object') {
             this.yoyManualTotals = { ...idbYoyManualTotals.data, ...(this.yoyManualTotals || {}) };
+          }
+          if (idbYoyNotes && idbYoyNotes.data && typeof idbYoyNotes.data === 'object') {
+            this.yoyNotes = { ...idbYoyNotes.data, ...(this.yoyNotes || {}) };
           }
           this.normalizeAllDailyRecords();
           console.log('[SamxDB] ✅ Loaded data from IndexedDB (SamxDatabaseV24):', this.branches.length, 'branches,', this.staff.length, 'staff');
@@ -11083,6 +11785,8 @@ const appInstance = createApp({
         if (sdb.saveSettings) {
           const rawYoyTotals = JSON.parse(JSON.stringify(this.yoyManualTotals || {}));
           await sdb.saveSettings({ data: rawYoyTotals }, 'yoy_manual_totals');
+          const rawYoyNotes = JSON.parse(JSON.stringify(this.yoyNotes || {}));
+          await sdb.saveSettings({ data: rawYoyNotes }, 'yoy_notes');
         }
         console.log('[SamxDB] ✅ Migration to IndexedDB completed successfully');
       } catch (e) {
@@ -11588,6 +12292,7 @@ const appInstance = createApp({
             monthlyHeroesTargets: this.monthlyHeroesTargets || {},
             monthlyChampionsTargets: this.monthlyChampionsTargets || {},
             yoyManualTotals: this.yoyManualTotals || {},
+            yoyNotes: this.yoyNotes || {},
             attendance: this.attendance || {},
             activityLog: this.activityLog || [],
             users: sanitizedPayloadUsers,
@@ -11595,6 +12300,9 @@ const appInstance = createApp({
             updated_at: Date.now(),
           };
           const yoyTombstones = Object.entries(payload.yoyManualTotals || {})
+            .filter(([, v]) => v === null)
+            .map(([k]) => k);
+          const yoyNoteTombstones = Object.entries(payload.yoyNotes || {})
             .filter(([, v]) => v === null)
             .map(([k]) => k);
 
@@ -11658,6 +12366,21 @@ const appInstance = createApp({
               if (manualChanged) {
                 this.yoyManualTotals = cleanedManual;
                 try { localStorage.setItem('samx_yoyManualTotals', JSON.stringify(this.yoyManualTotals || {})); } catch (e) {}
+                this.persistToIndexedDB();
+              }
+            }
+            if (yoyNoteTombstones.length > 0 && this.yoyNotes && typeof this.yoyNotes === 'object') {
+              const cleanedNotes = { ...this.yoyNotes };
+              let notesChanged = false;
+              for (const tk of yoyNoteTombstones) {
+                if (cleanedNotes[tk] === null) {
+                  delete cleanedNotes[tk];
+                  notesChanged = true;
+                }
+              }
+              if (notesChanged) {
+                this.yoyNotes = cleanedNotes;
+                try { localStorage.setItem('samx_yoyNotes', JSON.stringify(this.yoyNotes || {})); } catch (e) {}
                 this.persistToIndexedDB();
               }
             }
@@ -11986,6 +12709,9 @@ const appInstance = createApp({
           });
           this.yoyManualTotals = mergedManual;
         }
+        if (cloud.yoyNotes && typeof cloud.yoyNotes === 'object') {
+          this.yoyNotes = mergeYoYNotesWithTombstones(this.yoyNotes, cloud.yoyNotes);
+        }
         if (this.currentView === 'yoy') {
           this.ensureYoYDefaults();
         }
@@ -12024,6 +12750,7 @@ const appInstance = createApp({
           localStorage.setItem('samx_monthlyHeroesTargets', JSON.stringify(this.monthlyHeroesTargets || {}));
           localStorage.setItem('samx_monthlyChampionsTargets', JSON.stringify(this.monthlyChampionsTargets || {}));
           localStorage.setItem('samx_yoyManualTotals', JSON.stringify(this.yoyManualTotals || {}));
+          localStorage.setItem('samx_yoyNotes', JSON.stringify(this.yoyNotes || {}));
           localStorage.setItem('samx_attendance', JSON.stringify(this.attendance || {}));
           localStorage.setItem('samx_users', JSON.stringify((this.users || []).map(u => {
             const copy = { ...u };
@@ -13420,7 +14147,7 @@ const appInstance = createApp({
       try {
         const keys = [
           'branches', 'staff', 'daily', 'monthlyTargets',
-          'monthlyHeroesTargets', 'monthlyChampionsTargets', 'yoyManualTotals', 'attendance', 'users',
+          'monthlyHeroesTargets', 'monthlyChampionsTargets', 'yoyManualTotals', 'yoyNotes', 'attendance', 'users',
           'notifications', 'activity_log', 'auto_backups',
           'staff_photos', 'settings_v14', 'theme',
           'last_morning_alert', 'session'
@@ -16317,6 +17044,128 @@ const appInstance = createApp({
       this.logActivity(this.t('log.yoy.edit'), `${branchName} | ${monthLabel} (reset)`);
       this.showToast(this.t('yoy.compare.cleared'), 'info');
     },
+    toggleYoYAnalytics() {
+      this.yoyAnalyticsExpanded = !this.yoyAnalyticsExpanded;
+    },
+    setYoYWhatIf(val) {
+      const n = Number(val);
+      if (!Number.isFinite(n)) return;
+      this.yoyWhatIfPct = Math.min(YOY_WHATIF_MAX, Math.max(YOY_WHATIF_MIN, Math.round(n)));
+    },
+    resetYoYWhatIf() {
+      this.yoyWhatIfPct = 0;
+    },
+    getYoYNote(year, month, branchId) {
+      if (!branchId || branchId === YOY_ALL_BRANCHES_ID || !this.yoyNotes) return '';
+      const key = this.getYoYMonthKey(year, month, branchId);
+      if (!Object.prototype.hasOwnProperty.call(this.yoyNotes, key)) return '';
+      const raw = this.yoyNotes[key];
+      if (raw === null || raw === undefined) return '';
+      return sanitizeYoYNoteText(raw);
+    },
+    openYoYNoteModal(monthNum, year) {
+      if (!this.yoyBranchId) return;
+      const m = Math.min(12, Math.max(1, Number(monthNum) || 1));
+      const y = Number(year) || this.yoyPrimaryYear;
+      this.yoyNoteMonthNum = m;
+      this.yoyNoteYear = y;
+      this.loadYoYNoteDraft(y);
+      this.showYoYNoteModal = true;
+    },
+    closeYoYNoteModal() {
+      this.showYoYNoteModal = false;
+    },
+    loadYoYNoteDraft(year) {
+      const y = Number(year) || this.yoyPrimaryYear;
+      this.yoyNoteYear = y;
+      this.yoyNoteDraft = (!this.isYoYAllBranches && this.yoyBranchId)
+        ? this.getYoYNote(y, this.yoyNoteMonthNum, this.yoyBranchId)
+        : '';
+    },
+    saveYoYNote() {
+      if (!this.canEditYoY || !this.yoyBranchId || this.isYoYAllBranches) return;
+      const y = Number(this.yoyNoteYear) || this.yoyPrimaryYear;
+      const m = Number(this.yoyNoteMonthNum) || 1;
+      const key = this.getYoYMonthKey(y, m, this.yoyBranchId);
+      const clean = sanitizeYoYNoteText(this.yoyNoteDraft);
+      if (!clean) {
+        this.clearYoYNote();
+        return;
+      }
+      this.yoyNotes = { ...(this.yoyNotes || {}), [key]: clean };
+      this.persist();
+      this.logActivity(this.t('log.yoy.note'), `${this.yoyBranchDisplayName} | ${y}-${String(m).padStart(2, '0')}`);
+      this.showToast(this.t('yoy.notes.saved'), 'success');
+      this.showYoYNoteModal = false;
+    },
+    clearYoYNote() {
+      if (!this.canEditYoY || !this.yoyBranchId || this.isYoYAllBranches) return;
+      const y = Number(this.yoyNoteYear) || this.yoyPrimaryYear;
+      const m = Number(this.yoyNoteMonthNum) || 1;
+      const key = this.getYoYMonthKey(y, m, this.yoyBranchId);
+      if (!this.yoyNotes || !Object.prototype.hasOwnProperty.call(this.yoyNotes, key)) {
+        this.yoyNoteDraft = '';
+        this.showYoYNoteModal = false;
+        return;
+      }
+      this.yoyNotes = { ...(this.yoyNotes || {}), [key]: null };
+      this.yoyNoteDraft = '';
+      this.persist();
+      this.logActivity(this.t('log.yoy.note'), `${this.yoyBranchDisplayName} | ${y}-${String(m).padStart(2, '0')} (clear)`);
+      this.showToast(this.t('yoy.notes.cleared'), 'info');
+      this.showYoYNoteModal = false;
+    },
+    openYoYReportModal() {
+      if (!this.yoyBranchId) return;
+      this.showYoYReportModal = true;
+    },
+    closeYoYReportModal() {
+      this.showYoYReportModal = false;
+    },
+    async copyYoYWhatsAppSummary() {
+      const text = this.yoyWhatsAppText;
+      if (!text) return;
+      try {
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+          await navigator.clipboard.writeText(text);
+        } else {
+          const ta = document.createElement('textarea');
+          ta.value = text;
+          ta.setAttribute('readonly', '');
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand('copy');
+          document.body.removeChild(ta);
+        }
+        this.showToast(this.t('yoy.report.copied'), 'success');
+      } catch (err) {
+        this.showToast(this.t('yoy.report.copyFailed'), 'warning');
+      }
+    },
+    printYoYReportPdf() {
+      if (!this.yoyBranchId) return;
+      this.vibrate(10);
+      this.isPrintingYoYReport = true;
+      document.body.classList.add('printing-yoy-report');
+      const cleanup = () => {
+        this.isPrintingYoYReport = false;
+        document.body.classList.remove('printing-yoy-report');
+        window.removeEventListener('afterprint', cleanup);
+      };
+      window.addEventListener('afterprint', cleanup, { once: true });
+      nextTick(() => {
+        setTimeout(() => {
+          try {
+            window.print();
+          } catch (e) {
+            console.warn('[YoYReport] window.print failed:', e);
+            cleanup();
+          }
+        }, 120);
+      });
+    },
     parseYoYInputNumber(rawVal) {
       const normalized = normalizeDigits(String(rawVal ?? ''))
         .replace(/[\u066C,\s]/g, '')
@@ -16985,6 +17834,7 @@ const appInstance = createApp({
         monthlyHeroesTargets: this.monthlyHeroesTargets,
         monthlyChampionsTargets: this.monthlyChampionsTargets,
         yoyManualTotals: this.yoyManualTotals,
+        yoyNotes: this.yoyNotes,
         attendance: this.attendance, activityLog: this.activityLog,
       };
       const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
@@ -17014,6 +17864,7 @@ const appInstance = createApp({
           this.monthlyHeroesTargets = data.monthlyHeroesTargets || {};
           this.monthlyChampionsTargets = data.monthlyChampionsTargets || {};
           this.yoyManualTotals = data.yoyManualTotals || {};
+          this.yoyNotes = data.yoyNotes || {};
           this.attendance = data.attendance || {};
           this.normalizeAllDailyRecords();
           this.persist();
@@ -17052,6 +17903,7 @@ const appInstance = createApp({
       this.monthlyHeroesTargets = {};
       this.monthlyChampionsTargets = {};
       this.yoyManualTotals = {};
+      this.yoyNotes = {};
       this.attendance = {};
       this.persist();
       this.getDB().then(sdb => {

@@ -20,7 +20,7 @@ const readCliArg = (flag) => {
 };
 const PORT = Number(readCliArg('--port') || process.env.PORT) || 3000;
 const HOST = readCliArg('--host') || process.env.HOST || '0.0.0.0';
-const SERVER_VERSION = '25.6.0';
+const SERVER_VERSION = '25.7.0';
 const SESSION_TTL_DEFAULT_MS = 24 * 60 * 60 * 1000;
 const SESSION_TTL_REMEMBER_MS = 30 * 24 * 60 * 60 * 1000;
 const PBKDF2_ITERATIONS = 100000;
@@ -715,6 +715,31 @@ function mergeYoYManualTotals(existingMap = {}, incomingMap = null) {
   return merged;
 }
 
+const YOY_NOTE_MAX_LEN = 120;
+
+function mergeYoYNotes(existingMap = {}, incomingMap = null) {
+  const merged = {};
+  if (existingMap && typeof existingMap === 'object') {
+    for (const [k, v] of Object.entries(existingMap)) {
+      if (v === null || v === undefined) continue;
+      const clean = String(v).trim().slice(0, YOY_NOTE_MAX_LEN);
+      if (clean) merged[k] = clean;
+    }
+  }
+  if (incomingMap && typeof incomingMap === 'object') {
+    for (const [k, v] of Object.entries(incomingMap)) {
+      if (v === null) {
+        delete merged[k];
+      } else if (v !== undefined) {
+        const clean = String(v).trim().slice(0, YOY_NOTE_MAX_LEN);
+        if (clean) merged[k] = clean;
+        else delete merged[k];
+      }
+    }
+  }
+  return merged;
+}
+
 function extractPartitionMonth(key, rec) {
   const parsed = parseDailyKey(key);
   if (parsed && parsed.date && parsed.date.length >= 7) {
@@ -775,6 +800,7 @@ function splitStateToPartitions(fullState) {
         monthlyHeroesTargets: (safeData.monthlyHeroesTargets && typeof safeData.monthlyHeroesTargets === 'object') ? safeData.monthlyHeroesTargets : {},
         monthlyChampionsTargets: (safeData.monthlyChampionsTargets && typeof safeData.monthlyChampionsTargets === 'object') ? safeData.monthlyChampionsTargets : {},
         yoyManualTotals: mergeYoYManualTotals(safeData.yoyManualTotals, null),
+        yoyNotes: mergeYoYNotes(safeData.yoyNotes, null),
       }),
     },
     {
@@ -849,6 +875,7 @@ function assemblePartitionsToState(rows) {
     monthlyHeroesTargets: {},
     monthlyChampionsTargets: {},
     yoyManualTotals: {},
+    yoyNotes: {},
     attendance: {},
     activityLog: [],
     users: [],
@@ -891,6 +918,9 @@ function assemblePartitionsToState(rows) {
         }
         if (parsed.yoyManualTotals && typeof parsed.yoyManualTotals === 'object') {
           assembled.yoyManualTotals = Object.assign(assembled.yoyManualTotals, parsed.yoyManualTotals);
+        }
+        if (parsed.yoyNotes && typeof parsed.yoyNotes === 'object') {
+          assembled.yoyNotes = Object.assign(assembled.yoyNotes, parsed.yoyNotes);
         }
       }
     } else if (partKey === 'branding' || partType === 'branding') {
@@ -1550,11 +1580,15 @@ app.post('/api/sync', async (req, res) => {
       if ((existingData.yoyManualTotals && typeof existingData.yoyManualTotals === 'object') || (incomingPayload.yoyManualTotals && typeof incomingPayload.yoyManualTotals === 'object')) {
         mergedPayload.yoyManualTotals = mergeYoYManualTotals(existingData.yoyManualTotals, incomingPayload.yoyManualTotals);
       }
+      if ((existingData.yoyNotes && typeof existingData.yoyNotes === 'object') || (incomingPayload.yoyNotes && typeof incomingPayload.yoyNotes === 'object')) {
+        mergedPayload.yoyNotes = mergeYoYNotes(existingData.yoyNotes, incomingPayload.yoyNotes);
+      }
     } else {
       if (existingData.monthlyTargets) mergedPayload.monthlyTargets = existingData.monthlyTargets;
       if (existingData.monthlyHeroesTargets) mergedPayload.monthlyHeroesTargets = existingData.monthlyHeroesTargets;
       if (existingData.monthlyChampionsTargets) mergedPayload.monthlyChampionsTargets = existingData.monthlyChampionsTargets;
       if (existingData.yoyManualTotals) mergedPayload.yoyManualTotals = existingData.yoyManualTotals;
+      if (existingData.yoyNotes) mergedPayload.yoyNotes = existingData.yoyNotes;
       if (existingData.branding) mergedPayload.branding = existingData.branding;
     }
 

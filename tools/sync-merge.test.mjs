@@ -119,24 +119,25 @@ async function login(env, username, password) {
   return res.data.token;
 }
 
-test('all 6 files share unified version 25.6.0', () => {
+test('all 6 files share unified version 25.7.0', () => {
   const root = path.resolve(import.meta.dirname, '..');
   const read = (f) => fs.readFileSync(path.join(root, f), 'utf8');
 
-  assert.equal(JSON.parse(read('package.json')).version, '25.6.0');
-  assert.match(read('app.js'), /const APP_VERSION = '25\.6\.0';/);
-  assert.match(read('worker.js'), /const WORKER_VERSION = '25\.6\.0';/);
-  assert.match(read('server.js'), /const SERVER_VERSION = '25\.6\.0';/);
-  assert.match(read('service-worker.js'), /const CACHE_VERSION = 'samx-v25\.6\.0';/);
+  assert.equal(JSON.parse(read('package.json')).version, '25.7.0');
+  assert.match(read('app.js'), /const APP_VERSION = '25\.7\.0';/);
+  assert.match(read('worker.js'), /const WORKER_VERSION = '25\.7\.0';/);
+  assert.match(read('server.js'), /const SERVER_VERSION = '25\.7\.0';/);
+  assert.match(read('service-worker.js'), /const CACHE_VERSION = 'samx-v25\.7\.0';/);
   assert.doesNotMatch(read('worker.js'), /gemini-2\.(0|5)-/);
   assert.doesNotMatch(read('worker.js'), /thinkingConfig/);
   assert.match(read('worker.js'), /const POS_OCR_TIMEOUT_MS = 25000;/);
   assert.match(read('server.js'), /const POS_OCR_TIMEOUT_MS = 25000;/);
   assert.doesNotMatch(read('server.js'), /gemini-2\.0-flash/);
   const html = read('index.html');
-  assert.match(html, /styles\.css\?v=25\.6\.0/);
-  assert.match(html, /stats-engine\.js\?v=25\.6\.0/);
-  assert.match(html, /app\.js\?v=25\.6\.0/);
+  assert.match(html, /styles\.css\?v=25\.7\.0/);
+  assert.match(html, /stats-engine\.js\?v=25\.7\.0/);
+  assert.match(html, /app\.js\?v=25\.7\.0/);
+  assert.doesNotMatch(html, /\?v=25\.6\.0\b/);
   assert.doesNotMatch(html, /\?v=25\.5\.1\b/);
   assert.doesNotMatch(html, /\?v=25\.5\.0\b/);
   assert.doesNotMatch(html, /\?v=25\.4\.22\b/);
@@ -1546,7 +1547,7 @@ test('v25.5.0 Living Help Center schema, role-aware filtering, white-label safet
   assert.ok(start !== -1 && end > start, 'SAMX_HELP_CENTER must exist in app.js');
 
   const helpCenter = new Function(`${appCode.slice(start, end)}; return SAMX_HELP_CENTER;`)();
-  assert.equal(helpCenter.version, '25.6.0');
+  assert.equal(helpCenter.version, '25.7.0');
   assert.deepEqual(helpCenter.categories.map(c => c.id), ['routine', 'exceptions', 'kpis', 'system']);
 
   // Tab 1: 4 routine steps, visual crop card, role-aware entry steps
@@ -1847,4 +1848,234 @@ test('v25.6.0 YoY Phase 1 pure helpers, governance rules, read-only lock, and UI
   assert.match(html, /yoy-meta-incomplete/);
   assert.match(html, /yoy-meta-manual/);
 });
+
+test('v25.7.0 YoY Phase 2 local intelligence, What-If, anomaly exclusions, yoyNotes null-tombstone sync, dynamic White-Label WhatsApp summary, and UI hooks', async () => {
+  const root = path.resolve(import.meta.dirname, '..');
+  const appCode = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
+  const serverCode = fs.readFileSync(path.join(root, 'server.js'), 'utf8');
+  const workerCode = fs.readFileSync(path.join(root, 'worker.js'), 'utf8');
+  const swCode = fs.readFileSync(path.join(root, 'service-worker.js'), 'utf8');
+  const pkgJson = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
+  const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+
+  // 1) Unified version 25.7.0 across all 6 files
+  assert.equal(pkgJson.version, '25.7.0');
+  assert.match(appCode, /APP_VERSION\s*=\s*'25\.7\.0'/);
+  assert.match(swCode, /CACHE_VERSION\s*=\s*'samx-v25\.7\.0'/);
+  assert.match(workerCode, /WORKER_VERSION\s*=\s*'25\.7\.0'/);
+  assert.match(serverCode, /SERVER_VERSION\s*=\s*'25\.7\.0'/);
+  assert.match(html, /styles\.css\?v=25\.7\.0/);
+  assert.match(html, /app\.js\?v=25\.7\.0/);
+
+  // 2) Extract Phase 2 pure helpers from app.js
+  const dateHelpers = appCode.slice(
+    appCode.indexOf('function normalizeDateStr(val) {'),
+    appCode.indexOf('// ⭐ v25.3.3: استخراج الشهر القياسي')
+  );
+  const {
+    sanitizeYoYNoteText,
+    mergeYoYNotesWithTombstones,
+    computeYoYSeasonalityForecast,
+    computeYoYRunRateToBeat,
+    computeYoYMomentum,
+    computeYoYCAGR,
+    computeYoYDriversAndAnomalies,
+    buildYoYExecutiveBrief,
+    buildYoYWhatsAppSummary,
+  } = new Function(`
+    ${dateHelpers}
+    return {
+      sanitizeYoYNoteText,
+      mergeYoYNotesWithTombstones,
+      computeYoYSeasonalityForecast,
+      computeYoYRunRateToBeat,
+      computeYoYMomentum,
+      computeYoYCAGR,
+      computeYoYDriversAndAnomalies,
+      buildYoYExecutiveBrief,
+      buildYoYWhatsAppSummary,
+    };
+  `)();
+
+  // Note sanitization & 120-char clamp
+  assert.equal(sanitizeYoYNoteText('   عرض   رمضان  '), 'عرض رمضان');
+  assert.equal(sanitizeYoYNoteText('أ'.repeat(150)).length, 120);
+  assert.equal(sanitizeYoYNoteText('   '), '');
+
+  // Local tombstone preservation on merge
+  const mergedClient = mergeYoYNotesWithTombstones(
+    { '2027-02|br_1': null, '2027-03|br_1': 'موسم افتتاح' },
+    { '2027-02|br_1': 'ملاحظة قديمة', '2027-01|br_1': 'تصفية شتوية' }
+  );
+  assert.equal(mergedClient['2027-02|br_1'], null);
+  assert.equal(mergedClient['2027-03|br_1'], 'موسم افتتاح');
+  assert.equal(mergedClient['2027-01|br_1'], 'تصفية شتوية');
+
+  // Build synthetic 12-month dataset anchored at 2027-04-15 (months 5..12 are future zeros)
+  const refDate = new Date(2027, 3, 15);
+  const monthlyRows = Array.from({ length: 12 }, (_, idx) => {
+    const m = idx + 1;
+    const base2026 = 10000;
+    const base2025 = 9000;
+    const cur2027 = m <= 3 ? (m === 2 ? 7000 : 12000) : (m === 4 ? 6000 : 0);
+    return {
+      monthNum: m,
+      monthName: `شهر ${m}`,
+      valuesByYear: { 2027: cur2027, 2026: base2026, 2025: base2025 },
+      diff: cur2027 - base2026,
+      growth: ((cur2027 - base2026) / base2026) * 100,
+      hasBase: true,
+    };
+  });
+
+  // Forecast + What-If (-20%, 0%, +30%)
+  const fcOptsBase = {
+    currentCalYear: 2027,
+    baseYear: 2026,
+    selectedYears: [2027, 2026, 2025],
+    cutoffMonth: 4,
+    cutoffDay: 15,
+    ytdCurrent: 37000,
+    ytdBase: 35000,
+  };
+  const fc0 = computeYoYSeasonalityForecast(monthlyRows, { ...fcOptsBase, whatIfPct: 0 });
+  const fcMinus20 = computeYoYSeasonalityForecast(monthlyRows, { ...fcOptsBase, whatIfPct: -20 });
+  const fcPlus30 = computeYoYSeasonalityForecast(monthlyRows, { ...fcOptsBase, whatIfPct: 30 });
+  assert.equal(fc0.hasForecast, true);
+  assert.ok(fc0.projectedTotal > 0);
+  assert.ok(fcMinus20.projectedRemaining < fc0.projectedRemaining);
+  assert.ok(fcPlus30.projectedRemaining > fc0.projectedRemaining);
+  assert.ok(fcPlus30.projectedTotal > fc0.projectedTotal);
+
+  // Run-Rate to beat
+  const rr = computeYoYRunRateToBeat({
+    currMonthSoFar: 6000,
+    baseMonthTotal: 10000,
+    ytdCurrent: 37000,
+    baseYearTotal: 120000,
+    refDate,
+  });
+  assert.equal(rr.month.remainingDays, 15);
+  assert.ok(rr.month.needed0 > 0 && rr.month.needed10 > rr.month.needed0);
+  assert.ok(rr.year.needed0 > 0 && rr.year.needed10 > rr.year.needed0);
+
+  // Momentum & CAGR
+  const mom = computeYoYMomentum(monthlyRows, 2027, 2027, 2026, refDate);
+  assert.ok(['accelerating', 'stable', 'slowing'].includes(mom.status));
+  const cagr = computeYoYCAGR({ 2027: 37000, 2026: 120000, 2025: 100000 }, [2027, 2026, 2025], 2027);
+  assert.equal(cagr.available, true);
+  assert.ok(Math.abs(cagr.value - 20) < 0.01); // 100k -> 120k = +20%
+
+  // Drivers & Anomalies: future zero months (5..12) MUST NOT be flagged!
+  const drv = computeYoYDriversAndAnomalies(monthlyRows, 2027, 2026, 2027, refDate, 20);
+  assert.ok(drv.topGrowth.length > 0);
+  assert.ok(drv.topDrop.length > 0);
+  assert.ok(drv.anomalyMonthNums.includes(2)); // Feb 7000 vs 10000 = -30%
+  assert.ok(drv.anomalyMonthNums.includes(1)); // Jan 12000 vs 10000 = +20%
+  for (let futureM = 5; futureM <= 12; futureM++) {
+    assert.equal(drv.anomalyMonthNums.includes(futureM), false, `Future zero month ${futureM} must NOT be flagged as anomaly`);
+  }
+
+  // Executive Brief & Dynamic White-Label WhatsApp summary
+  const briefLines = buildYoYExecutiveBrief({
+    lang: 'ar',
+    primaryYear: 2027,
+    baseYear: 2026,
+    ytd: { hasBase: true, currentYear: 2027, baseYear: 2026, currentTotal: 37000, baseTotal: 35000, diff: 2000, growth: 5.7, dateLabel: '2027-04-15' },
+    totalPrimary: 37000,
+    totalBase: 120000,
+    overallGrowth: -69.2,
+    forecast: fc0,
+    momentum: mom,
+    cagr,
+    drivers: drv,
+    notesCount: 1,
+    fmt: n => String(Math.round(n)),
+  });
+  assert.ok(briefLines.length >= 2 && briefLines.length <= 4);
+
+  const wa = buildYoYWhatsAppSummary({
+    lang: 'ar',
+    companyName: 'متجر اليمامة',
+    branchName: 'جميع الفروع',
+    years: [2027, 2026, 2025],
+    primaryYear: 2027,
+    baseYear: 2026,
+    totalPrimary: 37000,
+    totalBase: 120000,
+    overallGrowth: -69.2,
+    ytd: { hasBase: true, currentTotal: 37000, baseTotal: 35000, growth: 5.7, dateLabel: '2027-04-15' },
+    whatIfPct: 10,
+    briefLines,
+    notesList: [{ label: '2027-02', text: 'إغلاق مؤقت للصيانة' }],
+    appVersion: '25.7.0',
+    fmt: n => String(Math.round(n)),
+  });
+  assert.ok(wa.includes('متجر اليمامة'));
+  assert.ok(wa.includes('25.7.0'));
+  assert.ok(wa.includes('إغلاق مؤقت للصيانة'));
+  assert.doesNotMatch(wa, /SAMX|سليمان/);
+
+  // 3) server.js mergeYoYNotes deletes keys on null tombstone
+  const snStart = serverCode.indexOf('const YOY_NOTE_MAX_LEN =');
+  const snEnd = serverCode.indexOf('function extractPartitionMonth(', snStart);
+  const serverMergeNotes = new Function(`${serverCode.slice(snStart, snEnd)}; return mergeYoYNotes;`)();
+  assert.deepEqual(
+    serverMergeNotes({ '2027-01|br_1': 'قديم', '2027-02|br_1': 'موسم' }, { '2027-01|br_1': null, '2027-03|br_1': '   عرض خاص  ' }),
+    { '2027-02|br_1': 'موسم', '2027-03|br_1': 'عرض خاص' }
+  );
+
+  // 4) worker.js /api/sync persists yoyNotes in core partition and deletes permanently on null tombstone
+  const env = createEnv();
+  const adminToken = await login(env, 'admin', 'AdminPass123!');
+  await reqJson(env, '/api/sync', {
+    method: 'POST',
+    token: adminToken,
+    body: {
+      payload: {
+        branches: [{ id: 'br_1', name: 'الرياض' }],
+        staff: [],
+        yoyNotes: { '2027-01|br_1': 'افتتاح فرع', '2027-02|br_1': 'عرض نهاية الشتاء' },
+      },
+    },
+  });
+  await reqJson(env, '/api/sync', {
+    method: 'POST',
+    token: adminToken,
+    body: {
+      payload: {
+        branches: [{ id: 'br_1', name: 'الرياض' }],
+        staff: [],
+        yoyNotes: { '2027-01|br_1': null, '2027-02|br_1': 'عرض نهاية الشتاء' },
+      },
+    },
+  });
+  const pullNotes = await reqJson(env, '/api/sync', { method: 'GET', token: adminToken });
+  assert.equal(Object.prototype.hasOwnProperty.call(pullNotes.data.data.yoyNotes, '2027-01|br_1'), false);
+  assert.equal(pullNotes.data.data.yoyNotes['2027-02|br_1'], 'عرض نهاية الشتاء');
+
+  // 5) Required Phase 2 data-testid hooks present in index.html
+  for (const tid of [
+    'yoy-open-report-btn',
+    'yoy-analytics-panel',
+    'yoy-analytics-toggle',
+    'yoy-whatif-slider',
+    'yoy-runrate-card',
+    'yoy-momentum-card',
+    'yoy-drivers-section',
+    'yoy-exec-brief',
+    'yoy-note-modal',
+    'yoy-note-input',
+    'yoy-note-save-btn',
+    'yoy-note-clear-btn',
+    'yoy-report-modal',
+    'yoy-report-wa-preview',
+    'yoy-report-copy-wa',
+    'yoy-report-print-btn',
+    'yoy-print-sheet',
+  ]) {
+    assert.ok(html.includes(tid), `Missing Phase 2 testid hook: ${tid}`);
+  }
+});
+
 

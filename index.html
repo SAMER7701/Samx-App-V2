@@ -73,8 +73,8 @@
 <!-- ⭐ v23.13: خط رمز الريال السعودي مضمّن كـ base64 — يعمل بدون إنترنت وعلى كافة الهواتف (iOS / Android) -->
 <link rel="stylesheet" href="libs/saudi-riyal-font.css">
 
-<!-- ⭐ v25.6.0: أنماط التطبيق المحدثة -->
-<link href="styles.css?v=25.6.0" rel="stylesheet">
+<!-- ⭐ v25.7.0: أنماط التطبيق المحدثة -->
+<link href="styles.css?v=25.7.0" rel="stylesheet">
 <!-- Vue 3 -->
 <script src="libs/vue.global.prod.js"></script>
 <!-- Chart.js -->
@@ -3292,7 +3292,7 @@
                 <div class="sic-title-text">
                   <div class="sic-title-row">
                     <h3 class="sic-heading">{{ t('sic.title') }}</h3>
-                    <span class="sic-version-tag tabular-num">v25.6.0</span>
+                    <span class="sic-version-tag tabular-num">v25.7.0</span>
                   </div>
                   <p class="sic-subtitle">{{ t('sic.subtitle') }}</p>
                 </div>
@@ -5121,7 +5121,7 @@
       </div>
 
       <!-- ============================================================
-           VIEW: YOY (v25.6.0 Phase 1: Multi-Year, All Branches, YTD, Q1–Q4, Read-Only Lock & Integrity Radar)
+           VIEW: YOY (v25.7.0 Phase 2: Instant Analytics, What-If, Notes & Executive Report)
            ============================================================ -->
       <div v-show="currentView==='yoy'" class="inner-page" data-testid="yoy-view">
         <div class="page-header">
@@ -5168,9 +5168,24 @@
 
             <div class="yoy-toolbar-actions">
               <button
+                type="button"
+                class="btn-primary yoy-report-trigger"
+                :disabled="!yoyBranchId"
+                data-testid="yoy-open-report-btn"
+                @click="openYoYReportModal"
+              >
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                  <polyline points="14 2 14 8 20 8"></polyline>
+                  <line x1="16" y1="13" x2="8" y2="13"></line>
+                  <line x1="16" y1="17" x2="8" y2="17"></line>
+                </svg>
+                <span>{{ t('yoy.report.btn') }}</span>
+              </button>
+              <button
                 v-if="canEditYoY && yoyBranchId && !isYoYAllBranches"
                 type="button"
-                class="btn-primary yoy-adjust-trigger"
+                class="btn-ghost samx-action-btn yoy-adjust-trigger"
                 data-testid="yoy-open-adjust-btn"
                 @click="openYoYAdjustModal(yoyEffectiveBaseYear)"
               >
@@ -5307,6 +5322,282 @@
             </div>
           </div>
 
+          <!-- Instant Statistical Intelligence Panel (v25.7.0 Phase 2 — 100% Local 0ms) -->
+          <div class="card yoy-analytics-panel" data-testid="yoy-analytics-panel">
+            <button
+              type="button"
+              class="yoy-analytics-header"
+              :aria-expanded="yoyAnalyticsExpanded"
+              data-testid="yoy-analytics-toggle"
+              @click="toggleYoYAnalytics"
+            >
+              <div class="yoy-analytics-head-start">
+                <span class="yoy-analytics-title">{{ t('yoy.analytics.title') }}</span>
+                <span class="yoy-analytics-sub">{{ t('yoy.analytics.sub') }}</span>
+              </div>
+              <div class="yoy-analytics-head-end">
+                <span
+                  v-if="yoyAnalytics.momentum && yoyAnalytics.momentum.status !== 'insufficient'"
+                  class="yoy-momentum-badge"
+                  :class="'is-' + yoyAnalytics.momentum.status"
+                  data-testid="yoy-momentum-badge-top"
+                >{{ t('yoy.momentum.' + yoyAnalytics.momentum.status) }}</span>
+                <span class="yoy-analytics-chevron" :class="{ 'is-open': yoyAnalyticsExpanded }" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="6 9 12 15 18 9"></polyline>
+                  </svg>
+                </span>
+              </div>
+            </button>
+
+            <div v-show="yoyAnalyticsExpanded" class="yoy-analytics-body">
+              <div class="yoy-intel-grid">
+                <!-- Card 1: Seasonality-Weighted Forecast + What-If Slider -->
+                <div class="yoy-intel-card" data-testid="yoy-forecast-card">
+                  <div class="yoy-intel-card-head">
+                    <h4 class="yoy-intel-title">{{ t('yoy.forecast.title') }}</h4>
+                    <span v-if="yoyAnalytics.forecast && yoyAnalytics.forecast.hasForecast && yoyWhatIfPct !== 0" class="yoy-whatif-tag tabular-num">
+                      <span class="signed-num">{{ yoyWhatIfPct > 0 ? '+' : '' }}{{ yoyWhatIfPct }}%</span>
+                    </span>
+                  </div>
+                  <template v-if="yoyAnalytics.forecast && yoyAnalytics.forecast.hasForecast">
+                    <p class="yoy-intel-sub">
+                      {{ yoyAnalytics.forecast.historicalYearsUsed.length > 0
+                        ? t('yoy.forecast.sub', '', { years: yoyAnalytics.forecast.historicalYearsUsed.join(' · ') })
+                        : t('yoy.forecast.subFallback') }}
+                    </p>
+                    <div class="yoy-forecast-hero">
+                      <div class="yoy-forecast-main-val">
+                        <span class="yoy-intel-lbl">{{ t('yoy.forecast.projectedTotal') }}</span>
+                        <strong class="yoy-forecast-num tabular-num" data-testid="yoy-forecast-total">
+                          {{ formatNum(yoyAnalytics.forecast.projectedTotal) }}<span class="sar-symbol-inline">{{ currencySymbol }}</span>
+                        </strong>
+                      </div>
+                      <div class="yoy-forecast-delta">
+                        <span class="yoy-intel-lbl">{{ t('yoy.forecast.vsBase', '', { base: yoyAnalytics.forecast.baseYear }) }}</span>
+                        <strong
+                          class="yoy-forecast-growth tabular-num"
+                          :class="yoyAnalytics.forecast.projectedGrowth >= 0 ? 'text-ok' : 'text-danger'"
+                          data-testid="yoy-forecast-growth"
+                        >
+                          <span class="signed-num">{{ yoyAnalytics.forecast.projectedGrowth >= 0 ? '↑ ' : '↓ ' }}{{ Math.abs(yoyAnalytics.forecast.projectedGrowth).toFixed(1) }}%</span>
+                        </strong>
+                      </div>
+                    </div>
+                    <div class="yoy-forecast-rem-row">
+                      <span>{{ t('yoy.forecast.projectedRemaining') }}</span>
+                      <strong class="tabular-num">{{ formatNum(yoyAnalytics.forecast.projectedRemaining) }}<span class="sar-symbol-inline">{{ currencySymbol }}</span></strong>
+                    </div>
+
+                    <div class="yoy-whatif-box">
+                      <div class="yoy-whatif-head">
+                        <label class="yoy-whatif-lbl" for="yoy-whatif-range">{{ t('yoy.forecast.whatIfLabel') }}</label>
+                        <div class="yoy-whatif-ctrl-meta">
+                          <span class="yoy-whatif-pct tabular-num" :class="yoyWhatIfPct > 0 ? 'text-ok' : (yoyWhatIfPct < 0 ? 'text-danger' : '')" data-testid="yoy-whatif-val">
+                            <span class="signed-num">{{ yoyWhatIfPct > 0 ? '+' : '' }}{{ yoyWhatIfPct }}%</span>
+                          </span>
+                          <button
+                            v-if="yoyWhatIfPct !== 0"
+                            type="button"
+                            class="yoy-whatif-reset"
+                            data-testid="yoy-whatif-reset"
+                            @click="resetYoYWhatIf"
+                          >{{ t('yoy.forecast.whatIfReset') }}</button>
+                        </div>
+                      </div>
+                      <input
+                        id="yoy-whatif-range"
+                        type="range"
+                        min="-20"
+                        max="30"
+                        step="1"
+                        :value="yoyWhatIfPct"
+                        class="yoy-whatif-slider"
+                        data-testid="yoy-whatif-slider"
+                        @input="setYoYWhatIf($event.target.value)"
+                      >
+                      <div class="yoy-whatif-scale tabular-num" aria-hidden="true">
+                        <span>-20%</span>
+                        <span>0%</span>
+                        <span>+30%</span>
+                      </div>
+                    </div>
+                  </template>
+                  <p v-else class="yoy-intel-empty">
+                    {{ yoyHasCurrentCalendarYear ? t('yoy.forecast.noData') : t('yoy.forecast.baseNote') }}
+                  </p>
+                </div>
+
+                <!-- Card 2: Daily Run-Rate to Beat -->
+                <div class="yoy-intel-card" data-testid="yoy-runrate-card">
+                  <div class="yoy-intel-card-head">
+                    <h4 class="yoy-intel-title">{{ t('yoy.runRate.title') }}</h4>
+                  </div>
+                  <template v-if="yoyAnalytics.runRate">
+                    <div class="yoy-runrate-block">
+                      <div class="yoy-runrate-scope">
+                        {{ yoyAnalytics.runRate.month.remainingDays > 0
+                          ? t('yoy.runRate.monthScope', '', { days: yoyAnalytics.runRate.month.remainingDays })
+                          : t('yoy.runRate.monthDone') }}
+                      </div>
+                      <div v-if="yoyAnalytics.runRate.month.hasBase" class="yoy-runrate-rows">
+                        <div class="yoy-runrate-row">
+                          <span class="yoy-intel-lbl">{{ t('yoy.runRate.beat0') }}</span>
+                          <strong v-if="yoyAnalytics.runRate.month.alreadyBeat0" class="text-ok">{{ t('yoy.runRate.achieved') }}</strong>
+                          <strong v-else class="tabular-num" data-testid="yoy-runrate-month-0">{{ formatNum(yoyAnalytics.runRate.month.needed0) }}<span class="sar-symbol-inline">{{ currencySymbol }}</span> <small>{{ t('yoy.runRate.perDay') }}</small></strong>
+                        </div>
+                        <div class="yoy-runrate-row">
+                          <span class="yoy-intel-lbl">{{ t('yoy.runRate.beat10') }}</span>
+                          <strong v-if="yoyAnalytics.runRate.month.alreadyBeat10" class="text-ok">{{ t('yoy.runRate.achieved') }}</strong>
+                          <strong v-else class="tabular-num" data-testid="yoy-runrate-month-10">{{ formatNum(yoyAnalytics.runRate.month.needed10) }}<span class="sar-symbol-inline">{{ currencySymbol }}</span> <small>{{ t('yoy.runRate.perDay') }}</small></strong>
+                        </div>
+                      </div>
+                      <p v-else class="yoy-intel-empty sm">{{ t('yoy.runRate.noBase') }}</p>
+                    </div>
+
+                    <div class="yoy-runrate-block">
+                      <div class="yoy-runrate-scope">
+                        {{ yoyAnalytics.runRate.year.remainingDays > 0
+                          ? t('yoy.runRate.yearScope', '', { days: yoyAnalytics.runRate.year.remainingDays })
+                          : t('yoy.runRate.yearDone') }}
+                      </div>
+                      <div v-if="yoyAnalytics.runRate.year.hasBase" class="yoy-runrate-rows">
+                        <div class="yoy-runrate-row">
+                          <span class="yoy-intel-lbl">{{ t('yoy.runRate.beat0') }}</span>
+                          <strong v-if="yoyAnalytics.runRate.year.alreadyBeat0" class="text-ok">{{ t('yoy.runRate.achieved') }}</strong>
+                          <strong v-else class="tabular-num" data-testid="yoy-runrate-year-0">{{ formatNum(yoyAnalytics.runRate.year.needed0) }}<span class="sar-symbol-inline">{{ currencySymbol }}</span> <small>{{ t('yoy.runRate.perDay') }}</small></strong>
+                        </div>
+                        <div class="yoy-runrate-row">
+                          <span class="yoy-intel-lbl">{{ t('yoy.runRate.beat10') }}</span>
+                          <strong v-if="yoyAnalytics.runRate.year.alreadyBeat10" class="text-ok">{{ t('yoy.runRate.achieved') }}</strong>
+                          <strong v-else class="tabular-num" data-testid="yoy-runrate-year-10">{{ formatNum(yoyAnalytics.runRate.year.needed10) }}<span class="sar-symbol-inline">{{ currencySymbol }}</span> <small>{{ t('yoy.runRate.perDay') }}</small></strong>
+                        </div>
+                      </div>
+                      <p v-else class="yoy-intel-empty sm">{{ t('yoy.runRate.noBase') }}</p>
+                    </div>
+                  </template>
+                  <p v-else class="yoy-intel-empty">{{ t('yoy.forecast.baseNote') }}</p>
+                </div>
+
+                <!-- Card 3: Momentum & CAGR -->
+                <div class="yoy-intel-card" data-testid="yoy-momentum-card">
+                  <div class="yoy-intel-card-head">
+                    <h4 class="yoy-intel-title">{{ t('yoy.momentum.title') }}</h4>
+                  </div>
+                  <div class="yoy-momentum-block">
+                    <span
+                      class="yoy-momentum-status"
+                      :class="'is-' + yoyAnalytics.momentum.status"
+                      data-testid="yoy-momentum-status"
+                    >{{ t('yoy.momentum.' + yoyAnalytics.momentum.status) }}</span>
+                    <div v-if="yoyAnalytics.momentum.status !== 'insufficient'" class="yoy-momentum-stats">
+                      <div class="yoy-runrate-row">
+                        <span class="yoy-intel-lbl">{{ t('yoy.momentum.recent3') }}</span>
+                        <strong class="tabular-num" :class="yoyAnalytics.momentum.recentGrowth >= 0 ? 'text-ok' : 'text-danger'">
+                          <span class="signed-num">{{ yoyAnalytics.momentum.recentGrowth >= 0 ? '+' : '' }}{{ yoyAnalytics.momentum.recentGrowth.toFixed(1) }}%</span>
+                        </strong>
+                      </div>
+                      <div class="yoy-runrate-row">
+                        <span class="yoy-intel-lbl">{{ t('yoy.momentum.yearAvg') }}</span>
+                        <strong class="tabular-num">
+                          <span class="signed-num">{{ yoyAnalytics.momentum.overallGrowth >= 0 ? '+' : '' }}{{ yoyAnalytics.momentum.overallGrowth.toFixed(1) }}%</span>
+                        </strong>
+                      </div>
+                      <div class="yoy-runrate-row">
+                        <span class="yoy-intel-lbl">{{ t('yoy.momentum.delta') }}</span>
+                        <strong class="tabular-num" :class="yoyAnalytics.momentum.delta >= 0 ? 'text-ok' : 'text-danger'">
+                          <span class="signed-num">{{ yoyAnalytics.momentum.delta >= 0 ? '+' : '' }}{{ yoyAnalytics.momentum.delta.toFixed(1) }} pts</span>
+                        </strong>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="yoy-cagr-block">
+                    <span class="yoy-intel-lbl">{{ t('yoy.cagr.title') }}</span>
+                    <template v-if="yoyAnalytics.cagr && yoyAnalytics.cagr.available">
+                      <div class="yoy-cagr-val-row">
+                        <strong
+                          class="yoy-cagr-num tabular-num"
+                          :class="yoyAnalytics.cagr.value >= 0 ? 'text-ok' : 'text-danger'"
+                          data-testid="yoy-cagr-value"
+                        >
+                          <span class="signed-num">{{ yoyAnalytics.cagr.value >= 0 ? '↑ ' : '↓ ' }}{{ Math.abs(yoyAnalytics.cagr.value).toFixed(1) }}%</span>
+                        </strong>
+                        <span class="yoy-cagr-span tabular-num">
+                          {{ yoyAnalytics.cagr.isFullYearsOnly
+                            ? t('yoy.cagr.spanFull', '', { from: yoyAnalytics.cagr.fromYear, to: yoyAnalytics.cagr.toYear })
+                            : t('yoy.cagr.spanPartial', '', { from: yoyAnalytics.cagr.fromYear, to: yoyAnalytics.cagr.toYear }) }}
+                        </span>
+                      </div>
+                    </template>
+                    <p v-else class="yoy-intel-empty sm">{{ t('yoy.cagr.need3') }}</p>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Gap & Seasonality Breakdown Row -->
+              <div class="yoy-drivers-grid" data-testid="yoy-drivers-section">
+                <div class="yoy-driver-box">
+                  <h5 class="yoy-driver-head is-up">{{ t('yoy.drivers.topGrowth') }}</h5>
+                  <ul v-if="yoyAnalytics.drivers.topGrowth.length" class="yoy-driver-list">
+                    <li v-for="d in yoyAnalytics.drivers.topGrowth" :key="'dg-' + d.monthNum" class="yoy-driver-item">
+                      <span class="yoy-driver-name">{{ d.monthName }}</span>
+                      <span class="yoy-driver-metrics tabular-num">
+                        <strong class="text-ok"><span class="signed-num">+{{ formatNum(d.diff) }}</span><span class="sar-symbol-inline">{{ currencySymbol }}</span></strong>
+                        <small class="text-ok"><span class="signed-num">+{{ d.growth.toFixed(1) }}%</span></small>
+                      </span>
+                    </li>
+                  </ul>
+                  <p v-else class="yoy-intel-empty sm">{{ t('yoy.drivers.noneGrowth') }}</p>
+                </div>
+
+                <div class="yoy-driver-box">
+                  <h5 class="yoy-driver-head is-down">{{ t('yoy.drivers.topDrop') }}</h5>
+                  <ul v-if="yoyAnalytics.drivers.topDrop.length" class="yoy-driver-list">
+                    <li v-for="d in yoyAnalytics.drivers.topDrop" :key="'dd-' + d.monthNum" class="yoy-driver-item">
+                      <span class="yoy-driver-name">{{ d.monthName }}</span>
+                      <span class="yoy-driver-metrics tabular-num">
+                        <strong class="text-danger"><span class="signed-num">-{{ formatNum(Math.abs(d.diff)) }}</span><span class="sar-symbol-inline">{{ currencySymbol }}</span></strong>
+                        <small class="text-danger"><span class="signed-num">{{ d.growth.toFixed(1) }}%</span></small>
+                      </span>
+                    </li>
+                  </ul>
+                  <p v-else class="yoy-intel-empty sm">{{ t('yoy.drivers.noneDrop') }}</p>
+                </div>
+
+                <div class="yoy-driver-box">
+                  <h5 class="yoy-driver-head is-gold">{{ t('yoy.drivers.goldenTitle') }}</h5>
+                  <template v-if="yoyAnalytics.drivers.goldenMonths.length">
+                    <p class="yoy-golden-summary tabular-num">
+                      {{ t('yoy.drivers.goldenShare', '', { pct: yoyAnalytics.drivers.goldenSharePct.toFixed(0), year: yoyAnalytics.drivers.goldenYear }) }}
+                    </p>
+                    <ul class="yoy-driver-list">
+                      <li v-for="g in yoyAnalytics.drivers.goldenMonths" :key="'gm-' + g.monthNum" class="yoy-driver-item">
+                        <span class="yoy-driver-name">{{ g.monthName }}</span>
+                        <span class="yoy-driver-metrics tabular-num">
+                          <strong>{{ formatNum(g.value) }}<span class="sar-symbol-inline">{{ currencySymbol }}</span></strong>
+                          <small>{{ g.sharePct.toFixed(1) }}%</small>
+                        </span>
+                      </li>
+                    </ul>
+                  </template>
+                  <p v-else class="yoy-intel-empty sm">{{ t('yoy.drivers.goldenEmpty') }}</p>
+                </div>
+              </div>
+
+              <!-- Reading Between the Lines (Executive Brief) -->
+              <div class="yoy-brief-box" data-testid="yoy-exec-brief">
+                <div class="yoy-brief-head">
+                  <h5 class="yoy-brief-title">{{ t('yoy.brief.title') }}</h5>
+                </div>
+                <ul v-if="yoyAnalytics.briefLines.length" class="yoy-brief-list">
+                  <li v-for="(line, idx) in yoyAnalytics.briefLines" :key="'brief-' + idx">{{ line }}</li>
+                </ul>
+                <p v-else class="yoy-intel-empty sm">{{ t('yoy.brief.empty') }}</p>
+              </div>
+            </div>
+          </div>
+
           <!-- Chart -->
           <div class="card samx-panel-card">
             <h3 class="samx-section-heading">
@@ -5356,8 +5647,31 @@
                   <tr v-for="row in yoyActiveRows" :key="row.key" :data-testid="'yoy-row-' + row.key">
                     <td class="samx-cell-strong">
                       <div class="yoy-period-cell">
-                        <span>{{ row.periodTitle }}</span>
+                        <div class="yoy-period-row">
+                          <span>{{ row.periodTitle }}</span>
+                          <span
+                            v-if="yoyViewMode === 'monthly' && row.isAnomaly"
+                            class="yoy-anomaly-tag"
+                            :title="t('yoy.anomaly.tip', '', { pct: (row.growth >= 0 ? '+' : '') + row.growth.toFixed(1) })"
+                            :data-testid="'yoy-anomaly-m-' + row.monthNum"
+                          >{{ t('yoy.anomaly.badge') }}</span>
+                          <button
+                            v-if="yoyViewMode === 'monthly'"
+                            type="button"
+                            class="yoy-note-icon-btn"
+                            :class="{ 'has-note': row.hasNote }"
+                            :title="row.hasNote ? row.primaryNote : (canEditYoY && !isYoYAllBranches ? t('yoy.notes.btnAdd') : t('yoy.notes.btnView'))"
+                            :aria-label="row.hasNote ? t('yoy.notes.btnEdit') : t('yoy.notes.btnAdd')"
+                            :data-testid="'yoy-note-btn-m-' + row.monthNum"
+                            @click="openYoYNoteModal(row.monthNum, yoyPrimaryYear)"
+                          >
+                            <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                              <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+                            </svg>
+                          </button>
+                        </div>
                         <span v-if="row.periodSub" class="yoy-period-sub">{{ row.periodSub }}</span>
+                        <span v-if="yoyViewMode === 'monthly' && row.hasNote" class="yoy-period-note-preview" :title="row.primaryNote" :data-testid="'yoy-note-preview-m-' + row.monthNum">{{ row.primaryNote }}</span>
                       </div>
                     </td>
 
@@ -5417,8 +5731,27 @@
               <div v-for="row in yoyActiveRows" :key="'mob-' + row.key" class="samx-mobile-card yoy-mobile-card">
                 <div class="samx-mc-head">
                   <div class="yoy-period-cell">
-                    <strong class="samx-mc-title">{{ row.periodTitle }}</strong>
+                    <div class="yoy-period-row">
+                      <strong class="samx-mc-title">{{ row.periodTitle }}</strong>
+                      <span
+                        v-if="yoyViewMode === 'monthly' && row.isAnomaly"
+                        class="yoy-anomaly-tag"
+                      >{{ t('yoy.anomaly.badge') }}</span>
+                      <button
+                        v-if="yoyViewMode === 'monthly'"
+                        type="button"
+                        class="yoy-note-icon-btn"
+                        :class="{ 'has-note': row.hasNote }"
+                        :aria-label="row.hasNote ? t('yoy.notes.btnEdit') : t('yoy.notes.btnAdd')"
+                        @click="openYoYNoteModal(row.monthNum, yoyPrimaryYear)"
+                      >
+                        <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                          <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+                        </svg>
+                      </button>
+                    </div>
                     <span v-if="row.periodSub" class="yoy-period-sub">{{ row.periodSub }}</span>
+                    <span v-if="yoyViewMode === 'monthly' && row.hasNote" class="yoy-period-note-preview">{{ row.primaryNote }}</span>
                   </div>
                   <div class="yoy-mc-head-end">
                     <svg
@@ -8983,6 +9316,199 @@
     </transition>
 
     <!-- ============================================================
+         ⭐ v25.7.0: Modal الملاحظة التشغيلية للشهر (Event Footnotes)
+         ============================================================ -->
+    <transition name="fade">
+      <div
+        v-if="showYoYNoteModal"
+        class="samx-sheet-modal bottom-sheet-overlay yoy-note-overlay"
+        role="dialog"
+        aria-modal="true"
+        :aria-label="t('yoy.notes.title')"
+        @click.self="closeYoYNoteModal"
+        data-testid="yoy-note-modal"
+      >
+        <div class="samx-sheet-panel bottom-sheet yoy-note-modal" :dir="langDir">
+          <div class="samx-sheet-handle bottom-sheet-handle"></div>
+          <div class="samx-sheet-header modal-header-pro">
+            <div class="yoy-adjust-head-main">
+              <h3 class="modal-title-pro">{{ t('yoy.notes.title') }} — {{ t('months.' + yoyNoteMonthNum) }}</h3>
+              <p class="yoy-adjust-branch-sub">{{ yoyBranchDisplayName }}</p>
+            </div>
+            <button type="button" @click="closeYoYNoteModal" class="samx-sheet-close modal-close-btn" :aria-label="t('common.close')">✕</button>
+          </div>
+          <div class="modal-body-pro yoy-note-body">
+            <template v-if="canEditYoY && !isYoYAllBranches">
+              <div class="yoy-note-field">
+                <label class="samx-field-label" for="yoy-note-year-select">{{ t('yoy.notes.yearLabel') }}</label>
+                <select
+                  id="yoy-note-year-select"
+                  :value="yoyNoteYear"
+                  @change="loadYoYNoteDraft($event.target.value)"
+                  class="input samx-field-input tabular-num"
+                  data-testid="yoy-note-year-select"
+                >
+                  <option v-for="y in yoyNormalizedYears" :key="'ny-' + y" :value="y">{{ y }}</option>
+                </select>
+              </div>
+              <div class="yoy-note-field">
+                <label class="samx-field-label" for="yoy-note-textarea">{{ t('yoy.notes.fieldLabel') }}</label>
+                <textarea
+                  id="yoy-note-textarea"
+                  v-model="yoyNoteDraft"
+                  rows="3"
+                  maxlength="120"
+                  class="input yoy-note-textarea"
+                  :placeholder="t('yoy.notes.placeholder')"
+                  data-testid="yoy-note-input"
+                ></textarea>
+                <div class="yoy-note-meta-row">
+                  <span class="yoy-note-hint">{{ t('yoy.notes.hint') }}</span>
+                  <span class="yoy-note-count tabular-num">{{ (yoyNoteDraft || '').length }}/120</span>
+                </div>
+              </div>
+            </template>
+            <template v-else>
+              <p class="yoy-note-hint">{{ t('yoy.notes.readOnlyHint') }}</p>
+              <ul v-if="(yoyMonthlyComparison.find(r => r.monthNum === yoyNoteMonthNum)?.notesList || []).length" class="yoy-note-readonly-list">
+                <li
+                  v-for="(item, idx) in (yoyMonthlyComparison.find(r => r.monthNum === yoyNoteMonthNum)?.notesList || [])"
+                  :key="'ro-n-' + idx"
+                >
+                  <strong class="tabular-num">{{ item.year }}<template v-if="item.branchName"> · {{ item.branchName }}</template></strong>
+                  <p>{{ item.text }}</p>
+                </li>
+              </ul>
+              <p v-else class="yoy-intel-empty">{{ t('yoy.notes.emptyMonth') }}</p>
+            </template>
+          </div>
+          <div class="modal-footer-pro yoy-note-footer">
+            <template v-if="canEditYoY && !isYoYAllBranches">
+              <button
+                type="button"
+                class="btn-ghost yoy-note-clear-btn"
+                data-testid="yoy-note-clear-btn"
+                @click="clearYoYNote"
+              >{{ t('yoy.notes.clearBtn') }}</button>
+              <button
+                type="button"
+                class="btn-primary"
+                data-testid="yoy-note-save-btn"
+                @click="saveYoYNote"
+              >{{ t('yoy.notes.saveBtn') }}</button>
+            </template>
+            <button v-else type="button" class="btn-ghost" @click="closeYoYNoteModal">{{ t('common.close') }}</button>
+          </div>
+        </div>
+      </div>
+    </transition>
+
+    <!-- ============================================================
+         ⭐ v25.7.0: Modal التقرير التنفيذي للمدراء (WhatsApp + A4 Print)
+         ============================================================ -->
+    <transition name="fade">
+      <div
+        v-if="showYoYReportModal"
+        class="samx-sheet-modal bottom-sheet-overlay yoy-report-overlay"
+        role="dialog"
+        aria-modal="true"
+        :aria-label="t('yoy.report.title')"
+        @click.self="closeYoYReportModal"
+        data-testid="yoy-report-modal"
+      >
+        <div class="samx-sheet-panel samx-sheet-panel--wide bottom-sheet yoy-report-modal" :dir="langDir">
+          <div class="samx-sheet-handle bottom-sheet-handle"></div>
+          <div class="samx-sheet-header modal-header-pro">
+            <div class="yoy-adjust-head-main">
+              <h3 class="modal-title-pro">{{ t('yoy.report.title') }}</h3>
+              <p class="yoy-adjust-branch-sub">{{ activeCompanyName }} · {{ yoyBranchDisplayName }} · v{{ appVersion }}</p>
+            </div>
+            <button type="button" @click="closeYoYReportModal" class="samx-sheet-close modal-close-btn" :aria-label="t('common.close')">✕</button>
+          </div>
+
+          <div class="modal-body-pro yoy-report-body">
+            <div class="yoy-report-meta-strip">
+              <div>
+                <span class="yoy-intel-lbl">{{ t('yoy.report.yearsCompared') }}</span>
+                <strong class="tabular-num">{{ yoyNormalizedYears.join(' · ') }}</strong>
+              </div>
+              <div>
+                <span class="yoy-intel-lbl">{{ t('yoy.report.baseLabel') }}</span>
+                <strong class="tabular-num">{{ yoyEffectiveBaseYear }}</strong>
+              </div>
+              <div>
+                <span class="yoy-intel-lbl">{{ t('yoy.report.generatedAt') }}</span>
+                <strong class="tabular-num">{{ yoyAnalytics.generatedDate || todayStr }}</strong>
+              </div>
+            </div>
+
+            <div class="yoy-report-kpis">
+              <div class="yoy-report-kpi">
+                <span>{{ t('yoy.summary.totalCurrent', '', { year: yoyPrimaryYear }) }}</span>
+                <strong class="tabular-num">{{ formatNum(yoyTotalCurrent) }}<span class="sar-symbol-inline">{{ currencySymbol }}</span></strong>
+              </div>
+              <div class="yoy-report-kpi">
+                <span>{{ t('yoy.summary.totalPrevious', '', { year: yoyEffectiveBaseYear }) }}</span>
+                <strong class="tabular-num">{{ formatNum(yoyTotalPrevious) }}<span class="sar-symbol-inline">{{ currencySymbol }}</span></strong>
+              </div>
+              <div class="yoy-report-kpi" v-if="yoyYtdComparison && yoyYtdComparison.hasBase">
+                <span>{{ t('yoy.summary.ytdTitle') }}</span>
+                <strong class="tabular-num" :class="yoyYtdComparison.growth >= 0 ? 'text-ok' : 'text-danger'">
+                  <span class="signed-num">{{ yoyYtdComparison.growth >= 0 ? '↑ ' : '↓ ' }}{{ Math.abs(yoyYtdComparison.growth).toFixed(1) }}%</span>
+                </strong>
+              </div>
+            </div>
+
+            <div class="yoy-brief-box">
+              <h5 class="yoy-brief-title">{{ t('yoy.brief.title') }}</h5>
+              <ul v-if="yoyAnalytics.briefLines.length" class="yoy-brief-list">
+                <li v-for="(line, idx) in yoyAnalytics.briefLines" :key="'rp-b-' + idx">{{ line }}</li>
+              </ul>
+              <p v-else class="yoy-intel-empty sm">{{ t('yoy.brief.empty') }}</p>
+            </div>
+
+            <div v-if="yoyNotesSummaryList.length" class="yoy-report-notes-box">
+              <h5 class="yoy-brief-title">{{ t('yoy.report.notesSection') }}</h5>
+              <ul class="yoy-report-notes-list">
+                <li v-for="n in yoyNotesSummaryList" :key="'rp-n-' + n.key">
+                  <strong class="tabular-num">{{ n.label }}:</strong>
+                  <span>{{ n.text }}</span>
+                </li>
+              </ul>
+            </div>
+
+            <div class="yoy-report-wa-preview">
+              <label class="samx-field-label" for="yoy-wa-preview-text">{{ t('yoy.report.copyWa') }}</label>
+              <textarea
+                id="yoy-wa-preview-text"
+                readonly
+                rows="6"
+                class="input yoy-wa-textarea"
+                :value="yoyWhatsAppText"
+                data-testid="yoy-report-wa-preview"
+              ></textarea>
+            </div>
+          </div>
+
+          <div class="modal-footer-pro yoy-report-footer">
+            <button
+              type="button"
+              class="btn-ghost"
+              data-testid="yoy-report-print-btn"
+              @click="printYoYReportPdf"
+            >{{ t('yoy.report.printPdf') }}</button>
+            <button
+              type="button"
+              class="btn-primary"
+              data-testid="yoy-report-copy-wa"
+              @click="copyYoYWhatsAppSummary"
+            >{{ t('yoy.report.copyWa') }}</button>
+          </div>
+        </div>
+      </div>
+    </transition>
+
+    <!-- ============================================================
          ⭐ v23.2: Modal مشاركة بطاقة اليوم
          ============================================================ -->
     <transition name="fade">
@@ -11310,10 +11836,116 @@
       </tbody>
     </table>
   </section>
+
+  <!-- ============================================================
+       ⭐ v25.7.0: ورقة طباعة PDF رسمية معزولة للتقرير التنفيذي للمقارنة السنوية (A4)
+       مخفية على الشاشة وتظهر حصرياً داخل @media print مع body.printing-yoy-report
+       ============================================================ -->
+  <section
+    id="yoyReportPrintSheet"
+    v-if="currentView === 'yoy' && yoyBranchId"
+    class="yoy-print-sheet"
+    :dir="langDir"
+    data-testid="yoy-print-sheet"
+  >
+    <div class="yoyp-header">
+      <div class="yoyp-brand">
+        <div class="yoyp-logo-box">
+          <img :src="activeLogo" :alt="activeCompanyName" onerror="this.style.display='none'">
+        </div>
+        <div>
+          <h1 class="yoyp-company">{{ activeCompanyName }}</h1>
+          <p class="yoyp-branch">{{ yoyBranchDisplayName }}</p>
+        </div>
+      </div>
+      <div class="yoyp-meta">
+        <span class="yoyp-badge">{{ t('yoy.report.badge') }}</span>
+        <div class="yoyp-meta-line tabular-num">{{ t('yoy.report.yearsCompared') }}: {{ yoyNormalizedYears.join(' · ') }}</div>
+        <div class="yoyp-meta-line tabular-num">{{ t('yoy.report.generatedAt') }}: {{ yoyAnalytics.generatedDate || todayStr }}</div>
+      </div>
+    </div>
+
+    <div class="yoyp-kpi-row">
+      <div class="yoyp-kpi" v-if="yoyYtdComparison && yoyYtdComparison.hasBase">
+        <span class="yoyp-kpi-lbl">{{ t('yoy.summary.ytdTitle') }} ({{ yoyYtdComparison.dateLabel }})</span>
+        <strong class="yoyp-kpi-val tabular-num">{{ formatNum(yoyYtdComparison.currentTotal) }}</strong>
+        <small class="tabular-num" :class="yoyYtdComparison.growth >= 0 ? 'yoyp-ok' : 'yoyp-down'">
+          <span class="signed-num">{{ yoyYtdComparison.growth >= 0 ? '↑ ' : '↓ ' }}{{ Math.abs(yoyYtdComparison.growth).toFixed(1) }}%</span>
+        </small>
+      </div>
+      <div class="yoyp-kpi">
+        <span class="yoyp-kpi-lbl">{{ t('yoy.summary.totalCurrent', '', { year: yoyPrimaryYear }) }}</span>
+        <strong class="yoyp-kpi-val tabular-num">{{ formatNum(yoyTotalCurrent) }}</strong>
+      </div>
+      <div class="yoyp-kpi">
+        <span class="yoyp-kpi-lbl">{{ t('yoy.summary.totalPrevious', '', { year: yoyEffectiveBaseYear }) }}</span>
+        <strong class="yoyp-kpi-val tabular-num">{{ formatNum(yoyTotalPrevious) }}</strong>
+      </div>
+      <div class="yoyp-kpi">
+        <span class="yoyp-kpi-lbl">{{ t('yoy.summary.growth') }}</span>
+        <strong class="yoyp-kpi-val tabular-num" :class="yoyTotalPrevious > 0 ? (yoyGrowth >= 0 ? 'yoyp-ok' : 'yoyp-down') : ''">
+          <span v-if="yoyTotalPrevious > 0" class="signed-num">{{ yoyGrowth >= 0 ? '↑ ' : '↓ ' }}{{ Math.abs(yoyGrowth).toFixed(1) }}%</span>
+          <template v-else>—</template>
+        </strong>
+      </div>
+    </div>
+
+    <div class="yoyp-section">
+      <h2 class="yoyp-section-title">{{ t('yoy.brief.title') }}</h2>
+      <ul v-if="yoyAnalytics.briefLines.length" class="yoyp-brief-list">
+        <li v-for="(line, idx) in yoyAnalytics.briefLines" :key="'yoyp-b-' + idx">{{ line }}</li>
+      </ul>
+      <p v-if="yoyHasCurrentCalendarYear && yoyWhatIfPct !== 0" class="yoyp-note-inline tabular-num">
+        {{ t('yoy.report.whatIfActive', '', { pct: (yoyWhatIfPct > 0 ? '+' : '') + yoyWhatIfPct }) }}
+      </p>
+    </div>
+
+    <table class="yoyp-table">
+      <thead>
+        <tr>
+          <th>{{ yoyViewMode === 'quarterly' ? t('yoy.compare.colQuarter') : t('yoy.compare.colMonth') }}</th>
+          <th v-for="y in yoyNormalizedYears" :key="'ypth-' + y" class="tabular-num">
+            {{ y }}<template v-if="y === yoyEffectiveBaseYear"> · {{ t('yoy.summary.baseTag') }}</template>
+          </th>
+          <th>{{ t('yoy.compare.colDiff') }}</th>
+          <th>{{ t('yoy.compare.colGrowth') }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr v-for="row in yoyActiveRows" :key="'ypr-' + row.key">
+          <td class="yoyp-period">{{ row.periodTitle }}</td>
+          <td v-for="cell in row.cells" :key="'ypc-' + row.key + '-' + cell.year" class="tabular-num">
+            {{ formatNum(cell.value) }}
+          </td>
+          <td class="tabular-num" :class="row.diff >= 0 ? 'yoyp-ok' : 'yoyp-down'">
+            <span class="signed-num">{{ row.diff >= 0 ? '+' : '' }}{{ formatNum(row.diff) }}</span>
+          </td>
+          <td class="tabular-num" :class="row.hasBase ? (row.growth >= 0 ? 'yoyp-ok' : 'yoyp-down') : ''">
+            <span v-if="row.hasBase" class="signed-num">{{ row.growth >= 0 ? '↑ ' : '↓ ' }}{{ Math.abs(row.growth).toFixed(1) }}%</span>
+            <template v-else>—</template>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div v-if="yoyNotesSummaryList.length" class="yoyp-section">
+      <h2 class="yoyp-section-title">{{ t('yoy.report.notesSection') }}</h2>
+      <ul class="yoyp-brief-list">
+        <li v-for="n in yoyNotesSummaryList" :key="'yoyp-n-' + n.key">
+          <strong class="tabular-num">{{ n.label }}:</strong> {{ n.text }}
+        </li>
+      </ul>
+    </div>
+
+    <div class="yoyp-footer">
+      <span>{{ activeCompanyName }} · v{{ appVersion }}</span>
+      <span>{{ t('yoy.report.footerNote') }}</span>
+    </div>
+  </section>
 </div>
 
-<script src="libs/stats-engine.js?v=25.6.0"></script>
-<script src="app.js?v=25.6.0"></script>
+<script src="libs/stats-engine.js?v=25.7.0"></script>
+<script src="app.js?v=25.7.0"></script>
 <script>
 // v19: تحديث شاشة التحميل بالهوية المخصصة
 (function() {

@@ -3,10 +3,10 @@
 //  المالك: Smeer.S.A | المطور: SAMX Team
 //  © 2026 SAMX - جميع الحقوق محفوظة
 //  يدمج تقديم الأصول الثابتة (Static Assets) مع نقاط المصادقة والمزامنة وتصدير الصور والاستيراد الذكي (/api/auth/login, /api/auth/refresh, /api/sync, /api/health, /api/export-image, /api/pos-ocr)
-//  إصدار: v25.6.0 — تطوير المقارنة السنوية: تعدد السنوات، جميع الفروع، YTD العادل، وحوكمة البيانات
+//  إصدار: v25.7.0 — ذكاء إحصائي فوري للمقارنة السنوية، ملاحظات تشغيلية متزامنة، وتقرير تنفيذي للمدراء
 // ================================================================
 
-const WORKER_VERSION = '25.6.0';
+const WORKER_VERSION = '25.7.0';
 const MAX_POS_OCR_BASE64_CHARS = 4000000;
 const POS_OCR_ALLOWED_MIMES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 const MAX_EXPORT_IMAGE_DATA_CHARS = 4500000;
@@ -644,6 +644,31 @@ function mergeYoYManualTotals(existingMap = {}, incomingMap = null) {
   return merged;
 }
 
+const YOY_NOTE_MAX_LEN = 120;
+
+function mergeYoYNotes(existingMap = {}, incomingMap = null) {
+  const merged = {};
+  if (existingMap && typeof existingMap === 'object') {
+    for (const [k, v] of Object.entries(existingMap)) {
+      if (v === null || v === undefined) continue;
+      const clean = String(v).trim().slice(0, YOY_NOTE_MAX_LEN);
+      if (clean) merged[k] = clean;
+    }
+  }
+  if (incomingMap && typeof incomingMap === 'object') {
+    for (const [k, v] of Object.entries(incomingMap)) {
+      if (v === null) {
+        delete merged[k];
+      } else if (v !== undefined) {
+        const clean = String(v).trim().slice(0, YOY_NOTE_MAX_LEN);
+        if (clean) merged[k] = clean;
+        else delete merged[k];
+      }
+    }
+  }
+  return merged;
+}
+
 function mergeClosedDays(oldClosed = {}, incomingClosed = {}, mergedDaily = {}) {
   const cleanDaily = canonicalizeDailyMap(mergedDaily);
   const cleanOld = canonicalizeClosedDaysMap(oldClosed, cleanDaily);
@@ -1270,6 +1295,7 @@ function splitStateToPartitions(fullState) {
         monthlyHeroesTargets: (safeData.monthlyHeroesTargets && typeof safeData.monthlyHeroesTargets === 'object') ? safeData.monthlyHeroesTargets : {},
         monthlyChampionsTargets: (safeData.monthlyChampionsTargets && typeof safeData.monthlyChampionsTargets === 'object') ? safeData.monthlyChampionsTargets : {},
         yoyManualTotals: mergeYoYManualTotals(safeData.yoyManualTotals, null),
+        yoyNotes: mergeYoYNotes(safeData.yoyNotes, null),
       }),
     },
     {
@@ -1346,6 +1372,7 @@ function assemblePartitionsToState(rows) {
     monthlyHeroesTargets: {},
     monthlyChampionsTargets: {},
     yoyManualTotals: {},
+    yoyNotes: {},
     attendance: {},
     activityLog: [],
     users: [],
@@ -1388,6 +1415,9 @@ function assemblePartitionsToState(rows) {
         }
         if (parsed.yoyManualTotals && typeof parsed.yoyManualTotals === 'object') {
           assembled.yoyManualTotals = Object.assign(assembled.yoyManualTotals, parsed.yoyManualTotals);
+        }
+        if (parsed.yoyNotes && typeof parsed.yoyNotes === 'object') {
+          assembled.yoyNotes = Object.assign(assembled.yoyNotes, parsed.yoyNotes);
         }
       }
     } else if (partKey === PART_KEY_BRANDING || partType === 'branding') {
@@ -2092,12 +2122,16 @@ async function handleSync(request, env) {
         if ((oldData.yoyManualTotals && typeof oldData.yoyManualTotals === 'object') || (incomingPayload.yoyManualTotals && typeof incomingPayload.yoyManualTotals === 'object')) {
           mergedPayload.yoyManualTotals = mergeYoYManualTotals(oldData.yoyManualTotals, incomingPayload.yoyManualTotals);
         }
+        if ((oldData.yoyNotes && typeof oldData.yoyNotes === 'object') || (incomingPayload.yoyNotes && typeof incomingPayload.yoyNotes === 'object')) {
+          mergedPayload.yoyNotes = mergeYoYNotes(oldData.yoyNotes, incomingPayload.yoyNotes);
+        }
       } else {
         // branch_manager & cashier: الحفاظ على التارجت العام وإعدادات الشركة والهوية من السحابة
         if (oldData.monthlyTargets) mergedPayload.monthlyTargets = oldData.monthlyTargets;
         if (oldData.monthlyHeroesTargets) mergedPayload.monthlyHeroesTargets = oldData.monthlyHeroesTargets;
         if (oldData.monthlyChampionsTargets) mergedPayload.monthlyChampionsTargets = oldData.monthlyChampionsTargets;
         if (oldData.yoyManualTotals) mergedPayload.yoyManualTotals = oldData.yoyManualTotals;
+        if (oldData.yoyNotes) mergedPayload.yoyNotes = oldData.yoyNotes;
         if (oldData.branding) mergedPayload.branding = oldData.branding;
       }
 
