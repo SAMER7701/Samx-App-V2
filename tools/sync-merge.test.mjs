@@ -119,24 +119,25 @@ async function login(env, username, password) {
   return res.data.token;
 }
 
-test('all 6 files share unified version 25.5.1', () => {
+test('all 6 files share unified version 25.6.0', () => {
   const root = path.resolve(import.meta.dirname, '..');
   const read = (f) => fs.readFileSync(path.join(root, f), 'utf8');
 
-  assert.equal(JSON.parse(read('package.json')).version, '25.5.1');
-  assert.match(read('app.js'), /const APP_VERSION = '25\.5\.1';/);
-  assert.match(read('worker.js'), /const WORKER_VERSION = '25\.5\.1';/);
-  assert.match(read('server.js'), /const SERVER_VERSION = '25\.5\.1';/);
-  assert.match(read('service-worker.js'), /const CACHE_VERSION = 'samx-v25\.5\.1';/);
+  assert.equal(JSON.parse(read('package.json')).version, '25.6.0');
+  assert.match(read('app.js'), /const APP_VERSION = '25\.6\.0';/);
+  assert.match(read('worker.js'), /const WORKER_VERSION = '25\.6\.0';/);
+  assert.match(read('server.js'), /const SERVER_VERSION = '25\.6\.0';/);
+  assert.match(read('service-worker.js'), /const CACHE_VERSION = 'samx-v25\.6\.0';/);
   assert.doesNotMatch(read('worker.js'), /gemini-2\.(0|5)-/);
   assert.doesNotMatch(read('worker.js'), /thinkingConfig/);
   assert.match(read('worker.js'), /const POS_OCR_TIMEOUT_MS = 25000;/);
   assert.match(read('server.js'), /const POS_OCR_TIMEOUT_MS = 25000;/);
   assert.doesNotMatch(read('server.js'), /gemini-2\.0-flash/);
   const html = read('index.html');
-  assert.match(html, /styles\.css\?v=25\.5\.1/);
-  assert.match(html, /stats-engine\.js\?v=25\.5\.1/);
-  assert.match(html, /app\.js\?v=25\.5\.1/);
+  assert.match(html, /styles\.css\?v=25\.6\.0/);
+  assert.match(html, /stats-engine\.js\?v=25\.6\.0/);
+  assert.match(html, /app\.js\?v=25\.6\.0/);
+  assert.doesNotMatch(html, /\?v=25\.5\.1\b/);
   assert.doesNotMatch(html, /\?v=25\.5\.0\b/);
   assert.doesNotMatch(html, /\?v=25\.4\.22\b/);
   assert.doesNotMatch(html, /\?v=25\.4\.21\b/);
@@ -1545,7 +1546,7 @@ test('v25.5.0 Living Help Center schema, role-aware filtering, white-label safet
   assert.ok(start !== -1 && end > start, 'SAMX_HELP_CENTER must exist in app.js');
 
   const helpCenter = new Function(`${appCode.slice(start, end)}; return SAMX_HELP_CENTER;`)();
-  assert.equal(helpCenter.version, '25.5.1');
+  assert.equal(helpCenter.version, '25.6.0');
   assert.deepEqual(helpCenter.categories.map(c => c.id), ['routine', 'exceptions', 'kpis', 'system']);
 
   // Tab 1: 4 routine steps, visual crop card, role-aware entry steps
@@ -1609,14 +1610,14 @@ test('v25.5.1 YoY 2027 vs 2026 read-only aggregation, dedupe, 0 manual override 
 
   assert.equal(arDict['yoy.compare.restoreDaily'], 'استعادة من اليوميات');
   assert.ok(enDict['yoy.compare.restoreDaily']);
-  assert.match(html, /data-testid="'yoy-restore-curr-' \+ m\.monthNum"/);
-  assert.match(html, /data-testid="'yoy-restore-prev-' \+ m\.monthNum"/);
+  assert.match(html, /data-testid="'yoy-adjust-restore-' \+ arow\.monthNum"/);
+  assert.match(html, /data-testid="yoy-adjust-modal"/);
 
   // Check migration & direct #yoy branch selection & zero side-effects in getMonthCalculatedSales
   const migStart = appCode.indexOf('migrateFromShaka() {');
   const migEnd = appCode.indexOf('formatNum(n) {', migStart);
   assert.match(appCode.slice(migStart, migEnd), /'yoyManualTotals'/);
-  assert.match(appCode, /if \(hash === 'yoy'\) \{\s*this\.ensureYoYBranchSelected\(\);/);
+  assert.match(appCode, /if \(hash === 'yoy'\) \{\s*this\.ensureYoYDefaults\(\);/);
 
   const calcStart = appCode.indexOf('getMonthCalculatedSales(year, month, branchId) {');
   const calcEnd = appCode.indexOf('getMonthSales(year, month, branchId) {', calcStart);
@@ -1743,3 +1744,107 @@ test('v25.5.1 worker /api/sync keeps 2026 daily partitions in 2027 and permanent
   assert.equal(Object.prototype.hasOwnProperty.call(pull.data.data.yoyManualTotals, '2026-01|br_1'), false);
   assert.equal(pull.data.data.yoyManualTotals['2026-02|br_1'], 9500);
 });
+
+test('v25.6.0 YoY Phase 1 pure helpers, governance rules, read-only lock, and UI hooks', () => {
+  const root = path.resolve(import.meta.dirname, '..');
+  const appCode = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
+  const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+
+  const dateHelpers = appCode.slice(
+    appCode.indexOf('function normalizeDateStr(val) {'),
+    appCode.indexOf('// ⭐ v25.3.3: استخراج الشهر القياسي')
+  );
+  const {
+    YOY_ALL_BRANCHES_ID,
+    buildYoYAvailableYears,
+    normalizeYoYSelectedYears,
+    resolveYoYBaseYear,
+    isYoYMonthCompleted,
+    getYoYDaysInMonth,
+    getYoYGrowthHeatMeta,
+    buildYoYSparklineMeta,
+  } = new Function(`
+    ${dateHelpers}
+    return {
+      YOY_ALL_BRANCHES_ID,
+      buildYoYAvailableYears,
+      normalizeYoYSelectedYears,
+      resolveYoYBaseYear,
+      isYoYMonthCompleted,
+      getYoYDaysInMonth,
+      getYoYGrowthHeatMeta,
+      buildYoYSparklineMeta,
+    };
+  `)();
+
+  assert.equal(YOY_ALL_BRANCHES_ID, '__ALL__');
+
+  // Available years merges [now..now-5] + real years from daily & yoyManualTotals, unique descending
+  const avail = buildYoYAvailableYears(
+    2027,
+    { '2019-06-01|br_1': {}, '2026-01-01_br_1': {} },
+    { '2020-03|br_1': 5000, '2018-02|br_1': null, '2017-01|br_1': 0 }
+  );
+  assert.deepEqual(avail, [2027, 2026, 2025, 2024, 2023, 2022, 2020, 2019]);
+
+  // Selection clamp: min 2, max 4, unique descending
+  assert.deepEqual(normalizeYoYSelectedYears([], 2027), [2027, 2026]);
+  assert.deepEqual(normalizeYoYSelectedYears([2025], 2027), [2025, 2024]);
+  assert.deepEqual(normalizeYoYSelectedYears([2023, 2027, 2025, 2024, 2022, 2027], 2027), [2027, 2025, 2024, 2023]);
+
+  // Base year resolution
+  assert.equal(resolveYoYBaseYear([2027, 2026, 2025], null), 2026);
+  assert.equal(resolveYoYBaseYear([2027, 2026, 2025], 2025), 2025);
+  assert.equal(resolveYoYBaseYear([2027, 2026, 2025], 2027), 2026); // cannot be same as primary
+  assert.equal(resolveYoYBaseYear([2027, 2025, 2024], 2026), 2025);
+
+  // Completed month & days in month (including leap year)
+  const ref = new Date(2027, 3, 15); // April 15, 2027
+  assert.equal(isYoYMonthCompleted(2027, 3, ref), true);
+  assert.equal(isYoYMonthCompleted(2027, 4, ref), false);
+  assert.equal(isYoYMonthCompleted(2026, 12, ref), true);
+  assert.equal(getYoYDaysInMonth(2024, 2), 29);
+  assert.equal(getYoYDaysInMonth(2026, 2), 28);
+
+  // Soft heatmap metadata
+  assert.equal(getYoYGrowthHeatMeta(0, false).dir, 'zero');
+  assert.equal(getYoYGrowthHeatMeta(35, true).level, 4);
+  assert.equal(getYoYGrowthHeatMeta(35, true).dir, 'up');
+  assert.equal(getYoYGrowthHeatMeta(-18, true).level, 3);
+  assert.equal(getYoYGrowthHeatMeta(-18, true).dir, 'down');
+
+  // Inline SVG sparkline
+  const upSpark = buildYoYSparklineMeta([100, 150, 220]);
+  assert.equal(upSpark.hasData, true);
+  assert.equal(upSpark.trend, 'up');
+  assert.ok(upSpark.points.split(' ').length === 3);
+  const flatSpark = buildYoYSparklineMeta([0, 0, 0]);
+  assert.equal(flatSpark.hasData, false);
+
+  // Read-only lock: no inline editing input inside yoy-compare-table
+  const tableStart = html.indexOf('data-testid="yoy-compare-table"');
+  const tableEnd = html.indexOf('</table>', tableStart);
+  assert.ok(tableStart > 0 && tableEnd > tableStart);
+  assert.doesNotMatch(html.slice(tableStart, tableEnd), /<input\b/i);
+
+  // All Phase 1 hooks present
+  for (const tid of [
+    'yoy-branch-select',
+    'yoy-mode-monthly',
+    'yoy-mode-quarterly',
+    'yoy-open-adjust-btn',
+    'yoy-reset-years-btn',
+    'yoy-base-year-select',
+    'yoy-ytd-card',
+    'yoy-adjust-modal',
+    'yoy-adjust-year-select',
+    'yoy-adjust-save-btn',
+  ]) {
+    assert.ok(html.includes(tid), `Missing testid hook: ${tid}`);
+  }
+  assert.match(html, /value="__ALL__"/);
+  assert.match(html, /yoy-spark-svg/);
+  assert.match(html, /yoy-meta-incomplete/);
+  assert.match(html, /yoy-meta-manual/);
+});
+

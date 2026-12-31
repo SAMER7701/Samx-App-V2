@@ -3,10 +3,10 @@
 //  المالك: Smeer.S.A | المطور: SAMX Team
 //  © 2026 SAMX - جميع الحقوق محفوظة
 //  يدمج تقديم الأصول الثابتة (Static Assets) مع نقاط المصادقة والمزامنة وتصدير الصور والاستيراد الذكي (/api/auth/login, /api/auth/refresh, /api/sync, /api/health, /api/export-image, /api/pos-ocr)
-//  إصدار: v25.5.1 — إصلاح المقارنة السنوية ومزامنة حذف القيم اليدوية
+//  إصدار: v25.6.0 — تطوير المقارنة السنوية: تعدد السنوات، جميع الفروع، YTD العادل، وحوكمة البيانات
 // ================================================================
 
-const WORKER_VERSION = '25.5.1';
+const WORKER_VERSION = '25.6.0';
 const MAX_POS_OCR_BASE64_CHARS = 4000000;
 const POS_OCR_ALLOWED_MIMES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 const MAX_EXPORT_IMAGE_DATA_CHARS = 4500000;

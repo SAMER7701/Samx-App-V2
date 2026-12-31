@@ -73,8 +73,8 @@
 <!-- ⭐ v23.13: خط رمز الريال السعودي مضمّن كـ base64 — يعمل بدون إنترنت وعلى كافة الهواتف (iOS / Android) -->
 <link rel="stylesheet" href="libs/saudi-riyal-font.css">
 
-<!-- ⭐ v25.5.1: أنماط التطبيق المحدثة -->
-<link href="styles.css?v=25.5.1" rel="stylesheet">
+<!-- ⭐ v25.6.0: أنماط التطبيق المحدثة -->
+<link href="styles.css?v=25.6.0" rel="stylesheet">
 <!-- Vue 3 -->
 <script src="libs/vue.global.prod.js"></script>
 <!-- Chart.js -->
@@ -3292,7 +3292,7 @@
                 <div class="sic-title-text">
                   <div class="sic-title-row">
                     <h3 class="sic-heading">{{ t('sic.title') }}</h3>
-                    <span class="sic-version-tag tabular-num">v25.5.1</span>
+                    <span class="sic-version-tag tabular-num">v25.6.0</span>
                   </div>
                   <p class="sic-subtitle">{{ t('sic.subtitle') }}</p>
                 </div>
@@ -5121,7 +5121,7 @@
       </div>
 
       <!-- ============================================================
-           VIEW: YOY (v25.4.3 Calm UI + Desktop Table / Mobile Cards)
+           VIEW: YOY (v25.6.0 Phase 1: Multi-Year, All Branches, YTD, Q1–Q4, Read-Only Lock & Integrity Radar)
            ============================================================ -->
       <div v-show="currentView==='yoy'" class="inner-page" data-testid="yoy-view">
         <div class="page-header">
@@ -5132,23 +5132,106 @@
           </div>
         </div>
 
-        <div class="card samx-view-toolbar">
-          <div class="samx-filter-grid cols-3">
-            <div class="samx-field">
-              <label class="samx-field-label">{{ t('yoy.filter.year') }}</label>
-              <select v-model.number="yoyYear" class="input samx-field-input">
-                <option v-for="y in availableYears" :key="y" :value="y">{{ y }}</option>
-              </select>
-            </div>
-            <div class="samx-field">
-              <label class="samx-field-label">{{ t('yoy.filter.branch') }}</label>
-              <select v-model="yoyBranchId" class="input samx-field-input">
+        <!-- Toolbar -->
+        <div class="card samx-view-toolbar yoy-toolbar">
+          <div class="yoy-toolbar-top">
+            <div class="samx-field yoy-branch-field">
+              <label class="samx-field-label" for="yoy-branch-select">{{ t('yoy.filter.branch') }}</label>
+              <select id="yoy-branch-select" v-model="yoyBranchId" class="input samx-field-input" data-testid="yoy-branch-select">
                 <option value="">{{ t('yoy.filter.choose') }}</option>
+                <option v-if="canUseYoYAllBranches" value="__ALL__">{{ t('yoy.filter.allBranches') }}</option>
                 <option v-for="b in allowedBranches" :key="b.id" :value="b.id">{{ b.name }}</option>
               </select>
             </div>
-            <div class="samx-field samx-field-end">
-              <button @click="exportYoYCSV" :disabled="!yoyBranchId" class="btn-ghost samx-action-btn">{{ t('yoy.actions.export') }}</button>
+
+            <div class="samx-field yoy-mode-field">
+              <span class="samx-field-label">{{ t('yoy.compare.colPeriod') }}</span>
+              <div class="yoy-segmented" role="group" :aria-label="t('yoy.compare.colPeriod')">
+                <button
+                  type="button"
+                  class="yoy-seg-btn"
+                  :class="{ 'is-active': yoyViewMode === 'monthly' }"
+                  :aria-pressed="yoyViewMode === 'monthly'"
+                  data-testid="yoy-mode-monthly"
+                  @click="setYoYViewMode('monthly')"
+                >{{ t('yoy.mode.monthly') }}</button>
+                <button
+                  type="button"
+                  class="yoy-seg-btn"
+                  :class="{ 'is-active': yoyViewMode === 'quarterly' }"
+                  :aria-pressed="yoyViewMode === 'quarterly'"
+                  data-testid="yoy-mode-quarterly"
+                  @click="setYoYViewMode('quarterly')"
+                >{{ t('yoy.mode.quarterly') }}</button>
+              </div>
+            </div>
+
+            <div class="yoy-toolbar-actions">
+              <button
+                v-if="canEditYoY && yoyBranchId && !isYoYAllBranches"
+                type="button"
+                class="btn-primary yoy-adjust-trigger"
+                data-testid="yoy-open-adjust-btn"
+                @click="openYoYAdjustModal(yoyEffectiveBaseYear)"
+              >
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+                  <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+                </svg>
+                <span>{{ t('yoy.actions.adjustBtn') }}</span>
+              </button>
+              <button
+                type="button"
+                @click="exportYoYCSV"
+                :disabled="!yoyBranchId"
+                class="btn-ghost samx-action-btn yoy-export-btn"
+                data-testid="yoy-export-btn"
+              >{{ t('yoy.actions.export') }}</button>
+            </div>
+          </div>
+
+          <!-- Year Chips Row -->
+          <div class="yoy-years-bar">
+            <div class="yoy-years-chips-wrap">
+              <span class="samx-field-label yoy-years-label">{{ t('yoy.filter.yearsLabel') }}</span>
+              <div class="yoy-chips-group" role="group" :aria-label="t('yoy.filter.yearsLabel')">
+                <button
+                  v-for="y in availableYears"
+                  :key="y"
+                  type="button"
+                  class="yoy-year-chip tabular-num"
+                  :class="{
+                    'is-active': isYoYYearSelected(y),
+                    'is-primary': y === yoyPrimaryYear,
+                    'is-base': y === yoyEffectiveBaseYear
+                  }"
+                  :aria-pressed="isYoYYearSelected(y)"
+                  :data-testid="'yoy-year-chip-' + y"
+                  @click="toggleYoYYear(y)"
+                >{{ y }}</button>
+                <button
+                  type="button"
+                  class="yoy-reset-years-btn"
+                  data-testid="yoy-reset-years-btn"
+                  @click="resetYoYYearsDefault"
+                >{{ t('yoy.filter.resetDefault') }}</button>
+              </div>
+            </div>
+
+            <div v-if="yoyNormalizedYears.length > 2" class="yoy-base-year-field">
+              <label class="samx-field-label" for="yoy-base-year-select">{{ t('yoy.filter.baseYear') }}</label>
+              <select
+                id="yoy-base-year-select"
+                :value="yoyEffectiveBaseYear"
+                @change="setYoYBaseYear($event.target.value)"
+                class="input samx-field-input yoy-base-year-select tabular-num"
+                data-testid="yoy-base-year-select"
+              >
+                <option v-for="y in yoyBaseYearOptions" :key="'base-' + y" :value="y">{{ y }}</option>
+              </select>
+            </div>
+            <div v-else class="yoy-pair-meta tabular-num">
+              <span>{{ t('yoy.filter.primaryMeta', '', { primary: yoyPrimaryYear, base: yoyEffectiveBaseYear }) }}</span>
             </div>
           </div>
         </div>
@@ -5160,129 +5243,168 @@
         </div>
 
         <template v-else>
-          <div class="samx-kpi-grid cols-3">
-            <div class="card samx-kpi-card">
-              <p class="samx-kpi-label">{{ t('yoy.summary.totalCurrent', '', { year: yoyYear }) }}</p>
-              <p class="samx-kpi-val tabular-num">{{ formatNum(yoyTotalCurrent) }}<span class="sar-symbol-large">{{ currencySymbol }}</span></p>
+          <!-- Fair YTD Like-for-Like Comparison (shown when current calendar year is selected) -->
+          <div v-if="yoyYtdComparison" class="card yoy-ytd-banner" :class="yoyYtdComparison.hasBase ? (yoyYtdComparison.growth >= 0 ? 'tone-success' : 'tone-danger') : ''" data-testid="yoy-ytd-card">
+            <div class="yoy-ytd-head">
+              <div>
+                <p class="yoy-ytd-title">{{ t('yoy.summary.ytdTitle') }}</p>
+                <p class="yoy-ytd-sub">
+                  <span>{{ t('yoy.summary.ytdWindow', '', { date: yoyYtdComparison.dateLabel }) }}</span>
+                  <span aria-hidden="true"> · </span>
+                  <span>{{ t('yoy.summary.ytdNote', '', { base: yoyYtdComparison.baseYear }) }}</span>
+                  <template v-if="yoyYtdComparison.hasManualCompleted">
+                    <span aria-hidden="true"> · </span>
+                    <span>{{ t('yoy.summary.ytdManualHint') }}</span>
+                  </template>
+                </p>
+              </div>
+              <div class="yoy-ytd-growth-wrap" :class="yoyYtdComparison.heat.cssClass" :style="yoyYtdComparison.heat.bgStyle">
+                <span class="signed-num tabular-num" data-testid="yoy-ytd-growth">
+                  <template v-if="yoyYtdComparison.hasBase">{{ yoyYtdComparison.growth >= 0 ? '↑' : '↓' }} {{ Math.abs(yoyYtdComparison.growth).toFixed(1) }}%</template>
+                  <template v-else>—</template>
+                </span>
+              </div>
             </div>
-            <div class="card samx-kpi-card">
-              <p class="samx-kpi-label">{{ t('yoy.summary.totalPrevious', '', { year: yoyYear - 1 }) }}</p>
-              <p class="samx-kpi-val tabular-num">{{ formatNum(yoyTotalPrevious) }}<span class="sar-symbol-large">{{ currencySymbol }}</span></p>
-            </div>
-            <div class="card samx-kpi-card" :class="yoyGrowth >= 0 ? 'tone-success' : 'tone-danger'">
-              <p class="samx-kpi-label">{{ t('yoy.summary.growth') }}</p>
-              <p class="samx-kpi-val signed-num" :class="yoyGrowth >= 0 ? 'text-ok' : 'text-danger'">{{ yoyGrowth >= 0 ? '↑' : '↓' }} {{ Math.abs(yoyGrowth).toFixed(1) }}%</p>
+            <div class="yoy-ytd-metrics">
+              <div class="yoy-ytd-metric">
+                <span class="yoy-ytd-lbl">{{ yoyYtdComparison.currentYear }}</span>
+                <strong class="yoy-ytd-val tabular-num" data-testid="yoy-ytd-curr">{{ formatNum(yoyYtdComparison.currentTotal) }}<span class="sar-symbol-inline">{{ currencySymbol }}</span></strong>
+              </div>
+              <div class="yoy-ytd-metric">
+                <span class="yoy-ytd-lbl">{{ yoyYtdComparison.baseYear }}</span>
+                <strong class="yoy-ytd-val text-muted tabular-num" data-testid="yoy-ytd-base">{{ formatNum(yoyYtdComparison.baseTotal) }}<span class="sar-symbol-inline">{{ currencySymbol }}</span></strong>
+              </div>
+              <div class="yoy-ytd-metric">
+                <span class="yoy-ytd-lbl">{{ t('yoy.compare.colDiff') }}</span>
+                <strong class="yoy-ytd-val tabular-num" :class="yoyYtdComparison.diff >= 0 ? 'text-ok' : 'text-danger'" data-testid="yoy-ytd-diff"><span class="signed-num">{{ yoyYtdComparison.diff >= 0 ? '+' : '' }}{{ formatNum(yoyYtdComparison.diff) }}</span><span class="sar-symbol-inline">{{ currencySymbol }}</span></strong>
+              </div>
             </div>
           </div>
 
+          <!-- Full Year KPIs -->
+          <div class="yoy-kpi-section">
+            <div v-if="yoyYtdComparison" class="yoy-kpi-section-label">
+              <span>{{ t('yoy.summary.fullYearSection') }}</span>
+              <span aria-hidden="true"> · </span>
+              <span>{{ yoyBranchDisplayName }}</span>
+            </div>
+            <div class="samx-kpi-grid cols-3 yoy-kpi-grid">
+              <div class="card samx-kpi-card">
+                <p class="samx-kpi-label">{{ t('yoy.summary.totalCurrent', '', { year: yoyPrimaryYear }) }} · {{ t('yoy.summary.primaryTag') }}</p>
+                <p class="samx-kpi-val tabular-num" data-testid="yoy-kpi-primary">{{ formatNum(yoyTotalCurrent) }}<span class="sar-symbol-large">{{ currencySymbol }}</span></p>
+              </div>
+              <div class="card samx-kpi-card">
+                <p class="samx-kpi-label">{{ t('yoy.summary.totalPrevious', '', { year: yoyEffectiveBaseYear }) }} · {{ t('yoy.summary.baseTag') }}</p>
+                <p class="samx-kpi-val tabular-num" data-testid="yoy-kpi-base">{{ formatNum(yoyTotalPrevious) }}<span class="sar-symbol-large">{{ currencySymbol }}</span></p>
+              </div>
+              <div class="card samx-kpi-card" :class="yoyTotalPrevious > 0 ? (yoyGrowth >= 0 ? 'tone-success' : 'tone-danger') : ''">
+                <p class="samx-kpi-label">{{ t('yoy.summary.growth') }}</p>
+                <p class="samx-kpi-val tabular-num" :class="yoyTotalPrevious > 0 ? (yoyGrowth >= 0 ? 'text-ok' : 'text-danger') : 'text-muted'" data-testid="yoy-kpi-growth">
+                  <span v-if="yoyTotalPrevious > 0" class="signed-num">{{ yoyGrowth >= 0 ? '↑' : '↓' }} {{ Math.abs(yoyGrowth).toFixed(1) }}%</span>
+                  <template v-else>—</template>
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Chart -->
           <div class="card samx-panel-card">
-            <h3 class="samx-section-heading">{{ t('yoy.chart.title', '', { current: yoyYear, previous: yoyYear - 1 }) }}</h3>
+            <h3 class="samx-section-heading">
+              {{ yoyNormalizedYears.length > 2
+                ? t('yoy.chart.multiTitle', '', { years: yoyNormalizedYears.join(' · ') })
+                : t('yoy.chart.title', '', { current: yoyPrimaryYear, previous: yoyEffectiveBaseYear }) }}
+            </h3>
             <div class="samx-chart-box tall"><canvas ref="yoyChart"></canvas></div>
           </div>
 
+          <!-- Read-Only Executive Comparison Table & Mobile Cards -->
           <div class="card samx-panel-card">
-            <div class="samx-panel-head">
-              <h3 class="samx-section-heading">{{ t('yoy.compare.title') }}</h3>
-              <span v-if="canEditYoY" class="yoy-edit-hint">{{ t('yoy.compare.editHint') }}</span>
+            <div class="samx-panel-head yoy-panel-head">
+              <h3 class="samx-section-heading">
+                {{ yoyViewMode === 'quarterly' ? t('yoy.compare.quarterlyTitle') : t('yoy.compare.title') }}
+              </h3>
+              <span class="yoy-lock-note">
+                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+                  <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+                </svg>
+                <span>{{ isYoYAllBranches ? t('yoy.actions.allBranchesLock') : t('yoy.actions.lockedNote') }}</span>
+              </span>
             </div>
 
             <!-- Desktop Executive Table (>= 1024px) -->
             <div class="samx-exec-table-wrap">
-              <table class="samx-exec-table yoy-compare-table">
+              <table class="samx-exec-table yoy-compare-table" data-testid="yoy-compare-table">
                 <thead>
                   <tr>
-                    <th>{{ t('yoy.compare.colMonth') }}</th>
-                    <th class="tabular-num">{{ yoyYear }}</th>
-                    <th class="tabular-num">{{ yoyYear - 1 }}</th>
+                    <th>{{ yoyViewMode === 'quarterly' ? t('yoy.compare.colQuarter') : t('yoy.compare.colMonth') }}</th>
+                    <th
+                      v-for="y in yoyNormalizedYears"
+                      :key="'th-' + y"
+                      class="tabular-num"
+                      :class="{ 'yoy-th-primary': y === yoyPrimaryYear, 'yoy-th-base': y === yoyEffectiveBaseYear }"
+                    >
+                      <span>{{ y }}</span>
+                      <span v-if="y === yoyEffectiveBaseYear" class="yoy-th-role"> · {{ t('yoy.summary.baseTag') }}</span>
+                    </th>
+                    <th v-if="yoyShowSparkline" class="yoy-th-spark">{{ t('yoy.compare.colSparkline') }}</th>
                     <th>{{ t('yoy.compare.colDiff') }}</th>
                     <th>{{ t('yoy.compare.colGrowth') }}</th>
                   </tr>
                 </thead>
                 <tbody>
-                  <tr v-for="m in yoyMonthlyComparison" :key="m.monthNum">
-                    <td class="samx-cell-strong">{{ m.monthName }}</td>
-                    <td class="yoy-editable-td" :data-testid="'yoy-cell-curr-' + m.monthNum">
-                      <input
-                        v-if="canEditYoY && isYoYEditing(yoyYear, m.monthNum)"
-                        ref="yoyInlineInput"
-                        v-model="yoyEditingValue"
-                        type="text"
-                        inputmode="decimal"
-                        dir="ltr"
-                        class="yoy-inline-input"
-                        :aria-label="m.monthName + ' ' + yoyYear"
-                        @click.stop
-                        @keydown.enter.prevent="commitYoYEdit"
-                        @keydown.esc.prevent="cancelYoYEdit"
-                        @blur="commitYoYEdit"
-                      >
-                      <div v-else-if="canEditYoY" class="yoy-cell-wrap">
-                        <button
-                          type="button"
-                          class="yoy-cell-btn yoy-cell-btn-current"
-                          :class="{ 'is-manual': m.currentManual }"
-                          :title="m.currentManual ? t('yoy.compare.manualBadge') + ' — ' + t('yoy.compare.clickToEdit') : t('yoy.compare.clickToEdit')"
-                          @click="startYoYEdit(yoyYear, m.monthNum, m.current)"
-                        >
-                          <span class="yoy-cell-val tabular-num">{{ formatSAR(m.current) }}</span>
-                          <span v-if="m.currentManual" class="yoy-manual-dot" aria-hidden="true"></span>
-                          <span class="yoy-edit-icon" aria-hidden="true">✎</span>
-                        </button>
-                        <button
-                          v-if="m.currentManual"
-                          type="button"
-                          class="yoy-restore-btn"
-                          :data-testid="'yoy-restore-curr-' + m.monthNum"
-                          :title="t('yoy.compare.restoreDaily')"
-                          :aria-label="t('yoy.compare.restoreDaily') + ' - ' + m.monthName + ' ' + yoyYear"
-                          @click.stop="resetYoYManualTotal(yoyYear, m.monthNum)"
-                        >↩</button>
+                  <tr v-for="row in yoyActiveRows" :key="row.key" :data-testid="'yoy-row-' + row.key">
+                    <td class="samx-cell-strong">
+                      <div class="yoy-period-cell">
+                        <span>{{ row.periodTitle }}</span>
+                        <span v-if="row.periodSub" class="yoy-period-sub">{{ row.periodSub }}</span>
                       </div>
-                      <span v-else class="yoy-cell-readonly tabular-num">{{ formatSAR(m.current) }}</span>
                     </td>
-                    <td class="yoy-editable-td" :data-testid="'yoy-cell-prev-' + m.monthNum">
-                      <input
-                        v-if="canEditYoY && isYoYEditing(yoyYear - 1, m.monthNum)"
-                        ref="yoyInlineInput"
-                        v-model="yoyEditingValue"
-                        type="text"
-                        inputmode="decimal"
-                        dir="ltr"
-                        class="yoy-inline-input"
-                        :aria-label="m.monthName + ' ' + (yoyYear - 1)"
-                        @click.stop
-                        @keydown.enter.prevent="commitYoYEdit"
-                        @keydown.esc.prevent="cancelYoYEdit"
-                        @blur="commitYoYEdit"
-                      >
-                      <div v-else-if="canEditYoY" class="yoy-cell-wrap">
-                        <button
-                          type="button"
-                          class="yoy-cell-btn yoy-cell-btn-previous"
-                          :class="{ 'is-manual': m.previousManual }"
-                          :title="m.previousManual ? t('yoy.compare.manualBadge') + ' — ' + t('yoy.compare.clickToEdit') : t('yoy.compare.clickToEdit')"
-                          @click="startYoYEdit(yoyYear - 1, m.monthNum, m.previous)"
-                        >
-                          <span class="yoy-cell-val tabular-num">{{ formatSAR(m.previous) }}</span>
-                          <span v-if="m.previousManual" class="yoy-manual-dot" aria-hidden="true"></span>
-                          <span class="yoy-edit-icon" aria-hidden="true">✎</span>
-                        </button>
-                        <button
-                          v-if="m.previousManual"
-                          type="button"
-                          class="yoy-restore-btn"
-                          :data-testid="'yoy-restore-prev-' + m.monthNum"
-                          :title="t('yoy.compare.restoreDaily')"
-                          :aria-label="t('yoy.compare.restoreDaily') + ' - ' + m.monthName + ' ' + (yoyYear - 1)"
-                          @click.stop="resetYoYManualTotal(yoyYear - 1, m.monthNum)"
-                        >↩</button>
+
+                    <td
+                      v-for="cell in row.cells"
+                      :key="row.key + '-' + cell.year"
+                      class="yoy-data-td"
+                      :class="{ 'is-base-col': cell.isBase, 'is-primary-col': cell.isPrimary }"
+                      :data-testid="'yoy-cell-' + row.key + '-' + cell.year"
+                    >
+                      <div class="yoy-readonly-cell">
+                        <span class="yoy-cell-val tabular-num" :class="{ 'text-muted': !cell.isPrimary }">{{ formatSAR(cell.value) }}</span>
+                        <span v-if="cell.isManual" class="yoy-meta-manual" :data-testid="'yoy-manual-tag-' + row.key + '-' + cell.year">{{ t('yoy.compare.manualTag') }}</span>
+                        <span
+                          v-if="cell.isIncomplete"
+                          class="yoy-meta-incomplete tabular-num"
+                          :title="t('yoy.compare.incompleteTip', '', { recorded: cell.recordedDays, total: cell.totalDays })"
+                          :data-testid="'yoy-incomplete-' + row.key + '-' + cell.year"
+                        >{{ t('yoy.compare.daysRatio', '', { recorded: cell.recordedDays, total: cell.totalDays }) }}</span>
                       </div>
-                      <span v-else class="yoy-cell-readonly text-muted tabular-num">{{ formatSAR(m.previous) }}</span>
                     </td>
-                    <td class="signed-num samx-cell-bold" :class="m.diff >= 0 ? 'text-ok' : 'text-danger'">{{ m.diff >= 0 ? '+' : '' }}{{ formatSAR(m.diff) }}</td>
-                    <td>
-                      <span class="samx-pct-badge signed-num" :class="m.previous > 0 ? (m.growth >= 0 ? 'is-ok' : 'is-danger') : 'is-zero'">
-                        {{ m.previous > 0 ? (m.growth >= 0 ? '+' : '') + m.growth.toFixed(1) + '%' : '—' }}
+
+                    <td v-if="yoyShowSparkline" class="yoy-spark-td" :data-testid="'yoy-spark-' + row.key">
+                      <svg
+                        v-if="row.sparkline && row.sparkline.hasData"
+                        viewBox="0 0 76 22"
+                        width="76"
+                        height="22"
+                        dir="ltr"
+                        class="yoy-spark-svg"
+                        :class="'is-' + row.sparkline.trend"
+                        aria-hidden="true"
+                      >
+                        <polyline :points="row.sparkline.points" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"></polyline>
+                        <circle :cx="row.sparkline.lastX" :cy="row.sparkline.lastY" r="2.4" fill="currentColor"></circle>
+                      </svg>
+                      <span v-else class="text-muted">—</span>
+                    </td>
+
+                    <td class="samx-cell-bold tabular-num" :class="row.diff >= 0 ? 'text-ok' : 'text-danger'">
+                      <span class="signed-num">{{ row.diff >= 0 ? '+' : '' }}{{ formatSAR(row.diff) }}</span>
+                    </td>
+
+                    <td class="yoy-growth-td" :class="row.heat.cssClass" :style="row.heat.bgStyle">
+                      <span class="yoy-growth-val signed-num tabular-num">
+                        <template v-if="row.hasBase">{{ row.growth >= 0 ? '↑ ' : '↓ ' }}{{ Math.abs(row.growth).toFixed(1) }}%</template>
+                        <template v-else>—</template>
                       </span>
                     </td>
                   </tr>
@@ -5290,76 +5412,54 @@
               </table>
             </div>
 
-            <!-- Mobile Compact Cards (<= 1023px, Zero horizontal overflow) -->
-            <div class="samx-mobile-cards">
-              <div v-for="m in yoyMonthlyComparison" :key="'mob-' + m.monthNum" class="samx-mobile-card">
+            <!-- Mobile / Tablet Compact Cards (<= 1023px, Zero horizontal overflow) -->
+            <div class="samx-mobile-cards" data-testid="yoy-mobile-cards">
+              <div v-for="row in yoyActiveRows" :key="'mob-' + row.key" class="samx-mobile-card yoy-mobile-card">
                 <div class="samx-mc-head">
-                  <strong class="samx-mc-title">{{ m.monthName }}</strong>
-                  <span class="samx-pct-badge signed-num" :class="m.previous > 0 ? (m.growth >= 0 ? 'is-ok' : 'is-danger') : 'is-zero'">
-                    {{ m.previous > 0 ? (m.growth >= 0 ? '+' : '') + m.growth.toFixed(1) + '%' : '—' }}
-                  </span>
-                </div>
-                <div class="samx-mc-grid cols-2">
-                  <div class="samx-mc-stat">
-                    <span class="samx-mc-lbl">{{ yoyYear }}</span>
-                    <input
-                      v-if="canEditYoY && isYoYEditing(yoyYear, m.monthNum)"
-                      v-model="yoyEditingValue"
-                      type="text"
-                      inputmode="decimal"
-                      dir="ltr"
-                      class="yoy-inline-input"
-                      @click.stop
-                      @keydown.enter.prevent="commitYoYEdit"
-                      @keydown.esc.prevent="cancelYoYEdit"
-                      @blur="commitYoYEdit"
-                    >
-                    <button v-else-if="canEditYoY" type="button" class="yoy-cell-btn yoy-cell-btn-current" :class="{ 'is-manual': m.currentManual }" @click="startYoYEdit(yoyYear, m.monthNum, m.current)">
-                      <span class="tabular-num">{{ formatSAR(m.current) }}</span>
-                      <span v-if="m.currentManual" class="yoy-manual-dot" aria-hidden="true"></span>
-                      <span class="yoy-edit-icon" aria-hidden="true">✎</span>
-                    </button>
-                    <strong v-else class="samx-mc-val tabular-num">{{ formatSAR(m.current) }}</strong>
-                    <button
-                      v-if="canEditYoY && m.currentManual && !isYoYEditing(yoyYear, m.monthNum)"
-                      type="button"
-                      class="yoy-restore-btn is-mobile"
-                      :aria-label="t('yoy.compare.restoreDaily') + ' - ' + m.monthName + ' ' + yoyYear"
-                      @click.stop="resetYoYManualTotal(yoyYear, m.monthNum)"
-                    >↩ {{ t('yoy.compare.restoreDaily') }}</button>
+                  <div class="yoy-period-cell">
+                    <strong class="samx-mc-title">{{ row.periodTitle }}</strong>
+                    <span v-if="row.periodSub" class="yoy-period-sub">{{ row.periodSub }}</span>
                   </div>
-                  <div class="samx-mc-stat">
-                    <span class="samx-mc-lbl">{{ yoyYear - 1 }}</span>
-                    <input
-                      v-if="canEditYoY && isYoYEditing(yoyYear - 1, m.monthNum)"
-                      v-model="yoyEditingValue"
-                      type="text"
-                      inputmode="decimal"
+                  <div class="yoy-mc-head-end">
+                    <svg
+                      v-if="yoyShowSparkline && row.sparkline && row.sparkline.hasData"
+                      viewBox="0 0 76 22"
+                      width="60"
+                      height="18"
                       dir="ltr"
-                      class="yoy-inline-input"
-                      @click.stop
-                      @keydown.enter.prevent="commitYoYEdit"
-                      @keydown.esc.prevent="cancelYoYEdit"
-                      @blur="commitYoYEdit"
+                      class="yoy-spark-svg"
+                      :class="'is-' + row.sparkline.trend"
+                      aria-hidden="true"
                     >
-                    <button v-else-if="canEditYoY" type="button" class="yoy-cell-btn yoy-cell-btn-previous" :class="{ 'is-manual': m.previousManual }" @click="startYoYEdit(yoyYear - 1, m.monthNum, m.previous)">
-                      <span class="tabular-num">{{ formatSAR(m.previous) }}</span>
-                      <span v-if="m.previousManual" class="yoy-manual-dot" aria-hidden="true"></span>
-                      <span class="yoy-edit-icon" aria-hidden="true">✎</span>
-                    </button>
-                    <strong v-else class="samx-mc-val text-muted tabular-num">{{ formatSAR(m.previous) }}</strong>
-                    <button
-                      v-if="canEditYoY && m.previousManual && !isYoYEditing(yoyYear - 1, m.monthNum)"
-                      type="button"
-                      class="yoy-restore-btn is-mobile"
-                      :aria-label="t('yoy.compare.restoreDaily') + ' - ' + m.monthName + ' ' + (yoyYear - 1)"
-                      @click.stop="resetYoYManualTotal(yoyYear - 1, m.monthNum)"
-                    >↩ {{ t('yoy.compare.restoreDaily') }}</button>
+                      <polyline :points="row.sparkline.points" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></polyline>
+                      <circle :cx="row.sparkline.lastX" :cy="row.sparkline.lastY" r="2.4" fill="currentColor"></circle>
+                    </svg>
+                    <span class="yoy-growth-chip signed-num tabular-num" :class="row.heat.cssClass" :style="row.heat.bgStyle">
+                      <template v-if="row.hasBase">{{ row.growth >= 0 ? '↑ ' : '↓ ' }}{{ Math.abs(row.growth).toFixed(1) }}%</template>
+                      <template v-else>—</template>
+                    </span>
                   </div>
                 </div>
+
+                <div class="samx-mc-grid cols-2 yoy-mc-grid">
+                  <div v-for="cell in row.cells" :key="'mob-' + row.key + '-' + cell.year" class="samx-mc-stat">
+                    <span class="samx-mc-lbl tabular-num">
+                      {{ cell.year }}
+                      <template v-if="cell.isBase"> · {{ t('yoy.summary.baseTag') }}</template>
+                    </span>
+                    <strong class="samx-mc-val tabular-num" :class="{ 'text-muted': !cell.isPrimary }">{{ formatSAR(cell.value) }}</strong>
+                    <span v-if="cell.isManual" class="yoy-meta-manual">{{ t('yoy.compare.manualTag') }}</span>
+                    <span
+                      v-if="cell.isIncomplete"
+                      class="yoy-meta-incomplete tabular-num"
+                      :title="t('yoy.compare.incompleteTip', '', { recorded: cell.recordedDays, total: cell.totalDays })"
+                    >{{ t('yoy.compare.daysRatio', '', { recorded: cell.recordedDays, total: cell.totalDays }) }}</span>
+                  </div>
+                </div>
+
                 <div class="samx-mc-foot">
                   <span class="samx-mc-lbl">{{ t('yoy.compare.colDiff') }}</span>
-                  <strong class="signed-num" :class="m.diff >= 0 ? 'text-ok' : 'text-danger'">{{ m.diff >= 0 ? '+' : '' }}{{ formatSAR(m.diff) }}</strong>
+                  <strong class="signed-num tabular-num" :class="row.diff >= 0 ? 'text-ok' : 'text-danger'">{{ row.diff >= 0 ? '+' : '' }}{{ formatSAR(row.diff) }}</strong>
                 </div>
               </div>
             </div>
@@ -8776,6 +8876,113 @@
     </transition>
 
     <!-- ============================================================
+         ⭐ v25.6.0: نافذة تسوية البيانات التاريخية (#yoy Read-Only Governance Modal)
+         ============================================================ -->
+    <transition name="fade">
+      <div
+        v-if="showYoYAdjustModal"
+        class="samx-sheet-modal bottom-sheet-overlay yoy-adjust-overlay"
+        role="dialog"
+        aria-modal="true"
+        :aria-label="t('yoy.adjust.title')"
+        @click.self="closeYoYAdjustModal"
+        data-testid="yoy-adjust-modal"
+      >
+        <div class="samx-sheet-panel samx-sheet-panel--wide bottom-sheet yoy-adjust-modal" :dir="langDir">
+          <div class="samx-sheet-handle bottom-sheet-handle"></div>
+
+          <div class="samx-sheet-header modal-header-pro">
+            <div class="yoy-adjust-head-main">
+              <h3 class="modal-title-pro">{{ t('yoy.adjust.title') }}</h3>
+              <p class="yoy-adjust-branch-sub">{{ yoyBranchDisplayName }}</p>
+            </div>
+            <button type="button" @click="closeYoYAdjustModal" class="samx-sheet-close modal-close-btn" :aria-label="t('common.close')">✕</button>
+          </div>
+
+          <div class="modal-body-pro yoy-adjust-body">
+            <div class="yoy-adjust-top-bar">
+              <div class="yoy-adjust-year-field">
+                <label class="samx-field-label" for="yoy-adjust-year-select">{{ t('yoy.adjust.yearLabel') }}</label>
+                <select
+                  id="yoy-adjust-year-select"
+                  :value="yoyAdjustYear"
+                  @change="loadYoYAdjustDraft($event.target.value)"
+                  class="input samx-field-input tabular-num"
+                  data-testid="yoy-adjust-year-select"
+                >
+                  <option v-for="y in availableYears" :key="'adj-y-' + y" :value="y">{{ y }}</option>
+                </select>
+              </div>
+              <p class="yoy-adjust-desc">{{ t('yoy.adjust.desc') }}</p>
+            </div>
+
+            <div class="yoy-adjust-list">
+              <div class="yoy-adjust-head-row" aria-hidden="true">
+                <span>{{ t('yoy.adjust.colMonth') }}</span>
+                <span>{{ t('yoy.adjust.colDaily') }}</span>
+                <span>{{ t('yoy.adjust.colManual') }}</span>
+                <span>{{ t('yoy.adjust.colAction') }}</span>
+              </div>
+
+              <div
+                v-for="arow in yoyAdjustRows"
+                :key="'adj-m-' + arow.monthNum"
+                class="yoy-adjust-row"
+                :class="{ 'is-manual': arow.hasManual }"
+                :data-testid="'yoy-adjust-row-' + arow.monthNum"
+              >
+                <div class="yoy-adjust-month-col">
+                  <strong class="yoy-adjust-month-name">{{ arow.monthName }}</strong>
+                  <span v-if="arow.hasManual" class="yoy-meta-manual">{{ t('yoy.compare.manualTag') }}</span>
+                  <span v-else-if="arow.isIncomplete" class="yoy-meta-incomplete tabular-num">
+                    {{ t('yoy.compare.daysRatio', '', { recorded: arow.recordedDays, total: arow.totalDays }) }}
+                  </span>
+                </div>
+
+                <div class="yoy-adjust-daily-col">
+                  <span class="yoy-adjust-mobile-lbl">{{ t('yoy.adjust.colDaily') }}</span>
+                  <span class="tabular-num yoy-adjust-daily-val">{{ formatSAR(arow.dailySales) }}</span>
+                </div>
+
+                <div class="yoy-adjust-input-col">
+                  <label class="yoy-adjust-mobile-lbl" :for="'yoy-adj-input-' + arow.monthNum">{{ t('yoy.adjust.colManual') }}</label>
+                  <input
+                    :id="'yoy-adj-input-' + arow.monthNum"
+                    v-model="yoyAdjustDraft[arow.monthNum]"
+                    type="text"
+                    inputmode="decimal"
+                    dir="ltr"
+                    class="input yoy-adjust-input tabular-num"
+                    :placeholder="t('yoy.adjust.autoPlaceholder')"
+                    :data-testid="'yoy-adjust-input-' + arow.monthNum"
+                  >
+                </div>
+
+                <div class="yoy-adjust-action-col">
+                  <button
+                    type="button"
+                    class="yoy-adjust-restore-btn"
+                    :disabled="!arow.hasManual && !yoyAdjustDraft[arow.monthNum]"
+                    :data-testid="'yoy-adjust-restore-' + arow.monthNum"
+                    @click="arow.hasManual ? resetYoYManualTotal(yoyAdjustYear, arow.monthNum) : (yoyAdjustDraft[arow.monthNum] = '')"
+                  >
+                    <span aria-hidden="true">↩</span>
+                    <span>{{ t('yoy.compare.restoreDaily') }}</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="modal-footer-pro yoy-adjust-footer">
+            <button type="button" class="btn-ghost" @click="closeYoYAdjustModal">{{ t('yoy.adjust.cancelBtn') }}</button>
+            <button type="button" class="btn-primary" data-testid="yoy-adjust-save-btn" @click="saveYoYAdjustments">{{ t('yoy.adjust.saveBtn') }}</button>
+          </div>
+        </div>
+      </div>
+    </transition>
+
+    <!-- ============================================================
          ⭐ v23.2: Modal مشاركة بطاقة اليوم
          ============================================================ -->
     <transition name="fade">
@@ -11105,8 +11312,8 @@
   </section>
 </div>
 
-<script src="libs/stats-engine.js?v=25.5.1"></script>
-<script src="app.js?v=25.5.1"></script>
+<script src="libs/stats-engine.js?v=25.6.0"></script>
+<script src="app.js?v=25.6.0"></script>
 <script>
 // v19: تحديث شاشة التحميل بالهوية المخصصة
 (function() {
